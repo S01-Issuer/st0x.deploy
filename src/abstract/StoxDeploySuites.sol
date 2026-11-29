@@ -383,7 +383,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return string(out);
     }
 
-    function addTokenSuites(DeployDeclaration memory declared, TokenConfig[] memory configs) internal pure {
+    function addTokenSuites(DeployDeclaration memory declared, TokenConfig[] memory configs) internal view {
         LibCloneCandidates.addRegistryBeaconProxies(declared, tokenSuites(configs));
         LibCloneCandidates.addRegistryBeaconProxies(declared, wrapperSuites(configs));
     }
@@ -411,7 +411,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return found;
     }
 
-    function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+    function tokenSuites(TokenConfig[] memory configs) internal view returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
         for (uint256 i = 0; i < params.length; i++) {
@@ -431,7 +431,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return suites;
     }
 
-    function wrapperSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+    function wrapperSuites(TokenConfig[] memory configs) internal view returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.wrapperParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
         for (uint256 i = 0; i < params.length; i++) {

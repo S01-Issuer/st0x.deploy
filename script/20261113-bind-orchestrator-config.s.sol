@@ -104,7 +104,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice The orchestrator proxy's beacon as an `address`.
-    function beaconBinding() internal pure returns (ConfigBinding memory) {
+    function beaconBinding() internal view returns (ConfigBinding memory) {
         return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
     }
 

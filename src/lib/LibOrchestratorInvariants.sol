@@ -167,7 +167,7 @@ library LibOrchestratorInvariants {
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
     /// `LibProdOrchestratorParams.orchestratorParams()` deploys.
     /// @return The mint-caps orchestrator instance.
-    function mintCapsInstance() internal pure returns (address) {
+    function mintCapsInstance() internal view returns (address) {
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(
             LibProdOrchestratorParams.orchestratorParams()
         );

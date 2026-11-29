@@ -25,7 +25,7 @@ library LibIdealRoles {
     /// included, runs the orchestrator.
     /// @param chainId The chain id.
     /// @return The contracts' ideal role state.
-    function contractRoles(uint256 chainId) internal pure returns (ContractRoles[] memory) {
+    function contractRoles(uint256 chainId) internal view returns (ContractRoles[] memory) {
         address safe = LibSafeInvariants.safeForChainId(chainId);
         address timelock = LibTimelockInvariants.timelockForChainId(chainId);
         ContractRoles[] memory roles = new ContractRoles[](5);
