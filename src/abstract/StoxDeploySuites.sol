@@ -152,7 +152,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     }
 
     function candidateSuites() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](13);
+        DeployCandidate[] memory candidates = new DeployCandidate[](10);
         candidates[0] = anchored(
             zoltu(
                 FACET,
@@ -282,54 +282,6 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
                 GOVERNANCE_TIMELOCK_PATH,
                 one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
-            )
-        );
-        candidates[10] = anchored(
-            zoltu(
-                RECEIPT_BEACON,
-                V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_RECEIPT_CANDIDATE,
-                    V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
-                )
-            )
-        );
-        candidates[11] = anchored(
-            zoltu(
-                RECEIPT_VAULT_BEACON,
-                V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_VAULT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                    V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
-                )
-            )
-        );
-        candidates[12] = anchored(
-            zoltu(
-                ORCHESTRATOR_BEACON,
-                V4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE,
-                ORCHESTRATOR_BEACON_PATH,
-                two(
-                    V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                    V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE
-                )
             )
         );
         return candidates;
@@ -515,17 +467,13 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return suites;
     }
 
-    function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+    function orchestratorProxySuites() internal view returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](3);
+        DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE
-        });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
             suite: ORCHESTRATOR_PROXY,

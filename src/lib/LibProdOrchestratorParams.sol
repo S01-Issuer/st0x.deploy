@@ -8,19 +8,19 @@ import {
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
 
 library LibProdOrchestratorParams {
     string constant ORCHESTRATOR = "stox-orchestrator";
 
-    function orchestratorParams() internal pure returns (RegistryBeaconProxyParams memory) {
+    function orchestratorParams() internal view returns (RegistryBeaconProxyParams memory) {
         return RegistryBeaconProxyParams({
             factory: CLONE_FACTORY_V8_ADDRESS,
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
-            beacon: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
+            beacon: LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
             data: "",
             salt: keccak256(bytes(ORCHESTRATOR))
         });
