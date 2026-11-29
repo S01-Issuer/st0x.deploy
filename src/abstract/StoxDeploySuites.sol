@@ -152,7 +152,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     }
 
     function candidateSuites() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](10);
+        DeployCandidate[] memory candidates = new DeployCandidate[](9);
         candidates[0] = anchored(
             zoltu(
                 FACET,
@@ -206,22 +206,6 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         );
         candidates[4] = anchored(
             zoltu(
-                WRAPPED_TOKEN_VAULT_BEACON,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-                WRAPPED_TOKEN_VAULT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
-                    V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
-                )
-            )
-        );
-        candidates[5] = anchored(
-            zoltu(
                 AUTHORIZER,
                 V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
                 V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE,
@@ -231,7 +215,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
             )
         );
-        candidates[6] = anchored(
+        candidates[5] = anchored(
             zoltu(
                 PAYMENT_MINT_AUTHORIZER,
                 V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
@@ -242,7 +226,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 new DeployDependency[](0)
             )
         );
-        candidates[7] = anchored(
+        candidates[6] = anchored(
             zoltu(
                 ORCHESTRATOR,
                 V4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE,
@@ -262,7 +246,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 )
             )
         );
-        candidates[8] = anchored(
+        candidates[7] = anchored(
             zoltu(
                 ATTEST_SUB_PARSER,
                 V4.ST0X_ATTEST_SUB_PARSER_CREATION_CODE_CANDIDATE,
@@ -273,7 +257,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 new DeployDependency[](0)
             )
         );
-        candidates[9] = anchored(
+        candidates[8] = anchored(
             zoltu(
                 GOVERNANCE_TIMELOCK,
                 V4.STOX_GOVERNANCE_TIMELOCK_CREATION_CODE_CANDIDATE,

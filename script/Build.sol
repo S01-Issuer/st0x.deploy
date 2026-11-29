@@ -73,39 +73,31 @@ contract Build is Script, StoxDeploySuites {
 
     /// @notice Snapshot file names, index-aligned with the Zoltu entries of
     /// `candidateSuites()`.
-    function candidateContractNames() internal pure returns (string[13] memory) {
-        string[13] memory names;
+    function candidateContractNames() internal pure returns (string[9] memory) {
+        string[9] memory names;
         names[0] = "StoxCorporateActionsFacet";
         names[1] = "StoxReceipt";
         names[2] = "StoxReceiptVault";
         names[3] = "StoxWrappedTokenVault";
-        names[4] = "StoxWrappedTokenVaultBeacon";
-        names[5] = "StoxOffchainAssetReceiptVaultAuthorizerV1";
-        names[6] = "StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1";
-        names[7] = "ST0xOrchestrator";
-        names[8] = "St0xAttestSubParser";
-        names[9] = "StoxGovernanceTimelock";
-        names[10] = "StoxReceiptBeacon";
-        names[11] = "StoxReceiptVaultBeacon";
-        names[12] = "ST0xOrchestratorBeacon";
+        names[4] = "StoxOffchainAssetReceiptVaultAuthorizerV1";
+        names[5] = "StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1";
+        names[6] = "ST0xOrchestrator";
+        names[7] = "St0xAttestSubParser";
+        names[8] = "StoxGovernanceTimelock";
         return names;
     }
 
-    function candidateCreationCodes() internal pure returns (bytes[13] memory) {
-        bytes[13] memory codes;
+    function candidateCreationCodes() internal pure returns (bytes[9] memory) {
+        bytes[9] memory codes;
         codes[0] = type(StoxCorporateActionsFacet).creationCode;
         codes[1] = type(StoxReceipt).creationCode;
         codes[2] = type(StoxReceiptVault).creationCode;
         codes[3] = type(StoxWrappedTokenVault).creationCode;
-        codes[4] = type(StoxWrappedTokenVaultBeacon).creationCode;
-        codes[5] = type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode;
-        codes[6] = type(StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1).creationCode;
-        codes[7] = type(ST0xOrchestrator).creationCode;
-        codes[8] = type(St0xAttestSubParser).creationCode;
-        codes[9] = type(StoxGovernanceTimelock).creationCode;
-        codes[10] = type(StoxReceiptBeacon).creationCode;
-        codes[11] = type(StoxReceiptVaultBeacon).creationCode;
-        codes[12] = type(ST0xOrchestratorBeacon).creationCode;
+        codes[4] = type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode;
+        codes[5] = type(StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1).creationCode;
+        codes[6] = type(ST0xOrchestrator).creationCode;
+        codes[7] = type(St0xAttestSubParser).creationCode;
+        codes[8] = type(StoxGovernanceTimelock).creationCode;
         return codes;
     }
 
@@ -141,8 +133,8 @@ contract Build is Script, StoxDeploySuites {
             );
         buildSubParserPointers(address(new St0xAttestSubParser()));
         DeployCandidate[] memory candidates = candidateSuites();
-        string[13] memory names = candidateContractNames();
-        bytes[13] memory codes = candidateCreationCodes();
+        string[9] memory names = candidateContractNames();
+        bytes[9] memory codes = candidateCreationCodes();
         for (uint256 i = 0; i < names.length; i++) {
             LibRainDeploySnapshot.writeSnapshot(
                 vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], candidates[i].snapshot.dependencies
@@ -287,22 +279,26 @@ contract Build is Script, StoxDeploySuites {
         templates[2] = candidates[3].snapshot;
         templates[3].suite = UNIFIED_DEPLOYER;
         templates[3].artifactPath = UNIFIED_DEPLOYER_PATH;
-        templates[4] = candidates[4].snapshot;
+        templates[4].suite = WRAPPED_TOKEN_VAULT_BEACON;
+        templates[4].artifactPath = WRAPPED_TOKEN_VAULT_BEACON_PATH;
         templates[5].suite = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER;
         templates[5].artifactPath = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_PATH;
         templates[6].suite = RECEIPT_VAULT_BEACON_SET_DEPLOYER;
         templates[6].artifactPath = RECEIPT_VAULT_BEACON_SET_DEPLOYER_PATH;
-        templates[7] = candidates[5].snapshot;
-        templates[8] = candidates[6].snapshot;
+        templates[7] = candidates[4].snapshot;
+        templates[8] = candidates[5].snapshot;
         templates[9] = candidates[0].snapshot;
-        templates[10] = candidates[7].snapshot;
+        templates[10] = candidates[6].snapshot;
         templates[11].suite = ORCHESTRATOR_BEACON_SET_DEPLOYER;
         templates[11].artifactPath = ORCHESTRATOR_BEACON_SET_DEPLOYER_PATH;
-        templates[12] = candidates[8].snapshot;
-        templates[13] = candidates[9].snapshot;
-        templates[14] = candidates[10].snapshot;
-        templates[15] = candidates[11].snapshot;
-        templates[16] = candidates[12].snapshot;
+        templates[12] = candidates[7].snapshot;
+        templates[13] = candidates[8].snapshot;
+        templates[14].suite = RECEIPT_BEACON;
+        templates[14].artifactPath = RECEIPT_BEACON_PATH;
+        templates[15].suite = RECEIPT_VAULT_BEACON;
+        templates[15].artifactPath = RECEIPT_VAULT_BEACON_PATH;
+        templates[16].suite = ORCHESTRATOR_BEACON;
+        templates[16].artifactPath = ORCHESTRATOR_BEACON_PATH;
         return templates;
     }
 
