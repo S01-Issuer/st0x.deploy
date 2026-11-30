@@ -2,19 +2,19 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
-import {ExecuteBeaconUpgrade} from "../../script/20261021-execute-beacon-upgrade.s.sol";
+import {BindAuthoriserInitialAdmin} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 
 /// @dev Exposes the script's hooks; tags the artifact path because `run()` rewrites it and tests run in parallel.
-contract ExecuteBeaconUpgradeHarness is ExecuteBeaconUpgrade {
+contract BindAuthoriserInitialAdminHarness is BindAuthoriserInitialAdmin {
     string internal sArtifactTag;
 
     constructor(string memory artifactTag) {
         sArtifactTag = artifactTag;
     }
 
-    /// @inheritdoc ExecuteBeaconUpgrade
+    /// @inheritdoc BindAuthoriserInitialAdmin
     function artifactPath() internal view override returns (string memory) {
         return vm.replace(super.artifactPath(), ".json", string.concat("-", sArtifactTag, ".json"));
     }
@@ -33,5 +33,9 @@ contract ExecuteBeaconUpgradeHarness is ExecuteBeaconUpgrade {
 
     function callArtifactPath() external view returns (string memory) {
         return artifactPath();
+    }
+
+    function callScriptArtifactPath() external view returns (string memory) {
+        return BindAuthoriserInitialAdmin.artifactPath();
     }
 }

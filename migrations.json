@@ -245,66 +245,6 @@
       "chains": {
         "1": {
           "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        },
-        "16661": {
-          "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        },
-        "4663": {
-          "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        },
-        "56": {
-          "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        },
-        "8453": {
-          "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        },
-        "999": {
-          "executedAt": 0,
-          "onto": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf"
-        }
-      },
-      "id": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1",
-      "script": "script/20261021-execute-beacon-upgrade.s.sol"
-    },
-    {
-      "chains": {
-        "1": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        },
-        "16661": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        },
-        "4663": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        },
-        "56": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        },
-        "8453": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        },
-        "999": {
-          "executedAt": 0,
-          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
-        }
-      },
-      "id": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
-      "script": "script/20261021-schedule-beacon-upgrade.s.sol"
-    },
-    {
-      "chains": {
-        "1": {
-          "executedAt": 0,
           "onto": "0xc0fba8f31245831dc4dfb184c901beddc595ed9eceba437c54e8e4a33e4f56c2"
         },
         "16661": {
@@ -425,27 +365,27 @@
       "chains": {
         "1": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         },
         "16661": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         },
         "4663": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         },
         "56": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         },
         "8453": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         },
         "999": {
           "executedAt": 0,
-          "onto": "0x5b76811a7d2110838beae13dcb77a478e54f591fa1e2ef18bf7e615313967db1"
+          "onto": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad"
         }
       },
       "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
@@ -600,6 +540,36 @@
       },
       "id": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f",
       "script": "script/20261123-schedule-zerog-orchestrator-roles.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        }
+      },
+      "id": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b",
+      "script": "script/20261130-bind-authoriser-initial-admin.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
