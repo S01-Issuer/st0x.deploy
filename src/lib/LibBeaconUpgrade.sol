@@ -2,13 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
+import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 
-import {ICorporateActionsV1} from "../interface/ICorporateActionsV1.sol";
-import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
-import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
@@ -16,62 +14,189 @@ import {LibTokenInvariants, TokenInstance} from "./LibTokenInvariants.sol";
 import {LibStoxMigrations} from "./LibStoxMigrations.sol";
 import {ScriptDeclaration} from "../interface/IStoxScript.sol";
 
-/// @notice The implementations this rollout names are not a frozen, audited
+/// @notice The implementations a repoint names are not a frozen, audited
 /// release yet, so nothing may deploy them or schedule a beacon onto them.
 error BeaconUpgradeReleaseNotFrozen();
 
+/// @notice An account a repoint needs does not carry its pinned code.
+/// @param implementation The account.
+/// @param expected The pinned codehash.
+/// @param actual The codehash on chain.
+error ImplementationNotDeployed(address implementation, bytes32 expected, bytes32 actual);
+
+/// @notice A beacon the repoint moves already points at its target.
+/// @param beacon The beacon.
+error BeaconAlreadyUpgraded(address beacon);
+
+/// @notice The repoint's operation is already registered on the timelock.
+/// @param id The operation id.
+error OperationAlreadyScheduled(bytes32 id);
+
+/// @notice After execution a beacon does not point at its target.
+/// @param beacon The beacon.
+/// @param expected The target implementation.
+/// @param actual The beacon's implementation.
+error BeaconNotUpgraded(address beacon, address expected, address actual);
+
+/// @notice The repoint changed a vault's or wrapper's name or symbol.
+/// @param token The vault or wrapper.
+/// @param before The value before the repoint.
+/// @param afterUpgrade The value after it.
+error BeaconUpgradeMovedMetadata(address token, string before, string afterUpgrade);
+
+/// @notice One beacon's move.
+/// @param beacon The beacon.
+/// @param beaconCodehash The beacon's own runtime codehash.
+/// @param from The implementation it serves before the repoint.
+/// @param to The implementation it serves after.
+/// @param toCodehash `to`'s runtime codehash.
+struct BeaconMove {
+    address beacon;
+    bytes32 beaconCodehash;
+    address from;
+    address to;
+    bytes32 toCodehash;
+}
+
+/// @notice A call the batch makes after the moves.
+/// @param target The callee.
+/// @param payload The calldata.
+struct TimelockCall {
+    address target;
+    bytes payload;
+}
+
+/// @notice An account the batch needs on chain with pinned code.
+/// @param account The account.
+/// @param codehash Its runtime codehash.
+struct CodePin {
+    address account;
+    bytes32 codehash;
+}
+
+/// @notice A timelock batch that repoints beacons on one chain: every move's
+/// `upgradeTo`, then every probe, then the root-line record.
+/// @param salt The batch's timelock salt.
+/// @param moves The beacon moves, in batch order.
+/// @param probes The calls after the moves; one reverting rolls the batch back.
+/// @param requiredCode Accounts beyond the targets that must carry pinned code.
+/// @param record The batch's root-line record, written by the timelock.
+struct BeaconRepoint {
+    bytes32 salt;
+    BeaconMove[] moves;
+    TimelockCall[] probes;
+    CodePin[] requiredCode;
+    ScriptDeclaration record;
+}
+
 /// @title LibBeaconUpgrade
-/// @notice The beacon batch that upgrades the wrapper and receipt-vault beacons on a chain,
-/// reconstructed from repo state so the script that schedules it and the
-/// tests cannot drift onto a different operation id: the chain's in-use
-/// wrapped-token-vault beacon and receipt-vault beacon move to the
-/// implementations below, then a read-only facet call on one production
-/// vault, then the batch's root-line record. A delegatecall into a facet
-/// address with no code reverts with `CorporateActionsFacetNotDeployed` in the
-/// new vault implementation, so the whole batch rolls back if the facet is
-/// missing at execution.
-///
-/// The implementations are the current-source candidate pins. They are the
-/// one place this rollout names its bytecode; a rollout is dispatched only
-/// against a frozen, audited release, so these move to that release's pins
-/// before any dispatch.
+/// @notice Builds, preflights and proves a `BeaconRepoint` on the chain's
+/// governance timelock, so the scripts that schedule and execute it and the
+/// tests cannot drift onto a different operation id.
 library LibBeaconUpgrade {
-    /// @notice Salt of the beacon batch.
-    bytes32 internal constant BEACON_SALT = keccak256("st0x.beacon-upgrade.1");
+    /// @notice The repoint's timelock calls.
+    /// @param repoint The repoint.
+    /// @return The call targets.
+    /// @return The call values, all zero.
+    /// @return The calldata.
+    function batch(BeaconRepoint memory repoint)
+        internal
+        view
+        returns (address[] memory, uint256[] memory, bytes[] memory)
+    {
+        uint256 length = repoint.moves.length + repoint.probes.length + 1;
+        address[] memory targets = new address[](length);
+        uint256[] memory values = new uint256[](length);
+        bytes[] memory payloads = new bytes[](length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < repoint.moves.length; i++) {
+            targets[cursor] = repoint.moves[i].beacon;
+            payloads[cursor] = abi.encodeCall(UpgradeableBeacon.upgradeTo, (repoint.moves[i].to));
+            cursor++;
+        }
+        for (uint256 i = 0; i < repoint.probes.length; i++) {
+            targets[cursor] = repoint.probes[i].target;
+            payloads[cursor] = repoint.probes[i].payload;
+            cursor++;
+        }
+        (targets[cursor], payloads[cursor]) = LibStoxMigrations.recordCall(repoint.record);
+        return (targets, values, payloads);
+    }
 
-    /// @notice The corporate-actions facet the new vault implementation pins.
-    address internal constant FACET = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
+    /// @notice The repoint's operation id on `timelock`.
+    /// @param repoint The repoint.
+    /// @param timelock The chain's timelock.
+    /// @return The operation id.
+    function operationId(BeaconRepoint memory repoint, address timelock) internal view returns (bytes32) {
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch(repoint);
+        return TimelockController(payable(timelock))
+            .hashOperationBatch(targets, values, payloads, bytes32(0), repoint.salt);
+    }
 
-    /// @notice The facet's runtime codehash.
-    bytes32 internal constant FACET_CODEHASH = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET_CODEHASH;
+    /// @notice `scheduleBatch` calldata for the repoint at the pinned delay.
+    /// @param repoint The repoint.
+    /// @return The calldata.
+    function scheduleCalldata(BeaconRepoint memory repoint) internal view returns (bytes memory) {
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch(repoint);
+        return abi.encodeCall(
+            TimelockController.scheduleBatch,
+            (targets, values, payloads, bytes32(0), repoint.salt, LibTimelockInvariants.TIMELOCK_MIN_DELAY)
+        );
+    }
 
-    /// @notice The receipt-vault implementation the vault beacon moves to.
-    address internal constant RECEIPT_VAULT_IMPLEMENTATION = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
+    /// @notice Reverts unless every required account and target carries its
+    /// pinned code, no beacon is on its target yet, every beacon is owned by
+    /// `timelock` and serves its `from`, and the operation is not registered.
+    /// @param repoint The repoint.
+    /// @param timelock The chain's timelock.
+    function assertPreflight(BeaconRepoint memory repoint, address timelock) internal view {
+        for (uint256 i = 0; i < repoint.requiredCode.length; i++) {
+            assertCode(repoint.requiredCode[i].account, repoint.requiredCode[i].codehash);
+        }
+        for (uint256 i = 0; i < repoint.moves.length; i++) {
+            assertCode(repoint.moves[i].to, repoint.moves[i].toCodehash);
+        }
+        for (uint256 i = 0; i < repoint.moves.length; i++) {
+            BeaconMove memory move = repoint.moves[i];
+            if (IBeacon(move.beacon).implementation() == move.to) revert BeaconAlreadyUpgraded(move.beacon);
+            // Never schedule over an upgrade this repoint does not know about.
+            LibBeaconInvariants.assertBeaconInvariants(move.beacon, timelock, move.from, move.beaconCodehash);
+        }
+        bytes32 id = operationId(repoint, timelock);
+        if (TimelockController(payable(timelock)).isOperation(id)) revert OperationAlreadyScheduled(id);
+    }
 
-    /// @notice Its runtime codehash.
-    bytes32 internal constant RECEIPT_VAULT_CODEHASH = LibProdDeployCurrent.STOX_RECEIPT_VAULT_CODEHASH;
+    /// @notice Reverts unless every beacon serves its `to` and no value in
+    /// `before` moved.
+    /// @param repoint The repoint.
+    /// @param tokens The tokens `before` was read from.
+    /// @param before `metadata(tokens)` before execution.
+    function assertExecuted(BeaconRepoint memory repoint, TokenInstance[] memory tokens, string[] memory before)
+        internal
+        view
+    {
+        for (uint256 i = 0; i < repoint.moves.length; i++) {
+            address actual = IBeacon(repoint.moves[i].beacon).implementation();
+            if (actual != repoint.moves[i].to) {
+                revert BeaconNotUpgraded(repoint.moves[i].beacon, repoint.moves[i].to, actual);
+            }
+        }
+        string[] memory afterUpgrade = metadata(tokens);
+        for (uint256 i = 0; i < before.length; i++) {
+            if (keccak256(bytes(before[i])) != keccak256(bytes(afterUpgrade[i]))) {
+                revert BeaconUpgradeMovedMetadata(metadataToken(tokens, i), before[i], afterUpgrade[i]);
+            }
+        }
+    }
 
-    /// @notice The wrapped-token-vault implementation the wrapper beacon moves
-    /// to.
-    address internal constant WRAPPED_TOKEN_VAULT_IMPLEMENTATION = LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT;
+    /// @notice Reverts unless `account` carries `codehash`.
+    /// @param account The account.
+    /// @param codehash The pinned codehash.
+    function assertCode(address account, bytes32 codehash) internal view {
+        if (account.codehash != codehash) revert ImplementationNotDeployed(account, codehash, account.codehash);
+    }
 
-    /// @notice Its runtime codehash.
-    bytes32 internal constant WRAPPED_TOKEN_VAULT_CODEHASH = LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT_CODEHASH;
-
-    /// @notice The receipt-vault implementation every in-use receipt-vault beacon serves before the beacon batch (the
-    /// 0.1.30 vault); the beacon pre-flight refuses any other.
-    address internal constant RECEIPT_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30;
-
-    /// @notice The wrapped-token-vault implementation every in-use wrapper beacon serves before the beacon batch (the
-    /// 0.1.1 wrapper); the beacon pre-flight refuses any other.
-    address internal constant WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_1;
-
-    /// @notice Whether the implementation constants above alias a frozen, audited release; while false the schedule
-    /// script refuses. The targets (`FACET`, `RECEIPT_VAULT_IMPLEMENTATION`, `WRAPPED_TOKEN_VAULT_IMPLEMENTATION` and
-    /// their codehashes) alias the current-source candidate pins.
-    bool internal constant RELEASE_FROZEN = false;
-
-    /// @notice Every vault and wrapper behind the two beacons on the chain:
+    /// @notice Every vault and wrapper behind the chain's in-use beacons:
     /// the chain's token table, then tQSEP on Base.
     /// @param chainId The chain id.
     /// @return The tokens.
@@ -122,58 +247,5 @@ library LibBeaconUpgrade {
     /// @return The beacon.
     function wrappedTokenVaultBeacon(uint256 chainId) internal view returns (address) {
         return LibBeaconInvariants.prodBeaconsForChainId(chainId)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
-    }
-
-    /// @notice The beacon batch's calls: the wrapper beacon upgrade, the vault
-    /// beacon upgrade, then the facet probe on the chain's first production
-    /// vault, then the batch's root-line record (`beaconDeclaration`).
-    /// @param chainId The chain id.
-    /// @return The call targets.
-    /// @return The call values, all zero.
-    /// @return The calldata.
-    function beaconBatch(uint256 chainId) internal view returns (address[] memory, uint256[] memory, bytes[] memory) {
-        address[] memory targets = new address[](4);
-        uint256[] memory values = new uint256[](4);
-        bytes[] memory payloads = new bytes[](4);
-        targets[0] = wrappedTokenVaultBeacon(chainId);
-        payloads[0] = abi.encodeCall(UpgradeableBeacon.upgradeTo, (WRAPPED_TOKEN_VAULT_IMPLEMENTATION));
-        targets[1] = receiptVaultBeacon(chainId);
-        payloads[1] = abi.encodeCall(UpgradeableBeacon.upgradeTo, (RECEIPT_VAULT_IMPLEMENTATION));
-        targets[2] = LibTokenInvariants.productionTokensForChainId(chainId)[0].receiptVault;
-        payloads[2] = abi.encodeCall(ICorporateActionsV1.completedActionCount, ());
-        (targets[3], payloads[3]) = LibStoxMigrations.recordCall(beaconDeclaration());
-        return (targets, values, payloads);
-    }
-
-    /// @notice The beacon batch's root-line record, its last call, written by
-    /// the timelock as an approved root delegate.
-    /// @return The declaration.
-    function beaconDeclaration() internal pure returns (ScriptDeclaration memory) {
-        return ScriptDeclaration({
-            id: LibStoxMigrations.SCHEDULE_BEACON_UPGRADE,
-            onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
-            history: false
-        });
-    }
-
-    /// @notice The beacon batch's operation id on `timelock`.
-    /// @param timelock The chain's timelock.
-    /// @param chainId The chain id.
-    /// @return The operation id.
-    function beaconOperationId(address timelock, uint256 chainId) internal view returns (bytes32) {
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = beaconBatch(chainId);
-        return
-            TimelockController(payable(timelock)).hashOperationBatch(targets, values, payloads, bytes32(0), BEACON_SALT);
-    }
-
-    /// @notice `scheduleBatch` calldata for the beacon batch.
-    /// @param chainId The chain id.
-    /// @return The calldata.
-    function scheduleBeaconCalldata(uint256 chainId) internal view returns (bytes memory) {
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = beaconBatch(chainId);
-        return abi.encodeCall(
-            TimelockController.scheduleBatch,
-            (targets, values, payloads, bytes32(0), BEACON_SALT, LibTimelockInvariants.TIMELOCK_MIN_DELAY)
-        );
     }
 }

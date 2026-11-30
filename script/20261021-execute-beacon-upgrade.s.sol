@@ -12,7 +12,8 @@ import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
-import {LibBeaconUpgrade} from "../src/lib/LibBeaconUpgrade.sol";
+import {LibBeaconUpgrade, BeaconRepoint} from "../src/lib/LibBeaconUpgrade.sol";
+import {beaconUpgradeRepoint} from "./20261021-schedule-beacon-upgrade.s.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 
@@ -51,7 +52,7 @@ function executeBeaconUpgradeDeclaration() pure returns (ScriptDeclaration memor
 /// @title ExecuteBeaconUpgrade
 /// @notice `execute()` executes the beacon upgrade batch on the
 /// active chain from the CI deploy key, which holds no role. The batch is
-/// reconstructed by `LibBeaconUpgrade`, the same library the
+/// reconstructed by `beaconUpgradeRepoint`, the same repoint the
 /// scheduling script uses, and its last call writes its root-line record.
 ///
 /// `run()` authors the record-only Safe bundle that writes this script's
@@ -76,16 +77,17 @@ contract ExecuteBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
         }
 
         TimelockController controller = TimelockController(payable(timelock));
-        bytes32 id = LibBeaconUpgrade.beaconOperationId(timelock, block.chainid);
+        BeaconRepoint memory repoint = beaconUpgradeRepoint(block.chainid);
+        bytes32 id = LibBeaconUpgrade.operationId(repoint, timelock);
         if (!controller.isOperationReady(id)) {
             revert BeaconUpgradeNotReady(id, controller.isOperationPending(id), controller.isOperationDone(id));
         }
 
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibBeaconUpgrade.beaconBatch(block.chainid);
+            LibBeaconUpgrade.batch(repoint);
         console2.log("Executing the beacon batch:", vm.toString(id));
         vm.startBroadcast();
-        controller.executeBatch(targets, values, payloads, bytes32(0), LibBeaconUpgrade.BEACON_SALT);
+        controller.executeBatch(targets, values, payloads, bytes32(0), repoint.salt);
         vm.stopBroadcast();
         if (!controller.isOperationDone(id)) revert BeaconUpgradeNotDone(id);
     }
@@ -109,7 +111,7 @@ contract ExecuteBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        bytes32 beaconId = LibBeaconUpgrade.beaconOperationId(timelock, block.chainid);
+        bytes32 beaconId = LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock);
         if (!TimelockController(payable(timelock)).isOperationDone(beaconId)) {
             revert BeaconUpgradeNotExecuted(beaconId);
         }

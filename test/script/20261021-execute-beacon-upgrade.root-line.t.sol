@@ -23,6 +23,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
+import {beaconUpgradeRepoint} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 
 /// @title ExecuteBeaconUpgradeRootLineTest
 /// @notice The beacon execution record on Base, onto the beacon batch's
@@ -55,7 +56,7 @@ contract ExecuteBeaconUpgradeRootLineTest is BeaconUpgradeFixture, RootLineRecor
 
     function beaconOperationId() internal view returns (bytes32) {
         return
-            LibBeaconUpgrade.beaconOperationId(LibTimelockInvariants.timelockForChainId(block.chainid), block.chainid);
+            LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), LibTimelockInvariants.timelockForChainId(block.chainid));
     }
 
     function beforeOntoPreflightRefusal(bytes32) internal view override returns (bytes memory) {
