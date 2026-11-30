@@ -78,13 +78,10 @@ library LibTimelockRoleRevoke {
     /// @param account The account losing the roles.
     /// @param roles The roles revoked, in batch order.
     /// @param salt The batch salt.
-    function assertNotScheduled(
-        address timelock,
-        address target,
-        address account,
-        bytes32[] memory roles,
-        bytes32 salt
-    ) internal view {
+    function assertNotScheduled(address timelock, address target, address account, bytes32[] memory roles, bytes32 salt)
+        internal
+        view
+    {
         bytes32 id = operationId(timelock, target, account, roles, salt);
         if (TimelockController(payable(timelock)).isOperation(id)) revert RevokeAlreadyScheduled(id);
     }
