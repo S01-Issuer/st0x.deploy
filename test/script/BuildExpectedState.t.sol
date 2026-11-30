@@ -337,7 +337,8 @@ contract BuildExpectedStateTest is Test {
         for (uint256 c = 0; c < nets.length; c++) {
             uint256 snapshot = vm.snapshotState();
             LibLocalProdState.beacons(vm, nets[c].chainId);
-            (address[] memory targets,, bytes[] memory payloads) = LibBeaconUpgrade.batch(beaconUpgradeRepoint(nets[c].chainId));
+            (address[] memory targets,, bytes[] memory payloads) =
+                LibBeaconUpgrade.batch(beaconUpgradeRepoint(nets[c].chainId));
             vm.revertToState(snapshot);
             ExpectedBeacon[] memory rows = beaconRows(json, chain(nets[c]));
             uint256 upgraded = 0;

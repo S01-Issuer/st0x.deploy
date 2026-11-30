@@ -63,8 +63,7 @@ contract BuildExpectedState is Script {
     function upgradeImplementations(uint256 chainId) internal pure returns (address[4] memory) {
         address[4] memory impls = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId);
         impls[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX] = BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION;
-        impls[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX] =
-        BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
+        impls[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX] = BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
         return impls;
     }
 

@@ -476,7 +476,8 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         executePrefix(schedule.callAuthorBundle(), 1);
         vm.expectRevert(
             abi.encodeWithSelector(
-                OperationAlreadyScheduled.selector, LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock)
+                OperationAlreadyScheduled.selector,
+                LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock)
             )
         );
         schedule.callPreflight();
@@ -495,9 +496,8 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         address[2] memory beaconAddresses = [
             LibBeaconUpgrade.receiptVaultBeacon(block.chainid), LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)
         ];
-        address[2] memory froms = [
-            BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION
-        ];
+        address[2] memory froms =
+            [BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION];
         // Any deployed implementation that is neither side of the batch.
         address other = BEACON_UPGRADE_FACET;
         for (uint256 beaconIndex = 0; beaconIndex < beaconAddresses.length; beaconIndex++) {

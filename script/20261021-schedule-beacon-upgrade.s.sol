@@ -76,7 +76,8 @@ bytes32 constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH = LibProdDeployCurr
 address constant BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30;
 
 /// @dev The wrapped-token-vault implementation every in-use wrapper beacon serves before the batch (0.1.1).
-address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_1;
+address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION =
+    LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_1;
 
 /// @dev Whether the targets above alias a frozen, audited release; while false the schedule script refuses.
 bool constant BEACON_UPGRADE_RELEASE_FROZEN = false;
