@@ -160,10 +160,9 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function proveExecution() internal {
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibTimelockRoleRevoke.batch(
-                block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
-            );
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
+            block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+        );
         vm.prank(address(0xdead));
         TimelockController(payable(timelock()))
             .executeBatch(targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT);

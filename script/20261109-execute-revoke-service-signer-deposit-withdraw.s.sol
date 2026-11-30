@@ -94,10 +94,9 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
             revert RevokeOperationNotReady(id, controller.isOperationPending(id), controller.isOperationDone(id));
         }
 
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibTimelockRoleRevoke.batch(
-                block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
-            );
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
+            block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+        );
         console2.log("Executing the revoke batch:", vm.toString(id));
         vm.startBroadcast();
         controller.executeBatch(targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT);
