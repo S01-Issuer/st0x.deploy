@@ -8,7 +8,8 @@ import {
     LibBeaconUpgrade,
     BeaconRepoint,
     BeaconNotUpgraded,
-    BeaconUpgradeMetadataMismatch
+    BeaconUpgradeMetadataMismatch,
+    BeaconUpgradeMetadataLengthMismatch
 } from "../../../src/lib/LibBeaconUpgrade.sol";
 import {TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
 import {MetadataImplementation} from "../../concrete/MetadataImplementation.sol";
@@ -85,5 +86,49 @@ contract LibBeaconUpgradeExecutedTest is LocalBeaconRepointFixture {
                 vm.revertToState(snapshot);
             }
         }
+    }
+
+    /// An expected array one value short is refused for its length.
+    function testExecutedRefusesShorterExpectedMetadata() external {
+        BeaconRepoint memory beaconRepoint = repoint();
+        string[] memory before = LibBeaconUpgrade.metadata(tokens());
+        string[] memory expected = new string[](before.length - 1);
+        for (uint256 i = 0; i < expected.length; i++) {
+            expected[i] = before[i];
+        }
+        moveEveryBeacon(beaconRepoint);
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconUpgradeMetadataLengthMismatch.selector, before.length - 1, before.length)
+        );
+        harness.callAssertExecuted(beaconRepoint, tokens(), expected);
+    }
+
+    /// An expected array one value long is refused for its length.
+    function testExecutedRefusesLongerExpectedMetadata() external {
+        BeaconRepoint memory beaconRepoint = repoint();
+        string[] memory before = LibBeaconUpgrade.metadata(tokens());
+        string[] memory expected = new string[](before.length + 1);
+        for (uint256 i = 0; i < before.length; i++) {
+            expected[i] = before[i];
+        }
+        expected[before.length] = "Extra";
+        moveEveryBeacon(beaconRepoint);
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconUpgradeMetadataLengthMismatch.selector, before.length + 1, before.length)
+        );
+        harness.callAssertExecuted(beaconRepoint, tokens(), expected);
+    }
+
+    /// The last expected value is checked, and the refusal names the wrapper it was read from.
+    function testExecutedRefusesExpectedMetadataDifferingInItsLastValue() external {
+        BeaconRepoint memory beaconRepoint = repoint();
+        string[] memory expected = LibBeaconUpgrade.metadata(tokens());
+        uint256 last = expected.length - 1;
+        expected[last] = string.concat(symbols[3], "X");
+        moveEveryBeacon(beaconRepoint);
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconUpgradeMetadataMismatch.selector, proxies[3], expected[last], symbols[3])
+        );
+        harness.callAssertExecuted(beaconRepoint, tokens(), expected);
     }
 }
