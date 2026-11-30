@@ -21,7 +21,10 @@ import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
-import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {
+    REGISTRY_BEACON_PROXY_MECHANISM
+} from "rain-factory-0.2.18/src/lib/LibRainDeployCloneMechanism.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.18/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
@@ -32,6 +35,8 @@ error BeaconInitialOwnerMismatch(address bound, address expected);
 error VaultBeaconMismatch(address bound, address expected);
 error ReceiptBeaconMismatch(address bound, address expected);
 error WrapperBeaconMismatch(address bound, address expected);
+error OrchestratorBeaconMismatch(address bound, address expected);
+error UnknownBeaconName(bytes32 beaconName);
 error RbacOwnerMismatch(bytes32 name, address bound, address expected);
 error RbacAuthorizerMismatch(bytes32 name, address bound, address expected);
 
@@ -61,6 +66,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     {
         d = super.declaration();
         narrowToSuite(d, requestedSuite());
+        bindLiveBeacons(d);
     }
 
     /// @notice The suite this run deploys: `DEPLOYMENT_SUITE`, the variable
@@ -100,6 +106,11 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
                 revert BeaconInitialOwnerMismatch(bound, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
             }
             checkGovernanceTimelock();
+        } else if (name == keccak256(bytes(ORCHESTRATOR_PROXY))) {
+            address bound = boundAddress(LibStoxConfig.ORCHESTRATOR_BEACON_NAME);
+            if (bound != liveBeacon(LibStoxConfig.ORCHESTRATOR_BEACON_NAME)) {
+                revert OrchestratorBeaconMismatch(bound, liveBeacon(LibStoxConfig.ORCHESTRATOR_BEACON_NAME));
+            }
         } else {
             checkTokenSuites(name, LibProdTokenConfig.productionTokenConfigs());
             checkTokenSuites(name, LibProdTokenConfig.testTokenConfigs());
@@ -122,8 +133,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
 
     function checkWrapper() internal view {
         address wrapperBeacon = boundAddress(LibStoxConfig.WRAPPER_BEACON_NAME);
-        if (wrapperBeacon != LibProdTokenParams.wrapperBeacon()) {
-            revert WrapperBeaconMismatch(wrapperBeacon, LibProdTokenParams.wrapperBeacon());
+        if (wrapperBeacon != liveBeacon(LibStoxConfig.WRAPPER_BEACON_NAME)) {
+            revert WrapperBeaconMismatch(wrapperBeacon, liveBeacon(LibStoxConfig.WRAPPER_BEACON_NAME));
         }
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
@@ -137,8 +148,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
 
     function checkToken(Region region) internal view {
         address vaultBeacon = boundAddress(LibStoxConfig.VAULT_BEACON_NAME);
-        if (vaultBeacon != LibProdTokenParams.vaultBeacon()) {
-            revert VaultBeaconMismatch(vaultBeacon, LibProdTokenParams.vaultBeacon());
+        if (vaultBeacon != liveBeacon(LibStoxConfig.VAULT_BEACON_NAME)) {
+            revert VaultBeaconMismatch(vaultBeacon, liveBeacon(LibStoxConfig.VAULT_BEACON_NAME));
         }
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(
@@ -148,8 +159,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
             LibProdDeployCurrent.STOX_RECEIPT_VAULT_BEACON_CODEHASH
         );
         address receiptBeacon = boundAddress(LibStoxConfig.RECEIPT_BEACON_NAME);
-        if (receiptBeacon != LibProdDeployCurrent.STOX_RECEIPT_BEACON) {
-            revert ReceiptBeaconMismatch(receiptBeacon, LibProdDeployCurrent.STOX_RECEIPT_BEACON);
+        if (receiptBeacon != liveBeacon(LibStoxConfig.RECEIPT_BEACON_NAME)) {
+            revert ReceiptBeaconMismatch(receiptBeacon, liveBeacon(LibStoxConfig.RECEIPT_BEACON_NAME));
         }
         // Whoever owns the receipt beacon upgrades every receipt behind it.
         LibBeaconInvariants.assertBeaconInvariants(
@@ -188,6 +199,41 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibTimelockInvariants.assertTimelockState(
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
         );
+    }
+
+    /// @notice Writes this chain's live beacon into every registry beacon proxy suite's factory call, so the
+    /// upstream binding check refuses unless the registry resolves the beacon name to it.
+    /// @param d The declaration, mutated.
+    function bindLiveBeacons(DeployDeclaration memory d) internal view {
+        for (uint256 i = 0; i < d.candidates.length; i++) {
+            DeploySuite memory snapshot = d.candidates[i].snapshot;
+            if (abi.decode(snapshot.mechanismData, (bytes32)) != REGISTRY_BEACON_PROXY_MECHANISM) {
+                continue;
+            }
+            (bytes32 mechanism, bytes memory paramsData) = abi.decode(snapshot.mechanismData, (bytes32, bytes));
+            RegistryBeaconProxyParams memory params = abi.decode(paramsData, (RegistryBeaconProxyParams));
+            params.beacon = liveBeacon(params.beaconName);
+            snapshot.mechanismData = abi.encode(mechanism, abi.encode(params));
+        }
+    }
+
+    /// @param beaconName The registry name of a beacon.
+    /// @return The chain's live beacon bound to `beaconName`.
+    function liveBeacon(bytes32 beaconName) internal view returns (address) {
+        address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
+        if (beaconName == LibStoxConfig.RECEIPT_BEACON_NAME) {
+            return beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX];
+        }
+        if (beaconName == LibStoxConfig.VAULT_BEACON_NAME) {
+            return beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
+        }
+        if (beaconName == LibStoxConfig.WRAPPER_BEACON_NAME) {
+            return beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
+        }
+        if (beaconName == LibStoxConfig.ORCHESTRATOR_BEACON_NAME) {
+            return beacons[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        }
+        revert UnknownBeaconName(beaconName);
     }
 
     function boundAddress(bytes32 name) internal view returns (address) {

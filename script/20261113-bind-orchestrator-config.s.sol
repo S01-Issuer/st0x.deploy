@@ -15,7 +15,7 @@ import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
@@ -84,7 +84,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
-        address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
+        address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
         if (beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
             revert OrchestratorBeaconCodehashMismatch(
                 beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, beacon.codehash
@@ -105,7 +105,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
 
     /// @notice The orchestrator proxy's beacon as an `address`.
     function beaconBinding() internal view returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
+        return ConfigBinding("", "address", abi.encode(LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]), "");
     }
 
     /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.

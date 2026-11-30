@@ -18,12 +18,11 @@ import {
 } from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
-import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {Region, TokenConfig} from "./LibProdTokenConfig.sol";
 
 library LibProdTokenParams {
-    function tokenParams(TokenConfig[] memory configs) internal view returns (RegistryBeaconProxyParams[] memory) {
+    function tokenParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
         RegistryBeaconProxyParams[] memory params = new RegistryBeaconProxyParams[](configs.length);
         for (uint256 i = 0; i < configs.length; i++) {
             params[i] = tokenParam(configs[i]);
@@ -31,13 +30,14 @@ library LibProdTokenParams {
         return params;
     }
 
-    function tokenParam(TokenConfig memory config) internal view returns (RegistryBeaconProxyParams memory) {
+    function tokenParam(TokenConfig memory config) internal pure returns (RegistryBeaconProxyParams memory) {
         return RegistryBeaconProxyParams({
             factory: CLONE_FACTORY_V8_ADDRESS,
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.VAULT_BEACON_NAME,
-            beacon: vaultBeacon(),
+            // Deploy binds the chain's live beacon; the token address commits only to `beaconName`.
+            beacon: address(0),
             data: tokenData(config),
             // The clone factory's effective salt already hashes `data`.
             salt: bytes32(0)
@@ -47,7 +47,7 @@ library LibProdTokenParams {
     /// @notice The address the token suite deploys `config`'s receipt vault
     /// to. It commits to the `StoxTokenConfigV1` init data, so a vault at it
     /// was initialized from the row's listing facts.
-    function tokenAddress(TokenConfig memory config) internal view returns (address) {
+    function tokenAddress(TokenConfig memory config) internal pure returns (address) {
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(tokenParam(config));
     }
 
@@ -67,10 +67,6 @@ library LibProdTokenParams {
         );
     }
 
-    function vaultBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
-    }
-
     function tokenDependencies() internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] =
@@ -80,19 +76,14 @@ library LibProdTokenParams {
         return dependencies;
     }
 
-    function wrapperParams(TokenConfig[] memory configs) internal view returns (RegistryBeaconProxyParams[] memory) {
+    function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
         RegistryBeaconProxyParams[] memory params = tokenParams(configs);
         for (uint256 i = 0; i < params.length; i++) {
             address token = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]);
             params[i].beaconName = LibStoxConfig.WRAPPER_BEACON_NAME;
-            params[i].beacon = wrapperBeacon();
             params[i].data = abi.encode(token);
         }
         return params;
-    }
-
-    function wrapperBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
     }
 
     function wrapperDependencies(address token) internal pure returns (DeployDependency[] memory) {

@@ -152,7 +152,7 @@ contract Build is Script, StoxDeploySuites {
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        // The generated vault beacon constant is from the previous compile.
+        // Scratch etch address only; the proxy runtime code commits to the beacon name, not its address.
         params.beacon = LibRainDeploy.zoltuAddress(type(StoxReceiptVaultBeacon).creationCode);
         bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
             Vm(address(vm)), params, V4.STOX_RECEIPT_VAULT_0_1_1, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_1
