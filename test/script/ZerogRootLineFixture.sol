@@ -12,6 +12,7 @@ import {ExecuteUnderlyingNaming} from "../../script/20261021-execute-underlying-
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -94,16 +95,14 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture, Underly
             executeAfterTheDelay();
             runRecordOnly(IRecordScriptHooks(address(new ExecuteZerogOrchestratorRolesHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS) {
+            LibTestRootLine.approve(vm, zerogTimelock());
             plantImplementations();
             runBundle(IRecordScriptHooks(address(new ScheduleUnderlyingNamingBeaconsHarness("zerog-line"))));
+            executeNextNamingBatch();
         } else if (migration == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME) {
             runBundle(IRecordScriptHooks(address(new ScheduleUnderlyingNamingRenameHarness("zerog-line"))));
+            executeNextNamingBatch();
         } else if (migration == LibStoxMigrations.EXECUTE_UNDERLYING_NAMING) {
-            // forge-lint: disable-next-line(block-timestamp)
-            vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
-            ExecuteUnderlyingNaming executor = new ExecuteUnderlyingNaming();
-            executor.execute();
-            executor.execute();
             runRecordOnly(IRecordScriptHooks(address(new ExecuteUnderlyingNamingHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.BIND_BEACON_INITIAL_OWNER) {
             runRecordOnly(IRecordScriptHooks(address(new BindBeaconInitialOwnerHarness("zerog-line"))));
@@ -127,6 +126,13 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture, Underly
             revert("no 0G landing for the migration");
         }
         assertEq(LibStoxMigrations.head(), migration, "migration heads the line");
+    }
+
+    /// @notice After the delay, a roleless key executes the next naming batch, whose last call writes its record.
+    function executeNextNamingBatch() internal {
+        // forge-lint: disable-next-line(block-timestamp)
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        new ExecuteUnderlyingNaming().execute();
     }
 
     /// @notice Pre-flight, the bundle through the 0G Safe, then the post-state, after checking the 0G bundle is the

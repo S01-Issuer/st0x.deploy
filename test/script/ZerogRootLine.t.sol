@@ -119,10 +119,11 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");
-            // An execution is recorded after the delay its schedule waited out.
+            // An executed batch is recorded after the delay its schedule waited out.
             if (
                 line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES
-                    || line[i - 1] == LibStoxMigrations.EXECUTE_UNDERLYING_NAMING
+                    || line[i - 1] == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS
+                    || line[i - 1] == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME
             ) recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
         }
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG, "line at its end");

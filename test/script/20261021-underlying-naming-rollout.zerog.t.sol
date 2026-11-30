@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title UnderlyingNamingRolloutZerogTest
@@ -13,6 +14,7 @@ contract UnderlyingNamingRolloutZerogTest is ZerogRootLineFixture {
     function setUp() public {
         forkZerogAtTheTokenRecord();
         landZerogLineThrough(LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK);
+        LibTestRootLine.approve(vm, zerogTimelock());
     }
 
     function testRolloutOnZerog() external {
