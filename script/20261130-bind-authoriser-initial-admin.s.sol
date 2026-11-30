@@ -85,9 +85,7 @@ contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
 
     /// @notice The chain's governance timelock as an `address`.
     function timelockBinding() internal view returns (ConfigBinding memory) {
-        return ConfigBinding(
-            "", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), ""
-        );
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript
