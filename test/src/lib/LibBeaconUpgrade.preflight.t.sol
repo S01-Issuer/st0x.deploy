@@ -62,7 +62,7 @@ contract LibBeaconUpgradePreflightTest is LocalBeaconRepointFixture {
     }
 
     /// Every beacon is checked against the move's beacon codehash.
-    function testPreflightRefusesABeaconWithOtherCode() external view {
+    function testPreflightRefusesABeaconWithOtherCode() external {
         bytes32 pinned = keccak256("test.other-beacon-code");
         for (uint256 i = 0; i < 4; i++) {
             BeaconRepoint memory beaconRepoint = repoint();
