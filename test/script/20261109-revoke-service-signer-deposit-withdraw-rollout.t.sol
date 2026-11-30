@@ -61,7 +61,9 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     /// `revokeRole(WITHDRAW, signer)` on the chain's authoriser.
     function assertBatchExact(uint256 chainId, string memory network) internal pure {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
-            chainId, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+            LibAuthoriserInvariants.authoriserForChainId(chainId),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles()
         );
         bytes32[2] memory roles = revokedRoles();
         assertEq(targets.length, roles.length, string.concat(network, ": targets"));
@@ -93,7 +95,7 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         TimelockController controller = TimelockController(payable(timelock));
         bytes32 id = LibTimelockRoleRevoke.operationId(
             timelock,
-            chainId,
+            LibAuthoriserInvariants.authoriserForChainId(chainId),
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT
@@ -224,7 +226,7 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
                 RevokeAlreadyScheduled.selector,
                 LibTimelockRoleRevoke.operationId(
                     LibTimelockInvariants.timelockForChainId(block.chainid),
-                    block.chainid,
+                    LibAuthoriserInvariants.authoriserForChainId(block.chainid),
                     LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
                     revokeServiceSignerRoles(),
                     REVOKE_SERVICE_SIGNER_SALT
@@ -269,7 +271,7 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         ScheduleRevokeServiceSignerDepositWithdrawHarness schedule = scheduleOnBase();
         bytes32 id = LibTimelockRoleRevoke.operationId(
             LibTimelockInvariants.timelockForChainId(block.chainid),
-            block.chainid,
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT
@@ -310,7 +312,7 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
                 RevokeAlreadyScheduled.selector,
                 LibTimelockRoleRevoke.operationId(
                     timelock,
-                    block.chainid,
+                    LibAuthoriserInvariants.authoriserForChainId(block.chainid),
                     LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
                     revokeServiceSignerRoles(),
                     REVOKE_SERVICE_SIGNER_SALT
@@ -395,7 +397,7 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         bytes32 id = LibTimelockRoleRevoke.operationId(
             timelock,
-            block.chainid,
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT

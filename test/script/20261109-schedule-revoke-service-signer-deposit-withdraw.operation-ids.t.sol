@@ -54,13 +54,14 @@ contract ScheduleRevokeServiceSignerOperationIdsTest is Test {
             (bytes32 id, bytes32 batchHash, bytes32 calldataHash) = expected(chainId);
             address timelock = LibLocalProdState.timelock(vm, chainId);
             address account = LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C;
+            address authoriser = LibAuthoriserInvariants.authoriserForChainId(chainId);
 
             (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-                LibTimelockRoleRevoke.batch(chainId, account, revokeServiceSignerRoles());
+                LibTimelockRoleRevoke.batch(authoriser, account, revokeServiceSignerRoles());
             assertEq(keccak256(abi.encode(targets, values, payloads)), batchHash, "batch");
             assertEq(
                 LibTimelockRoleRevoke.operationId(
-                    timelock, chainId, account, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+                    timelock, authoriser, account, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
                 ),
                 id,
                 "operation id"
@@ -68,7 +69,7 @@ contract ScheduleRevokeServiceSignerOperationIdsTest is Test {
             assertEq(
                 keccak256(
                     LibTimelockRoleRevoke.scheduleCalldata(
-                        chainId, account, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+                        authoriser, account, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
                     )
                 ),
                 calldataHash,

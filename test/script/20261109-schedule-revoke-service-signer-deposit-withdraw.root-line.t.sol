@@ -65,7 +65,7 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
         assertEq(
             txs[0].data,
             LibTimelockRoleRevoke.scheduleCalldata(
-                block.chainid,
+                LibAuthoriserInvariants.authoriserForChainId(block.chainid),
                 LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
                 revokeServiceSignerRoles(),
                 REVOKE_SERVICE_SIGNER_SALT
