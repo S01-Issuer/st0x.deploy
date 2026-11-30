@@ -9,15 +9,15 @@ import {LibTimelockRoleRevoke} from "../../../src/lib/LibTimelockRoleRevoke.sol"
 contract LibTimelockRoleRevokeHarness {
     function callAssertNotScheduled(
         address timelock,
-        uint256 chainId,
+        address target,
         address account,
         bytes32[] memory roles,
         bytes32 salt
     ) external view {
-        LibTimelockRoleRevoke.assertNotScheduled(timelock, chainId, account, roles, salt);
+        LibTimelockRoleRevoke.assertNotScheduled(timelock, target, account, roles, salt);
     }
 
-    function callAssertRevoked(address authoriser, address account, bytes32[] memory roles) external view {
-        LibTimelockRoleRevoke.assertRevoked(authoriser, account, roles);
+    function callAssertRevoked(address target, address account, bytes32[] memory roles) external view {
+        LibTimelockRoleRevoke.assertRevoked(target, account, roles);
     }
 }

@@ -109,7 +109,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         if (!access.hasRole(keccak256("WITHDRAW"), signer)) revert ServiceSignerLacksRole(keccak256("WITHDRAW"));
 
         LibTimelockRoleRevoke.assertNotScheduled(
-            timelock(), block.chainid, signer, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+            timelock(), authoriser, signer, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
         );
     }
 
@@ -121,7 +121,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
             to: timelock(),
             value: 0,
             data: LibTimelockRoleRevoke.scheduleCalldata(
-                block.chainid,
+                LibAuthoriserInvariants.authoriserForChainId(block.chainid),
                 LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
                 revokeServiceSignerRoles(),
                 REVOKE_SERVICE_SIGNER_SALT
@@ -137,7 +137,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         TimelockController controller = TimelockController(payable(timelock()));
         bytes32 id = LibTimelockRoleRevoke.operationId(
             timelock(),
-            block.chainid,
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT
@@ -160,14 +160,14 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function proveExecution() internal {
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
-            block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );
         vm.prank(address(0xdead));
         TimelockController(payable(timelock()))
             .executeBatch(targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT);
 
-        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         LibTimelockRoleRevoke.assertRevoked(
             authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );

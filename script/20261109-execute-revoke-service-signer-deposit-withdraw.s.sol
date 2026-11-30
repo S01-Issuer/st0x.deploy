@@ -77,6 +77,7 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
     function execute() external {
         address safeAddress = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         LibTimelockInvariants.assertTimelockState(timelock, safeAddress);
         if (IAccessControl(timelock).hasRole(LibTimelockInvariants.TIMELOCK_EXECUTOR_ROLE, msg.sender)) {
             revert RevokeExecutorHoldsRole(timelock, msg.sender);
@@ -85,7 +86,7 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
         TimelockController controller = TimelockController(payable(timelock));
         bytes32 id = LibTimelockRoleRevoke.operationId(
             timelock,
-            block.chainid,
+            authoriser,
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT
@@ -95,7 +96,7 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
         }
 
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
-            block.chainid, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );
         console2.log("Executing the revoke batch:", vm.toString(id));
         vm.startBroadcast();
@@ -103,9 +104,7 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
         vm.stopBroadcast();
         if (!controller.isOperationDone(id)) revert RevokeOperationNotDone(id);
         LibTimelockRoleRevoke.assertRevoked(
-            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
-            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
-            revokeServiceSignerRoles()
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );
     }
 
@@ -130,18 +129,17 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         bytes32 revokeId = LibTimelockRoleRevoke.operationId(
             timelock,
-            block.chainid,
+            authoriser,
             LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
             revokeServiceSignerRoles(),
             REVOKE_SERVICE_SIGNER_SALT
         );
         if (!TimelockController(payable(timelock)).isOperationDone(revokeId)) revert RevokeNotExecuted(revokeId);
         LibTimelockRoleRevoke.assertRevoked(
-            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
-            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
-            revokeServiceSignerRoles()
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );
         bytes32 id = LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
         if (LibStoxMigrations.applied(id) != 0) revert ExecuteRevokeServiceSignerRecorded(id);
