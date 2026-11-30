@@ -2,53 +2,90 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.43/src/lib/LibSafeTxBuilderJson.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript.sol";
 
-import {executeBeaconUpgradeDeclaration} from "../../script/20261021-execute-beacon-upgrade.s.sol";
-import {scheduleBeaconUpgradeDeclaration} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {
     scheduleRevokeServiceSignerDeclaration
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {
     ScheduleRevokeServiceSignerDepositWithdrawHarness
 } from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
-import {BeaconUpgradeFixture} from "./BeaconUpgradeFixture.sol";
+import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
+import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
+import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
+import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
-import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
 /// @title RevokeServiceSignerDepositWithdrawFixture
 /// @notice Brings a forked deployment network to the service-signer revoke's
-/// onto. The beacon upgrade records are written without their effects, which touch no
-/// authoriser role.
-abstract contract RevokeServiceSignerDepositWithdrawFixture is BeaconUpgradeFixture {
+/// onto as the Safe would.
+abstract contract RevokeServiceSignerDepositWithdrawFixture is Test {
     function writeRecord(ScriptDeclaration memory declared) internal {
         LibTestRootLine.write(vm, LibSafeInvariants.safeForChainId(block.chainid), declared.id, declared.onto);
     }
 
-    function writeTimelockRecord(ScriptDeclaration memory declared) internal {
-        LibTestRootLine.write(vm, LibTimelockInvariants.timelockForChainId(block.chainid), declared.id, declared.onto);
+    /// @notice Lands, as the Safe would, the root-line records before the
+    /// Safe-owned Base vault handover: the V5 backfill, the 0G token creation
+    /// record, the beacon-initial-owner bind, then the orchestrator admin move.
+    function advanceRootLineToHandover() internal {
+        Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
+        BackfillMigrationRegistryV5Harness backfill = new BackfillMigrationRegistryV5Harness("revoke");
+        backfill.callPreflight();
+        LibSafeFork.executeBundle(vm, safe, backfill.callAuthorBundle());
+        LibTestBeaconInitialOwnerBind.execute(vm, address(safe), "revoke");
+        OrchestratorAdminToTimelockHarness adminMove = new OrchestratorAdminToTimelockHarness("revoke");
+        adminMove.callPreflight();
+        LibSafeFork.executeBundle(vm, safe, adminMove.callAuthorBundle());
     }
 
-    /// @notice Lands the root line up to the beacon upgrade execution's onto: the
-    /// beacon batch's record, as the timelock.
-    function advanceRootLineToBeaconUpgradeExecution() internal {
-        advanceRootLineToBeaconSchedule();
-        writeTimelockRecord(scheduleBeaconUpgradeDeclaration());
-    }
-
-    function landBeaconUpgradeExecutionRecord() internal {
-        writeRecord(executeBeaconUpgradeDeclaration());
+    function landHandover() internal {
+        HandSafeOwnedBaseVaultsToTimelockHarness handover = new HandSafeOwnedBaseVaultsToTimelockHarness("revoke");
+        handover.callPreflight();
+        LibSafeFork.executeBundle(
+            vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), handover.callAuthorBundle()
+        );
     }
 
     /// @notice Lands the root line up to the revoke schedule's onto.
     function advanceRootLineToRevokeSchedule() internal {
-        advanceRootLineToBeaconUpgradeExecution();
-        landBeaconUpgradeExecutionRecord();
+        advanceRootLineToHandover();
+        landHandover();
         assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration().onto, "line at the revoke onto");
+    }
+
+    /// @notice `run()` authors and proves the bundle on a snapshot, `verify`
+    /// holds the artifact to the live re-derivation, and the artifact is then
+    /// executed by the owners as the Safe UI would.
+    function authorVerifyExecute(address script, string memory artifactPath) internal {
+        uint256 preRun = vm.snapshotState();
+        SafeBundleScript(script).run();
+        vm.revertToState(preRun);
+        SafeBundleScript(script).verify(artifactPath);
+        (, address artifactSafe, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(artifactPath));
+        assertEq(artifactSafe, LibSafeInvariants.safeForChainId(block.chainid), "artifact Safe");
+        uint256 gasBefore = gasleft();
+        LibSafeFork.executeBundle(vm, Safe(payable(artifactSafe)), txs);
+        console2.log("Safe bundle execution gas (upper bound, includes signing):", gasBefore - gasleft());
+    }
+
+    /// @notice Executes `txs[0 .. count)` from the chain's Safe.
+    function executePrefix(SafeTx[] memory txs, uint256 count) internal {
+        SafeTx[] memory prefix = new SafeTx[](count);
+        for (uint256 txIndex = 0; txIndex < count; txIndex++) {
+            prefix[txIndex] = txs[txIndex];
+        }
+        LibSafeFork.executeBundle(vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), prefix);
     }
 
     /// @notice Lands the schedule bundle's batch without its record.

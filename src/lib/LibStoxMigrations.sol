@@ -3,15 +3,15 @@
 pragma solidity ^0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibMigrationRegistry} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
-import {IRegistryDelegatesV3} from "rain-deploy-0.1.38/src/interface/IRegistryDelegatesV3.sol";
-import {LibRegistryDelegates} from "rain-deploy-0.1.38/src/lib/LibRegistryDelegates.sol";
-import {Prerequisite} from "rain-deploy-0.1.38/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
+import {LibMigrationRegistry} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistry.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
+import {IRegistryDelegatesV3} from "rain-deploy-0.1.43/src/interface/IRegistryDelegatesV3.sol";
+import {LibRegistryDelegates} from "rain-deploy-0.1.43/src/lib/LibRegistryDelegates.sol";
+import {Prerequisite} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 
 import {ScriptDeclaration} from "../interface/IStoxScript.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
@@ -124,12 +124,6 @@ library LibStoxMigrations {
     bytes32 internal constant EXECUTE_TIMELOCK_OPERATIONS =
         keccak256("script/20260813-execute-timelock-operations.s.sol");
 
-    /// @notice `script/20261021-schedule-beacon-upgrade.s.sol`.
-    bytes32 internal constant SCHEDULE_BEACON_UPGRADE = keccak256("script/20261021-schedule-beacon-upgrade.s.sol");
-
-    /// @notice `script/20261021-execute-beacon-upgrade.s.sol`.
-    bytes32 internal constant EXECUTE_BEACON_UPGRADE = keccak256("script/20261021-execute-beacon-upgrade.s.sol");
-
     /// @notice `script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol`.
     bytes32 internal constant SCHEDULE_REVOKE_SERVICE_SIGNER =
         keccak256("script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol");
@@ -172,6 +166,12 @@ library LibStoxMigrations {
     /// record, once the 0G batch has executed; the record alone elsewhere.
     bytes32 internal constant EXECUTE_ZEROG_ORCHESTRATOR_ROLES =
         keccak256("script/20261123-execute-zerog-orchestrator-roles.s.sol");
+
+    /// @notice `script/20261130-bind-authoriser-initial-admin.s.sol`: the
+    /// authoriser initial admin bound to the governance timelock in the
+    /// ConfigRegistry.
+    bytes32 internal constant BIND_AUTHORISER_INITIAL_ADMIN =
+        keccak256("script/20261130-bind-authoriser-initial-admin.s.sol");
 
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.

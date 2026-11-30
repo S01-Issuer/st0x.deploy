@@ -3,30 +3,28 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.38/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.38/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibConfigRegistryDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
+import {DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
 import {
     BYTECODE_HASH as TIMELOCK_BYTECODE_HASH,
     RUNTIME_CODE as TIMELOCK_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/0_1_18/TimelockController.sol";
+} from "rain-deploy-0.1.43/src/generated/0_1_18/TimelockController.sol";
 import {
     LibExtrospectRegistryBeaconProxy,
     REGISTRY_BEACON_PROXY_PREFIX,
     REGISTRY_BEACON_PROXY_SUFFIX
 } from "rain-extrospection-0.1.31/src/lib/LibExtrospectRegistryBeaconProxy.sol";
-import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
 } from "rain-vats-0.2.25/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
 import {BuildExpectedState} from "../../script/BuildExpectedState.sol";
 import {BuildExpectedStateHarness} from "./BuildExpectedStateHarness.sol";
 import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
-import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IST0xVaultBeaconSet} from "../../src/interface/IST0xVaultBeaconSet.sol";
@@ -48,11 +46,9 @@ import {LibTokenInvariants, TokenInstance} from "../../src/lib/LibTokenInvariant
 import {LibTokenMetadata, TokenMetadataState} from "../../src/lib/LibTokenMetadata.sol";
 import {LibProdTokenParams} from "../../src/lib/LibProdTokenParams.sol";
 import {LibTestTokenMetadata} from "../lib/LibTestTokenMetadata.sol";
-import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
 import {LibUnderlyingSnapshot} from "../../src/lib/LibUnderlyingSnapshot.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../lib/LibTestDeploy.sol";
-import {beaconUpgradeRepoint} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 
 /// @notice No `zoltu` row carries the key.
 error ZoltuRowMissing(string key);
@@ -71,8 +67,7 @@ string constant QSEP_JSON = "QsepJson(address authoriser,address owner,address r
     "bytes32 receiptCodehash,address receiptManager,address receiptVault,address receiptVaultBeacon,"
     "bytes32 receiptVaultCodehash,address receiptVaultReceipt,address wrappedTokenVault,address wrappedTokenVaultAsset,"
     "address wrappedTokenVaultBeacon,bytes32 wrappedTokenVaultCodehash)";
-string constant BEACON_JSON = "BeaconJson(address beacon,bytes32 codehash,address implementation,address owner,"
-    "address upgradeImplementation)";
+string constant BEACON_JSON = "BeaconJson(address beacon,bytes32 codehash,address implementation,address owner)";
 string constant DEPLOYMENT_JSON = "DeploymentJson(address address,bytes32 codehash,string key)";
 string constant SAFE_JSON = "SafeJson(address address,address fallbackHandler,bytes32 fallbackHandlerCodehash,"
     "address guard,address[] modules,address[] owners,bytes32[] proxyCodehashes,bytes32[] singletonCodehashes,"
@@ -142,7 +137,6 @@ struct ExpectedBeacon {
     bytes32 codehash;
     address implementation;
     address owner;
-    address upgradeImplementation;
 }
 
 struct ExpectedDeployment {
@@ -325,47 +319,6 @@ contract BuildExpectedStateTest is Test {
             vm.parseJsonAddress(json, ".chains.1.beaconSetDeployer"),
             LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1
         );
-    }
-
-    /// `upgradeImplementation` is what the beacon batch upgrades the row's beacon to, and the row's
-    /// `implementation` where the batch leaves the beacon alone, on every deployment network, 0G included.
-    function testUpgradeImplementationsAreTheBeaconBatchsUpgrades() external {
-        string memory json = build.render();
-        LibTestRootLine.etchRegistry(vm);
-        SupportedNetwork[] memory nets = networks();
-        assertEq(nets[nets.length - 1].chainId, LibSafeInvariants.ZEROG_CHAIN_ID, "0G is a deployment network");
-        for (uint256 c = 0; c < nets.length; c++) {
-            uint256 snapshot = vm.snapshotState();
-            LibLocalProdState.beacons(vm, nets[c].chainId);
-            (address[] memory targets,, bytes[] memory payloads) =
-                LibBeaconUpgrade.batch(beaconUpgradeRepoint(nets[c].chainId));
-            vm.revertToState(snapshot);
-            ExpectedBeacon[] memory rows = beaconRows(json, chain(nets[c]));
-            uint256 upgraded = 0;
-            for (uint256 i = 0; i < 4; i++) {
-                upgraded += assertUpgradeImplementation(rows[i], targets, payloads);
-            }
-            assertEq(upgraded, 2, nets[c].name);
-        }
-    }
-
-    /// The number of beacon batch calls that upgrade the row's beacon, each to its `upgradeImplementation`.
-    function assertUpgradeImplementation(ExpectedBeacon memory row, address[] memory targets, bytes[] memory payloads)
-        internal
-        pure
-        returns (uint256)
-    {
-        uint256 upgrades = 0;
-        for (uint256 k = 0; k < targets.length; k++) {
-            if (targets[k] == row.beacon) {
-                assertEq(payloads[k], abi.encodeCall(UpgradeableBeacon.upgradeTo, (row.upgradeImplementation)));
-                upgrades++;
-            }
-        }
-        if (upgrades == 0) {
-            assertEq(row.upgradeImplementation, row.implementation);
-        }
-        return upgrades;
     }
 
     /// Every value is concrete: zero appears only as each chain's Safe guard.
@@ -755,19 +708,6 @@ contract BuildExpectedStateTest is Test {
             assertEq(rows[i].receiptCodehash, receiptHash);
             assertEq(rows[i].receiptVaultCodehash, vaultHash);
             assertEq(rows[i].wrappedTokenVaultCodehash, wrapperHash);
-        }
-    }
-
-    /// The upgrade migration is the beacon batch's record, the id of the script that schedules it.
-    function testUpgradeMigrationIsTheBeaconBatchRecord() external {
-        string memory json = build.render();
-        string memory script = "script/20261021-schedule-beacon-upgrade.s.sol";
-        assertTrue(vm.exists(script));
-        SupportedNetwork[] memory nets = networks();
-        for (uint256 c = 0; c < nets.length; c++) {
-            bytes32 id = vm.parseJsonBytes32(json, string.concat(chain(nets[c]), ".upgradeMigration"));
-            assertEq(id, LibStoxMigrations.SCHEDULE_BEACON_UPGRADE);
-            assertEq(id, keccak256(bytes(script)));
         }
     }
 
@@ -1162,7 +1102,7 @@ contract BuildExpectedStateTest is Test {
 
     function chainFields(uint256 chainId) internal pure returns (string[] memory) {
         bool isBase = chainId == LibSafeInvariants.BASE_CHAIN_ID;
-        string[] memory fields = new string[](isBase ? 13 : 12);
+        string[] memory fields = new string[](isBase ? 12 : 11);
         fields[0] = "network";
         fields[1] = "beaconSetDeployer";
         fields[2] = "beacons";
@@ -1172,11 +1112,10 @@ contract BuildExpectedStateTest is Test {
         fields[6] = "authoriser";
         fields[7] = "euAuthoriser";
         fields[8] = "zoltu";
-        fields[9] = "upgradeMigration";
-        fields[10] = "registryDelegates";
-        fields[11] = "tokens";
+        fields[9] = "registryDelegates";
+        fields[10] = "tokens";
         if (isBase) {
-            fields[12] = "qsep";
+            fields[11] = "qsep";
         }
         return fields;
     }
@@ -1194,12 +1133,11 @@ contract BuildExpectedStateTest is Test {
     }
 
     function beaconFields() internal pure returns (string[] memory) {
-        string[] memory fields = new string[](5);
+        string[] memory fields = new string[](4);
         fields[0] = "beacon";
         fields[1] = "codehash";
         fields[2] = "implementation";
-        fields[3] = "upgradeImplementation";
-        fields[4] = "owner";
+        fields[3] = "owner";
         return fields;
     }
 
