@@ -121,11 +121,19 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     }
 
     /// @notice Reverts unless the service signer holds neither `DEPOSIT` nor
-    /// `WITHDRAW` on `authoriser` and no revoke batch is pending.
+    /// `WITHDRAW` on `authoriser` and no revoke batch is registered.
     /// @param authoriser 0G's US authoriser.
     function assertZerogRevoked(address authoriser) internal view {
-        LibServiceSignerRevoke.assertRevoked(authoriser);
-        LibServiceSignerRevoke.assertNotPending(timelock(), block.chainid);
+        LibTimelockRoleRevoke.assertRevoked(
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+        );
+        LibTimelockRoleRevoke.assertNotScheduled(
+            timelock(),
+            authoriser,
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles(),
+            REVOKE_SERVICE_SIGNER_SALT
+        );
     }
 
     /// @inheritdoc SafeBundleScript
