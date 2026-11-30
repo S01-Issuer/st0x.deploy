@@ -45,7 +45,7 @@ abstract contract BeaconUpgradeFixture is Test {
         handover.callPreflight();
         LibSafeFork.executeBundle(vm, safe, handover.callAuthorBundle());
         LibTestRootLine.approve(vm, LibTimelockInvariants.timelockForChainId(block.chainid));
-        assertEq(LibStoxMigrations.head(), scheduleBeaconUpgradeDeclaration().onto, "line at the beacon onto");
+        assertEq(LibStoxMigrations.head(), scheduleBeaconUpgradeDeclaration(block.chainid).onto, "line at the beacon onto");
     }
 
     /// @notice `run()` authors and proves the bundle on a snapshot, `verify`

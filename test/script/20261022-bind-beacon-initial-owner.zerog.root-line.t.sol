@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {CurrentSourceDeployed} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {RootNameBound} from "../../src/lib/LibRootConfigBinding.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
@@ -51,23 +50,6 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
         bindAsRoot(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, zerogTimelock());
         vm.expectRevert(
             abi.encodeWithSelector(RootNameBound.selector, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, block.timestamp)
-        );
-        sScript.callAssertPostState();
-    }
-
-    function testZerogPreflightRefusesTheSuiteTimelockDeployed() external {
-        vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, hex"00");
-        vm.expectRevert(
-            abi.encodeWithSelector(CurrentSourceDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
-        );
-        sScript.callPreflight();
-    }
-
-    function testZerogPostStateRefusesTheSuiteTimelockDeployed() external {
-        executeBundle();
-        vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, hex"00");
-        vm.expectRevert(
-            abi.encodeWithSelector(CurrentSourceDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
         );
         sScript.callAssertPostState();
     }

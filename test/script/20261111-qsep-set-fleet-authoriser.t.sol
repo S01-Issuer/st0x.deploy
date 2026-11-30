@@ -317,7 +317,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         LibTestPreBackfillFork.select(vm, network);
         script = new QsepSetFleetAuthoriserHarness(network);
         advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
+        writeRecord(scheduleRevokeServiceSignerDeclaration(block.chainid));
         writeRecord(executeRevokeServiceSignerDeclaration());
         assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
     }

@@ -54,10 +54,11 @@ error BeaconNotUpgraded(address beacon, address expected, address actual);
 error BeaconUpgradeMovedMetadata(address token, string before, string afterUpgrade);
 
 /// @notice This script's declaration: the beacon batch's own record, written
-/// by the timelock at execution, after the Safe-owned Base vault handover.
+/// by the timelock at execution (`LibBeaconUpgrade.beaconDeclaration`).
+/// @param chainId The chain id.
 /// @return The declaration.
-function scheduleBeaconUpgradeDeclaration() pure returns (ScriptDeclaration memory) {
-    return LibBeaconUpgrade.beaconDeclaration();
+function scheduleBeaconUpgradeDeclaration(uint256 chainId) pure returns (ScriptDeclaration memory) {
+    return LibBeaconUpgrade.beaconDeclaration(chainId);
 }
 
 /// @title ScheduleBeaconUpgrade
@@ -81,8 +82,8 @@ function scheduleBeaconUpgradeDeclaration() pure returns (ScriptDeclaration memo
 /// implementations are deployed there.
 contract ScheduleBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
-    function declaration(uint256) external pure returns (ScriptDeclaration memory) {
-        return scheduleBeaconUpgradeDeclaration();
+    function declaration(uint256 chainId) external pure returns (ScriptDeclaration memory) {
+        return scheduleBeaconUpgradeDeclaration(chainId);
     }
 
     /// @inheritdoc SafeBundleScript
@@ -131,7 +132,7 @@ contract ScheduleBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
         if (!releaseFrozen()) revert BeaconUpgradeReleaseNotFrozen();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(timelock(), chainSafe);
-        LibStoxMigrations.assertNext(scheduleBeaconUpgradeDeclaration(), timelock());
+        LibStoxMigrations.assertNext(scheduleBeaconUpgradeDeclaration(block.chainid), timelock());
         LibBeaconInvariants.assertProdBeaconsOwnedByChainTimelock(block.chainid);
 
         assertDeployed(LibBeaconUpgrade.FACET, LibBeaconUpgrade.FACET_CODEHASH);

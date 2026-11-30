@@ -35,12 +35,16 @@ error RevokeAlreadyScheduled(bytes32 id);
 /// @param id The operation id.
 error RevokeNotPendingInsideDelay(bytes32 id);
 
-/// @notice This script's declaration: the Safe's record, after the beacon upgrade execute.
+/// @notice This script's declaration: the Safe's record, after the beacon upgrade execute, or on 0G after the
+/// Safe-owned Base vault handover.
+/// @param chainId The chain id.
 /// @return The declaration.
-function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
+function scheduleRevokeServiceSignerDeclaration(uint256 chainId) pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.EXECUTE_BEACON_UPGRADE,
+        onto: chainId == LibSafeInvariants.ZEROG_CHAIN_ID
+            ? LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            : LibStoxMigrations.EXECUTE_BEACON_UPGRADE,
         history: false
     });
 }
@@ -57,8 +61,8 @@ function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaratio
 /// `script = 20261109-schedule-revoke-service-signer-deposit-withdraw` per chain.
 contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
-    function declaration(uint256) external pure returns (ScriptDeclaration memory) {
-        return scheduleRevokeServiceSignerDeclaration();
+    function declaration(uint256 chainId) external pure returns (ScriptDeclaration memory) {
+        return scheduleRevokeServiceSignerDeclaration(chainId);
     }
 
     /// @inheritdoc SafeBundleScript
@@ -88,7 +92,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(timelock(), chainSafe);
-        LibStoxMigrations.assertNext(scheduleRevokeServiceSignerDeclaration(), chainSafe);
+        LibStoxMigrations.assertNext(scheduleRevokeServiceSignerDeclaration(block.chainid), chainSafe);
         address authoriser = LibAuthoriserInvariants.activeChainAuthoriser();
         IAccessControl access = IAccessControl(authoriser);
         address signer = LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C;
@@ -122,7 +126,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     /// @dev The schedule, then the record. On 0G, the record alone.
     function authorBundle() internal view override returns (SafeTx[] memory) {
         if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            return LibStoxMigrations.recordOnlyBundle(scheduleRevokeServiceSignerDeclaration());
+            return LibStoxMigrations.recordOnlyBundle(scheduleRevokeServiceSignerDeclaration(block.chainid));
         }
         SafeTx[] memory txs = new SafeTx[](2);
         txs[0] = SafeTx({
@@ -131,7 +135,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
             data: LibServiceSignerRevoke.scheduleCalldata(block.chainid),
             operation: Enum.Operation.Call
         });
-        txs[1] = LibStoxMigrations.recordTx(scheduleRevokeServiceSignerDeclaration());
+        txs[1] = LibStoxMigrations.recordTx(scheduleRevokeServiceSignerDeclaration(block.chainid));
         return txs;
     }
 
@@ -139,7 +143,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function assertPostState() internal view override {
         if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
             assertZerogRevoked(LibAuthoriserInvariants.activeChainAuthoriser());
-            LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration());
+            LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration(block.chainid));
             return;
         }
         TimelockController controller = TimelockController(payable(timelock()));
@@ -147,7 +151,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         if (!controller.isOperationPending(id) || controller.isOperationReady(id)) {
             revert RevokeNotPendingInsideDelay(id);
         }
-        LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration());
+        LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration(block.chainid));
     }
 
     /// @inheritdoc SafeBundleScript

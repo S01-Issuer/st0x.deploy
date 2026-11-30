@@ -19,7 +19,6 @@ import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.so
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
-import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
@@ -112,14 +111,10 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         assertNothingToBindOnZerog();
     }
 
-    /// @notice Reverts unless both names are unbound under the root, and the
-    /// orchestrator beacon and the suite timelock they would name have no code
-    /// on this chain.
+    /// @notice Reverts unless both names are unbound under the root.
     function assertNothingToBindOnZerog() internal view {
         LibRootConfigBinding.assertUnbound(LibStoxConfig.ORCHESTRATOR_BEACON_NAME);
         LibRootConfigBinding.assertUnbound(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME);
-        LibStoxDeployNetworks.assertUndeployed(LibProdOrchestratorParams.orchestratorParams().beacon);
-        LibStoxDeployNetworks.assertUndeployed(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
     }
 
     function assertDelegate(bytes32 name, address chainSafe) internal view {

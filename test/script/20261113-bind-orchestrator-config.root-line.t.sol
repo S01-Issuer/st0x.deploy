@@ -53,7 +53,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
         advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
+        writeRecord(scheduleRevokeServiceSignerDeclaration(block.chainid));
         writeRecord(executeRevokeServiceSignerDeclaration());
         LibTestOrchestratorConfigBind.deployBeacon(vm);
         LibTestOrchestratorConfigBind.approveSafe(vm, safeAddress());

@@ -166,7 +166,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
 
         assertBeaconBatchExact(chainId, network);
         assertEq(
-            LibStoxMigrations.head(), scheduleBeaconUpgradeDeclaration().onto, string.concat(network, ": line at onto")
+            LibStoxMigrations.head(), scheduleBeaconUpgradeDeclaration(block.chainid).onto, string.concat(network, ": line at onto")
         );
         vm.expectPartialRevert(ImplementationNotDeployed.selector);
         schedule.callPreflight();

@@ -141,17 +141,20 @@ library LibBeaconUpgrade {
         payloads[1] = abi.encodeCall(UpgradeableBeacon.upgradeTo, (RECEIPT_VAULT_IMPLEMENTATION));
         targets[2] = LibTokenInvariants.productionTokensForChainId(chainId)[0].receiptVault;
         payloads[2] = abi.encodeCall(ICorporateActionsV1.completedActionCount, ());
-        (targets[3], payloads[3]) = LibStoxMigrations.recordCall(beaconDeclaration());
+        (targets[3], payloads[3]) = LibStoxMigrations.recordCall(beaconDeclaration(chainId));
         return (targets, values, payloads);
     }
 
     /// @notice The beacon batch's root-line record, its last call, written by
-    /// the timelock as an approved root delegate.
+    /// the timelock as an approved root delegate. On 0G, after the other 0G arms.
+    /// @param chainId The chain id.
     /// @return The declaration.
-    function beaconDeclaration() internal pure returns (ScriptDeclaration memory) {
+    function beaconDeclaration(uint256 chainId) internal pure returns (ScriptDeclaration memory) {
         return ScriptDeclaration({
             id: LibStoxMigrations.SCHEDULE_BEACON_UPGRADE,
-            onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+            onto: chainId == LibSafeInvariants.ZEROG_CHAIN_ID
+                ? LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG
+                : LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
             history: false
         });
     }

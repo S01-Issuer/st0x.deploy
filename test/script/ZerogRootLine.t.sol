@@ -11,11 +11,8 @@ import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orch
 import {
     handSafeOwnedBaseVaultsToTimelockDeclaration
 } from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
-import {executeUnderlyingNamingDeclaration} from "../../script/20261021-execute-underlying-naming.s.sol";
-import {
-    scheduleUnderlyingNamingBeaconsDeclaration
-} from "../../script/20261021-schedule-underlying-naming-beacons.s.sol";
-import {scheduleUnderlyingNamingRenameDeclaration} from "../../script/20261021-schedule-underlying-naming-rename.s.sol";
+import {executeBeaconUpgradeDeclaration} from "../../script/20261021-execute-beacon-upgrade.s.sol";
+import {scheduleBeaconUpgradeDeclaration} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {
     scheduleRevokeServiceSignerDeclaration
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
@@ -36,34 +33,32 @@ import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
-import {LibUnderlyingNamingRollout} from "../../src/lib/LibUnderlyingNamingRollout.sol";
+import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
 import {LibZerogOrchestratorRoles} from "../../src/lib/LibZerogOrchestratorRoles.sol";
-import {ScheduleUnderlyingNamingRenameHarness} from "./ScheduleUnderlyingNamingRenameHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title ZerogRootLineTest
 /// @notice 0G's root line past the token creation: the fixture's line is the declared one, and the whole line walks
-/// through the orchestrator roles, the underlying naming and every other 0G arm as the record alone, changing nothing
-/// the roles batch and the naming do not.
+/// through the orchestrator roles, every other 0G arm as the record alone, then the beacon upgrade, changing nothing
+/// the roles batch and the beacon upgrade do not.
 contract ZerogRootLineTest is ZerogRootLineFixture {
     function setUp() public {
         forkZerogAtTheTokenRecord();
     }
 
-    function declarations() internal pure returns (ScriptDeclaration[12] memory) {
+    function declarations() internal view returns (ScriptDeclaration[11] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
             executeZerogOrchestratorRolesDeclaration(),
             bindBeaconInitialOwnerDeclaration(),
             orchestratorAdminToTimelockDeclaration(),
             handSafeOwnedBaseVaultsToTimelockDeclaration(),
-            scheduleUnderlyingNamingBeaconsDeclaration(),
-            scheduleUnderlyingNamingRenameDeclaration(),
-            executeUnderlyingNamingDeclaration(),
-            scheduleRevokeServiceSignerDeclaration(),
+            scheduleRevokeServiceSignerDeclaration(block.chainid),
             executeRevokeServiceSignerDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
-            bindOrchestratorConfigDeclaration()
+            bindOrchestratorConfigDeclaration(),
+            scheduleBeaconUpgradeDeclaration(block.chainid),
+            executeBeaconUpgradeDeclaration()
         ];
     }
 
@@ -74,7 +69,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         string memory chain = string.concat(".chains.", vm.toString(LibSafeInvariants.ZEROG_CHAIN_ID), ".onto");
         uint256 rows = 0;
         while (vm.keyExistsJson(json, string.concat(".migrations[", vm.toString(rows), "]"))) rows++;
-        bytes32[12] memory line = zerogLine();
+        bytes32[11] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i <= line.length; i++) {
             bytes32 next = bytes32(0);
@@ -94,9 +89,9 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         }
     }
 
-    function testZerogLineIsTheDeclaredLine() external pure {
-        bytes32[12] memory line = zerogLine();
-        ScriptDeclaration[12] memory declared = declarations();
+    function testZerogLineIsTheDeclaredLine() external view {
+        bytes32[11] memory line = zerogLine();
+        ScriptDeclaration[11] memory declared = declarations();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             assertEq(declared[i].id, line[i], "id");
@@ -106,40 +101,38 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         }
     }
 
-    /// The orchestrator roles land as the signers and a stranger land them, the underlying naming as the Safe and a
-    /// roleless key land it, every other later 0G arm as the record alone, one Safe transaction each, and nothing else
-    /// changes: the authoriser grants and the orchestrator roles as the batch leaves them, the beacons on the naming's
-    /// implementations, every 0G vault renamed, the vault owners and the unbound config names.
+    /// The orchestrator roles land as the signers and a stranger land them, every other later 0G arm as the record
+    /// alone, then the beacon upgrade as the Safe and a roleless key land it, one Safe transaction each, and nothing else
+    /// changes: the authoriser grants and the orchestrator roles as the batch leaves them, the beacons on the upgrade's
+    /// implementations, the vault owners and the unbound config names.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
-        landZerogLineThrough(LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG);
+        landZerogLineThrough(LibStoxMigrations.EXECUTE_BEACON_UPGRADE);
 
-        bytes32[12] memory line = zerogLine();
+        bytes32[11] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");
             // An executed batch is recorded after the delay its schedule waited out.
             if (
                 line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES
-                    || line[i - 1] == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS
-                    || line[i - 1] == LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME
+                    || line[i - 1] == LibStoxMigrations.SCHEDULE_BEACON_UPGRADE
             ) recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
         }
-        assertEq(LibStoxMigrations.head(), LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG, "line at its end");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_BEACON_UPGRADE, "line at its end");
         assertEq(safe.nonce(), nonce + line.length, "one Safe transaction per 0G arm");
 
         assertEq(
-            IBeacon(LibUnderlyingNamingRollout.receiptVaultBeacon(block.chainid)).implementation(),
-            LibUnderlyingNamingRollout.RECEIPT_VAULT_IMPLEMENTATION,
-            "vault beacon on the naming's implementation"
+            IBeacon(LibBeaconUpgrade.receiptVaultBeacon(block.chainid)).implementation(),
+            LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION,
+            "vault beacon on the upgrade's implementation"
         );
         assertEq(
-            IBeacon(LibUnderlyingNamingRollout.wrappedTokenVaultBeacon(block.chainid)).implementation(),
-            LibUnderlyingNamingRollout.WRAPPED_TOKEN_VAULT_IMPLEMENTATION,
-            "wrapper beacon on the naming's implementation"
+            IBeacon(LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)).implementation(),
+            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION,
+            "wrapper beacon on the upgrade's implementation"
         );
-        new ScheduleUnderlyingNamingRenameHarness("zerog-walk").callAssertRenamed(block.chainid);
 
         address us = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         LibAuthoriserInvariants.assertExpectedGrants(us, address(safe), zerogTimelock());

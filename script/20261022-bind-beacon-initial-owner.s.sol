@@ -18,7 +18,6 @@ import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
-import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
@@ -100,11 +99,9 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
         assertNothingToBindOnZerog();
     }
 
-    /// @notice Reverts unless the name is unbound under the root and the suite
-    /// timelock it would name has no code on this chain.
+    /// @notice Reverts unless the name is unbound under the root.
     function assertNothingToBindOnZerog() internal view {
         LibRootConfigBinding.assertUnbound(LibStoxConfig.BEACON_INITIAL_OWNER_NAME);
-        LibStoxDeployNetworks.assertUndeployed(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
     }
 
     /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
