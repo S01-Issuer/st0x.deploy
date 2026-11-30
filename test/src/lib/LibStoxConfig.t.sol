@@ -19,6 +19,26 @@ contract LibStoxConfigTest is Test {
         LibTestDeploy.etchConfigRegistry(vm);
     }
 
+    function testBindingNamesAreDistinct() external pure {
+        bytes32[10] memory names = [
+            LibStoxConfig.VAULT_BEACON_NAME,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            LibStoxConfig.WRAPPER_BEACON_NAME,
+            LibStoxConfig.RBAC_US_NAME,
+            LibStoxConfig.RBAC_EU_NAME,
+            LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
+            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
+            LibStoxConfig.TIMELOCK_INITIAL_PROPOSER_NAME,
+            LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+            LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME
+        ];
+        for (uint256 i = 0; i < names.length; i++) {
+            for (uint256 j = i + 1; j < names.length; j++) {
+                assertNotEq(names[i], names[j]);
+            }
+        }
+    }
+
     function testFuzzBeaconInitialOwnerFollowsBinding(address first, address second) external {
         LibTestDeploy.bind(
             vm,
