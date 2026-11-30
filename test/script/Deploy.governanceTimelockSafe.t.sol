@@ -11,6 +11,7 @@ import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.38/sr
 import {TimelockInitialProposerMismatch} from "../../script/Deploy.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
+import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
 import {LibTestDeploy} from "../lib/LibTestDeploy.sol";
 import {LibTestTokenRows} from "../lib/LibTestTokenRows.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
@@ -19,6 +20,11 @@ contract DeployGovernanceTimelockSafeTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
     function setUp() external {
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            LibLocalProdState.beacons(vm, chainIds[i]);
+        }
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         harness = new DeployPreDeployCheckHarness();
         LibTestDeploy.etchConfigRegistry(vm);
     }

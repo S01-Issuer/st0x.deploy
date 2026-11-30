@@ -8,6 +8,7 @@ import {
     UnknownDeploymentSuite
 } from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.18/src/lib/LibRainDeployCloneMechanism.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -33,6 +34,30 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     function governanceTimelockSuite() external view returns (DeploySuite memory) {
         return suiteByName(declaration(), GOVERNANCE_TIMELOCK);
+    }
+
+    function orchestratorProxySuite() external view returns (DeploySuite memory) {
+        return suiteByName(declaration(), ORCHESTRATOR_PROXY);
+    }
+
+    /// @dev Every registry beacon proxy suite's key and its deploy step data on `chainId`.
+    function registryBeaconProxyStepData(uint256 chainId) external view returns (string[] memory, bytes[] memory) {
+        DeployDeclaration memory declared = declaration();
+        DeploySuite[] memory all = allSuites(declared);
+        uint256 count = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (mechanismIdOf(all[i]) == REGISTRY_BEACON_PROXY_MECHANISM) count++;
+        }
+        string[] memory names = new string[](count);
+        bytes[] memory data = new bytes[](count);
+        count = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (mechanismIdOf(all[i]) != REGISTRY_BEACON_PROXY_MECHANISM) continue;
+            names[count] = all[i].suite;
+            data[count] = deployStepData(declared, all[i], chainId);
+            count++;
+        }
+        return (names, data);
     }
 
     function declaredTokenSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
