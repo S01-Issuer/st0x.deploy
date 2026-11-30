@@ -20,7 +20,8 @@ import {
     RevokeOperationNotReady
 } from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
 import {
-    RevokeAlreadyScheduled,
+    REVOKE_SERVICE_SIGNER_SALT,
+    revokeServiceSignerRoles,
     RevokeNotPendingInsideDelay,
     ServiceSignerLacksRole,
     TimelockLacksAdminRole
@@ -37,7 +38,11 @@ import {
     LibAuthoriserInvariants
 } from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibServiceSignerRevoke, ServiceSignerStillHoldsRole} from "../../src/lib/LibServiceSignerRevoke.sol";
+import {
+    AccountStillHoldsRole,
+    LibTimelockRoleRevoke,
+    RevokeAlreadyScheduled
+} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
@@ -55,8 +60,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     /// @notice The batch is exactly `revokeRole(DEPOSIT, signer)` then
     /// `revokeRole(WITHDRAW, signer)` on the chain's authoriser.
     function assertBatchExact(uint256 chainId, string memory network) internal pure {
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibServiceSignerRevoke.batch(chainId);
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
+            LibAuthoriserInvariants.authoriserForChainId(chainId),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles()
+        );
         bytes32[2] memory roles = revokedRoles();
         assertEq(targets.length, roles.length, string.concat(network, ": targets"));
         assertEq(values.length, roles.length, string.concat(network, ": values"));
@@ -85,7 +93,13 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         uint256 chainId = block.chainid;
         address timelock = LibTimelockInvariants.timelockForChainId(chainId);
         TimelockController controller = TimelockController(payable(timelock));
-        bytes32 id = LibServiceSignerRevoke.operationId(timelock, chainId);
+        bytes32 id = LibTimelockRoleRevoke.operationId(
+            timelock,
+            LibAuthoriserInvariants.authoriserForChainId(chainId),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles(),
+            REVOKE_SERVICE_SIGNER_SALT
+        );
         ScheduleRevokeServiceSignerDepositWithdrawHarness schedule =
             new ScheduleRevokeServiceSignerDepositWithdrawHarness(network);
         ExecuteRevokeServiceSignerDepositWithdrawHarness execution =
@@ -210,8 +224,12 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         vm.expectRevert(
             abi.encodeWithSelector(
                 RevokeAlreadyScheduled.selector,
-                LibServiceSignerRevoke.operationId(
-                    LibTimelockInvariants.timelockForChainId(block.chainid), block.chainid
+                LibTimelockRoleRevoke.operationId(
+                    LibTimelockInvariants.timelockForChainId(block.chainid),
+                    LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                    LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                    revokeServiceSignerRoles(),
+                    REVOKE_SERVICE_SIGNER_SALT
                 )
             )
         );
@@ -251,8 +269,13 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     /// batch, and the batch past its delay.
     function testSchedulePostStateRefusesABatchNotPendingInsideItsDelay() external {
         ScheduleRevokeServiceSignerDepositWithdrawHarness schedule = scheduleOnBase();
-        bytes32 id =
-            LibServiceSignerRevoke.operationId(LibTimelockInvariants.timelockForChainId(block.chainid), block.chainid);
+        bytes32 id = LibTimelockRoleRevoke.operationId(
+            LibTimelockInvariants.timelockForChainId(block.chainid),
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles(),
+            REVOKE_SERVICE_SIGNER_SALT
+        );
         SafeTx[] memory txs = schedule.callAuthorBundle();
 
         uint256 snapshot = vm.snapshotState();
@@ -286,7 +309,14 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         vm.stopPrank();
         vm.expectRevert(
             abi.encodeWithSelector(
-                RevokeAlreadyScheduled.selector, LibServiceSignerRevoke.operationId(timelock, block.chainid)
+                RevokeAlreadyScheduled.selector,
+                LibTimelockRoleRevoke.operationId(
+                    timelock,
+                    LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                    LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                    revokeServiceSignerRoles(),
+                    REVOKE_SERVICE_SIGNER_SALT
+                )
             )
         );
         schedule.callPreflight();
@@ -309,7 +339,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     function testScheduleRunRefusesARevokeLeavingTheSignerHoldingItsRoles() external {
         ScheduleRevokeServiceSignerDepositWithdrawHarness schedule = scheduleOnBase();
         vm.mockCall(LibAuthoriserInvariants.authoriserForChainId(block.chainid), IAccessControl.revokeRole.selector, "");
-        vm.expectRevert(abi.encodeWithSelector(ServiceSignerStillHoldsRole.selector, keccak256("DEPOSIT")));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, keccak256("DEPOSIT")
+            )
+        );
         schedule.run();
     }
 
@@ -361,7 +395,13 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     function testExecuteRefusesAnOperationNotDoneAfterExecution() external {
         batchReadyOnBase();
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        bytes32 id = LibServiceSignerRevoke.operationId(timelock, block.chainid);
+        bytes32 id = LibTimelockRoleRevoke.operationId(
+            timelock,
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles(),
+            REVOKE_SERVICE_SIGNER_SALT
+        );
         ExecuteRevokeServiceSignerDepositWithdraw executor = new ExecuteRevokeServiceSignerDepositWithdraw();
         vm.mockCall(timelock, abi.encodeCall(TimelockController.isOperationDone, (id)), abi.encode(false));
         vm.expectRevert(abi.encodeWithSelector(RevokeOperationNotDone.selector, id));
@@ -374,7 +414,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         batchReadyOnBase();
         ExecuteRevokeServiceSignerDepositWithdraw executor = new ExecuteRevokeServiceSignerDepositWithdraw();
         vm.mockCall(LibAuthoriserInvariants.authoriserForChainId(block.chainid), IAccessControl.revokeRole.selector, "");
-        vm.expectRevert(abi.encodeWithSelector(ServiceSignerStillHoldsRole.selector, keccak256("DEPOSIT")));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, keccak256("DEPOSIT")
+            )
+        );
         executor.execute();
     }
 
@@ -410,7 +454,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
             uint256 snapshot = vm.snapshotState();
             vm.prank(timelock);
             authoriser.grantRole(roles[roleIndex], LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C);
-            vm.expectRevert(abi.encodeWithSelector(ServiceSignerStillHoldsRole.selector, roles[roleIndex]));
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, roles[roleIndex]
+                )
+            );
             execution.callPreflight();
             vm.revertToState(snapshot);
         }
