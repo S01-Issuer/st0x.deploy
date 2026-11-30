@@ -21,6 +21,8 @@ import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5H
 import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -29,6 +31,10 @@ import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 /// @notice Brings a forked deployment network to the service-signer revoke's
 /// onto as the Safe would.
 abstract contract RevokeServiceSignerDepositWithdrawFixture is Test {
+    function writeRecord(ScriptDeclaration memory declared) internal {
+        LibTestRootLine.write(vm, LibSafeInvariants.safeForChainId(block.chainid), declared.id, declared.onto);
+    }
+
     /// @notice Lands, as the Safe would, the root-line records before the
     /// Safe-owned Base vault handover: the V5 backfill, the 0G token creation
     /// record, the beacon-initial-owner bind, then the orchestrator admin move.
