@@ -38,34 +38,34 @@ import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 /// @param id The operation id.
 error OperationNotPendingInsideDelay(bytes32 id);
 
-/// @notice Salt of the beacon batch.
+/// @dev Salt of the beacon batch.
 bytes32 constant BEACON_UPGRADE_SALT = keccak256("st0x.beacon-upgrade.1");
 
-/// @notice The corporate-actions facet the new vault implementation pins.
+/// @dev The corporate-actions facet the new vault implementation pins.
 address constant BEACON_UPGRADE_FACET = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
 
-/// @notice The facet's runtime codehash.
+/// @dev The facet's runtime codehash.
 bytes32 constant BEACON_UPGRADE_FACET_CODEHASH = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET_CODEHASH;
 
-/// @notice The receipt-vault implementation the vault beacon moves to.
+/// @dev The receipt-vault implementation the vault beacon moves to.
 address constant BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
 
-/// @notice Its runtime codehash.
+/// @dev Its runtime codehash.
 bytes32 constant BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH = LibProdDeployCurrent.STOX_RECEIPT_VAULT_CODEHASH;
 
-/// @notice The wrapped-token-vault implementation the wrapper beacon moves to.
+/// @dev The wrapped-token-vault implementation the wrapper beacon moves to.
 address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION = LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT;
 
-/// @notice Its runtime codehash.
+/// @dev Its runtime codehash.
 bytes32 constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH = LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT_CODEHASH;
 
-/// @notice The receipt-vault implementation every in-use receipt-vault beacon serves before the batch (0.1.30).
+/// @dev The receipt-vault implementation every in-use receipt-vault beacon serves before the batch (0.1.30).
 address constant BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30;
 
-/// @notice The wrapped-token-vault implementation every in-use wrapper beacon serves before the batch (0.1.1).
+/// @dev The wrapped-token-vault implementation every in-use wrapper beacon serves before the batch (0.1.1).
 address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_1;
 
-/// @notice Whether the targets above alias a frozen, audited release; while false the schedule script refuses.
+/// @dev Whether the targets above alias a frozen, audited release; while false the schedule script refuses.
 bool constant BEACON_UPGRADE_RELEASE_FROZEN = false;
 
 /// @notice This script's declaration: the beacon batch's own record, written
