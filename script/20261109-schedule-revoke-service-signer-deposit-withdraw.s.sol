@@ -44,9 +44,8 @@ function revokeServiceSignerRoles() pure returns (bytes32[] memory) {
 }
 
 /// @notice This script's declaration: the Safe's record, after the Safe-owned Base vault handover.
-/// @param chainId The chain id.
 /// @return The declaration.
-function scheduleRevokeServiceSignerDeclaration(uint256 chainId) pure returns (ScriptDeclaration memory) {
+function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
         onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
@@ -66,8 +65,8 @@ function scheduleRevokeServiceSignerDeclaration(uint256 chainId) pure returns (S
 /// `script = 20261109-schedule-revoke-service-signer-deposit-withdraw` per chain.
 contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
-    function declaration(uint256 chainId) external pure returns (ScriptDeclaration memory) {
-        return scheduleRevokeServiceSignerDeclaration(chainId);
+    function declaration(uint256) external pure returns (ScriptDeclaration memory) {
+        return scheduleRevokeServiceSignerDeclaration();
     }
 
     /// @inheritdoc SafeBundleScript
@@ -97,7 +96,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(timelock(), chainSafe);
-        LibStoxMigrations.assertNext(scheduleRevokeServiceSignerDeclaration(block.chainid), chainSafe);
+        LibStoxMigrations.assertNext(scheduleRevokeServiceSignerDeclaration(), chainSafe);
         address authoriser = LibAuthoriserInvariants.activeChainAuthoriser();
         IAccessControl access = IAccessControl(authoriser);
         address signer = LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C;
@@ -140,7 +139,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     /// @dev The schedule, then the record. On 0G, the record alone.
     function authorBundle() internal view override returns (SafeTx[] memory) {
         if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            return LibStoxMigrations.recordOnlyBundle(scheduleRevokeServiceSignerDeclaration(block.chainid));
+            return LibStoxMigrations.recordOnlyBundle(scheduleRevokeServiceSignerDeclaration());
         }
         SafeTx[] memory txs = new SafeTx[](2);
         txs[0] = SafeTx({
@@ -154,7 +153,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
             ),
             operation: Enum.Operation.Call
         });
-        txs[1] = LibStoxMigrations.recordTx(scheduleRevokeServiceSignerDeclaration(block.chainid));
+        txs[1] = LibStoxMigrations.recordTx(scheduleRevokeServiceSignerDeclaration());
         return txs;
     }
 
@@ -162,7 +161,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function assertPostState() internal view override {
         if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
             assertZerogRevoked(LibAuthoriserInvariants.activeChainAuthoriser());
-            LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration(block.chainid));
+            LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration());
             return;
         }
         TimelockController controller = TimelockController(payable(timelock()));
@@ -176,7 +175,7 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         if (!controller.isOperationPending(id) || controller.isOperationReady(id)) {
             revert RevokeNotPendingInsideDelay(id);
         }
-        LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration(block.chainid));
+        LibStoxMigrations.assertRecorded(scheduleRevokeServiceSignerDeclaration());
     }
 
     /// @inheritdoc SafeBundleScript
