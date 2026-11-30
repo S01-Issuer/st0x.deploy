@@ -62,6 +62,14 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
     /// @notice Distinguishes each mint-and-burn round's operator and nonce.
     uint256 internal sMintRound;
 
+    /// @notice The beacon batch record's onto: the Safe-owned Base vault
+    /// handover, on 0G the orchestrator config bind.
+    function beaconOnto(uint256 chainId) internal pure returns (bytes32) {
+        return chainId == LibSafeInvariants.ZEROG_CHAIN_ID
+            ? LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG
+            : LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+    }
+
     /// @notice The beacon batch is exactly: the wrapper beacon upgrade, the
     /// vault beacon upgrade, the facet probe on the chain's first production
     /// vault, then the batch's record.
@@ -102,9 +110,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         );
         assertEq(
             payloads[3],
-            LibTestRootLine.recordCalldata(
-                LibStoxMigrations.SCHEDULE_BEACON_UPGRADE, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
-            ),
+            LibTestRootLine.recordCalldata(LibStoxMigrations.SCHEDULE_BEACON_UPGRADE, beaconOnto(chainId)),
             string.concat(network, ": record call")
         );
         for (uint256 callIndex = 0; callIndex < values.length; callIndex++) {
@@ -166,7 +172,9 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
 
         assertBeaconBatchExact(chainId, network);
         assertEq(
-            LibStoxMigrations.head(), scheduleBeaconUpgradeDeclaration(block.chainid).onto, string.concat(network, ": line at onto")
+            LibStoxMigrations.head(),
+            scheduleBeaconUpgradeDeclaration(block.chainid).onto,
+            string.concat(network, ": line at onto")
         );
         vm.expectPartialRevert(ImplementationNotDeployed.selector);
         schedule.callPreflight();
@@ -177,11 +185,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
 
         plantImplementations();
         authorVerifyExecute(address(schedule), schedule.callArtifactPath());
-        assertEq(
-            LibStoxMigrations.head(),
-            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
-            string.concat(network, ": schedule writes no record")
-        );
+        assertEq(LibStoxMigrations.head(), beaconOnto(chainId), string.concat(network, ": schedule writes no record"));
         assertTrue(controller.isOperationPending(id), string.concat(network, ": pending"));
         assertFalse(controller.isOperationReady(id), string.concat(network, ": not ready inside the delay"));
         assertEq(
@@ -257,18 +261,21 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
 
     /// @notice Live 0G at the token creation's last bundle, with the root
     /// line written up to the schedule's onto as the 0G Safe and the timelock
-    /// approved as a root delegate. The orchestrator admin move has no 0G arm,
-    /// so no script reaches that onto on 0G.
+    /// approved as a root delegate.
     function forkZerogAtTheBeaconOnto() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "0G line at the token creation");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
-        bytes32[5] memory line = [
+        bytes32[9] memory line = [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.BIND_BEACON_INITIAL_OWNER,
             LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK,
-            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
+            LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG
         ];
         bytes32 lineHead = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {

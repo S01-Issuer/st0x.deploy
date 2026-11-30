@@ -14,8 +14,8 @@ import {
 import {ZerogServiceSignerState} from "./ZerogServiceSignerState.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest
-/// @notice The revoke's schedule on 0G, onto the naming's stand-in records: the record alone, since 0G's US authoriser
-/// never granted the service signer `DEPOSIT` or `WITHDRAW`.
+/// @notice The revoke's schedule on 0G, onto the Safe-owned Base vault handover: the record alone, since 0G's US
+/// authoriser never granted the service signer `DEPOSIT` or `WITHDRAW`.
 contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogServiceSignerState {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new ScheduleRevokeServiceSignerDepositWithdrawHarness("zerog-root-line")));
@@ -26,7 +26,7 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.EXECUTE_UNDERLYING_NAMING;
+        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
     function testZerogPreflightRefusesAScheduledRevoke() external {

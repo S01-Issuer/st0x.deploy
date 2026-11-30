@@ -38,8 +38,8 @@ contract LibBeaconUpgradeTest is Test {
     /// On every deployment network, 0G included, the beacon batch is exactly:
     /// the wrapper beacon onto the new wrapper, the vault beacon onto the new
     /// vault, the facet probe on the chain's first production vault, then the
-    /// batch's root-line record onto the Safe-owned Base vault handover; no
-    /// call carries value.
+    /// batch's root-line record onto the Safe-owned Base vault handover, on 0G
+    /// onto the orchestrator config bind; no call carries value.
     function testBeaconBatchIsExactOnEveryDeploymentNetwork() external {
         LibTestRootLine.etchRegistry(vm);
         uint256[] memory chainIds = LibLocalProdState.chainIds();
@@ -80,7 +80,10 @@ contract LibBeaconUpgradeTest is Test {
             assertEq(
                 payloads[3],
                 LibTestRootLine.recordCalldata(
-                    LibStoxMigrations.SCHEDULE_BEACON_UPGRADE, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+                    LibStoxMigrations.SCHEDULE_BEACON_UPGRADE,
+                    chainId == LibSafeInvariants.ZEROG_CHAIN_ID
+                        ? LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG
+                        : LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
                 ),
                 label
             );

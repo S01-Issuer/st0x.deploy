@@ -48,7 +48,11 @@ abstract contract RevokeServiceSignerDepositWithdrawFixture is BeaconUpgradeFixt
     function advanceRootLineToRevokeSchedule() internal {
         advanceRootLineToBeaconUpgradeExecution();
         landBeaconUpgradeExecutionRecord();
-        assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration(block.chainid).onto, "line at the revoke onto");
+        assertEq(
+            LibStoxMigrations.head(),
+            scheduleRevokeServiceSignerDeclaration(block.chainid).onto,
+            "line at the revoke onto"
+        );
     }
 
     /// @notice Lands the schedule bundle's batch without its record.
