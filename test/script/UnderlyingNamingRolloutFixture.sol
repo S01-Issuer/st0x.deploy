@@ -7,6 +7,7 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.38/src/lib/LibSafeFork.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.38/src/lib/LibSafeTxBuilderJson.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.38/src/abstract/SafeBundleScript.sol";
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
@@ -22,6 +23,7 @@ import {
     ImplementationNotDeployed,
     scheduleUnderlyingNamingBeaconsDeclaration
 } from "../../script/20261021-schedule-underlying-naming-beacons.s.sol";
+import {BeaconBatchNotScheduled} from "../../script/20261021-schedule-underlying-naming-rename.s.sol";
 import {ExecuteUnderlyingNamingHarness} from "./ExecuteUnderlyingNamingHarness.sol";
 import {ScheduleUnderlyingNamingBeaconsHarness} from "./ScheduleUnderlyingNamingBeaconsHarness.sol";
 import {ScheduleUnderlyingNamingRenameHarness} from "./ScheduleUnderlyingNamingRenameHarness.sol";
@@ -32,7 +34,7 @@ import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBin
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxMigrations.sol";
+import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibUnderlyingNamingRollout} from "../../src/lib/LibUnderlyingNamingRollout.sol";
 
@@ -134,28 +136,24 @@ abstract contract UnderlyingNamingRolloutFixture is Test {
         ExecuteUnderlyingNamingHarness execution = new ExecuteUnderlyingNamingHarness(network);
 
         assertBeaconBatchExact(chainId, network);
-        // Before step 1 the beacon batch refuses, and the rename refuses the
-        // line until the beacon record lands.
+        // Before step 1 the beacon batch refuses, and the rename refuses until
+        // the beacon batch is scheduled.
         vm.expectPartialRevert(ImplementationNotDeployed.selector);
         beacons.callPreflight();
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                UnexpectedMigrationLine.selector, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
-            )
-        );
+        vm.expectRevert(abi.encodeWithSelector(BeaconBatchNotScheduled.selector, beaconId));
         rename.callPreflight();
         plantImplementations();
         authorVerifyExecute(address(beacons), beacons.callArtifactPath());
         assertEq(
             LibStoxMigrations.head(),
-            LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS,
-            string.concat(network, ": beacon record")
+            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+            string.concat(network, ": beacon schedule writes no record")
         );
         authorVerifyExecute(address(rename), rename.callArtifactPath());
         assertEq(
             LibStoxMigrations.head(),
-            LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME,
-            string.concat(network, ": rename record")
+            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+            string.concat(network, ": rename schedule writes no record")
         );
 
         // forge-lint: disable-next-line(block-timestamp)
@@ -166,11 +164,21 @@ abstract contract UnderlyingNamingRolloutFixture is Test {
             LibUnderlyingNamingRollout.RECEIPT_VAULT_IMPLEMENTATION,
             string.concat(network, ": vault beacon upgraded")
         );
+        assertEq(
+            LibStoxMigrations.head(),
+            LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS,
+            string.concat(network, ": beacon record")
+        );
         vm.expectRevert(abi.encodeWithSelector(UnderlyingNamingNotExecuted.selector, renameId));
         execution.callPreflight();
         logRenameExecutionGas(controller, chainId, beaconId);
         execution.execute();
         assertTrue(controller.isOperationDone(renameId), string.concat(network, ": rename executed"));
+        assertEq(
+            LibStoxMigrations.head(),
+            LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME,
+            string.concat(network, ": rename record")
+        );
         rename.callAssertRenamed(chainId);
 
         vm.expectPartialRevert(NoUnderlyingNamingOperationReady.selector);
@@ -185,12 +193,12 @@ abstract contract UnderlyingNamingRolloutFixture is Test {
     }
 
     /// @notice The beacon batch is exactly: the wrapper beacon upgrade, the
-    /// vault beacon upgrade, then the facet probe on the first production
-    /// vault.
+    /// vault beacon upgrade, the facet probe on the first production vault,
+    /// then the batch's record.
     function assertBeaconBatchExact(uint256 chainId, string memory network) internal view {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
             LibUnderlyingNamingRollout.beaconBatch(chainId);
-        assertEq(targets.length, 3, string.concat(network, ": beacon batch length"));
+        assertEq(targets.length, 4, string.concat(network, ": beacon batch length"));
         assertEq(
             targets[0],
             LibUnderlyingNamingRollout.wrappedTokenVaultBeacon(chainId),
@@ -220,6 +228,19 @@ abstract contract UnderlyingNamingRolloutFixture is Test {
             payloads[2],
             abi.encodeCall(ICorporateActionsV1.completedActionCount, ()),
             string.concat(network, ": probe call")
+        );
+        assertEq(
+            targets[3],
+            LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS,
+            string.concat(network, ": record target")
+        );
+        assertEq(
+            payloads[3],
+            LibTestRootLine.recordCalldata(
+                LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS,
+                LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            ),
+            string.concat(network, ": record call")
         );
         for (uint256 callIndex = 0; callIndex < values.length; callIndex++) {
             assertEq(values[callIndex], 0, string.concat(network, ": value"));
