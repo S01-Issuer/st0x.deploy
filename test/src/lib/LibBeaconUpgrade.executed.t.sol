@@ -55,8 +55,10 @@ contract LibBeaconUpgradeExecutedTest is LocalBeaconRepointFixture {
 
     /// Nothing executed: the first move is the one refused.
     function testExecutedRefusesAnUnexecutedRepoint() external {
+        BeaconRepoint memory beaconRepoint = repoint();
+        string[] memory before = LibBeaconUpgrade.metadata(tokens());
         vm.expectRevert(abi.encodeWithSelector(BeaconNotUpgraded.selector, beacons[0], tos[0], froms[0]));
-        harness.callAssertExecuted(repoint(), tokens(), LibBeaconUpgrade.metadata(tokens()));
+        harness.callAssertExecuted(beaconRepoint, tokens(), before);
     }
 
     /// Every vault's and wrapper's name and symbol is checked, and the
