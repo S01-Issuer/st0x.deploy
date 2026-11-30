@@ -25,11 +25,11 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 /// @param safe The Safe.
 error SafeNotAuthoriserInitialAdminDelegate(address safe);
 
-/// @notice After the bundle, `LibStoxConfig.authoriserInitialAdmin()` is not
-/// the chain's governance timelock.
-/// @param bound The bound admin.
-/// @param expected The chain's governance timelock.
-error AuthoriserInitialAdminBindingMismatch(address bound, address expected);
+/// @notice After the bundle, `LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME` is
+/// not bound under the root to the chain's governance timelock in this block.
+/// @param value The bound value.
+/// @param registeredAt When it was bound.
+error AuthoriserInitialAdminBindingMismatch(bytes value, uint256 registeredAt);
 
 /// @notice This script's declaration on the root line, after the orchestrator
 /// config binding.
@@ -100,9 +100,9 @@ contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function assertPostState() internal view override {
-        address bound = LibStoxConfig.authoriserInitialAdmin();
-        address expected = LibTimelockInvariants.timelockForChainId(block.chainid);
-        if (bound != expected) revert AuthoriserInitialAdminBindingMismatch(bound, expected);
+        (bool bound, bytes memory value, uint256 registeredAt) =
+            LibRootConfigBinding.boundThisBlock(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding());
+        if (!bound) revert AuthoriserInitialAdminBindingMismatch(value, registeredAt);
         LibStoxMigrations.assertRecorded(bindAuthoriserInitialAdminDeclaration());
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
     }
