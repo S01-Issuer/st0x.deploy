@@ -15,7 +15,12 @@ import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDe
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibServiceSignerRevoke} from "../../src/lib/LibServiceSignerRevoke.sol";
+import {
+    REVOKE_SERVICE_SIGNER_SALT,
+    revokeServiceSignerRoles
+} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
+import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
+import {LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
@@ -57,7 +62,16 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
         assertEq(txs.length, 2, "schedule then record");
         assertEq(txs[0].to, LibTimelockInvariants.timelockForChainId(block.chainid), "schedule target");
         assertEq(txs[0].value, 0, "schedule value");
-        assertEq(txs[0].data, LibServiceSignerRevoke.scheduleCalldata(block.chainid), "schedule calldata");
+        assertEq(
+            txs[0].data,
+            LibTimelockRoleRevoke.scheduleCalldata(
+                LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                revokeServiceSignerRoles(),
+                REVOKE_SERVICE_SIGNER_SALT
+            ),
+            "schedule calldata"
+        );
         assertEq(uint8(txs[0].operation), uint8(Enum.Operation.Call), "schedule operation");
     }
 
