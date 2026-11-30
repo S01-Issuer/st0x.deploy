@@ -19,7 +19,8 @@ import {LibTimelockRoleRevokeHarness} from "./LibTimelockRoleRevokeHarness.sol";
 
 /// @title LibTimelockRoleRevokeTest
 /// @notice Any account, role set and salt, on every deployment chain's pinned
-/// timelock and authoriser address: the batch, its operation id and
+/// timelock, with the chain's authoriser and an AccessControl that is no
+/// chain's authoriser as the target: the batch, its operation id and
 /// `scheduleBatch` calldata against `TimelockController`'s own encoding, the
 /// scheduled batch revoking every role, the not-scheduled check against each
 /// registered state, and the post-check against each still-held role.
@@ -30,7 +31,7 @@ contract LibTimelockRoleRevokeTest is Test {
         harness = new LibTimelockRoleRevokeHarness();
     }
 
-    function expectedBatch(uint256 chainId, address account, bytes32[] memory roles)
+    function expectedBatch(address target, address account, bytes32[] memory roles)
         internal
         pure
         returns (address[] memory targets, uint256[] memory values, bytes[] memory payloads)
@@ -39,8 +40,72 @@ contract LibTimelockRoleRevokeTest is Test {
         values = new uint256[](roles.length);
         payloads = new bytes[](roles.length);
         for (uint256 i = 0; i < roles.length; i++) {
-            targets[i] = LibAuthoriserInvariants.authoriserForChainId(chainId);
+            targets[i] = target;
             payloads[i] = abi.encodeWithSignature("revokeRole(bytes32,address)", roles[i], account);
+        }
+    }
+
+    function assertBatch(address target, address account, bytes32[] memory roles) internal pure {
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
+            LibTimelockRoleRevoke.batch(target, account, roles);
+        (address[] memory expectedTargets, uint256[] memory expectedValues, bytes[] memory expectedPayloads) =
+            expectedBatch(target, account, roles);
+        assertEq(targets, expectedTargets, "targets");
+        assertEq(values, expectedValues, "values");
+        assertEq(payloads.length, expectedPayloads.length, "payloads length");
+        for (uint256 i = 0; i < payloads.length; i++) {
+            assertEq(payloads[i], expectedPayloads[i], "payload");
+        }
+    }
+
+    function assertOperationId(address timelock, address target, address account, bytes32[] memory roles, bytes32 salt)
+        internal
+        pure
+    {
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
+            expectedBatch(target, account, roles);
+        assertEq(
+            LibTimelockRoleRevoke.operationId(timelock, target, account, roles, salt),
+            keccak256(abi.encode(targets, values, payloads, bytes32(0), salt)),
+            "operation id"
+        );
+    }
+
+    function assertScheduleCalldata(address target, address account, bytes32[] memory roles, bytes32 salt)
+        internal
+        pure
+    {
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
+            expectedBatch(target, account, roles);
+        assertEq(
+            LibTimelockRoleRevoke.scheduleCalldata(target, account, roles, salt),
+            abi.encodeWithSignature(
+                "scheduleBatch(address[],uint256[],bytes[],bytes32,bytes32,uint256)",
+                targets,
+                values,
+                payloads,
+                bytes32(0),
+                salt,
+                LibTimelockInvariants.TIMELOCK_MIN_DELAY
+            ),
+            "schedule calldata"
+        );
+    }
+
+    function assumeNotAuthoriser(address target) internal pure {
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 c = 0; c < chainIds.length; c++) {
+            vm.assume(target != LibAuthoriserInvariants.authoriserForChainId(chainIds[c]));
+        }
+    }
+
+    /// @notice A fresh AccessControl at an address no deployment chain uses
+    /// as its authoriser.
+    function nonAuthoriserTarget() internal returns (GrantableAccessControl target) {
+        target = new GrantableAccessControl();
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 c = 0; c < chainIds.length; c++) {
+            assertTrue(address(target) != LibAuthoriserInvariants.authoriserForChainId(chainIds[c]), "not authoriser");
         }
     }
 
@@ -66,23 +131,25 @@ contract LibTimelockRoleRevokeTest is Test {
 
     /// @notice Sends the `scheduleBatch` calldata to the timelock from the
     /// chain's Safe, its proposer.
-    function schedule(uint256 chainId, address timelock, address account, bytes32[] memory roles, bytes32 salt)
-        internal
-    {
+    function schedule(
+        uint256 chainId,
+        address timelock,
+        address target,
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt
+    ) internal {
         vm.prank(LibSafeInvariants.safeForChainId(chainId));
-        address target = LibAuthoriserInvariants.authoriserForChainId(chainId);
         (bool success,) = timelock.call(LibTimelockRoleRevoke.scheduleCalldata(target, account, roles, salt));
         assertTrue(success, "schedule");
     }
 
     /// @notice Executes the batch past its delay from a roleless key.
-    function execute(uint256 chainId, address timelock, address account, bytes32[] memory roles, bytes32 salt)
-        internal
-    {
+    function execute(address timelock, address target, address account, bytes32[] memory roles, bytes32 salt) internal {
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibTimelockRoleRevoke.batch(LibAuthoriserInvariants.authoriserForChainId(chainId), account, roles);
+            LibTimelockRoleRevoke.batch(target, account, roles);
         vm.prank(address(0xdead));
         TimelockController(payable(timelock)).executeBatch(targets, values, payloads, bytes32(0), salt);
     }
@@ -95,18 +162,19 @@ contract LibTimelockRoleRevokeTest is Test {
     {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
-            address target = LibAuthoriserInvariants.authoriserForChainId(chainIds[c]);
-            (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-                LibTimelockRoleRevoke.batch(target, account, roles);
-            (address[] memory expectedTargets, uint256[] memory expectedValues, bytes[] memory expectedPayloads) =
-                expectedBatch(chainIds[c], account, roles);
-            assertEq(targets, expectedTargets, "targets");
-            assertEq(values, expectedValues, "values");
-            assertEq(payloads.length, expectedPayloads.length, "payloads length");
-            for (uint256 i = 0; i < payloads.length; i++) {
-                assertEq(payloads[i], expectedPayloads[i], "payload");
-            }
+            assertBatch(LibAuthoriserInvariants.authoriserForChainId(chainIds[c]), account, roles);
         }
+    }
+
+    /// @notice One `revokeRole(role, account)` per role, in order, each on a
+    /// target that is no chain's authoriser, with no value.
+    function testBatchIsOneRevokeRolePerRoleOnANonAuthoriserTarget(
+        address target,
+        address account,
+        bytes32[] memory roles
+    ) external pure {
+        assumeNotAuthoriser(target);
+        assertBatch(target, account, roles);
     }
 
     /// @notice The operation id is `TimelockController`'s batch hash of the
@@ -114,16 +182,28 @@ contract LibTimelockRoleRevokeTest is Test {
     function testOperationIdHashesTheBatchWithItsSalt(address account, bytes32[] memory roles, bytes32 salt) external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
-            address target = LibAuthoriserInvariants.authoriserForChainId(chainIds[c]);
-            address timelock = LibLocalProdState.timelock(vm, chainIds[c]);
-            (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-                expectedBatch(chainIds[c], account, roles);
-            assertEq(
-                LibTimelockRoleRevoke.operationId(timelock, target, account, roles, salt),
-                keccak256(abi.encode(targets, values, payloads, bytes32(0), salt)),
-                "operation id"
+            assertOperationId(
+                LibLocalProdState.timelock(vm, chainIds[c]),
+                LibAuthoriserInvariants.authoriserForChainId(chainIds[c]),
+                account,
+                roles,
+                salt
             );
         }
+    }
+
+    /// @notice On a target that is no chain's authoriser, the operation id is
+    /// `TimelockController`'s batch hash of the batch on that target with no
+    /// predecessor and `salt`.
+    function testOperationIdHashesTheBatchOnANonAuthoriserTarget(
+        address target,
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt,
+        uint256 chainSeed
+    ) external {
+        assumeNotAuthoriser(target);
+        assertOperationId(LibLocalProdState.timelock(vm, chainIdAt(chainSeed)), target, account, roles, salt);
     }
 
     /// @notice The calldata is `scheduleBatch` of the batch with no
@@ -135,23 +215,21 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external pure {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
-            address target = LibAuthoriserInvariants.authoriserForChainId(chainIds[c]);
-            (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-                expectedBatch(chainIds[c], account, roles);
-            assertEq(
-                LibTimelockRoleRevoke.scheduleCalldata(target, account, roles, salt),
-                abi.encodeWithSignature(
-                    "scheduleBatch(address[],uint256[],bytes[],bytes32,bytes32,uint256)",
-                    targets,
-                    values,
-                    payloads,
-                    bytes32(0),
-                    salt,
-                    LibTimelockInvariants.TIMELOCK_MIN_DELAY
-                ),
-                "schedule calldata"
-            );
+            assertScheduleCalldata(LibAuthoriserInvariants.authoriserForChainId(chainIds[c]), account, roles, salt);
         }
+    }
+
+    /// @notice On a target that is no chain's authoriser, the calldata is
+    /// `scheduleBatch` of the batch on that target with no predecessor, `salt`
+    /// and the pinned minimum delay.
+    function testScheduleCalldataSchedulesTheBatchOnANonAuthoriserTarget(
+        address target,
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt
+    ) external pure {
+        assumeNotAuthoriser(target);
+        assertScheduleCalldata(target, account, roles, salt);
     }
 
     /// @notice The calldata sent from the chain's Safe registers the operation
@@ -171,7 +249,7 @@ contract LibTimelockRoleRevokeTest is Test {
         grantAll(authoriser, other, roles);
         bytes32 id = LibTimelockRoleRevoke.operationId(timelock, address(authoriser), account, roles, salt);
 
-        schedule(chainId, timelock, account, roles, salt);
+        schedule(chainId, timelock, address(authoriser), account, roles, salt);
         assertTrue(TimelockController(payable(timelock)).isOperationPending(id), "pending");
         assertEq(
             TimelockController(payable(timelock)).getTimestamp(id),
@@ -179,7 +257,7 @@ contract LibTimelockRoleRevokeTest is Test {
             "ready at the minimum delay"
         );
 
-        execute(chainId, timelock, account, roles, salt);
+        execute(timelock, address(authoriser), account, roles, salt);
         assertTrue(TimelockController(payable(timelock)).isOperationDone(id), "done");
         for (uint256 i = 0; i < roles.length; i++) {
             assertFalse(authoriser.hasRole(roles[i], account), "revoked");
@@ -188,8 +266,9 @@ contract LibTimelockRoleRevokeTest is Test {
         harness.callAssertRevoked(address(authoriser), account, roles);
     }
 
-    /// @notice The post-check passes while the account holds none of the roles,
-    /// whoever else holds them and whatever other role the account holds.
+    /// @notice On a target that is no chain's authoriser, the post-check
+    /// passes while the account holds none of the roles, whoever else holds
+    /// them and whatever other role the account holds.
     function testAssertRevokedPassesWhenTheAccountHoldsNoneOfTheRoles(
         address account,
         address other,
@@ -200,22 +279,23 @@ contract LibTimelockRoleRevokeTest is Test {
         for (uint256 i = 0; i < roles.length; i++) {
             vm.assume(roles[i] != otherRole);
         }
-        GrantableAccessControl authoriser = new GrantableAccessControl();
-        grantAll(authoriser, other, roles);
-        authoriser.grant(otherRole, account);
-        harness.callAssertRevoked(address(authoriser), account, roles);
+        GrantableAccessControl target = nonAuthoriserTarget();
+        grantAll(target, other, roles);
+        target.grant(otherRole, account);
+        harness.callAssertRevoked(address(target), account, roles);
     }
 
-    /// @notice The post-check refuses each role the account still holds,
-    /// naming the account and the role.
+    /// @notice On a target that is no chain's authoriser, the post-check
+    /// refuses each role the account still holds, naming the account and the
+    /// role.
     function testAssertRevokedRefusesEachStillHeldRole(address account, bytes32[] memory roles) external {
         vm.assume(roles.length > 0);
-        GrantableAccessControl authoriser = new GrantableAccessControl();
+        GrantableAccessControl target = nonAuthoriserTarget();
         for (uint256 i = 0; i < roles.length; i++) {
             uint256 snapshot = vm.snapshotState();
-            authoriser.grant(roles[i], account);
+            target.grant(roles[i], account);
             vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, account, roles[i]));
-            harness.callAssertRevoked(address(authoriser), account, roles);
+            harness.callAssertRevoked(address(target), account, roles);
             vm.revertToState(snapshot);
         }
     }
@@ -247,7 +327,7 @@ contract LibTimelockRoleRevokeTest is Test {
         grantAll(authoriser, account, roles);
         TimelockController controller = TimelockController(payable(timelock));
         bytes32 id = LibTimelockRoleRevoke.operationId(timelock, address(authoriser), account, roles, salt);
-        schedule(chainId, timelock, account, roles, salt);
+        schedule(chainId, timelock, address(authoriser), account, roles, salt);
 
         assertTrue(controller.isOperationPending(id) && !controller.isOperationReady(id), "waiting");
         vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, id));
@@ -259,15 +339,44 @@ contract LibTimelockRoleRevokeTest is Test {
         vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, id));
         harness.callAssertNotScheduled(timelock, address(authoriser), account, roles, salt);
 
-        execute(chainId, timelock, account, roles, salt);
+        execute(timelock, address(authoriser), account, roles, salt);
         assertTrue(controller.isOperationDone(id), "done");
         vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, id));
         harness.callAssertNotScheduled(timelock, address(authoriser), account, roles, salt);
     }
 
+    /// @notice On a target that is no chain's authoriser, the not-scheduled
+    /// check passes before the batch is registered and refuses it while it
+    /// waits out its delay and once it is ready.
+    function testAssertNotScheduledRefusesAPendingOrReadyBatchOnANonAuthoriserTarget(
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt,
+        uint256 chainSeed
+    ) external {
+        uint256 chainId = chainIdAt(chainSeed);
+        address timelock = LibLocalProdState.timelock(vm, chainId);
+        address target = address(nonAuthoriserTarget());
+        TimelockController controller = TimelockController(payable(timelock));
+        bytes32 id = LibTimelockRoleRevoke.operationId(timelock, target, account, roles, salt);
+        harness.callAssertNotScheduled(timelock, target, account, roles, salt);
+        schedule(chainId, timelock, target, account, roles, salt);
+
+        assertTrue(controller.isOperationPending(id) && !controller.isOperationReady(id), "pending");
+        vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, id));
+        harness.callAssertNotScheduled(timelock, target, account, roles, salt);
+
+        // forge-lint: disable-next-line(block-timestamp)
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        assertTrue(controller.isOperationReady(id), "ready");
+        vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, id));
+        harness.callAssertNotScheduled(timelock, target, account, roles, salt);
+    }
+
     /// @notice The not-scheduled check is keyed to its own batch: a registered
-    /// batch for another account, role set or salt does not refuse it. With no
-    /// role the batch names no account, so the role set is non-empty.
+    /// batch for another target, account, role set or salt does not refuse it.
+    /// With no role the batch names no target or account, so the role set is
+    /// non-empty.
     function testAssertNotScheduledIgnoresAnotherRegisteredBatch(
         address account,
         address otherAccount,
@@ -280,8 +389,9 @@ contract LibTimelockRoleRevokeTest is Test {
         vm.assume(roles.length > 0 && otherAccount != account && otherSalt != salt);
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
-        schedule(chainId, timelock, account, roles, salt);
+        schedule(chainId, timelock, address(authoriser), account, roles, salt);
 
+        harness.callAssertNotScheduled(timelock, address(nonAuthoriserTarget()), account, roles, salt);
         harness.callAssertNotScheduled(timelock, address(authoriser), otherAccount, roles, salt);
         harness.callAssertNotScheduled(timelock, address(authoriser), account, roles, otherSalt);
         bytes32[] memory moreRoles = new bytes32[](roles.length + 1);

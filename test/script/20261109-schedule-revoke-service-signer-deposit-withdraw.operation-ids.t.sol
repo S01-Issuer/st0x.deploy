@@ -16,7 +16,7 @@ import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
 /// @title ScheduleRevokeServiceSignerOperationIdsTest
 /// @notice The service-signer revoke's operation id, batch and `scheduleBatch`
 /// calldata on every deployment chain. Oracle: the values `LibServiceSignerRevoke`
-/// produced at efafdd82f887703ec41dcda1111cf16f4244ad5f, the batch hashed as
+/// produced at 9317702de531f25073e38312dfb84eead7841869, the batch hashed as
 /// `keccak256(abi.encode(targets, values, payloads))`.
 contract ScheduleRevokeServiceSignerOperationIdsTest is Test {
     function expected(uint256 chainId) internal pure returns (bytes32 id, bytes32 batchHash, bytes32 calldataHash) {
