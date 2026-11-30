@@ -262,7 +262,8 @@ contract LibTimelockRoleRevokeTest is Test {
     }
 
     /// @notice The not-scheduled check is keyed to its own batch: a registered
-    /// batch for another account, role set or salt does not refuse it.
+    /// batch for another account, role set or salt does not refuse it. With no
+    /// role the batch names no account, so the role set is non-empty.
     function testAssertNotScheduledIgnoresAnotherRegisteredBatch(
         address account,
         address otherAccount,
@@ -272,7 +273,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32 otherSalt,
         uint256 chainSeed
     ) external {
-        vm.assume(otherAccount != account && otherSalt != salt);
+        vm.assume(roles.length > 0 && otherAccount != account && otherSalt != salt);
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock,) = localChain(chainId);
         schedule(chainId, timelock, account, roles, salt);
