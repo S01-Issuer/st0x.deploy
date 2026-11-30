@@ -109,9 +109,7 @@ contract LibTimelockRoleRevokeTest is Test {
 
     /// @notice The operation id is `TimelockController`'s batch hash of the
     /// batch with no predecessor and `salt`.
-    function testOperationIdHashesTheBatchWithItsSalt(address account, bytes32[] memory roles, bytes32 salt)
-        external
-    {
+    function testOperationIdHashesTheBatchWithItsSalt(address account, bytes32[] memory roles, bytes32 salt) external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
             address timelock = LibLocalProdState.timelock(vm, chainIds[c]);
