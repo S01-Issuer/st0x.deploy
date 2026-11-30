@@ -184,9 +184,9 @@ library LibBeaconUpgrade {
         view
     {
         for (uint256 i = 0; i < repoint.moves.length; i++) {
-            address actual = IBeacon(repoint.moves[i].beacon).implementation();
-            if (actual != repoint.moves[i].to) {
-                revert BeaconNotUpgraded(repoint.moves[i].beacon, repoint.moves[i].to, actual);
+            address implementation = IBeacon(repoint.moves[i].beacon).implementation();
+            if (implementation != repoint.moves[i].to) {
+                revert BeaconNotUpgraded(repoint.moves[i].beacon, repoint.moves[i].to, implementation);
             }
         }
         string[] memory actual = metadata(tokens);
