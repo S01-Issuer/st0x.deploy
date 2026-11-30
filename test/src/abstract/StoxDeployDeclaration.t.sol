@@ -2,29 +2,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployVerifyDeclaration} from "rain-deploy-0.1.38/src/abstract/RainDeployVerifyDeclaration.sol";
-import {ExternalDeployment} from "rain-deploy-0.1.38/src/abstract/RainDeployDeclarationChecks.sol";
-import {DeployDeclaration, RainDeploySuitesBase} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
+import {RainDeployVerifyDeclaration} from "rain-deploy-0.1.43/src/abstract/RainDeployVerifyDeclaration.sol";
+import {UndeclaredDependency} from "rain-deploy-0.1.43/src/abstract/RainDeployDeclarationChecks.sol";
 import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
-import {
-    DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.9/src/generated/0_1_0/TOFUTokenDecimals.sol";
-import {
-    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
+    DeployDeclaration,
+    DeployDependency,
+    DeploySuite,
+    RainDeploySuitesBase
+} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
@@ -56,7 +41,6 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
     {
         DeployDeclaration memory declared = super.declaration();
         declared.sourceCreationCode = sourceCreationCode;
-        declared.externalDeployments = externalDeployments();
         return declared;
     }
 
@@ -80,14 +64,24 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         revert(string.concat("no source for suite: ", suite));
     }
 
-    function externalDeployments() internal pure returns (ExternalDeployment[] memory) {
-        ExternalDeployment[] memory externals = new ExternalDeployment[](4);
-        externals[0] = ExternalDeployment({deployedAddress: CLONE_FACTORY_ADDRESS, codeHash: CLONE_FACTORY_CODEHASH});
-        externals[1] = ExternalDeployment({deployedAddress: TOFU_DECIMALS_ADDRESS, codeHash: TOFU_DECIMALS_CODEHASH});
-        externals[2] =
-            ExternalDeployment({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
-        externals[3] =
-            ExternalDeployment({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
-        return externals;
+    function testCodeCandidateWithoutItsDependencyReverts() external {
+        (DeploySuite memory timelock,) = candidateOf(declaration(), GOVERNANCE_TIMELOCK);
+        assertEq(timelock.dependencies.length, 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UndeclaredDependency.selector, GOVERNANCE_TIMELOCK, timelock.dependencies[0].deployedAddress
+            )
+        );
+        this.checkDeclarationWithoutDependenciesOf(GOVERNANCE_TIMELOCK);
+    }
+
+    function checkDeclarationWithoutDependenciesOf(string memory suite) external view {
+        DeployDeclaration memory d = declaration();
+        for (uint256 i = 0; i < d.candidates.length; i++) {
+            if (keccak256(bytes(d.candidates[i].snapshot.suite)) == keccak256(bytes(suite))) {
+                d.candidates[i].snapshot.dependencies = new DeployDependency[](0);
+            }
+        }
+        checkDependenciesAreTheEmbeddedDeployments(d);
     }
 }

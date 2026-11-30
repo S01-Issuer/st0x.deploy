@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibSecurity} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
@@ -14,7 +14,7 @@ import {LibTokenInvariants, TokenInstance} from "../../../src/lib/LibTokenInvari
 /// listing ticker and listing name.
 contract LibProdTokenConfigListingWellFormedTest is Test {
     function assertListingWellFormed(string memory rowName, TokenConfig memory config) internal pure {
-        assertTrue(LibSecurity.isinWellFormed(config.assetId), string.concat(rowName, " assetId"));
+        assertTrue(LibSecurity.isinWellFormed(config.assetId.id), string.concat(rowName, " assetId"));
         assertTrue(LibSecurity.tickerWellFormed(bytes(config.listingTicker)), string.concat(rowName, " listingTicker"));
         assertTrue(LibSecurity.nameWellFormed(bytes(config.listingName)), string.concat(rowName, " listingName"));
     }

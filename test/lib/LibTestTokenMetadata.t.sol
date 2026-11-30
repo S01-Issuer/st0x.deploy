@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {AssetId, AssetIdKind} from "../../src/interface/IStoxTokenConfigV1.sol";
 import {TokenConfig, Region} from "../../src/lib/LibProdTokenConfig.sol";
 import {LibTestTokenMetadata} from "./LibTestTokenMetadata.sol";
 
@@ -12,14 +13,16 @@ import {LibTestTokenMetadata} from "./LibTestTokenMetadata.sol";
 contract LibTestTokenMetadataTest is Test {
     function config() internal pure returns (TokenConfig memory) {
         return TokenConfig({
-            assetId: "US67066G1040",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US67066G1040"}),
             listingTicker: "NVDA",
             listingName: "NVIDIA Corporation",
             underlying: "NVDA",
+            ticker: "NVDA",
             name: "NVIDIA Corporation ST0x",
             symbol: "tNVDA",
             region: Region.US,
-            underlyingName: "NVIDIA Corporation"
+            underlyingName: "NVIDIA Corporation",
+            isin: "US67066G1040"
         });
     }
 
@@ -70,5 +73,18 @@ contract LibTestTokenMetadataTest is Test {
         assertTrue(LibTestTokenMetadata.eq(left, left));
         assertEq(LibTestTokenMetadata.eq(left, right), keccak256(bytes(left)) == keccak256(bytes(right)));
         assertFalse(LibTestTokenMetadata.eq(left, string.concat(left, "x")));
+    }
+
+    /// A listed vault is accepted with its wrapper in the listed state only.
+    function testAcceptsTheListedState() external pure {
+        TokenConfig memory row = config();
+        row.listingName = "NVIDIA Corp";
+        row.listingTicker = "NVDX";
+        assertTrue(LibTestTokenMetadata.consistent(row, "NVIDIA Corp (ST0x)", "tNVDX", "NVIDIA Corp (ST0x)", "NVDXs"));
+        assertFalse(
+            LibTestTokenMetadata.consistent(row, "NVIDIA Corp (ST0x)", "tNVDX", "NVIDIA Corporation (ST0x)", "NVDXs")
+        );
+        assertFalse(LibTestTokenMetadata.consistent(row, "NVIDIA Corp (ST0x)", "tNVDA", "NVIDIA Corp (ST0x)", "NVDXs"));
+        assertFalse(LibTestTokenMetadata.consistent(row, "NVIDIA Corp (ST0x)", "tNVDX", "NVIDIA Corp (ST0x)", "NVDAs"));
     }
 }

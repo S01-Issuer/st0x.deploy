@@ -8,32 +8,40 @@ import {
     DeployDependency,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.38/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.38/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy} from "rain-factory-0.2.18/src/lib/LibRainDeployClone.sol";
-import {LibCloneCandidates} from "rain-factory-0.2.18/src/lib/LibCloneCandidates.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.18/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.43/src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
+import {CloneDeploy} from "rain-factory-0.2.21/src/lib/LibRainDeployClone.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
+import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
+import {LibCloneCandidates} from "rain-factory-0.2.21/src/lib/LibCloneCandidates.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.21/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.18/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
+    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,
+    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
+    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE,
+    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
+} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
+    RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE,
+    BYTECODE_HASH as CLONE_FACTORY_CODEHASH
 } from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
 
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE
+    RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE,
+    BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
 } from "rain-tofu-erc20-decimals-deploy-0.1.9/src/generated/0_1_0/TOFUTokenDecimals.sol";
 
 import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
@@ -48,6 +56,7 @@ import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
+import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
 
 /// @title StoxDeploySuites
 /// @notice Every deterministic deployment this repo makes, declared once for
@@ -79,6 +88,14 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     string constant TOKEN_PREFIX = "stox-token-";
     string constant WRAPPER_SUFFIX = "-wrapper";
     string constant GOVERNANCE_TIMELOCK = "stox-governance-timelock";
+    string constant UNDERLYING_SNAPSHOT_ROOT = "stox-underlying-snapshot-root";
+    string constant UNDERLYING_SNAPSHOT_SHARD_PREFIX = "stox-underlying-snapshot-shard-";
+    string constant UNDERLYING_SNAPSHOT_ROOT_PATH =
+        "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot";
+    string constant UNDERLYING_SNAPSHOT_SHARD_PATH =
+        "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotShard";
+    string constant UNDERLYING_SNAPSHOT_UNANCHORABLE_REASON =
+        "A data contract assembled from generated tables; no compiler produces its bytes.";
 
     string constant FACET_PATH = "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet";
     string constant RECEIPT_PATH = "src/concrete/StoxReceipt.sol:StoxReceipt";
@@ -114,12 +131,26 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
         LibRainDeployDeclaration.addCandidates(declared, candidateSuites());
         LibCloneCandidates.addClones(declared, candidateAuthoriserClones());
+        LibRainDeployDeclaration.addCandidates(declared, underlyingSnapshotSuites());
         LibCloneCandidates.addClones(declared, authoriserClones());
         addTokenSuites(declared, LibProdTokenConfig.productionTokenConfigs());
         addTokenSuites(declared, LibProdTokenConfig.testTokenConfigs());
         LibCloneCandidates.addRegistryBeaconProxies(declared, orchestratorProxySuites());
         setCandidateNetworks(declared);
+        declared.externalDeployments = externalDeployments();
         return declared;
+    }
+
+    /// Dependencies no suite deploys.
+    function externalDeployments() internal pure returns (ExternalDeployment[] memory) {
+        ExternalDeployment[] memory externals = new ExternalDeployment[](4);
+        externals[0] = ExternalDeployment({deployedAddress: CLONE_FACTORY_ADDRESS, codeHash: CLONE_FACTORY_CODEHASH});
+        externals[1] = ExternalDeployment({deployedAddress: TOFU_DECIMALS_ADDRESS, codeHash: TOFU_DECIMALS_CODEHASH});
+        externals[2] =
+            ExternalDeployment({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
+        externals[3] =
+            ExternalDeployment({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
+        return externals;
     }
 
     /// Puts the US assets authoriser on 0G alone, keeps the EU assets
@@ -354,6 +385,69 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return LibAuthoriserClone.cloneData();
     }
 
+    /// The underlying snapshot root and shards: pure data, Zoltu-deployed, no source artifact.
+    function underlyingSnapshotSuites() internal pure returns (DeployCandidate[] memory) {
+        DeploySuite[] memory shards = underlyingSnapshotShardSuites();
+        DeployCandidate[] memory candidates = new DeployCandidate[](shards.length + 1);
+        candidates[0] = unanchored(underlyingSnapshotRootSuite(), UNDERLYING_SNAPSHOT_UNANCHORABLE_REASON);
+        for (uint256 i = 0; i < shards.length; i++) {
+            candidates[i + 1] = unanchored(shards[i], UNDERLYING_SNAPSHOT_UNANCHORABLE_REASON);
+        }
+        return candidates;
+    }
+
+    function underlyingSnapshotShardSuites() internal pure returns (DeploySuite[] memory) {
+        bytes[] memory codes = LibUnderlyingSnapshotCode.shardCreationCodes();
+        DeploySuite[] memory shards = new DeploySuite[](codes.length);
+        for (uint256 i = 0; i < codes.length; i++) {
+            shards[i] = dataZoltu(
+                underlyingSnapshotShardSuite(i), codes[i], UNDERLYING_SNAPSHOT_SHARD_PATH, new DeployDependency[](0)
+            );
+        }
+        return shards;
+    }
+
+    /// The shard addresses in the root's data sit after its RETURN, so its code reaches none of them.
+    function underlyingSnapshotRootSuite() internal pure returns (DeploySuite memory) {
+        return dataZoltu(
+            UNDERLYING_SNAPSHOT_ROOT,
+            LibUnderlyingSnapshotCode.ROOT_CREATION_CODE,
+            UNDERLYING_SNAPSHOT_ROOT_PATH,
+            new DeployDependency[](0)
+        );
+    }
+
+    /// Suite keys allow only lowercase letters and hyphens, so the shard index is base-26 in a-z.
+    function underlyingSnapshotShardSuite(uint256 index) internal pure returns (string memory) {
+        // 0x61 + index % 26 is at most 0x7a.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        bytes memory key = abi.encodePacked(bytes1(uint8(0x61 + index % 26)));
+        for (index /= 26; index > 0; index /= 26) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            key = abi.encodePacked(bytes1(uint8(0x61 + index % 26)), key);
+        }
+        return string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, string(key));
+    }
+
+    /// Zoltu suite for a LibDataContract creation code; its runtime is the prefix's trailing 0x00 then the data.
+    function dataZoltu(
+        string memory suite,
+        bytes memory creationCode,
+        string memory artifactPath,
+        DeployDependency[] memory dependencies
+    ) internal pure returns (DeploySuite memory) {
+        bytes memory runtimeCode = Bytes.slice(creationCode, PREFIX_BYTES_LENGTH - 1);
+        return zoltu(
+            suite,
+            creationCode,
+            LibRainDeploy.zoltuAddress(creationCode),
+            keccak256(runtimeCode),
+            runtimeCode,
+            artifactPath,
+            dependencies
+        );
+    }
+
     /// The EU and US assets authorisers: clones of the 0.1.1 authoriser whose
     /// init data names each chain's token-owner Safe, so each address is per
     /// network. The US clone is only 0G's (`setCandidateNetworks`): every
@@ -403,6 +497,29 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     function addTokenSuites(DeployDeclaration memory declared, TokenConfig[] memory configs) internal pure {
         LibCloneCandidates.addRegistryBeaconProxies(declared, tokenSuites(configs));
         LibCloneCandidates.addRegistryBeaconProxies(declared, wrapperSuites(configs));
+    }
+
+    /// The beacon suites whose constructors take `LibStoxConfig.beaconInitialOwner()` as the owner.
+    /// @return The suite keys.
+    function beaconOwnerSuites() internal pure returns (string[] memory) {
+        string[] memory suites = new string[](4);
+        suites[0] = RECEIPT_BEACON;
+        suites[1] = RECEIPT_VAULT_BEACON;
+        suites[2] = WRAPPED_TOKEN_VAULT_BEACON;
+        suites[3] = ORCHESTRATOR_BEACON;
+        return suites;
+    }
+
+    /// Whether `suiteHash` is the key hash of one of `beaconOwnerSuites()`.
+    /// @param suiteHash The keccak256 of a suite key.
+    /// @return Whether it is a beacon owner suite.
+    function isBeaconOwnerSuite(bytes32 suiteHash) internal pure returns (bool) {
+        string[] memory suites = beaconOwnerSuites();
+        bool found = false;
+        for (uint256 i = 0; i < suites.length; i++) {
+            found = found || keccak256(bytes(suites[i])) == suiteHash;
+        }
+        return found;
     }
 
     function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
@@ -497,6 +614,14 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
 
     function anchored(DeploySuite memory snapshot) internal pure returns (DeployCandidate memory) {
         return DeployCandidate({snapshot: snapshot, unanchorableReason: ""});
+    }
+
+    function unanchored(DeploySuite memory snapshot, string memory reason)
+        internal
+        pure
+        returns (DeployCandidate memory)
+    {
+        return DeployCandidate({snapshot: snapshot, unanchorableReason: reason});
     }
 
     function one(address deployedAddress, bytes memory runtimeCode) internal pure returns (DeployDependency[] memory) {

@@ -4,38 +4,42 @@ pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.18/src/interface/ICloneableFactoryV7.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.38/src/interface/IConfigRegistryV5.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.21/src/interface/ICloneableFactoryV7.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
 } from "rain-vats-0.2.25/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {
-    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-    OffchainAssetReceiptVaultConfigV3
-} from "rain-vats-0.2.25/src/interface/IOffchainAssetReceiptVaultV1.sol";
-import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG,
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
 } from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {LibProdDeployV1} from "../../src/lib/LibProdDeployV1.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
+import {
+    AssetId,
+    AssetIdKind,
+    StoxTokenConfigV1,
+    STOX_TOKEN_CONFIG_V1_TAG
+} from "../../src/interface/IStoxTokenConfigV1.sol";
+import {Region} from "../../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../../src/concrete/StoxReceiptVault.sol";
 import {StoxWrappedTokenVault} from "../../src/concrete/StoxWrappedTokenVault.sol";
+import {LibUnderlyingSnapshotCode, UNDERLYING_SNAPSHOT_ROOT} from "../../src/generated/LibUnderlyingSnapshotCode.sol";
 
 /// @title LibTestDeploy
 /// @notice The production token set on the local EVM: the candidate
@@ -53,6 +57,29 @@ library LibTestDeploy {
         require(receiptVault == LibProdDeployV4.STOX_RECEIPT_VAULT_CANDIDATE, "StoxReceiptVault address mismatch");
         address wrapper = LibRainDeploy.deployZoltu(type(StoxWrappedTokenVault).creationCode);
         require(wrapper == LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE, "StoxWrappedTokenVault address mismatch");
+    }
+
+    /// Zoltu-deploys the generated underlying snapshot shards and root,
+    /// refusing a root that lands off its constant address.
+    function deployUnderlyingSnapshot(Vm vm) internal {
+        address root = deployUnderlyingSnapshot(
+            vm, LibUnderlyingSnapshotCode.ROOT_CREATION_CODE, LibUnderlyingSnapshotCode.shardCreationCodes()
+        );
+        require(root == UNDERLYING_SNAPSHOT_ROOT, "underlying snapshot root address mismatch");
+    }
+
+    /// Zoltu-deploys snapshot shards and root, skipping any already deployed.
+    function deployUnderlyingSnapshot(Vm vm, bytes memory rootCode, bytes[] memory shardCodes)
+        internal
+        returns (address)
+    {
+        LibRainDeploy.etchZoltuFactory(vm);
+        for (uint256 i = 0; i < shardCodes.length; i++) {
+            if (LibRainDeploy.zoltuAddress(shardCodes[i]).code.length == 0) LibRainDeploy.deployZoltu(shardCodes[i]);
+        }
+        address root = LibRainDeploy.zoltuAddress(rootCode);
+        if (root.code.length == 0) LibRainDeploy.deployZoltu(rootCode);
+        return root;
     }
 
     /// Places an `UpgradeableBeacon` serving `implementation`, owned by
@@ -210,18 +237,23 @@ library LibTestDeploy {
         IConfigRegistryV5(CONFIG_REGISTRY_ADDRESS).registerV5(authority, name, valueType, value, "");
     }
 
-    /// The init data of a vault named `name`, `symbol`, resolving its RBAC from
-    /// `rbacName` under `authority`, with its receipt from `LibStoxConfig.RECEIPT_BEACON_NAME`.
-    function vaultData(string memory name, string memory symbol, address authority, bytes32 rbacName)
-        internal
-        pure
-        returns (bytes memory)
-    {
+    /// The init data of a vault listing `assetId` as `listingTicker` /
+    /// `listingName` in the US, resolving its RBAC from `rbacName` under
+    /// `authority`, with its receipt from `LibStoxConfig.RECEIPT_BEACON_NAME`.
+    function vaultData(
+        string memory assetId,
+        string memory listingTicker,
+        string memory listingName,
+        address authority,
+        bytes32 rbacName
+    ) internal pure returns (bytes memory) {
         return abi.encode(
-            OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-            OffchainAssetReceiptVaultConfigV3({
-                name: name,
-                symbol: symbol,
+            STOX_TOKEN_CONFIG_V1_TAG,
+            StoxTokenConfigV1({
+                assetId: AssetId({kind: AssetIdKind.ISIN, id: assetId}),
+                listingTicker: listingTicker,
+                listingName: listingName,
+                region: Region.US,
                 authority: authority,
                 rbacName: rbacName,
                 receiptBeaconName: LibStoxConfig.RECEIPT_BEACON_NAME,

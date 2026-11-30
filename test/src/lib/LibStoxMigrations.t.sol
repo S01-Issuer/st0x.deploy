@@ -4,15 +4,15 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibMigrationRegistry} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistry.sol";
-import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.38/src/interface/IMigrationRegistryV5.sol";
-import {IRegistryDelegatesV3} from "rain-deploy-0.1.38/src/interface/IRegistryDelegatesV3.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
+import {LibMigrationRegistry} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistry.sol";
+import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
+import {IRegistryDelegatesV3} from "rain-deploy-0.1.43/src/interface/IRegistryDelegatesV3.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {
     RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/candidate/MigrationRegistry.sol";
+} from "rain-deploy-0.1.43/src/generated/candidate/MigrationRegistry.sol";
 
 import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
@@ -21,7 +21,7 @@ import {ScriptDeclaration} from "../../../src/interface/IStoxScript.sol";
 import {
     LibStoxMigrations,
     NoGovernanceTimelockMigrationOnChain,
-    SafeNotApprovedWriter
+    RootLineWriterNotApproved
 } from "../../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibStoxMigrationsHarness} from "./LibStoxMigrationsHarness.sol";
@@ -280,7 +280,7 @@ contract LibStoxMigrationsTest is Test {
     function assertRootLineWriter(address delegate, bool writes) internal {
         assertEq(LibStoxMigrations.approved(delegate), writes, "approved");
         LibStoxMigrationsHarness ext = new LibStoxMigrationsHarness();
-        if (!writes) vm.expectRevert(abi.encodeWithSelector(SafeNotApprovedWriter.selector, delegate));
+        if (!writes) vm.expectRevert(abi.encodeWithSelector(RootLineWriterNotApproved.selector, delegate));
         ext.assertNext(genesisNext(), delegate);
         (address to, bytes memory data) = LibStoxMigrations.recordCall(genesisNext());
         vm.prank(delegate);

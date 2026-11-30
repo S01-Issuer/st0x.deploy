@@ -5,9 +5,9 @@ pragma solidity ^0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.38/src/interface/IMigrationRegistryV5.sol";
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.38/src/lib/LibSafeFork.sol";
+import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
 
 import {IStoxScript, ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -15,7 +15,7 @@ import {
     LibStoxMigrations,
     LineHeadMismatch,
     RecordMismatch,
-    SafeNotApprovedWriter,
+    RootLineWriterNotApproved,
     UnexpectedMigrationLine
 } from "../../src/lib/LibStoxMigrations.sol";
 import {LibTestRootLine} from "./LibTestRootLine.sol";
@@ -108,11 +108,15 @@ abstract contract RootLineRecordScriptTest is Test {
         assertFalse(declaration.history, "history");
     }
 
+    function beforeOntoPreflightRefusal(bytes32 lineHead) internal view virtual returns (bytes memory) {
+        return abi.encodeWithSelector(UnexpectedMigrationLine.selector, lineHead);
+    }
+
     function testPreflightRefusesTheLineBeforeItsOnto() external {
         assertTrue(vm.revertToState(sBeforeOnto), "snapshot before the onto");
         bytes32 lineHead = LibStoxMigrations.head();
         assertTrue(lineHead != declaredOnto(), "line before the onto");
-        vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, lineHead));
+        vm.expectRevert(beforeOntoPreflightRefusal(lineHead));
         sScript.callPreflight();
     }
 
@@ -140,7 +144,7 @@ abstract contract RootLineRecordScriptTest is Test {
     function testPreflightRefusesASafeTheRootDoesNotApprove() external {
         sScript.callPreflight();
         LibTestRootLine.revoke(vm, safeAddress());
-        vm.expectRevert(abi.encodeWithSelector(SafeNotApprovedWriter.selector, safeAddress()));
+        vm.expectRevert(abi.encodeWithSelector(RootLineWriterNotApproved.selector, safeAddress()));
         sScript.callPreflight();
     }
 
