@@ -83,8 +83,7 @@ contract ExecuteBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
             revert BeaconUpgradeNotReady(id, controller.isOperationPending(id), controller.isOperationDone(id));
         }
 
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibBeaconUpgrade.batch(repoint);
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibBeaconUpgrade.batch(repoint);
         console2.log("Executing the beacon batch:", vm.toString(id));
         vm.startBroadcast();
         controller.executeBatch(targets, values, payloads, bytes32(0), repoint.salt);
