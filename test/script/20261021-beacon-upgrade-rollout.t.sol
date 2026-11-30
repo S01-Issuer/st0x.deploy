@@ -29,7 +29,16 @@ import {
     OperationAlreadyScheduled,
     BeaconUpgradeWrongMetadata,
     UnderlyingSnapshotNotDeployed,
-    scheduleBeaconUpgradeDeclaration
+    scheduleBeaconUpgradeDeclaration,
+    beaconUpgradeRepoint,
+    BEACON_UPGRADE_FACET,
+    BEACON_UPGRADE_FACET_CODEHASH,
+    BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH,
+    BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION,
+    BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
+    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH,
+    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION,
+    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
 } from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
 import {ExecuteBeaconUpgradeHarness} from "./ExecuteBeaconUpgradeHarness.sol";
@@ -74,7 +83,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
     /// vault, then the batch's record.
     function assertBeaconBatchExact(uint256 chainId, string memory network) internal view {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibBeaconUpgrade.beaconBatch(chainId);
+            LibBeaconUpgrade.batch(beaconUpgradeRepoint(chainId));
         assertEq(targets.length, 4, string.concat(network, ": beacon batch length"));
         assertEq(values.length, 4, string.concat(network, ": values length"));
         assertEq(payloads.length, 4, string.concat(network, ": payloads length"));
@@ -83,13 +92,13 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         );
         assertEq(
             payloads[0],
-            abi.encodeCall(UpgradeableBeacon.upgradeTo, (LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION)),
+            abi.encodeCall(UpgradeableBeacon.upgradeTo, (BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION)),
             string.concat(network, ": wrapper upgrade")
         );
         assertEq(targets[1], LibBeaconUpgrade.receiptVaultBeacon(chainId), string.concat(network, ": vault beacon"));
         assertEq(
             payloads[1],
-            abi.encodeCall(UpgradeableBeacon.upgradeTo, (LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION)),
+            abi.encodeCall(UpgradeableBeacon.upgradeTo, (BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION)),
             string.concat(network, ": vault upgrade")
         );
         assertEq(
@@ -167,7 +176,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         uint256 chainId = block.chainid;
         address timelock = LibTimelockInvariants.timelockForChainId(chainId);
         TimelockController controller = TimelockController(payable(timelock));
-        bytes32 id = LibBeaconUpgrade.beaconOperationId(timelock, chainId);
+        bytes32 id = LibBeaconUpgrade.operationId(beaconUpgradeRepoint(chainId), timelock);
         ScheduleBeaconUpgradeHarness schedule = new ScheduleBeaconUpgradeHarness(network);
         ExecuteBeaconUpgradeHarness execution = new ExecuteBeaconUpgradeHarness(network);
 
@@ -198,12 +207,12 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         );
         assertEq(
             IBeacon(LibBeaconUpgrade.receiptVaultBeacon(chainId)).implementation(),
-            LibBeaconUpgrade.RECEIPT_VAULT_FROM_IMPLEMENTATION,
+            BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION,
             string.concat(network, ": vault beacon unmoved while pending")
         );
         assertEq(
             IBeacon(LibBeaconUpgrade.wrappedTokenVaultBeacon(chainId)).implementation(),
-            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION,
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION,
             string.concat(network, ": wrapper beacon unmoved while pending")
         );
         vm.expectRevert(abi.encodeWithSelector(BeaconUpgradeNotExecuted.selector, id));
@@ -224,12 +233,12 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         assertTrue(controller.isOperationDone(id), string.concat(network, ": done"));
         assertEq(
             IBeacon(LibBeaconUpgrade.receiptVaultBeacon(chainId)).implementation(),
-            LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION,
+            BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
             string.concat(network, ": vault beacon upgraded")
         );
         assertEq(
             IBeacon(LibBeaconUpgrade.wrappedTokenVaultBeacon(chainId)).implementation(),
-            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION,
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION,
             string.concat(network, ": wrapper beacon upgraded")
         );
         assertEq(
@@ -350,7 +359,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         new ExecuteBeaconUpgrade().execute();
         assertEq(
             IBeacon(LibBeaconUpgrade.receiptVaultBeacon(block.chainid)).implementation(),
-            LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION,
+            BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
             "vault beacon upgraded"
         );
 
@@ -415,14 +424,14 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         advanceRootLineToBeaconSchedule();
         ScheduleBeaconUpgradeHarness schedule = new ScheduleBeaconUpgradeHarness("refusals");
         address[3] memory implementations = [
-            LibBeaconUpgrade.FACET,
-            LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION,
-            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION
+            BEACON_UPGRADE_FACET,
+            BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
         ];
         bytes32[3] memory codehashes = [
-            LibBeaconUpgrade.FACET_CODEHASH,
-            LibBeaconUpgrade.RECEIPT_VAULT_CODEHASH,
-            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_CODEHASH
+            BEACON_UPGRADE_FACET_CODEHASH,
+            BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH,
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH
         ];
         plantImplementations();
         schedule.callPreflight();
@@ -454,7 +463,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
             LibBeaconUpgrade.receiptVaultBeacon(block.chainid), LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)
         ];
         address[2] memory targets =
-            [LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION, LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION];
+            [BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION];
         for (uint256 beaconIndex = 0; beaconIndex < beaconAddresses.length; beaconIndex++) {
             uint256 snapshot = vm.snapshotState();
             vm.prank(timelock);
@@ -467,7 +476,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         executePrefix(schedule.callAuthorBundle(), 1);
         vm.expectRevert(
             abi.encodeWithSelector(
-                OperationAlreadyScheduled.selector, LibBeaconUpgrade.beaconOperationId(timelock, block.chainid)
+                OperationAlreadyScheduled.selector, LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock)
             )
         );
         schedule.callPreflight();
@@ -487,10 +496,10 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
             LibBeaconUpgrade.receiptVaultBeacon(block.chainid), LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)
         ];
         address[2] memory froms = [
-            LibBeaconUpgrade.RECEIPT_VAULT_FROM_IMPLEMENTATION, LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION
+            BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_FROM_IMPLEMENTATION
         ];
         // Any deployed implementation that is neither side of the batch.
-        address other = LibBeaconUpgrade.FACET;
+        address other = BEACON_UPGRADE_FACET;
         for (uint256 beaconIndex = 0; beaconIndex < beaconAddresses.length; beaconIndex++) {
             uint256 snapshot = vm.snapshotState();
             vm.prank(timelock);
@@ -690,7 +699,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
     function testExecuteRefusesAnOperationNotDoneAfterExecution() external {
         batchReadyOnBase();
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        bytes32 id = LibBeaconUpgrade.beaconOperationId(timelock, block.chainid);
+        bytes32 id = LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock);
         ExecuteBeaconUpgrade executor = new ExecuteBeaconUpgrade();
         vm.mockCall(timelock, abi.encodeCall(TimelockController.isOperationDone, (id)), abi.encode(false));
         vm.expectRevert(abi.encodeWithSelector(BeaconUpgradeNotDone.selector, id));

@@ -12,6 +12,7 @@ import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {RootLineBatchRecordScriptTest} from "../lib/RootLineBatchRecordScriptTest.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxMigrations.sol";
 import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
+import {beaconUpgradeRepoint, BEACON_UPGRADE_SALT} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 
 /// @title ScheduleBeaconUpgradeRootLineTest
 /// @notice The beacon schedule on Base, from the line at the Safe-owned Base
@@ -39,15 +40,15 @@ contract ScheduleBeaconUpgradeRootLineTest is BeaconUpgradeFixture, RootLineBatc
     }
 
     function batch() internal view override returns (address[] memory, uint256[] memory, bytes[] memory) {
-        return LibBeaconUpgrade.beaconBatch(block.chainid);
+        return LibBeaconUpgrade.batch(beaconUpgradeRepoint(block.chainid));
     }
 
     function scheduleCalldata() internal view override returns (bytes memory) {
-        return LibBeaconUpgrade.scheduleBeaconCalldata(block.chainid);
+        return LibBeaconUpgrade.scheduleCalldata(beaconUpgradeRepoint(block.chainid));
     }
 
     function operationId() internal view override returns (bytes32) {
-        return LibBeaconUpgrade.beaconOperationId(timelock(), block.chainid);
+        return LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), timelock());
     }
 
     function executePredecessors() internal override {}
@@ -55,7 +56,7 @@ contract ScheduleBeaconUpgradeRootLineTest is BeaconUpgradeFixture, RootLineBatc
     function executeBatch() internal override {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch();
         vm.prank(rolelessExecutor());
-        controller().executeBatch(targets, values, payloads, bytes32(0), LibBeaconUpgrade.BEACON_SALT);
+        controller().executeBatch(targets, values, payloads, bytes32(0), BEACON_UPGRADE_SALT);
     }
 
     function testPreflightRefusesTheLineBeforeItsOnto() external {

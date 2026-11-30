@@ -10,7 +10,7 @@ import {LibSafeFork} from "rain-deploy-0.1.38/src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.38/src/lib/LibSafeTxBuilderJson.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.38/src/abstract/SafeBundleScript.sol";
 
-import {scheduleBeaconUpgradeDeclaration} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
+import {scheduleBeaconUpgradeDeclaration, BEACON_UPGRADE_FACET, BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
@@ -78,13 +78,13 @@ abstract contract BeaconUpgradeFixture is Test {
     /// there (the facet's `_SELF`).
     function plantImplementations() internal {
         LibTestDeploy.deployUnderlyingSnapshot(vm);
-        deployCodeTo("src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet", LibBeaconUpgrade.FACET);
+        deployCodeTo("src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet", BEACON_UPGRADE_FACET);
         deployCodeTo(
-            "src/concrete/StoxReceiptVault.sol:StoxReceiptVault", LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION
+            "src/concrete/StoxReceiptVault.sol:StoxReceiptVault", BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION
         );
         deployCodeTo(
             "src/concrete/StoxWrappedTokenVault.sol:StoxWrappedTokenVault",
-            LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
         );
     }
 
