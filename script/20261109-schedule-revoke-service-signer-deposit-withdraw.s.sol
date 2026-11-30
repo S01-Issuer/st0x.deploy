@@ -35,12 +35,12 @@ error RevokeAlreadyScheduled(bytes32 id);
 /// @param id The operation id.
 error RevokeNotPendingInsideDelay(bytes32 id);
 
-/// @notice This script's declaration: the Safe's record, after the beacon upgrade execute.
+/// @notice This script's declaration: the Safe's record, after the Safe-owned Base vault handover.
 /// @return The declaration.
 function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.EXECUTE_BEACON_UPGRADE,
+        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
         history: false
     });
 }
