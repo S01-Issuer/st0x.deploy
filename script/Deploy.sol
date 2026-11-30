@@ -2,16 +2,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployBroadcast} from "rain-deploy-0.1.38/src/abstract/RainDeployBroadcast.sol";
+import {RainDeployBroadcast} from "rain-deploy-0.1.43/src/abstract/RainDeployBroadcast.sol";
 import {
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.38/src/lib/LibRainDeployDeclaration.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.38/src/lib/LibConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.43/src/lib/LibConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 import {
     LibOffchainAssetReceiptVaultRbac,
     OffchainAssetReceiptVaultRbacV1,
@@ -20,6 +20,7 @@ import {
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
+import {LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
@@ -34,17 +35,18 @@ error ReceiptBeaconMismatch(address bound, address expected);
 error WrapperBeaconMismatch(address bound, address expected);
 error RbacOwnerMismatch(bytes32 name, address bound, address expected);
 error RbacAuthorizerMismatch(bytes32 name, address bound, address expected);
+error AuthoriserInitialAdminMismatch(address bound, address expected);
 
 /// @title Deploy
 /// @notice `RainDeployBroadcast` over `StoxDeploySuites`: broadcasts the suite
 /// `DEPLOYMENT_SUITE` names to every network it is declared on. Before each
 /// network it refuses unless every registry binding the suite's construction or
 /// initialisation resolves is bound to this repo's pin for that chain (an
-/// unbound name reverts in the registry), and, for beacon, token and wrapper
-/// suites, unless the governance timelock that owns them is in its pinned
-/// state, and, for token and wrapper suites, unless the bound vault, receipt or
-/// wrapper beacon is owned by the governance timelock and serves its pinned
-/// implementation and code.
+/// unbound name reverts in the registry), and, for beacon, token, wrapper and
+/// authoriser suites, unless the governance timelock that owns them is in its
+/// pinned state, and, for token and wrapper suites, unless the bound vault,
+/// receipt or wrapper beacon is owned by the governance timelock and serves its
+/// pinned implementation and code.
 contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     /// @notice `StoxDeploySuites.declaration`, with the run's networks narrowed
     /// to those the suite `requestedSuite` names is declared on. A run
@@ -100,10 +102,26 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
                 revert BeaconInitialOwnerMismatch(bound, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
             }
             checkGovernanceTimelock();
+        } else if (name == keccak256(bytes(AUTHORISER))) {
+            address bound = LibStoxConfig.authoriserInitialAdmin();
+            address expected = LibTimelockInvariants.timelockForChainId(block.chainid);
+            if (bound != expected) {
+                revert AuthoriserInitialAdminMismatch(bound, expected);
+            }
+            LibTimelockInvariants.assertTimelockState(expected, LibSafeInvariants.safeForChainId(block.chainid));
+            checkExistingAuthoriserClone(expected);
         } else {
             checkTokenSuites(name, LibProdTokenConfig.productionTokenConfigs());
             checkTokenSuites(name, LibProdTokenConfig.testTokenConfigs());
         }
+    }
+
+    /// @notice The open-salt clone can be deployed by anyone and is then skipped, so where it already has code it
+    /// must hold every `_ADMIN` role on `admin`.
+    function checkExistingAuthoriserClone(address admin) internal view {
+        address clone = LibAuthoriserClone.cloneDeployedAddress();
+        if (clone.code.length == 0) return;
+        LibAuthoriserInvariants.assertHeld(clone, LibAuthoriserInvariants.adminGrants(admin));
     }
 
     function checkTokenSuites(bytes32 name, TokenConfig[] memory configs) internal view {

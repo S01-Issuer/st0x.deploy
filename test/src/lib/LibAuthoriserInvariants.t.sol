@@ -18,9 +18,20 @@ import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserInvariantsHarness} from "./LibAuthoriserInvariantsHarness.sol";
 import {LibUsAuthoriserClone} from "../../../src/lib/LibUsAuthoriserClone.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_1} from "rain-factory-deploy-0.2.14/src/generated/0_1_1/CloneFactory.sol";
+import {
+    CERTIFY_ADMIN,
+    CONFISCATE_RECEIPT_ADMIN,
+    CONFISCATE_SHARES_ADMIN,
+    DEPOSIT_ADMIN,
+    WITHDRAW_ADMIN
+} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+import {
+    SCHEDULE_CORPORATE_ACTION_ADMIN,
+    CANCEL_CORPORATE_ACTION_ADMIN
+} from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
 
 /// @title LibAuthoriserInvariantsTest
 /// @notice The authoriser pins, the chain-to-clone tables, the expected-grant
@@ -185,6 +196,45 @@ contract LibAuthoriserInvariantsTest is Test {
             assertEq(base[i].role, widened[i].role);
             assertEq(base[i].grantee, widened[i].grantee);
         }
+    }
+
+    /// @notice `adminGrants(holder)` is the seven `_ADMIN` roles on `holder`, in order, and nothing else.
+    function testAdminGrantsAreTheSevenAdminRolesInOrder(address holder) external pure {
+        bytes32[7] memory roles = [
+            DEPOSIT_ADMIN,
+            WITHDRAW_ADMIN,
+            CERTIFY_ADMIN,
+            CONFISCATE_SHARES_ADMIN,
+            CONFISCATE_RECEIPT_ADMIN,
+            SCHEDULE_CORPORATE_ACTION_ADMIN,
+            CANCEL_CORPORATE_ACTION_ADMIN
+        ];
+        RoleGrant[] memory grants = LibAuthoriserInvariants.adminGrants(holder);
+        assertEq(grants.length, roles.length, "length");
+        assertEq(grants.length, LibAuthoriserInvariants.ADMIN_ROLE_COUNT, "ADMIN_ROLE_COUNT");
+        for (uint256 i = 0; i < roles.length; i++) {
+            assertEq(grants[i].role, roles[i], "role");
+            assertEq(grants[i].grantee, holder, "grantee");
+        }
+    }
+
+    function assertBeginsWithAdminGrants(RoleGrant[] memory grants, address holder) internal pure {
+        RoleGrant[] memory admins = LibAuthoriserInvariants.adminGrants(holder);
+        assertGe(grants.length, admins.length, "length");
+        for (uint256 i = 0; i < admins.length; i++) {
+            assertEq(grants[i].role, admins[i].role, "role");
+            assertEq(grants[i].grantee, admins[i].grantee, "grantee");
+        }
+    }
+
+    /// @notice The US map begins with `adminGrants(adminHolder)`.
+    function testExpectedGrantsBeginWithAdminGrants(address safe, address holder) external pure {
+        assertBeginsWithAdminGrants(LibAuthoriserInvariants.expectedGrants(safe, holder), holder);
+    }
+
+    /// @notice The EU map begins with `adminGrants(adminHolder)`.
+    function testExpectedEuGrantsBeginWithAdminGrants(address holder, address minter, address certifier) external pure {
+        assertBeginsWithAdminGrants(LibAuthoriserInvariants.expectedEuGrants(holder, minter, certifier), holder);
     }
 
     /// @notice `ORCHESTRATOR_GRANT_INDEX` starts the orchestrator's pairs, and

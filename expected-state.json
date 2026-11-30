@@ -11,29 +11,25 @@
           "beacon": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         }
       ],
       "euAuthoriser": {
@@ -1861,7 +1857,6 @@
           "wrappedTokenVaultSymbol": "wtRHM.DE"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -1956,29 +1951,25 @@
           "beacon": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         }
       ],
       "euAuthoriser": {
@@ -3806,7 +3797,6 @@
           "wrappedTokenVaultSymbol": "wtTPRO"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -3896,29 +3886,25 @@
           "beacon": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         }
       ],
       "euAuthoriser": {
@@ -5746,7 +5732,6 @@
           "wrappedTokenVaultSymbol": "wtRHM.DE"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -5841,29 +5826,25 @@
           "beacon": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         }
       ],
       "euAuthoriser": {
@@ -7691,7 +7672,6 @@
           "wrappedTokenVaultSymbol": "wtRHM.DE"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -7786,29 +7766,25 @@
           "beacon": "0x86e93c39B095be0B0054C8488E26466Ee027D79a",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3"
         },
         {
           "beacon": "0xEa084c8F4331CDF3328E772781b59F8A24F28F1A",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3"
         },
         {
           "beacon": "0x4c2d2d3Bf1232bf0d3FB7123007A9B8444637bC8",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x48ba1371A78E6cC54157c63721756ab444510DB3"
         }
       ],
       "euAuthoriser": {
@@ -9490,7 +9466,6 @@
           "wrappedTokenVaultSymbol": "wtTPRO"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -9585,29 +9560,25 @@
           "beacon": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x52174538a83b18462c5cF898016539B086c920C7",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0xb6B53e3Ca5e8Ee83067202BadADd3Cda8F1AFF74"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "implementation": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x8e3cf25BcaF9837Cf1cA9A88A589F0baa0De59c1"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         },
         {
           "beacon": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "codehash": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
           "implementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
-          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-          "upgradeImplementation": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72"
+          "owner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B"
         }
       ],
       "euAuthoriser": {
@@ -11435,7 +11406,6 @@
           "wrappedTokenVaultSymbol": "wtRHM.DE"
         }
       ],
-      "upgradeMigration": "0x658f9693ac8eb5f49ca60195a35ea49b0c20fc815f4296363a23115ed3bcbddf",
       "zoltu": [
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
