@@ -337,7 +337,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
     function testScheduleRunRefusesARevokeLeavingTheSignerHoldingItsRoles() external {
         ScheduleRevokeServiceSignerDepositWithdrawHarness schedule = scheduleOnBase();
         vm.mockCall(LibAuthoriserInvariants.authoriserForChainId(block.chainid), IAccessControl.revokeRole.selector, "");
-        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, keccak256("DEPOSIT")));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, keccak256("DEPOSIT")
+            )
+        );
         schedule.run();
     }
 
@@ -408,7 +412,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
         batchReadyOnBase();
         ExecuteRevokeServiceSignerDepositWithdraw executor = new ExecuteRevokeServiceSignerDepositWithdraw();
         vm.mockCall(LibAuthoriserInvariants.authoriserForChainId(block.chainid), IAccessControl.revokeRole.selector, "");
-        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, keccak256("DEPOSIT")));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, keccak256("DEPOSIT")
+            )
+        );
         executor.execute();
     }
 
@@ -444,7 +452,11 @@ contract RevokeServiceSignerDepositWithdrawRolloutTest is RevokeServiceSignerDep
             uint256 snapshot = vm.snapshotState();
             vm.prank(timelock);
             authoriser.grantRole(roles[roleIndex], LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C);
-            vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, roles[roleIndex]));
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    AccountStillHoldsRole.selector, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, roles[roleIndex]
+                )
+            );
             execution.callPreflight();
             vm.revertToState(snapshot);
         }
