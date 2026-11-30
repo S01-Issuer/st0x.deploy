@@ -333,9 +333,11 @@ contract ScheduleBeaconUpgrade is StoxSafeBundleScript, IStoxScript {
         returns (bool, TokenConfig memory)
     {
         for (uint256 i = 0; i < table.length; i++) {
+            // forge-lint: disable-next-line(boolean-cst)
             if (keccak256(bytes(table[i].underlying)) == keccak256(bytes(underlying))) return (true, table[i]);
         }
         TokenConfig memory none;
+        // forge-lint: disable-next-line(boolean-cst)
         return (false, none);
     }
 
