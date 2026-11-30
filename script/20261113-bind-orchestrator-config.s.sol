@@ -85,10 +85,10 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
         address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
-        if (beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
-            revert OrchestratorBeaconCodehashMismatch(
-                beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, beacon.codehash
-            );
+        bytes32 expectedCodehash =
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        if (beacon.codehash != expectedCodehash) {
+            revert OrchestratorBeaconCodehashMismatch(beacon, expectedCodehash, beacon.codehash);
         }
 
         LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);

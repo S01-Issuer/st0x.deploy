@@ -466,7 +466,17 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function pointerExists(string memory tag, string memory name) internal view returns (bool) {
+        // Only contracts Build snapshots count under `candidate`; a stale file there is never read.
+        if (keccak256(bytes(tag)) == keccak256(bytes(CANDIDATE_TAG)) && !isCandidateContract(name)) return false;
         return vm.exists(string.concat("src/generated/", tag, "/", name, ".sol"));
+    }
+
+    function isCandidateContract(string memory name) internal pure returns (bool) {
+        string[9] memory names = candidateContractNames();
+        for (uint256 i = 0; i < names.length; i++) {
+            if (keccak256(bytes(names[i])) == keccak256(bytes(name))) return true;
+        }
+        return false;
     }
 
     function writeGeneratedHeader(string memory path) internal {

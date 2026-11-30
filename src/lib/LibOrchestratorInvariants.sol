@@ -159,9 +159,9 @@ library LibOrchestratorInvariants {
         }
     }
 
-    /// @return The mint-caps orchestrator beacon.
-    function mintCapsBeacon() internal pure returns (address) {
-        return LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON;
+    /// @return The mint-caps orchestrator beacon: the active chain's live orchestrator beacon.
+    function mintCapsBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
@@ -174,7 +174,7 @@ library LibOrchestratorInvariants {
     }
 
     /// @notice Assert the mint-caps orchestrator beacon on the active chain:
-    /// it has the `ST0xOrchestratorBeacon` codehash, points at the
+    /// it has the chain's live orchestrator beacon codehash, points at the
     /// current-release orchestrator and is owned by the chain's prod
     /// governance timelock.
     function assertMintCapsBeaconSet() internal view {
@@ -182,7 +182,7 @@ library LibOrchestratorInvariants {
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
             LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
         );
     }
 
