@@ -35,16 +35,6 @@ contract DeployPreDeployCheckHarness is Deploy {
         return suiteByName(declaration(), GOVERNANCE_TIMELOCK);
     }
 
-    function beaconSuites() external view returns (DeploySuite[] memory) {
-        DeployDeclaration memory declared = declaration();
-        string[] memory names = beaconOwnerSuites();
-        DeploySuite[] memory suites = new DeploySuite[](names.length);
-        for (uint256 i = 0; i < names.length; i++) {
-            suites[i] = suiteByName(declared, names[i]);
-        }
-        return suites;
-    }
-
     function declaredTokenSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
         return declaredSuites(configs, "");
     }
@@ -73,13 +63,10 @@ contract DeployPreDeployCheckHarness is Deploy {
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
-        string[] memory beacons = beaconOwnerSuites();
-        uint256 head = 1 + beacons.length;
+        uint256 head = 2;
         string[] memory names = new string[](head + 2 * configs.length);
         names[0] = GOVERNANCE_TIMELOCK;
-        for (uint256 i = 0; i < beacons.length; i++) {
-            names[1 + i] = beacons[i];
-        }
+        names[1] = ORCHESTRATOR_PROXY;
         for (uint256 i = 0; i < configs.length; i++) {
             names[head + 2 * i] = tokenSuiteName(configs[i]);
             names[head + 1 + 2 * i] = string.concat(tokenSuiteName(configs[i]), WRAPPER_SUFFIX);
