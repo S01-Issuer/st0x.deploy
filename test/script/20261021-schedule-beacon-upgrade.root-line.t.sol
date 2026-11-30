@@ -12,6 +12,7 @@ import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {RootLineBatchRecordScriptTest} from "../lib/RootLineBatchRecordScriptTest.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxMigrations.sol";
 import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
+import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 
 /// @title ScheduleBeaconUpgradeRootLineTest
 /// @notice The beacon schedule on Base, from the line at the Safe-owned Base
@@ -29,6 +30,11 @@ contract ScheduleBeaconUpgradeRootLineTest is BeaconUpgradeFixture, RootLineBatc
 
     function declaredOnto() internal pure override returns (bytes32) {
         return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+    }
+
+    /// @dev On 0G the beacon upgrade lands after the orchestrator config bind.
+    function declaredOntoOn(uint256 chainId) internal pure override returns (bytes32) {
+        return chainId == LibSafeInvariants.ZEROG_CHAIN_ID ? LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG : declaredOnto();
     }
 
     function landBeforeSchedule() internal override {

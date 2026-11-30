@@ -38,6 +38,13 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
         return LibStoxMigrations.EXECUTE_BEACON_UPGRADE;
     }
 
+    /// @dev On 0G the revoke schedule lands onto the Safe-owned Base vault handover.
+    function declaredOntoOn(uint256 chainId) internal pure override returns (bytes32) {
+        return chainId == LibSafeInvariants.ZEROG_CHAIN_ID
+            ? LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            : declaredOnto();
+    }
+
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibRainDeploy.BASE);
         advanceRootLineToBeaconUpgradeExecution();

@@ -6,6 +6,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 
 import {TimelockLacksAdminRole} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {RevokeBatchPending, ServiceSignerStillHoldsRole} from "../../src/lib/LibServiceSignerRevoke.sol";
+import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {
@@ -27,6 +28,11 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
 
     function declaredOnto() internal pure override returns (bytes32) {
         return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+    }
+
+    /// @dev Off 0G the revoke schedule lands onto the beacon upgrade execution.
+    function declaredOntoOn(uint256 chainId) internal pure override returns (bytes32) {
+        return chainId == LibSafeInvariants.ZEROG_CHAIN_ID ? declaredOnto() : LibStoxMigrations.EXECUTE_BEACON_UPGRADE;
     }
 
     function testZerogPreflightRefusesAScheduledRevoke() external {
