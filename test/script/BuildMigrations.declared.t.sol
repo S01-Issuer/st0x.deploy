@@ -186,13 +186,24 @@ contract BuildMigrationsDeclaredTest is Test {
     }
 
     /// @notice 0G's line holds every record, each record-only, in the order
-    /// of every other chain off Base: 0G ran none of the history.
-    function testZerogsLineIsTheOffBaseLineRecordOnly() external view {
+    /// of every other chain off Base, except that the beacon upgrade lands
+    /// after the orchestrator config bind: 0G ran none of the history.
+    function testZerogsLineIsTheOffBaseLineRecordOnlyWithTheBeaconUpgradeLast() external view {
         (string memory json, uint256 rows) = manifest();
         uint256 zerog = LibSafeInvariants.ZEROG_CHAIN_ID;
         uint256 ethereum = LibSafeInvariants.ETHEREUM_CHAIN_ID;
         for (uint256 i = 0; i < rows; i++) {
-            assertEq(ontoOf(json, i, zerog), ontoOf(json, i, ethereum), chain(i, zerog));
+            bytes32 id = idOf(json, i);
+            bytes32 offBase = ontoOf(json, i, ethereum);
+            bytes32 expected = offBase;
+            if (id == LibStoxMigrations.SCHEDULE_BEACON_UPGRADE) {
+                assertEq(offBase, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK, chain(i, ethereum));
+                expected = LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG;
+            } else if (id == LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER) {
+                assertEq(offBase, LibStoxMigrations.EXECUTE_BEACON_UPGRADE, chain(i, ethereum));
+                expected = LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+            }
+            assertEq(ontoOf(json, i, zerog), expected, chain(i, zerog));
             assertEq(executedAtOf(json, i, zerog), 0, chain(i, zerog));
         }
     }
