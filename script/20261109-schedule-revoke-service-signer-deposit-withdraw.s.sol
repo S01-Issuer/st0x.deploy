@@ -43,12 +43,12 @@ function revokeServiceSignerRoles() pure returns (bytes32[] memory) {
     return roles;
 }
 
-/// @notice This script's declaration: the Safe's record, after the naming execute.
+/// @notice This script's declaration: the Safe's record, after the Safe-owned Base vault handover.
 /// @return The declaration.
 function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.EXECUTE_UNDERLYING_NAMING,
+        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
         history: false
     });
 }

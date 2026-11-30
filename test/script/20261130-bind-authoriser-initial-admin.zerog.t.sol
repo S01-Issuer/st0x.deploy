@@ -16,11 +16,6 @@ import {
     handSafeOwnedBaseVaultsToTimelockDeclaration
 } from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
 import {
-    scheduleUnderlyingNamingBeaconsDeclaration
-} from "../../script/20261021-schedule-underlying-naming-beacons.s.sol";
-import {scheduleUnderlyingNamingRenameDeclaration} from "../../script/20261021-schedule-underlying-naming-rename.s.sol";
-import {executeUnderlyingNamingDeclaration} from "../../script/20261021-execute-underlying-naming.s.sol";
-import {
     scheduleRevokeServiceSignerDeclaration
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {
@@ -54,9 +49,6 @@ contract BindAuthoriserInitialAdminZerogTest is ZerogOrchestratorRolesFixture {
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(scheduleUnderlyingNamingBeaconsDeclaration());
-        writeRecord(scheduleUnderlyingNamingRenameDeclaration());
-        writeRecord(executeUnderlyingNamingDeclaration());
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(qsepSetFleetAuthoriserDeclaration());
