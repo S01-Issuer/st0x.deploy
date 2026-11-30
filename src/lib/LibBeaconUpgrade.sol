@@ -45,6 +45,12 @@ error BeaconNotUpgraded(address beacon, address expected, address actual);
 /// @param actual The value after execution.
 error BeaconUpgradeMetadataMismatch(address token, string expected, string actual);
 
+/// @notice The expected metadata does not have one value per value
+/// `metadata(tokens)` returns.
+/// @param expected The number of expected values.
+/// @param actual The number of values `metadata(tokens)` returns.
+error BeaconUpgradeMetadataLengthMismatch(uint256 expected, uint256 actual);
+
 /// @notice One beacon's move.
 /// @param beacon The beacon.
 /// @param beaconCodehash The beacon's own runtime codehash.
@@ -184,7 +190,10 @@ library LibBeaconUpgrade {
             }
         }
         string[] memory actual = metadata(tokens);
-        for (uint256 i = 0; i < expected.length; i++) {
+        if (expected.length != actual.length) {
+            revert BeaconUpgradeMetadataLengthMismatch(expected.length, actual.length);
+        }
+        for (uint256 i = 0; i < actual.length; i++) {
             if (keccak256(bytes(expected[i])) != keccak256(bytes(actual[i]))) {
                 revert BeaconUpgradeMetadataMismatch(metadataToken(tokens, i), expected[i], actual[i]);
             }
