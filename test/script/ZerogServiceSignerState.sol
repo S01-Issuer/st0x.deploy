@@ -5,9 +5,13 @@ pragma solidity =0.8.25;
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 
+import {
+    REVOKE_SERVICE_SIGNER_SALT,
+    revokeServiceSignerRoles
+} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibServiceSignerRevoke, ServiceSignerStillHoldsRole} from "../../src/lib/LibServiceSignerRevoke.sol";
+import {AccountStillHoldsRole, LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
@@ -22,7 +26,9 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
     }
 
     function revokeId() internal pure returns (bytes32) {
-        return LibServiceSignerRevoke.operationId(zerogTimelock(), LibSafeInvariants.ZEROG_CHAIN_ID);
+        return LibTimelockRoleRevoke.operationId(
+            zerogTimelock(), usAuthoriser(), signer(), revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+        );
     }
 
     /// As the timelock, which administers both roles.
@@ -35,7 +41,12 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
     /// As the Safe, the timelock's proposer.
     function scheduleRevoke() internal {
         vm.prank(address(zerogSafe()));
-        (bool ok,) = zerogTimelock().call(LibServiceSignerRevoke.scheduleCalldata(LibSafeInvariants.ZEROG_CHAIN_ID));
+        (bool ok,) = zerogTimelock()
+            .call(
+                LibTimelockRoleRevoke.scheduleCalldata(
+                    usAuthoriser(), signer(), revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+                )
+            );
         assertTrue(ok, "the Safe schedules the revoke");
     }
 
@@ -45,10 +56,10 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibServiceSignerRevoke.batch(LibSafeInvariants.ZEROG_CHAIN_ID);
+            LibTimelockRoleRevoke.batch(usAuthoriser(), signer(), revokeServiceSignerRoles());
         vm.prank(address(0xdead));
         TimelockController(payable(zerogTimelock()))
-            .executeBatch(targets, values, payloads, bytes32(0), LibServiceSignerRevoke.SALT);
+            .executeBatch(targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT);
         assertTrue(TimelockController(payable(zerogTimelock())).isOperationDone(revokeId()), "revoke executed");
     }
 
@@ -61,20 +72,20 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
     }
 
     function testZerogSignerHoldsCertifyOnly() external view {
-        LibServiceSignerRevoke.assertRevoked(usAuthoriser());
+        LibTimelockRoleRevoke.assertRevoked(usAuthoriser(), signer(), revokeServiceSignerRoles());
         assertTrue(IAccessControl(usAuthoriser()).hasRole(keccak256("CERTIFY"), signer()), "CERTIFY");
     }
 
     function testZerogPreflightRefusesASignerWithEitherRole(bool deposit) external {
         bytes32 role = grantSigner(deposit);
-        vm.expectRevert(abi.encodeWithSelector(ServiceSignerStillHoldsRole.selector, role));
+        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, signer(), role));
         sScript.callPreflight();
     }
 
     function testZerogLandsWithNothingScheduled() external {
         executeBundle();
         assertFalse(TimelockController(payable(zerogTimelock())).isOperation(revokeId()), "nothing scheduled");
-        LibServiceSignerRevoke.assertRevoked(usAuthoriser());
+        LibTimelockRoleRevoke.assertRevoked(usAuthoriser(), signer(), revokeServiceSignerRoles());
         sScript.callAssertPostState();
     }
 }

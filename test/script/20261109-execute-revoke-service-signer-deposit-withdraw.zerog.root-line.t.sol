@@ -7,7 +7,7 @@ import {
     ExecuteRevokeServiceSignerRecorded,
     RevokeOperationNotReady
 } from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {RevokeBatchPending} from "../../src/lib/LibServiceSignerRevoke.sol";
+import {RevokeAlreadyScheduled} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -35,7 +35,7 @@ contract ExecuteRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogServ
 
     function testZerogPreflightRefusesAScheduledRevoke() external {
         scheduleRevoke();
-        vm.expectRevert(abi.encodeWithSelector(RevokeBatchPending.selector, revokeId()));
+        vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, revokeId()));
         sScript.callPreflight();
     }
 

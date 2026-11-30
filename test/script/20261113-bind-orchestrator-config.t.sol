@@ -41,7 +41,7 @@ import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture {
     function advanceRootLineToQsepOnto() internal {
         advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration(block.chainid));
+        writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
     }
 

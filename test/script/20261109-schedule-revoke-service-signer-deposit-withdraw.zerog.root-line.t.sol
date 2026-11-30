@@ -5,8 +5,7 @@ pragma solidity =0.8.25;
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 
 import {TimelockLacksAdminRole} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {RevokeBatchPending, ServiceSignerStillHoldsRole} from "../../src/lib/LibServiceSignerRevoke.sol";
-import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
+import {AccountStillHoldsRole, RevokeAlreadyScheduled} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {
@@ -30,14 +29,9 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
         return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
-    /// @dev Off 0G the revoke schedule lands onto the beacon upgrade execution.
-    function declaredOntoOn(uint256 chainId) internal pure override returns (bytes32) {
-        return chainId == LibSafeInvariants.ZEROG_CHAIN_ID ? declaredOnto() : LibStoxMigrations.EXECUTE_BEACON_UPGRADE;
-    }
-
     function testZerogPreflightRefusesAScheduledRevoke() external {
         scheduleRevoke();
-        vm.expectRevert(abi.encodeWithSelector(RevokeBatchPending.selector, revokeId()));
+        vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, revokeId()));
         sScript.callPreflight();
     }
 
@@ -52,14 +46,14 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
     function testZerogPostStateRefusesASignerWithEitherRole(bool deposit) external {
         executeBundle();
         bytes32 role = grantSigner(deposit);
-        vm.expectRevert(abi.encodeWithSelector(ServiceSignerStillHoldsRole.selector, role));
+        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, signer(), role));
         sScript.callAssertPostState();
     }
 
     function testZerogPostStateRefusesAScheduledRevoke() external {
         executeBundle();
         scheduleRevoke();
-        vm.expectRevert(abi.encodeWithSelector(RevokeBatchPending.selector, revokeId()));
+        vm.expectRevert(abi.encodeWithSelector(RevokeAlreadyScheduled.selector, revokeId()));
         sScript.callAssertPostState();
     }
 }

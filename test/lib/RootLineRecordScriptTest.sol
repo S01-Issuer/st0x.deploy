@@ -46,11 +46,6 @@ abstract contract RootLineRecordScriptTest is Test {
 
     function declaredOnto() internal pure virtual returns (bytes32);
 
-    /// @dev The declared onto on `chainId`, where the line differs from the chain under test.
-    function declaredOntoOn(uint256) internal pure virtual returns (bytes32) {
-        return declaredOnto();
-    }
-
     /// @dev Everything the pre-flight needs except the `onto` record.
     function landBeforeOnto() internal virtual;
 
@@ -109,7 +104,7 @@ abstract contract RootLineRecordScriptTest is Test {
     function assertDeclaredOn(uint256 chainId) internal view {
         ScriptDeclaration memory declaration = IStoxScript(address(sScript)).declaration(chainId);
         assertEq(declaration.id, declaredId(), "id");
-        assertEq(declaration.onto, declaredOntoOn(chainId), "onto");
+        assertEq(declaration.onto, declaredOnto(), "onto");
         assertFalse(declaration.history, "history");
     }
 
