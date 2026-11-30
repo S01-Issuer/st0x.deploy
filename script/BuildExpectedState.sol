@@ -24,7 +24,10 @@ import {LibTokenInvariants, TokenInstance} from "../src/lib/LibTokenInvariants.s
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibTokenMetadata, TokenMetadataState} from "../src/lib/LibTokenMetadata.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibBeaconUpgrade} from "../src/lib/LibBeaconUpgrade.sol";
+import {
+    BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
+    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
+} from "./20261021-schedule-beacon-upgrade.s.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {LibProdDeployV2} from "../src/lib/LibProdDeployV2.sol";
 import {LibProdDeployV2BaseOverrides} from "../src/lib/LibProdDeployV2BaseOverrides.sol";
@@ -57,9 +60,9 @@ contract BuildExpectedState is Script {
     /// The implementations `upgradeMigration`'s beacon batch moves the beacons to.
     function upgradeImplementations(uint256 chainId) internal pure returns (address[4] memory) {
         address[4] memory impls = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId);
-        impls[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX] = LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION;
+        impls[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX] = BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION;
         impls[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX] =
-        LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
+        BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
         return impls;
     }
 

@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
 import {LibBeaconUpgrade} from "../../../src/lib/LibBeaconUpgrade.sol";
+import {BEACON_UPGRADE_FACET, BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH, BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION, beaconUpgradeRepoint, BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION} from "../../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {ICorporateActionsV1} from "../../../src/interface/ICorporateActionsV1.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
@@ -21,9 +22,9 @@ contract LibBeaconUpgradeTest is Test {
     /// rollout's facet address compiled in. Re-pointing one constant without
     /// the other fails here, not after signing and the delay.
     function testReceiptVaultCallsTheRolloutFacet() external pure {
-        assertEq(keccak256(RECEIPT_VAULT_RUNTIME_CODE), LibBeaconUpgrade.RECEIPT_VAULT_CODEHASH, "codehash");
+        assertEq(keccak256(RECEIPT_VAULT_RUNTIME_CODE), BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH, "codehash");
         bytes memory code = RECEIPT_VAULT_RUNTIME_CODE;
-        bytes20 facet = bytes20(LibBeaconUpgrade.FACET);
+        bytes20 facet = bytes20(BEACON_UPGRADE_FACET);
         bool found = false;
         for (uint256 byteIndex = 0; byteIndex + 20 <= code.length && !found; byteIndex++) {
             bytes20 window;
@@ -51,7 +52,7 @@ contract LibBeaconUpgradeTest is Test {
             LibLocalProdState.beacons(vm, chainId);
             address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(chainId);
             (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-                LibBeaconUpgrade.beaconBatch(chainId);
+                LibBeaconUpgrade.batch(beaconUpgradeRepoint(chainId));
             vm.revertToState(snapshot);
 
             assertEq(targets.length, 4, label);
@@ -64,13 +65,13 @@ contract LibBeaconUpgradeTest is Test {
             assertEq(targets[0], beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX], label);
             assertEq(
                 payloads[0],
-                abi.encodeCall(UpgradeableBeacon.upgradeTo, (LibBeaconUpgrade.WRAPPED_TOKEN_VAULT_IMPLEMENTATION)),
+                abi.encodeCall(UpgradeableBeacon.upgradeTo, (BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION)),
                 label
             );
             assertEq(targets[1], beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX], label);
             assertEq(
                 payloads[1],
-                abi.encodeCall(UpgradeableBeacon.upgradeTo, (LibBeaconUpgrade.RECEIPT_VAULT_IMPLEMENTATION)),
+                abi.encodeCall(UpgradeableBeacon.upgradeTo, (BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION)),
                 label
             );
             assertTrue(targets[0] != targets[1], label);

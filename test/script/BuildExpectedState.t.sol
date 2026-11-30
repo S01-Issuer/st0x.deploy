@@ -49,6 +49,7 @@ import {LibTokenMetadata, TokenMetadataState} from "../../src/lib/LibTokenMetada
 import {LibProdTokenParams} from "../../src/lib/LibProdTokenParams.sol";
 import {LibTestTokenMetadata} from "../lib/LibTestTokenMetadata.sol";
 import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
+import {beaconUpgradeRepoint} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 
 /// @notice No `zoltu` row carries the key.
 error ZoltuRowMissing(string key);
@@ -333,7 +334,7 @@ contract BuildExpectedStateTest is Test {
         for (uint256 c = 0; c < nets.length; c++) {
             uint256 snapshot = vm.snapshotState();
             LibLocalProdState.beacons(vm, nets[c].chainId);
-            (address[] memory targets,, bytes[] memory payloads) = LibBeaconUpgrade.beaconBatch(nets[c].chainId);
+            (address[] memory targets,, bytes[] memory payloads) = LibBeaconUpgrade.batch(beaconUpgradeRepoint(nets[c].chainId));
             vm.revertToState(snapshot);
             ExpectedBeacon[] memory rows = beaconRows(json, chain(nets[c]));
             uint256 upgraded = 0;
