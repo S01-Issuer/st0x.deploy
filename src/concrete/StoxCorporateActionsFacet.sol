@@ -22,6 +22,7 @@ import {OffchainAssetReceiptVault} from "rain-vats-0.2.25/src/abstract/OffchainA
 import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/access/OwnableUpgradeable.sol";
 import {ERC20Upgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/token/ERC20/ERC20Upgradeable.sol";
 import {IStoxUnderlyingV1} from "../interface/IStoxUnderlyingV1.sol";
+import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
 import {IOwnable} from "../interface/IOwnable.sol";
 import {LibSecurity} from "../lib/LibSecurity.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
@@ -63,7 +64,7 @@ import {
 /// vault's OZ `Initializable` slot (see `LibInitializableStorage`). Any future external
 /// entry points added here (e.g. list traversal) must also carry
 /// `onlyDelegatecalled`.
-contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IStoxTokenConfigV1 {
+contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IStoxTokenConfigV1, IStoxAssetIdV1 {
     /// @notice Thrown when a function is called directly on the standalone
     /// facet deployment rather than via delegatecall from the vault.
     error FacetMustBeDelegatecalled();
@@ -241,6 +242,11 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         return name;
     }
 
+    /// @inheritdoc IStoxAssetIdV1
+    function assetId() external view override onlyDelegatecalled returns (string memory) {
+        return LibStoxTokenConfig.getStorage().assetId.id;
+    }
+
     /// @inheritdoc IStoxUnderlyingV1
     /// @dev Gated on the vault's `owner()` rather than the authorizer: the
     /// values set the vault's ERC-20 metadata, which is an owner surface
@@ -277,7 +283,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         if (tag != STOX_TOKEN_CONFIG_V1_TAG) revert InvalidStoxTokenConfigTag(tag);
         (, StoxTokenConfigV1 memory config) = abi.decode(data, (bytes32, StoxTokenConfigV1));
         if (keccak256(abi.encode(tag, config)) != keccak256(data)) revert NonCanonicalStoxTokenConfig();
-        if (!LibSecurity.isinWellFormed(config.assetId)) revert MalformedAssetId(config.assetId);
+        if (!LibSecurity.isinWellFormed(config.assetId.id)) revert MalformedAssetId(config.assetId.id);
         if (!LibSecurity.tickerWellFormed(bytes(config.listingTicker))) {
             revert MalformedListingTicker(config.listingTicker);
         }
@@ -288,7 +294,6 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         tokenConfigStorage.listingTicker = config.listingTicker;
         tokenConfigStorage.listingName = config.listingName;
         tokenConfigStorage.region = config.region;
-        tokenConfigStorage.assetIdKind = config.assetIdKind;
 
         emit StoxTokenInitialized(msg.sender, config);
 
