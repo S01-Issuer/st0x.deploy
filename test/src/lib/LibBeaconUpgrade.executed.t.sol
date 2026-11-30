@@ -8,7 +8,7 @@ import {
     LibBeaconUpgrade,
     BeaconRepoint,
     BeaconNotUpgraded,
-    BeaconUpgradeMovedMetadata
+    BeaconUpgradeMetadataMismatch
 } from "../../../src/lib/LibBeaconUpgrade.sol";
 import {TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
 import {MetadataImplementation} from "../../concrete/MetadataImplementation.sol";
@@ -75,7 +75,7 @@ contract LibBeaconUpgradeExecutedTest is LocalBeaconRepointFixture {
                 moveEveryBeacon(beaconRepoint);
                 vm.expectRevert(
                     abi.encodeWithSelector(
-                        BeaconUpgradeMovedMetadata.selector,
+                        BeaconUpgradeMetadataMismatch.selector,
                         proxies[i],
                         field == 0 ? names[i] : symbols[i],
                         field == 0 ? movedName : movedSymbol

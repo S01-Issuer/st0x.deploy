@@ -12,10 +12,10 @@ contract LibBeaconUpgradeHarness {
         LibBeaconUpgrade.assertPreflight(repoint, timelock);
     }
 
-    function callAssertExecuted(BeaconRepoint memory repoint, TokenInstance[] memory tokens, string[] memory before)
+    function callAssertExecuted(BeaconRepoint memory repoint, TokenInstance[] memory tokens, string[] memory expected)
         external
         view
     {
-        LibBeaconUpgrade.assertExecuted(repoint, tokens, before);
+        LibBeaconUpgrade.assertExecuted(repoint, tokens, expected);
     }
 }

@@ -28,7 +28,7 @@ import {
     BeaconAlreadyUpgraded,
     OperationAlreadyScheduled,
     BeaconNotUpgraded,
-    BeaconUpgradeMovedMetadata
+    BeaconUpgradeMetadataMismatch
 } from "../src/lib/LibBeaconUpgrade.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";

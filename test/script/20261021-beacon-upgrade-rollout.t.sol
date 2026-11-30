@@ -27,7 +27,7 @@ import {
     ImplementationNotDeployed,
     BeaconAlreadyUpgraded,
     OperationAlreadyScheduled,
-    BeaconUpgradeMovedMetadata,
+    BeaconUpgradeMetadataMismatch,
     scheduleBeaconUpgradeDeclaration,
     beaconUpgradeRepoint,
     BEACON_UPGRADE_FACET,
@@ -536,7 +536,7 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         for (uint256 getterIndex = 0; getterIndex < targets.length; getterIndex++) {
             vm.mockCalls(targets[getterIndex], abi.encodeWithSignature(getters[getterIndex]), moved);
             vm.expectRevert(
-                abi.encodeWithSelector(BeaconUpgradeMovedMetadata.selector, targets[getterIndex], "Before", "After")
+                abi.encodeWithSelector(BeaconUpgradeMetadataMismatch.selector, targets[getterIndex], "Before", "After")
             );
             schedule.callProveExecution();
             vm.revertToState(snapshot);

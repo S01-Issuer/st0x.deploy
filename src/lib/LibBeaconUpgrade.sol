@@ -38,11 +38,12 @@ error OperationAlreadyScheduled(bytes32 id);
 /// @param actual The beacon's implementation.
 error BeaconNotUpgraded(address beacon, address expected, address actual);
 
-/// @notice The repoint changed a vault's or wrapper's name or symbol.
+/// @notice After execution a vault's or wrapper's name or symbol does not
+/// match the expected value.
 /// @param token The vault or wrapper.
-/// @param before The value before the repoint.
-/// @param afterUpgrade The value after it.
-error BeaconUpgradeMovedMetadata(address token, string before, string afterUpgrade);
+/// @param expected The expected value.
+/// @param actual The value after execution.
+error BeaconUpgradeMetadataMismatch(address token, string expected, string actual);
 
 /// @notice One beacon's move.
 /// @param beacon The beacon.
@@ -167,12 +168,12 @@ library LibBeaconUpgrade {
         if (TimelockController(payable(timelock)).isOperation(id)) revert OperationAlreadyScheduled(id);
     }
 
-    /// @notice Reverts unless every beacon serves its `to` and no value in
-    /// `before` moved.
+    /// @notice Reverts unless every beacon serves its `to` and
+    /// `metadata(tokens)` matches `expected`.
     /// @param repoint The repoint.
-    /// @param tokens The tokens `before` was read from.
-    /// @param before `metadata(tokens)` before execution.
-    function assertExecuted(BeaconRepoint memory repoint, TokenInstance[] memory tokens, string[] memory before)
+    /// @param tokens The tokens whose metadata is checked.
+    /// @param expected `metadata(tokens)` expected after execution.
+    function assertExecuted(BeaconRepoint memory repoint, TokenInstance[] memory tokens, string[] memory expected)
         internal
         view
     {
@@ -182,10 +183,10 @@ library LibBeaconUpgrade {
                 revert BeaconNotUpgraded(repoint.moves[i].beacon, repoint.moves[i].to, actual);
             }
         }
-        string[] memory afterUpgrade = metadata(tokens);
-        for (uint256 i = 0; i < before.length; i++) {
-            if (keccak256(bytes(before[i])) != keccak256(bytes(afterUpgrade[i]))) {
-                revert BeaconUpgradeMovedMetadata(metadataToken(tokens, i), before[i], afterUpgrade[i]);
+        string[] memory actual = metadata(tokens);
+        for (uint256 i = 0; i < expected.length; i++) {
+            if (keccak256(bytes(expected[i])) != keccak256(bytes(actual[i]))) {
+                revert BeaconUpgradeMetadataMismatch(metadataToken(tokens, i), expected[i], actual[i]);
             }
         }
     }
