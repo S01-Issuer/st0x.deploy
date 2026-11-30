@@ -8,6 +8,7 @@ import {
     UnknownDeploymentSuite
 } from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -41,7 +42,7 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     function deployAuthoriserCloneOnChain() external {
         DeployDeclaration memory declared = declaration();
-        deployLocallyOnChain(declared, vm, suiteByName(declared, AUTHORISER));
+        deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, suiteByName(declared, AUTHORISER));
     }
 
     function beaconSuites() external view returns (DeploySuite[] memory) {
