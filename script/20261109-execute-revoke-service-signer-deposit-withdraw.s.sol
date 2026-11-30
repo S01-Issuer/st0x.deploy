@@ -132,7 +132,7 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
         if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            LibTimelockRoleRevoke.assertNotScheduled(
+            LibTimelockRoleRevoke.assertNotPending(
                 timelock,
                 authoriser,
                 LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
