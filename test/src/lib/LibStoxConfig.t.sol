@@ -3,9 +3,9 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.38/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibConfigRegistryDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
@@ -17,6 +17,26 @@ contract LibStoxConfigTest is Test {
     function setUp() external {
         harness = new LibStoxConfigHarness();
         LibTestDeploy.etchConfigRegistry(vm);
+    }
+
+    function testBindingNamesAreDistinct() external pure {
+        bytes32[10] memory names = [
+            LibStoxConfig.VAULT_BEACON_NAME,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            LibStoxConfig.WRAPPER_BEACON_NAME,
+            LibStoxConfig.RBAC_US_NAME,
+            LibStoxConfig.RBAC_EU_NAME,
+            LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
+            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
+            LibStoxConfig.TIMELOCK_INITIAL_PROPOSER_NAME,
+            LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+            LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME
+        ];
+        for (uint256 i = 0; i < names.length; i++) {
+            for (uint256 j = i + 1; j < names.length; j++) {
+                assertNotEq(names[i], names[j]);
+            }
+        }
     }
 
     function testFuzzBeaconInitialOwnerFollowsBinding(address first, address second) external {
