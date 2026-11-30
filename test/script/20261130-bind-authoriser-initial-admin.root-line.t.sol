@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
@@ -10,11 +11,8 @@ import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegis
 import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
-import {
-    INITIAL_ADMIN_VALUE_TYPE_HASH,
-    NonCanonicalInitialAdmin
-} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {AuthoriserInitialAdminBindingMismatch} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
@@ -70,6 +68,10 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         writeRecord(bindOrchestratorConfigDeclaration());
     }
 
+    function restampAtThisMoment() internal override {
+        bind(timelock());
+    }
+
     function timelock() internal view returns (address) {
         return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
@@ -90,23 +92,30 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         sScript.callAssertPostState();
     }
 
-    function expectMismatch(address bound) internal {
-        vm.expectRevert(abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, bound, timelock()));
+    function executeRecordAlone() internal {
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 2, "bundle length");
+        SafeTx[] memory record = new SafeTx[](1);
+        record[0] = txs[1];
+        LibSafeFork.executeBundle(vm, Safe(payable(safeAddress())), record);
+    }
+
+    /// The next block, as the registry refuses a second bind in one.
+    function rebindInTheNextBlock(string memory valueType, bytes memory value) internal {
+        executeProvenBundle();
+        vm.warp(block.timestamp + 1);
+        bindValue(valueType, value);
+        vm.expectRevert(abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, value, block.timestamp));
     }
 
     function testPostStateRefusesAnotherAdmin() external {
-        address other = address(0xBEEF);
-        executeProvenBundle();
-        bind(other);
-        expectMismatch(other);
+        rebindInTheNextBlock("address", abi.encode(address(0xBEEF)));
         sScript.callAssertPostState();
     }
 
     function testFuzzPostStateRefusesAnyOtherAdmin(address other) external {
         vm.assume(other != timelock());
-        executeProvenBundle();
-        bind(other);
-        expectMismatch(other);
+        rebindInTheNextBlock("address", abi.encode(other));
         sScript.callAssertPostState();
     }
 
@@ -114,57 +123,42 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
     function testPostStateRefusesBasesTimelock() external {
         address base = LibTimelockInvariants.timelockForChainId(LibSafeInvariants.BASE_CHAIN_ID);
         assertTrue(base != timelock(), "Base's timelock differs");
-        executeProvenBundle();
-        bind(base);
-        expectMismatch(base);
+        rebindInTheNextBlock("address", abi.encode(base));
         sScript.callAssertPostState();
     }
 
     function testPostStateRefusesTheCandidateGovernanceTimelock() external {
-        executeProvenBundle();
-        bind(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        expectMismatch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        rebindInTheNextBlock("address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK));
         sScript.callAssertPostState();
     }
 
     function testPostStateRefusesTheAdminBoundAsAnotherType() external {
-        executeProvenBundle();
-        bindValue("uint256", abi.encode(timelock()));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibConfigRegistry.ValueTypeMismatch.selector,
-                LibRegistryAuthority.ROOT_AUTHORITY,
-                LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
-                INITIAL_ADMIN_VALUE_TYPE_HASH,
-                keccak256("uint256")
-            )
-        );
+        rebindInTheNextBlock("uint256", abi.encode(timelock()));
         sScript.callAssertPostState();
     }
 
     function testFuzzPostStateRefusesDirtyUpperBitsOverTheTimelock(uint96 dirty) external {
         vm.assume(dirty != 0);
-        executeProvenBundle();
-        bindValue("address", abi.encode(uint256(uint160(timelock())) | (uint256(dirty) << 160)));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                NonCanonicalInitialAdmin.selector,
-                LibRegistryAuthority.ROOT_AUTHORITY,
-                LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME
-            )
-        );
+        rebindInTheNextBlock("address", abi.encode(uint256(uint160(timelock())) | (uint256(dirty) << 160)));
         sScript.callAssertPostState();
     }
 
     function testPostStateRefusesTheBundleWithoutItsBind() external {
-        SafeTx[] memory txs = sScript.callAuthorBundle();
-        assertEq(txs.length, 2, "bundle length");
+        executeRecordAlone();
+        vm.expectRevert(abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, bytes(""), uint256(0)));
+        sScript.callAssertPostState();
+    }
+
+    /// The right admin bound in an earlier block is not this bundle's bind.
+    function testFuzzPostStateRefusesTheTimelockBoundInAnEarlierBlock(uint256 age) external {
+        age = bound(age, 1, type(uint32).max);
+        bind(timelock());
+        uint256 boundAt = block.timestamp;
+        vm.warp(boundAt + age);
+        executeRecordAlone();
+        assertEq(LibStoxMigrations.applied(declaredId()), block.timestamp, "record lands this block");
         vm.expectRevert(
-            abi.encodeWithSelector(
-                IConfigRegistryV5.NameNotRegistered.selector,
-                LibRegistryAuthority.ROOT_AUTHORITY,
-                LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME
-            )
+            abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, abi.encode(timelock()), boundAt)
         );
         sScript.callAssertPostState();
     }
