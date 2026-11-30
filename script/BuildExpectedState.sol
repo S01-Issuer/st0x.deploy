@@ -5,9 +5,12 @@ pragma solidity =0.8.25;
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
-import {ZOLTU_MECHANISM_ID} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
+import {
+    LibRainDeployZoltuMechanism,
+    ZOLTU_MECHANISM_ID
+} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
 import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
@@ -18,6 +21,7 @@ import {LibOrchestratorInvariants} from "../src/lib/LibOrchestratorInvariants.so
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxReleasedNetworks} from "../src/lib/LibStoxReleasedNetworks.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants, TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
@@ -28,7 +32,6 @@ import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {LibProdDeployV2} from "../src/lib/LibProdDeployV2.sol";
 import {LibProdDeployV2BaseOverrides} from "../src/lib/LibProdDeployV2BaseOverrides.sol";
 import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
-import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 
 /// @title BuildExpectedState
 /// @notice Writes `expected-state.json`, the live state the dashboard checks. Under `chains`, per deployment network:
@@ -55,7 +58,7 @@ import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 /// Under `v2`, per network V2 was checked on: `network`, `deployments` (each `LibProdDeployV2` key, address,
 /// codehash), `beaconSetDeployer`, and `receiptBeacon`, `receiptVaultBeacon`, `wrappedTokenVaultBeacon` (beacon,
 /// implementation, owner).
-contract BuildExpectedState is Script, StoxDeploySuites {
+contract BuildExpectedState is Script {
     string internal constant PATH = "expected-state.json";
 
     /// The implementations `upgradeMigration`'s beacon batch moves the beacons to; the current ones where the batch was
@@ -243,6 +246,15 @@ contract BuildExpectedState is Script, StoxDeploySuites {
         );
         vm.serializeAddress(row, "owner", LibTimelockInvariants.timelockForChainId(chainId));
         return vm.serializeAddress(row, "authoriser", LibAuthoriserInvariants.authoriserForChainId(chainId));
+    }
+
+    /// Every released suite is Zoltu-deployed, so the Zoltu mechanism is the only one `addReleased` needs.
+    function releasedSuites() internal view returns (DeploySuite[] memory) {
+        DeployDeclaration memory declared;
+        LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
+        LibRainDeployZoltuMechanism.extend(declared);
+        LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
+        return declared.released;
     }
 
     function zoltuOn(DeploySuite memory suite, uint256 chainId) internal pure returns (bool) {
@@ -489,8 +501,7 @@ contract BuildExpectedState is Script, StoxDeploySuites {
         SupportedNetwork[] memory networks =
             LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks());
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
-        // Built once: a declaration per chain exhausts the memory limit.
-        DeploySuite[] memory released = declaration().released;
+        DeploySuite[] memory released = releasedSuites();
         string memory chains;
         for (uint256 i = 0; i < networks.length; i++) {
             chains = vm.serializeString(
