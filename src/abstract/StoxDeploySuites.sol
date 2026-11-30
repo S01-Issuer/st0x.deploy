@@ -12,7 +12,7 @@ import {
 import {ExternalDeployment} from "rain-deploy-0.1.43/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy} from "rain-factory-0.2.21/src/lib/LibRainDeployClone.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.21/src/lib/LibRainDeployClone.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
@@ -369,7 +369,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             implementation: LibAuthoriserClone.implementation(),
             data: LibAuthoriserClone.cloneData(),
             initDataPerNetwork: false,
-            initData: authoriserCloneData,
+            initData: LibRainDeployClone.noInitDataPerNetwork,
             salt: AUTHORISER_CLONE_SALT,
             dependencies: two(
                 CLONE_FACTORY_ADDRESS,
@@ -379,10 +379,6 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             )
         });
         return clones;
-    }
-
-    function authoriserCloneData(uint256) internal pure returns (bytes memory) {
-        return LibAuthoriserClone.cloneData();
     }
 
     /// The underlying snapshot root and shards: pure data, Zoltu-deployed, no source artifact.
