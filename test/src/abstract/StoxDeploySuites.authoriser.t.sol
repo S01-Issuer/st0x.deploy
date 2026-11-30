@@ -7,6 +7,7 @@ import {
     DeployDeclaration,
     DeploySuite
 } from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
@@ -108,6 +109,26 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
             assertAdminSeated(timelock);
             vm.revertToState(preDeploy);
         }
+    }
+
+    /// A binding of the name under any other authority leaves it unbound under the root, so it names no admin.
+    function testFuzzAuthoriserSuiteRefusesWhileTheInitialAdminIsUnboundUnderTheRoot(
+        uint64 chainId,
+        address authority,
+        address admin
+    ) external {
+        vm.assume(authority != LibRegistryAuthority.ROOT_AUTHORITY);
+        vm.chainId(chainId);
+        LibTestDeploy.etchConfigRegistry(vm);
+        LibTestDeploy.bind(vm, authority, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, "address", abi.encode(admin));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IConfigRegistryV5.NameNotRegistered.selector,
+                LibRegistryAuthority.ROOT_AUTHORITY,
+                LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME
+            )
+        );
+        this.deployOnChain();
     }
 
     function testFuzzAuthoriserSuiteAddressIsTheSameWhateverTheChainAndAdmin(uint64 chainId, address admin) external {
