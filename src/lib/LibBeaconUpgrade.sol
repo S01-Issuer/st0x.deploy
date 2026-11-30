@@ -129,8 +129,9 @@ library LibBeaconUpgrade {
     /// @return The operation id.
     function operationId(BeaconRepoint memory repoint, address timelock) internal view returns (bytes32) {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch(repoint);
-        return TimelockController(payable(timelock))
-            .hashOperationBatch(targets, values, payloads, bytes32(0), repoint.salt);
+        return
+            TimelockController(payable(timelock))
+                .hashOperationBatch(targets, values, payloads, bytes32(0), repoint.salt);
     }
 
     /// @notice `scheduleBatch` calldata for the repoint at the pinned delay.

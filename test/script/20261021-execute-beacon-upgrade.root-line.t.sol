@@ -55,8 +55,9 @@ contract ExecuteBeaconUpgradeRootLineTest is BeaconUpgradeFixture, RootLineRecor
     }
 
     function beaconOperationId() internal view returns (bytes32) {
-        return
-            LibBeaconUpgrade.operationId(beaconUpgradeRepoint(block.chainid), LibTimelockInvariants.timelockForChainId(block.chainid));
+        return LibBeaconUpgrade.operationId(
+            beaconUpgradeRepoint(block.chainid), LibTimelockInvariants.timelockForChainId(block.chainid)
+        );
     }
 
     function beforeOntoPreflightRefusal(bytes32) internal view override returns (bytes memory) {
