@@ -630,6 +630,36 @@
       },
       "id": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f",
       "script": "script/20261123-schedule-zerog-orchestrator-roles.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19"
+        }
+      },
+      "id": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b",
+      "script": "script/20261130-bind-authoriser-initial-admin.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
