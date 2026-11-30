@@ -194,8 +194,6 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         }
     }
 
-    /// @param beaconName The registry name of a beacon.
-    /// @return The chain's live beacon bound to `beaconName`.
     function checkLiveBeacon(address beacon, uint256 index) internal view {
         LibBeaconInvariants.assertBeaconInvariants(
             beacon,
@@ -205,6 +203,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
     }
 
+    /// @param beaconName The registry name of a beacon.
+    /// @return The chain's live beacon bound to `beaconName`.
     function liveBeacon(bytes32 beaconName) internal view returns (address) {
         address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
         if (beaconName == LibStoxConfig.RECEIPT_BEACON_NAME) {
