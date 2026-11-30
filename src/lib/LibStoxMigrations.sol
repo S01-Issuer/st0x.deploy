@@ -178,6 +178,12 @@ library LibStoxMigrations {
     bytes32 internal constant EXECUTE_ZEROG_ORCHESTRATOR_ROLES =
         keccak256("script/20261123-execute-zerog-orchestrator-roles.s.sol");
 
+    /// @notice `script/20261130-bind-authoriser-initial-admin.s.sol`: the
+    /// authoriser initial admin bound to the governance timelock in the
+    /// ConfigRegistry.
+    bytes32 internal constant BIND_AUTHORISER_INITIAL_ADMIN =
+        keccak256("script/20261130-bind-authoriser-initial-admin.s.sol");
+
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.
     /// @return The networks, in manifest order.
