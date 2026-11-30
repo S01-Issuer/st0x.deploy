@@ -46,17 +46,6 @@ library LibUnderlyingSnapshot {
         return Lookup(asOf, found, ticker, name, isin);
     }
 
-    /// @notice The shard addresses `root` names, in shard-index order.
-    function shards(address root) internal view returns (address[] memory) {
-        (, uint256 shardCount) = rootHeader(root);
-        bytes memory list = LibDataContract.readSlice(root, UNDERLYING_SNAPSHOT_ROOT_HEADER_LENGTH, 20 * shardCount);
-        address[] memory out = new address[](shardCount);
-        for (uint256 i = 0; i < shardCount; i++) {
-            out[i] = readAddress(list, 20 * i);
-        }
-        return out;
-    }
-
     /// Returns the root's asOf and shard count.
     function rootHeader(address root) internal view returns (uint256, uint256) {
         uint256 rootLength = dataLength(root);
