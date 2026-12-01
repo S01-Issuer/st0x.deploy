@@ -445,8 +445,10 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// @notice The Safe cancels the scheduled batch, leaving nothing registered with the line at the schedule.
     function cancelTheBatch() internal {
         scheduleAsSigners();
+        bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
         vm.prank(address(zerogSafe()));
-        TimelockController(payable(zerogTimelock())).cancel(LibZerogOrchestratorRoles.operationId(zerogTimelock()));
+        TimelockController(payable(zerogTimelock())).cancel(id);
+        assertFalse(TimelockController(payable(zerogTimelock())).isOperation(id), "cancelled");
     }
 
     /// @notice The timelock makes every grant directly, outside the batch.
