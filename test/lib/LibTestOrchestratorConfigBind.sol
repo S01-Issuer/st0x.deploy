@@ -7,10 +7,10 @@ import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.so
 import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
 
+import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibTestBeaconInitialOwnerBind} from "./LibTestBeaconInitialOwnerBind.sol";
 import {LibTestConfigRegistryDelegates} from "./LibTestConfigRegistryDelegates.sol";
-import {LibTestDeploy} from "./LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "./LibTestOrchestratorDeploy.sol";
 
 /// @title LibTestOrchestratorConfigBind
@@ -21,26 +21,23 @@ library LibTestOrchestratorConfigBind {
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safe);
     }
 
-    /// @notice Deploys the candidate orchestrator beacon, owned by the bound
-    /// beacon initial owner.
+    /// @notice The active chain's live orchestrator beacon, built unless the
+    /// chain has it.
     function deployBeacon(Vm vm) internal {
         LibRainDeploy.etchZoltuFactory(vm);
-        LibTestOrchestratorDeploy.deployBeacon();
+        LibTestOrchestratorDeploy.deployBeacon(vm);
     }
 
     /// @notice Deploys the governance timelock with `safe` as its proposer,
-    /// binds it as the beacon initial owner, then deploys the candidate
-    /// orchestrator beacon owned by it.
+    /// then the live orchestrator beacon.
     function deployTargets(Vm vm, address safe) internal {
-        address timelock = LibTestBeaconInitialOwnerBind.deployTimelock(vm, safe);
-        LibTestDeploy.bind(
-            vm,
-            LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
-            "address",
-            abi.encode(timelock)
-        );
+        LibTestBeaconInitialOwnerBind.deployTimelock(vm, safe);
         deployBeacon(vm);
+    }
+
+    /// @notice The active chain's live orchestrator beacon.
+    function liveBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The bound orchestrator beacon.

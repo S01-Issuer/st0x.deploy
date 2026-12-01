@@ -60,7 +60,8 @@ uint256 constant BASE_FORK_TIMESTAMP = 1793630337;
 
 /// @title ST0xOrchestratorBaseForkFixture
 /// @notice Base forked at `BASE_FORK_BLOCK`, minting through the candidate
-/// orchestrator, deployed as the registry beacon proxy of its beacon, with
+/// orchestrator, deployed as the registry beacon proxy of Base's live
+/// orchestrator beacon serving it, with
 /// weightings parsed and evaluated by the Rainlang deployed on base (nothing
 /// etched) using the words of the candidate `St0xAttestSubParser`. The vault
 /// side is mocked as in `ST0xOrchestratorMintWeightingFixture`, as `tAAPL`.
@@ -85,12 +86,12 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
             "subparser address"
         );
 
-        LibTestDeploy.bindBeaconInitialOwner(vm, OWNER);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, OWNER);
         recipient = new MockMintRecipient(true);
         _makeGuardPass();
-        LibTestOrchestratorDeploy.deployBeacon();
-        orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
+        address beacon = LibTestOrchestratorDeploy.deployBeacon(vm);
+        orchestrator =
+            ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, beacon, makeAddr("deployer"))));
 
         _mockToken(TOKEN, tokenSymbol());
 

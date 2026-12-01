@@ -25,7 +25,7 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
+import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -82,7 +82,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
 
         assertEq(
             LibTestOrchestratorConfigBind.boundBeacon(),
-            LibProdOrchestratorParams.orchestratorParams().beacon,
+            LibTestOrchestratorConfigBind.liveBeacon(),
             onChain("bound beacon")
         );
         assertEq(
@@ -136,13 +136,13 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
 
     function testPreflightRefusesAnUndeployedBeacon() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-beacon");
-        address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
+        address beacon = LibTestOrchestratorConfigBind.liveBeacon();
         assertEq(beacon.code.length, 0, "beacon undeployed");
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon,
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
+                LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
                 beacon.codehash
             )
         );

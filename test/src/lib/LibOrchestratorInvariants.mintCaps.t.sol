@@ -19,6 +19,7 @@ import {
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {
+    LibBeaconInvariants,
     BeaconNotDeployed,
     BeaconCodehashMismatch,
     BeaconOwnerMismatch,
@@ -38,9 +39,10 @@ import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol
 
 /// @title LibOrchestratorInvariantsMintCapsTest
 /// @notice The mint-caps orchestrator invariants against a local deploy that
-/// matches production: the current-release orchestrator and its beacon
-/// Zoltu-deployed, then the instance the production deploy step creates, the
-/// governance timelock bound as beacon initial owner and initial admin. Green
+/// matches production: Base's live orchestrator beacon serving the
+/// Zoltu-deployed current-release orchestrator, then the instance the
+/// production deploy step creates, the governance timelock bound as initial
+/// admin. Green
 /// on that deploy, and each expected-grant, wiring or address deviation
 /// reverts with its own typed error.
 contract LibOrchestratorInvariantsMintCapsTest is Test {
@@ -57,16 +59,15 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         harness = new LibOrchestratorInvariantsHarness();
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        LibTestDeploy.bindBeaconInitialOwner(vm, timelock);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, timelock);
         deployKey = LibProdDeployV4.BEACON_INITIAL_OWNER;
 
         LibRainDeploy.etchZoltuFactory(vm);
-        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon();
+        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon(vm);
     }
 
     function deployInstance() internal returns (IAccessControl) {
-        return IAccessControl(LibTestOrchestratorDeploy.deployInstance(vm, deployKey));
+        return IAccessControl(LibTestOrchestratorDeploy.deployInstance(vm, deployedBeacon, deployKey));
     }
 
     function adminRoles() internal pure returns (bytes32[4] memory) {
@@ -107,15 +108,12 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     function testFuzzAssertMintCapsBeaconSetRevertsOnOtherCode(bytes memory code) external {
         // Deployed code never starts 0xef (EIP-3541); vm.etch reads 0xef01 as an EIP-7702 designator.
         vm.assume(code.length > 0 && code[0] != 0xef);
-        vm.assume(keccak256(code) != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH);
+        bytes32 expected =
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        vm.assume(keccak256(code) != expected);
         vm.etch(deployedBeacon, code);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconCodehashMismatch.selector,
-                deployedBeacon,
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
-                keccak256(code)
-            )
+            abi.encodeWithSelector(BeaconCodehashMismatch.selector, deployedBeacon, expected, keccak256(code))
         );
         harness.callAssertMintCapsBeaconSet();
     }

@@ -44,6 +44,15 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         return declared;
     }
 
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     function sourceCreationCode(string memory suite) internal pure returns (bytes memory) {
         bytes32 key = keccak256(bytes(suite));
         if (key == keccak256(bytes(FACET))) return type(StoxCorporateActionsFacet).creationCode;

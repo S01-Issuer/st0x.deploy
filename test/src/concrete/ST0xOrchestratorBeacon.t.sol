@@ -68,8 +68,7 @@ contract ST0xOrchestratorBeaconTest is Test {
         LibTestDeploy.bindBeaconInitialOwner(vm, TIMELOCK);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, TIMELOCK);
         address beacon = LibRainDeploy.deployZoltu(type(ST0xOrchestratorBeacon).creationCode);
-        assertEq(beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "beacon address");
-        address orchestrator = LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
+        address orchestrator = LibTestOrchestratorDeploy.deployInstance(vm, beacon, makeAddr("deployer"));
 
         UpgradedImpl newImpl = new UpgradedImpl();
         vm.prank(TIMELOCK);

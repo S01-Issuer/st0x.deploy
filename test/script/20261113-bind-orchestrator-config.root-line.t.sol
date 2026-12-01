@@ -21,7 +21,6 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -68,8 +67,8 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
     }
 
-    function beacon() internal pure returns (address) {
-        return LibProdOrchestratorParams.orchestratorParams().beacon;
+    function beacon() internal view returns (address) {
+        return LibTestOrchestratorConfigBind.liveBeacon();
     }
 
     function bind(bytes32 name, address value) internal {

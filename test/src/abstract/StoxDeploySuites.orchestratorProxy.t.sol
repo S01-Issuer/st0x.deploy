@@ -18,7 +18,6 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
 contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
-    address internal constant BEACON_OWNER = address(uint160(uint256(keccak256("BEACON_OWNER"))));
 
     function proxySuite() internal view returns (DeploySuite memory) {
         (DeploySuite memory suite, bool found) = candidateOf(declaration(), ORCHESTRATOR_PROXY);
@@ -34,8 +33,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
 
     function deployInstance() external returns (address) {
         LibRainDeploy.etchZoltuFactory(vm);
-        LibTestOrchestratorDeploy.deployBeacon();
-        return LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
+        address beacon = LibTestOrchestratorDeploy.deployBeacon(vm);
+        return LibTestOrchestratorDeploy.deployInstance(vm, beacon, makeAddr("deployer"));
     }
 
     function testProxySuiteDeploysTheProductionParams() external view {
@@ -65,7 +64,6 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
-            LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
             LibTestDeploy.bindOrchestratorInitialAdmin(vm, admin);
             ST0xOrchestrator instance = ST0xOrchestrator(payable(this.deployInstance()));
             assertEq(address(instance), suite.storedDeployedAddress, nets[i].name);
@@ -80,7 +78,6 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     }
 
     function testProxySuiteRefusesWhereTheInitialAdminIsUnbound() external {
-        LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
         vm.expectRevert(
             abi.encodeWithSelector(
                 IConfigRegistryV5.NameNotRegistered.selector,
@@ -92,7 +89,6 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     }
 
     function testProxySuiteRefusesWhereTheInitialAdminIsBoundToZero() external {
-        LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, address(0));
         vm.expectRevert(abi.encodeWithSelector(ZeroOrchestratorInitialAdmin.selector));
         this.deployInstance();
