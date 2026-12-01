@@ -8,7 +8,7 @@ import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {LibTestBeaconInitialOwnerBind} from "./LibTestBeaconInitialOwnerBind.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestConfigRegistryDelegates} from "./LibTestConfigRegistryDelegates.sol";
 import {LibTestDeploy} from "./LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "./LibTestOrchestratorDeploy.sol";
@@ -28,17 +28,15 @@ library LibTestOrchestratorConfigBind {
         LibTestOrchestratorDeploy.deployBeacon();
     }
 
-    /// @notice Deploys the governance timelock with `safe` as its proposer,
-    /// binds it as the beacon initial owner, then deploys the candidate
-    /// orchestrator beacon owned by it.
-    function deployTargets(Vm vm, address safe) internal {
-        address timelock = LibTestBeaconInitialOwnerBind.deployTimelock(vm, safe);
+    /// @notice Binds the chain's governance timelock as the beacon initial
+    /// owner, then deploys the candidate orchestrator beacon owned by it.
+    function deployTargets(Vm vm) internal {
         LibTestDeploy.bind(
             vm,
             LibRegistryAuthority.ROOT_AUTHORITY,
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
             "address",
-            abi.encode(timelock)
+            abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid))
         );
         deployBeacon(vm);
     }

@@ -20,13 +20,13 @@ import {
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
-import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
@@ -67,6 +67,10 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
 
     function beacon() internal pure returns (address) {
         return LibProdOrchestratorParams.orchestratorParams().beacon;
+    }
+
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     function bind(bytes32 name, address value) internal {
@@ -133,12 +137,12 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     function testPostStateRefusesTheInitialAdminBoundAsAnotherType() external {
         executeProvenBundle();
         vm.warp(block.timestamp + 1);
-        bindAs(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, "uint256", LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        bindAs(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, "uint256", timelock());
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorConfigBindingMismatch.selector,
                 LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME,
-                abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
+                abi.encode(timelock()),
                 block.timestamp
             )
         );
@@ -149,7 +153,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     /// needs no approval to bind.
     function testFuzzBothNamesBoundInAnEarlierBlockAreTheRecordAlone(uint32 age) external {
         bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
         uint256 boundAt = block.timestamp;
         vm.warp(boundAt + age);
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
@@ -168,7 +172,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     function testFuzzPreflightRefusesEitherNameBoundToAnother(bool beaconName, address other) external {
         bytes32 name =
             beaconName ? LibStoxConfig.ORCHESTRATOR_BEACON_NAME : LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME;
-        vm.assume(other != (beaconName ? beacon() : LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK));
+        vm.assume(other != (beaconName ? beacon() : timelock()));
         bind(name, other);
         bytes memory refusal =
             abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(other), block.timestamp);
@@ -253,7 +257,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
                     LibRegistryAuthority.ROOT_AUTHORITY,
                     LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME,
                     "address",
-                    abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
+                    abi.encode(timelock()),
                     ""
                 )
             ),

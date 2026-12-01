@@ -30,8 +30,7 @@ import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecor
 
 /// @title BindBeaconInitialOwnerRootLineTest
 /// @notice The bind on HyperEVM at its pinned pre-backfill block, with the
-/// governance timelock deployed and the root's unscoped approval of the Safe
-/// written on the fork, onto the 0G orchestrator roles' execution record
+/// root's unscoped approval of the Safe written on the fork, onto the 0G orchestrator roles' execution record
 /// after the executed V5 backfill bundle, the 0G token creation's record and
 /// the schedule's.
 contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
@@ -52,11 +51,6 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
-        assertEq(
-            LibTestBeaconInitialOwnerBind.deployTimelock(vm, safeAddress()),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            "timelock address"
-        );
         LibTestBeaconInitialOwnerBind.approveSafe(vm, safeAddress());
     }
 
@@ -66,6 +60,10 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         );
         LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safeAddress(), "bind-root-line");
         LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safeAddress(), "bind-root-line");
+    }
+
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     function bindBeaconInitialOwner(address owner) internal {
@@ -95,10 +93,10 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         sScript.callAssertPostState();
     }
 
-    /// The suite timelock bound in an earlier block is the binding the bundle would make, so it records alone, and the
-    /// Safe needs no approval to bind.
-    function testFuzzTheSuiteTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
-        bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+    /// The chain's timelock bound in an earlier block is the binding the bundle would make, so it records alone, and
+    /// the Safe needs no approval to bind.
+    function testFuzzTheChainsTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
+        bindBeaconInitialOwner(timelock());
         uint256 boundAt = block.timestamp;
         vm.warp(boundAt + age);
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
@@ -112,7 +110,7 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
     }
 
     function testFuzzPreflightRefusesTheNameBoundToAnother(address other) external {
-        vm.assume(other != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        vm.assume(other != timelock());
         bindBeaconInitialOwner(other);
         bytes memory refusal = abi.encodeWithSelector(
             RootNameBoundToOther.selector, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, abi.encode(other), block.timestamp
@@ -162,13 +160,15 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         sScript.callPreflight();
     }
 
-    function testPreflightRefusesATimelockOffState() external {
-        address timelock = LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
-        vm.mockCall(timelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
+    /// The chain's own timelock, not the candidate suite timelock, is the one checked.
+    function testPreflightRefusesTheChainsTimelockOffState() external {
+        address chainTimelock = timelock();
+        assertTrue(chainTimelock != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
+        vm.mockCall(chainTimelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMinDelayMismatch.selector,
-                timelock,
+                chainTimelock,
                 LibTimelockInvariants.TIMELOCK_MIN_DELAY,
                 1
             )

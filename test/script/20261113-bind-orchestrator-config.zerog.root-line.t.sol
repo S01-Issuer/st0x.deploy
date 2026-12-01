@@ -19,7 +19,6 @@ import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
-import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
@@ -29,8 +28,8 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 /// @title BindOrchestratorConfigZerogRootLineTest
 /// @notice The orchestrator config bind on 0G, onto the tQSEP record of the walked line, with the root's unscoped
 /// approval of the Safe from the walk: binds the orchestrator beacon name to the current-source beacon and the initial
-/// admin name to the suite timelock, each unless the root already bound it to that, and refuses either bound to
-/// anything else. Neither the beacon nor the suite timelock has code on 0G, so each is checked only once it has.
+/// admin name to 0G's timelock, each unless the root already bound it to that, and refuses either bound to anything
+/// else. The beacon has no code on 0G, so its codehash is checked only once it has.
 contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-root-line")));
@@ -48,14 +47,14 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
         return LibProdOrchestratorParams.orchestratorParams().beacon;
     }
 
-    function suiteTimelock() internal pure returns (address) {
-        return LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
-    function nameAndValue(bool beaconName) internal pure returns (bytes32, address) {
+    function nameAndValue(bool beaconName) internal view returns (bytes32, address) {
         return beaconName
             ? (LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon())
-            : (LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, suiteTimelock());
+            : (LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
     }
 
     function registerTx(bytes32 name, address value) internal pure returns (SafeTx memory) {
@@ -73,23 +72,22 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     function expectedZerogBundle() internal view override returns (SafeTx[] memory) {
         SafeTx[] memory txs = new SafeTx[](3);
         txs[0] = registerTx(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        txs[1] = registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, suiteTimelock());
+        txs[1] = registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
         txs[2] = LibStoxMigrations.recordTx(declared());
         return txs;
     }
 
     function testZerogCurrentSourceOrchestratorHasNoCode() external view {
         assertEq(beacon().code.length, 0, "no current-source orchestrator beacon on 0G");
-        assertEq(suiteTimelock().code.length, 0, "no suite timelock on 0G");
     }
 
-    function testZerogBundleBindsTheBeaconAndTheSuiteTimelock() external {
+    function testZerogBundleBindsTheBeaconAndTheChainsTimelock() external {
         assertFalse(rootBound(LibStoxConfig.ORCHESTRATOR_BEACON_NAME), "beacon unbound before");
         assertFalse(rootBound(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME), "initial admin unbound before");
         sScript.callPreflight();
         executeBundle();
         assertEq(LibTestOrchestratorConfigBind.boundBeacon(), beacon(), "beacon bound");
-        assertEq(LibStoxConfig.orchestratorInitialAdmin(), suiteTimelock(), "initial admin bound");
+        assertEq(LibStoxConfig.orchestratorInitialAdmin(), timelock(), "initial admin bound");
         sScript.callAssertPostState();
     }
 
@@ -114,7 +112,7 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     /// approval.
     function testZerogBothNamesBoundIsTheRecordAlone() external {
         bindAsRoot(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        bindAsRoot(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, suiteTimelock());
+        bindAsRoot(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
         sScript.callPreflight();
         SafeTx[] memory txs = sScript.callAuthorBundle();
@@ -185,17 +183,14 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callPreflight();
     }
 
-    /// Once the suite timelock has code on 0G, the pre-flight checks its state.
-    function testZerogPreflightChecksTheSuiteTimelockOnceItHasCode() external {
-        assertEq(
-            LibTestBeaconInitialOwnerBind.deployTimelock(vm, safeAddress()), suiteTimelock(), "suite timelock address"
-        );
-        sScript.callPreflight();
-        vm.mockCall(suiteTimelock(), abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
+    /// 0G's own timelock, not the candidate suite timelock, is the one checked.
+    function testZerogPreflightRefusesTheChainsTimelockOffState() external {
+        assertTrue(timelock() != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
+        vm.mockCall(timelock(), abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMinDelayMismatch.selector,
-                suiteTimelock(),
+                timelock(),
                 LibTimelockInvariants.TIMELOCK_MIN_DELAY,
                 1
             )

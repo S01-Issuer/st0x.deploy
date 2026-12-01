@@ -58,7 +58,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         LibTestOrchestratorConfigBind.approveSafe(vm, safe);
 
         uint256 genesis = vm.snapshotState();
-        LibTestOrchestratorConfigBind.deployTargets(vm, safe);
+        LibTestOrchestratorConfigBind.deployTargets(vm);
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, MIGRATION_HEAD_GENESIS));
         script.callPreflight();
         vm.revertToState(genesis);
@@ -88,7 +88,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         );
         assertEq(
             LibStoxConfig.orchestratorInitialAdmin(),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibTimelockInvariants.timelockForChainId(block.chainid),
             onChain("bound initial admin")
         );
         assertEq(LibStoxMigrations.applied(id), block.timestamp, onChain("record moment"));
@@ -122,10 +122,11 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         return (script, safe);
     }
 
-    /// The suite timelock's state is checked where it has code, and an undeployed one is accepted.
-    function testPreflightChecksTheSuiteTimelockOnlyWhereItHasCode() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-timelock");
-        address timelock = LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
+    /// The chain's own timelock, not the candidate suite timelock, is the one checked.
+    function testPreflightRefusesTheChainsTimelockOffState() external {
+        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("timelock-off-state");
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        assertTrue(timelock != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
         LibTestOrchestratorConfigBind.deployBeacon(vm);
         script.callPreflight();
         vm.mockCall(timelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
@@ -137,9 +138,6 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
                 1
             )
         );
-        script.callPreflight();
-        vm.clearMockedCalls();
-        vm.etch(timelock, "");
         script.callPreflight();
     }
 

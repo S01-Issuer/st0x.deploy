@@ -65,11 +65,10 @@ library LibTestBeaconInitialOwnerBind {
         execution.callAssertPostState();
     }
 
-    /// @notice Deploys the timelock, approves `safe` and executes from it,
-    /// with the line at the backfill, the 0G token creation's record, the 0G
-    /// orchestrator roles' records and then the bind bundle.
+    /// @notice Approves `safe` and executes from it, with the line at the
+    /// backfill, the 0G token creation's record, the 0G orchestrator roles'
+    /// records and then the bind bundle.
     function execute(Vm vm, address safe, string memory artifactTag) internal {
-        deployTimelock(vm, safe);
         approveSafe(vm, safe);
         executeZerogTokensRecord(vm, safe, artifactTag);
         executeZerogOrchestratorRolesRecords(vm, safe, artifactTag);

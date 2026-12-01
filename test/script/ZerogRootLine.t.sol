@@ -23,7 +23,6 @@ import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orch
 import {scheduleZerogOrchestratorRolesDeclaration} from "../../script/20261123-schedule-zerog-orchestrator-roles.s.sol";
 import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
-import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
@@ -105,8 +104,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     /// The orchestrator roles land as the signers and a stranger land them, each bind as the Safe lands it, every
     /// other later migration as the record alone, one Safe transaction each, and nothing else changes: the authoriser
     /// grants and the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the
-    /// vault owners, the beacon initial owner and the orchestrator initial admin bound to the suite timelock, the
-    /// orchestrator beacon name to the current-source beacon, and the authoriser initial admin to 0G's timelock.
+    /// vault owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to
+    /// 0G's timelock, and the orchestrator beacon name to the current-source beacon.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
@@ -146,20 +145,14 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         LibBeaconInvariants.assertProdBeaconsOwnedBy(block.chainid, zerogTimelock());
         LibTokenInvariants.assertUniformOwnership(LibTokenInvariants.productionTokensZerog(), zerogTimelock());
         assertEq(LibStoxConfig.authoriserInitialAdmin(), zerogTimelock(), "authoriser initial admin is 0G's timelock");
-        assertEq(
-            LibStoxConfig.beaconInitialOwner(),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            "beacon initial owner is the suite timelock"
-        );
+        assertEq(LibStoxConfig.beaconInitialOwner(), zerogTimelock(), "beacon initial owner is 0G's timelock");
         assertEq(
             LibTestOrchestratorConfigBind.boundBeacon(),
             LibProdOrchestratorParams.orchestratorParams().beacon,
             "orchestrator beacon is the current-source beacon"
         );
         assertEq(
-            LibStoxConfig.orchestratorInitialAdmin(),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            "orchestrator initial admin is the suite timelock"
+            LibStoxConfig.orchestratorInitialAdmin(), zerogTimelock(), "orchestrator initial admin is 0G's timelock"
         );
         LibOrchestratorInvariants.assertBeaconSet();
         LibOrchestratorInvariants.assertInstance();

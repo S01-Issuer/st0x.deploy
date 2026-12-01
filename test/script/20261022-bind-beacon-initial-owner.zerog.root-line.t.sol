@@ -17,7 +17,6 @@ import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
-import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
@@ -25,8 +24,8 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title BindBeaconInitialOwnerZerogRootLineTest
 /// @notice The bind on 0G, onto the 0G orchestrator roles' execution record, with the root's unscoped approval of the
-/// Safe written on the fork: binds the name to the suite timelock unless the root already bound it to that, and
-/// refuses it bound to anything else. The suite timelock has no code on 0G, so its state is checked only once it has.
+/// Safe written on the fork: binds the name to 0G's timelock unless the root already bound it to that, and refuses it
+/// bound to anything else.
 contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new BindBeaconInitialOwnerHarness("zerog-root-line")));
@@ -45,8 +44,8 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safeAddress());
     }
 
-    function suiteTimelock() internal pure returns (address) {
-        return LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     function expectedZerogBundle() internal view override returns (SafeTx[] memory) {
@@ -60,7 +59,7 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
                     LibRegistryAuthority.ROOT_AUTHORITY,
                     LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
                     "address",
-                    abi.encode(suiteTimelock()),
+                    abi.encode(timelock()),
                     ""
                 )
             ),
@@ -70,21 +69,17 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
         return txs;
     }
 
-    function testZerogSuiteTimelockHasNoCode() external view {
-        assertEq(suiteTimelock().code.length, 0, "no suite timelock on 0G");
-    }
-
-    function testZerogBundleBindsTheSuiteTimelock() external {
+    function testZerogBundleBindsTheChainsTimelock() external {
         assertFalse(rootBound(LibStoxConfig.BEACON_INITIAL_OWNER_NAME), "unbound before");
         sScript.callPreflight();
         executeBundle();
-        assertEq(LibStoxConfig.beaconInitialOwner(), suiteTimelock(), "bound to the suite timelock");
+        assertEq(LibStoxConfig.beaconInitialOwner(), timelock(), "bound to 0G's timelock");
         sScript.callAssertPostState();
     }
 
-    /// The root bound the suite timelock already, so the bundle is the record alone and the Safe needs no approval.
-    function testZerogNameBoundToTheSuiteTimelockIsTheRecordAlone() external {
-        bindAsRoot(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, suiteTimelock());
+    /// The root bound 0G's timelock already, so the bundle is the record alone and the Safe needs no approval.
+    function testZerogNameBoundToTheChainsTimelockIsTheRecordAlone() external {
+        bindAsRoot(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelock());
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
         sScript.callPreflight();
         SafeTx[] memory txs = sScript.callAuthorBundle();
@@ -101,7 +96,7 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     function testFuzzZerogNameBoundToAnotherIsRefused(address other) external {
-        vm.assume(other != suiteTimelock());
+        vm.assume(other != timelock());
         bindAsRoot(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, other);
         bytes memory refusal = abi.encodeWithSelector(
             RootNameBoundToOther.selector, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, abi.encode(other), block.timestamp
@@ -119,7 +114,7 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     function testFuzzZerogPostStateRefusesTheNameReboundToAnother(address other) external {
-        vm.assume(other != suiteTimelock());
+        vm.assume(other != timelock());
         executeBundle();
         sScript.callAssertPostState();
         vm.warp(block.timestamp + 1);
@@ -130,17 +125,14 @@ contract BindBeaconInitialOwnerZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAssertPostState();
     }
 
-    /// Once the suite timelock is deployed on 0G, the pre-flight checks its state.
-    function testZerogPreflightChecksTheSuiteTimelockOnceItHasCode() external {
-        assertEq(
-            LibTestBeaconInitialOwnerBind.deployTimelock(vm, safeAddress()), suiteTimelock(), "suite timelock address"
-        );
-        sScript.callPreflight();
-        vm.mockCall(suiteTimelock(), abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
+    /// 0G's own timelock, not the candidate suite timelock, is the one checked.
+    function testZerogPreflightRefusesTheChainsTimelockOffState() external {
+        assertTrue(timelock() != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
+        vm.mockCall(timelock(), abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMinDelayMismatch.selector,
-                suiteTimelock(),
+                timelock(),
                 LibTimelockInvariants.TIMELOCK_MIN_DELAY,
                 1
             )
