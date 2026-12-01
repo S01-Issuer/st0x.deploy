@@ -240,6 +240,10 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
     function assertPostState() internal view override {
         LibStoxMigrations.assertRecorded(handSafeOwnedBaseVaultsToTimelockDeclaration());
         LibTokenInvariants.assertUniformOwnership(ownershipRows(), timelock());
+        LibInvariants.assertProductionState(
+            LibTokenInvariants.productionTokensForChainId(block.chainid),
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid)
+        );
         address[] memory vaults = vaultsOnSafe();
         if (vaults.length > 0) revert VaultStillOnSafe(vaults[0]);
     }
