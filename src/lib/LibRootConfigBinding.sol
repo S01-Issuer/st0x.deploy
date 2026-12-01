@@ -58,5 +58,4 @@ library LibRootConfigBinding {
             LibConfigRegistryRegister.currentBinding(LibRegistryAuthority.ROOT_AUTHORITY, name);
         return (LibConfigRegistryRegister.isBound(value, typeHash, binding), value, registeredAt);
     }
-
 }
