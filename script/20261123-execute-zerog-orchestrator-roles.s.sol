@@ -50,7 +50,8 @@ function executeZerogOrchestratorRolesDeclaration() pure returns (ScriptDeclarat
 /// batch is rebuilt by `LibZerogOrchestratorRoles`, the library the schedule script uses.
 ///
 /// `run()` authors the Safe bundle that writes this script's record on the root line, preceded by the batch execution
-/// while the batch is ready. A registered batch still waiting is refused; an unregistered batch makes it record-only.
+/// while the batch is ready. A batch still waiting is refused; otherwise the bundle is record-only and is refused
+/// unless every grant already holds.
 ///
 /// @dev Dispatch `execute()` via `Actions → manual-broadcast` with
 /// `script = 20261123-execute-zerog-orchestrator-roles`, `sig = execute()`, and `run()` via `Actions → run-script`
@@ -110,14 +111,14 @@ contract ExecuteZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @inheritdoc SafeBundleScript
-    /// @dev A registered batch is ready or done.
+    /// @dev The batch is ready, or no batch is waiting and every grant already holds.
     function preflight() internal view override {
         LibStoxMigrations.assertNext(executeZerogOrchestratorRolesDeclaration(), address(safe()));
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
         (TimelockController controller, bytes32 id) = operation();
-        if (controller.isOperationPending(id) && !controller.isOperationReady(id)) {
-            revert ZerogOrchestratorRolesNotReady(id, true, false);
-        }
+        if (controller.isOperationReady(id)) return;
+        if (controller.isOperationPending(id)) revert ZerogOrchestratorRolesNotReady(id, true, false);
+        LibZerogOrchestratorRoles.assertGranted();
     }
 
     /// @inheritdoc SafeBundleScript
@@ -145,14 +146,14 @@ contract ExecuteZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @inheritdoc SafeBundleScript
-    /// @dev A registered batch is done, and the orchestrator and the US authoriser hold every pair `LibIdealRoles`
-    /// expects of them.
+    /// @dev Every grant holds; a registered batch is done, and the orchestrator and the US authoriser hold every pair
+    /// `LibIdealRoles` expects of them.
     function assertPostState() internal view override {
+        LibZerogOrchestratorRoles.assertGranted();
         (TimelockController controller, bytes32 id) = operation();
         if (controller.isOperation(id)) {
             if (!controller.isOperationDone(id)) revert ZerogOrchestratorRolesNotDone(id);
             address chainSafe = address(safe());
-            LibZerogOrchestratorRoles.assertGranted();
             LibAuthoriserInvariants.assertExpectedGrants(
                 LibAuthoriserInvariants.activeChainAuthoriser(), chainSafe, address(controller)
             );
