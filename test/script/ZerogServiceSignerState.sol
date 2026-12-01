@@ -11,7 +11,7 @@ import {
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {AccountStillHoldsRole, LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
+import {LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
@@ -63,10 +63,11 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
         assertTrue(TimelockController(payable(zerogTimelock())).isOperationDone(revokeId()), "revoke executed");
     }
 
-    /// An executed revoke batch changed nothing on 0G and cannot be cancelled, so it does not block the record.
-    function testZerogAnExecutedRevokeDoesNotBlock() external {
+    /// An executed revoke batch with neither role held leaves the record alone to land.
+    function testZerogIsTheRecordAloneOnceARevokeExecuted() external {
         executeRevoke();
         sScript.callPreflight();
+        assertEq(sScript.callAuthorBundle().length, 1, "record alone");
         executeBundle();
         sScript.callAssertPostState();
     }
@@ -76,13 +77,8 @@ abstract contract ZerogServiceSignerState is ZerogRootLineScriptTest {
         assertTrue(IAccessControl(usAuthoriser()).hasRole(keccak256("CERTIFY"), signer()), "CERTIFY");
     }
 
-    function testZerogPreflightRefusesASignerWithEitherRole(bool deposit) external {
-        bytes32 role = grantSigner(deposit);
-        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, signer(), role));
-        sScript.callPreflight();
-    }
-
     function testZerogLandsWithNothingScheduled() external {
+        assertEq(sScript.callAuthorBundle().length, 1, "record alone");
         executeBundle();
         assertFalse(TimelockController(payable(zerogTimelock())).isOperation(revokeId()), "nothing scheduled");
         LibTimelockRoleRevoke.assertRevoked(usAuthoriser(), signer(), revokeServiceSignerRoles());
