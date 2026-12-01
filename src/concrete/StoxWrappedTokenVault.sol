@@ -29,7 +29,7 @@ error ZeroAsset();
 /// that make minimal assumptions/affordances beyond basic ERC20 functionality.
 /// The wrapper's ERC-20 name and symbol are read from the asset on every call,
 /// each field on its own. `symbol()` is the asset's
-/// `IStoxUnderlyingV2.underlyingSymbol()` + "s" when that is non-empty (e.g.
+/// `IStoxUnderlyingV2.underlyingTicker()` + "s" when that is non-empty (e.g.
 /// "NVDAs"), else "w" + the asset's symbol (e.g. "wtNVDA"). `name()` is the
 /// asset's own name when its `underlyingName()` is non-empty (e.g.
 /// "NVIDIA Corporation (ST0x)"), else "Wrapped " + that name. Any ERC-20
@@ -80,13 +80,13 @@ contract StoxWrappedTokenVault is ERC4626Upgradeable, ICloneableV2 {
         return string.concat("Wrapped ", assetName);
     }
 
-    /// The asset's `IStoxUnderlyingV2.underlyingSymbol()` + "s", e.g.
+    /// The asset's `IStoxUnderlyingV2.underlyingTicker()` + "s", e.g.
     /// "NVDAs". When the asset does not implement it, reverts, returns
     /// malformed data or returns an empty ticker, falls back to "w" + the
     /// asset's ERC-20 symbol.
     /// @return The wrapped token symbol.
     function symbol() public view override(IERC20Metadata, ERC20Upgradeable) returns (string memory) {
-        string memory underlying = tryAssetString(IStoxUnderlyingV2.underlyingSymbol.selector);
+        string memory underlying = tryAssetString(IStoxUnderlyingV2.underlyingTicker.selector);
         if (bytes(underlying).length > 0) return string.concat(underlying, "s");
         return string.concat("w", IERC20Metadata(asset()).symbol());
     }
