@@ -8,16 +8,30 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistr
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.45/src/lib/LibRainDeployDeclaration.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+import {
+    LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconOnNetwork,
+    RegistryBeaconProxyParams
+} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
+import {
+    DEPLOYED_ADDRESS as ST0X_ORCHESTRATOR_0_1_30,
+    RUNTIME_CODE as ST0X_ORCHESTRATOR_0_1_30_RUNTIME_CODE
+} from "../../../src/generated/0_1_30/ST0xOrchestrator.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvariants.sol";
 import {LibProdOrchestratorParams} from "../../../src/lib/LibProdOrchestratorParams.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig, ZeroOrchestratorInitialAdmin} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
 contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
+    function setUp() external {
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
+    }
 
     function proxySuite() internal view returns (DeploySuite memory) {
         (DeploySuite memory suite, bool found) = candidateOf(declaration(), ORCHESTRATOR_PROXY);
@@ -31,6 +45,11 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         return nets;
     }
 
+    function suiteParams() internal view returns (RegistryBeaconProxyParams memory) {
+        (, bytes memory params) = abi.decode(proxySuite().mechanismData, (bytes32, bytes));
+        return abi.decode(params, (RegistryBeaconProxyParams));
+    }
+
     function deployInstance() external returns (address) {
         LibRainDeploy.etchZoltuFactory(vm);
         address beacon = LibTestOrchestratorDeploy.deployBeacon(vm);
@@ -38,8 +57,31 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     }
 
     function testProxySuiteDeploysTheProductionParams() external view {
-        (, bytes memory params) = abi.decode(proxySuite().mechanismData, (bytes32, bytes));
-        assertEq(params, abi.encode(LibProdOrchestratorParams.orchestratorParams()));
+        RegistryBeaconProxyParams memory params = suiteParams();
+        RegistryBeaconProxyParams memory prod = LibProdOrchestratorParams.orchestratorParams();
+        assertEq(params.factory, prod.factory, "factory");
+        assertEq(params.registry, prod.registry, "registry");
+        assertEq(params.authority, prod.authority, "authority");
+        assertEq(params.beaconName, prod.beaconName, "beaconName");
+        assertEq(params.data, prod.data, "data");
+        assertEq(params.salt, prod.salt, "salt");
+    }
+
+    function testProxySuiteDeclaresEachNetworksLiveOrchestratorBeacon() external view {
+        RegistryBeaconProxyParams memory params = suiteParams();
+        SupportedNetwork[] memory nets = networks();
+        assertEq(params.beaconPerNetwork.length, nets.length, "entries");
+        uint256 index = LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX;
+        for (uint256 i = 0; i < nets.length; i++) {
+            uint256 chainId = nets[i].chainId;
+            RegistryBeaconOnNetwork memory entry = LibRainDeployRegistryBeaconProxy.beaconOnNetwork(params, chainId);
+            address beacon = LibBeaconInvariants.prodBeaconsForChainId(chainId)[index];
+            assertEq(entry.beacon, beacon, nets[i].name);
+            assertEq(entry.codeHash, LibBeaconInvariants.prodBeaconCodehashesForChainId(chainId)[index], nets[i].name);
+            assertEq(entry.proxyRuntimeCode, LibBeaconInvariants.registryBeaconProxyRuntimeCode(beacon), nets[i].name);
+            assertEq(entry.implementation, ST0X_ORCHESTRATOR_0_1_30, nets[i].name);
+            assertEq(entry.implementationRuntimeCode, ST0X_ORCHESTRATOR_0_1_30_RUNTIME_CODE, nets[i].name);
+        }
     }
 
     function testProxySuiteLandsAtTheInstanceOnEveryNetwork() external {
@@ -59,16 +101,20 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
 
     function testFuzzProxySuiteSeatsTheBoundInitialAdminOnEveryNetwork(address admin) external {
         vm.assume(admin != address(0));
+        DeployDeclaration memory declared = declaration();
         DeploySuite memory suite = proxySuite();
+        RegistryBeaconProxyParams memory params = suiteParams();
         SupportedNetwork[] memory nets = networks();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
             LibTestDeploy.bindOrchestratorInitialAdmin(vm, admin);
             ST0xOrchestrator instance = ST0xOrchestrator(payable(this.deployInstance()));
+            RegistryBeaconOnNetwork memory entry =
+                LibRainDeployRegistryBeaconProxy.beaconOnNetwork(params, nets[i].chainId);
             assertEq(address(instance), suite.storedDeployedAddress, nets[i].name);
-            assertEq(address(instance).code, suite.storedRuntimeCode, nets[i].name);
-            assertEq(address(instance).codehash, suite.storedBytecodeHash, nets[i].name);
+            assertEq(address(instance).code, entry.proxyRuntimeCode, nets[i].name);
+            assertEq(address(instance).codehash, expectedBytecodeHash(declared, suite, nets[i].chainId), nets[i].name);
             assertTrue(instance.hasRole(instance.DEFAULT_ADMIN_ROLE(), admin), "DEFAULT_ADMIN_ROLE");
             assertTrue(instance.hasRole(instance.MINT_ADMIN_ROLE(), admin), "MINT_ADMIN_ROLE");
             assertTrue(instance.hasRole(instance.BURN_ADMIN_ROLE(), admin), "BURN_ADMIN_ROLE");
