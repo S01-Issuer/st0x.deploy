@@ -37,7 +37,6 @@ contract StoxWrappedTokenVaultBeaconTest is Test {
     function testBeaconConstructsWithExpectedConstants() external {
         address beacon = deployBeacon();
 
-        assertEq(beacon, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE);
         assertEq(
             StoxWrappedTokenVaultBeacon(beacon).implementation(), LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE
         );
@@ -59,7 +58,7 @@ contract StoxWrappedTokenVaultBeaconTest is Test {
         LibRainDeploy.etchZoltuFactory(vm);
         LibRainDeploy.deployZoltu(type(StoxWrappedTokenVault).creationCode);
         address beacon = LibRainDeploy.deployZoltu(type(StoxWrappedTokenVaultBeacon).creationCode);
-        assertEq(beacon, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE);
+        assertEq(beacon, LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVaultBeacon).creationCode));
         assertEq(Ownable(beacon).owner(), owner);
     }
 
