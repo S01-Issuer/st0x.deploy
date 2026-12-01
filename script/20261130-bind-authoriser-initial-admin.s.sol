@@ -26,7 +26,7 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 error SafeNotAuthoriserInitialAdminDelegate(address safe);
 
 /// @notice After the bundle, `LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME` is
-/// not bound under the root to the chain's governance timelock in this block.
+/// not bound under the root to the chain's governance timelock.
 /// @param value The bound value.
 /// @param registeredAt When it was bound.
 error AuthoriserInitialAdminBindingMismatch(bytes value, uint256 registeredAt);
@@ -46,7 +46,8 @@ function bindAuthoriserInitialAdminDeclaration() pure returns (ScriptDeclaration
 /// @notice Authors the per-chain Safe bundle that binds
 /// `LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME` under the root authority to
 /// `LibTimelockInvariants.timelockForChainId(block.chainid)`, as the root's
-/// approved delegate, and records it.
+/// approved delegate, unless it is already bound to it, and records it. A
+/// name bound to any other value is refused.
 contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
@@ -75,6 +76,7 @@ contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
         LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
 
         LibStoxMigrations.assertNext(bindAuthoriserInitialAdminDeclaration(), chainSafe);
+        if (!LibRootConfigBinding.needsBinding(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding())) return;
         IConfigRegistryV5 registry = IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         if (!LibRegistryDelegates.approved(
                 registry, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, chainSafe
@@ -90,6 +92,9 @@ contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
+        if (!LibRootConfigBinding.needsBinding(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding())) {
+            return LibStoxMigrations.recordOnlyBundle(bindAuthoriserInitialAdminDeclaration());
+        }
         SafeTx[] memory txs = new SafeTx[](2);
         txs[0] = LibRootConfigBinding.registerTx(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding());
         txs[1] = LibStoxMigrations.recordTx(bindAuthoriserInitialAdminDeclaration());
@@ -98,9 +103,9 @@ contract BindAuthoriserInitialAdmin is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function assertPostState() internal view override {
-        (bool bound, bytes memory value, uint256 registeredAt) =
-            LibRootConfigBinding.boundThisBlock(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding());
-        if (!bound) revert AuthoriserInitialAdminBindingMismatch(value, registeredAt);
+        (bool isBound, bytes memory value, uint256 registeredAt) =
+            LibRootConfigBinding.bound(LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, timelockBinding());
+        if (!isBound) revert AuthoriserInitialAdminBindingMismatch(value, registeredAt);
         LibStoxMigrations.assertRecorded(bindAuthoriserInitialAdminDeclaration());
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
     }
