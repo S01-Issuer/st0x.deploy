@@ -231,26 +231,23 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
 
     /// @inheritdoc IStoxUnderlyingV2
     function underlyingSymbol() external view override onlyDelegatecalled returns (string memory) {
-        (string memory ticker,,) = resolveUnderlying();
-        return ticker;
+        return resolveUnderlying().ticker;
     }
 
     /// @inheritdoc IStoxUnderlyingV2
     function underlyingName() external view override onlyDelegatecalled returns (string memory) {
-        (, string memory underlying,) = resolveUnderlying();
-        return underlying;
+        return resolveUnderlying().name;
     }
 
     /// @inheritdoc IStoxAssetIdV1
     function assetId() external view override onlyDelegatecalled returns (string memory) {
-        (,, string memory isin) = resolveUnderlying();
-        return isin;
+        return resolveUnderlying().isin;
     }
 
     /// @notice The vault's ERC-20 name, forwarded here by `StoxReceiptVault`.
     /// @return The name.
     function name() external view onlyDelegatecalled returns (string memory) {
-        (, string memory underlying,) = resolveUnderlying();
+        string memory underlying = resolveUnderlying().name;
         if (bytes(underlying).length == 0) return LibERC20Storage.getStorage()._name;
         return LibSecurity.vaultName(underlying);
     }
@@ -258,7 +255,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     /// @notice The vault's ERC-20 symbol, forwarded here by `StoxReceiptVault`.
     /// @return The symbol.
     function symbol() external view onlyDelegatecalled returns (string memory) {
-        (string memory ticker,,) = resolveUnderlying();
+        string memory ticker = resolveUnderlying().ticker;
         if (bytes(ticker).length == 0) return LibERC20Storage.getStorage()._symbol;
         return LibSecurity.vaultSymbol(ticker);
     }
@@ -280,8 +277,8 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
         if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
-        (string memory oldSymbol, string memory oldName, string memory oldIsin) = resolveUnderlying();
-        emit UnderlyingSet(msg.sender, oldSymbol, oldName, oldIsin, newSymbol, newName, newIsin);
+        LibUnderlyingSnapshot.Lookup memory old = resolveUnderlying();
+        emit UnderlyingSet(msg.sender, old.ticker, old.name, old.isin, newSymbol, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
         underlyingStorage.symbol = newSymbol;
         underlyingStorage.name = newName;
@@ -326,14 +323,23 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
 
     /// @dev Reverts when the snapshot root has no code. Empty for a legacy vault
     /// with no override.
-    function resolveUnderlying() internal view returns (string memory, string memory, string memory) {
+    /// @return This vault's snapshot row, its `ticker`, `name` and `isin`
+    /// replaced by the override or the listing values when those win.
+    function resolveUnderlying() internal view returns (LibUnderlyingSnapshot.Lookup memory) {
         LibUnderlyingSnapshot.Lookup memory row = LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
         LibSecurity.UnderlyingStorage storage o = LibSecurity.getStorage();
-        if (o.timestamp > row.asOf) return (o.symbol, o.name, o.isin);
-        if (row.found) return (row.ticker, row.name, row.isin);
-        if (o.timestamp > 0) return (o.symbol, o.name, o.isin);
+        if (o.timestamp > row.asOf || (!row.found && o.timestamp > 0)) {
+            row.ticker = o.symbol;
+            row.name = o.name;
+            row.isin = o.isin;
+            return row;
+        }
+        if (row.found) return row;
         LibStoxTokenConfig.StoxTokenConfigStorage storage c = LibStoxTokenConfig.getStorage();
-        return (c.listingTicker, c.listingName, c.assetId.id);
+        row.ticker = c.listingTicker;
+        row.name = c.listingName;
+        row.isin = c.assetId.id;
+        return row;
     }
 
     /// @dev Authorize via the vault's authorizer. Since this facet is
