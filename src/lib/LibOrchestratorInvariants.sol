@@ -182,7 +182,9 @@ library LibOrchestratorInvariants {
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
             LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
         );
     }
 

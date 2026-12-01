@@ -84,9 +84,11 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
-        address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
-        bytes32 expectedCodehash =
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        address beacon =
+            LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        bytes32 expectedCodehash = LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
         if (beacon.codehash != expectedCodehash) {
             revert OrchestratorBeaconCodehashMismatch(beacon, expectedCodehash, beacon.codehash);
         }
@@ -105,7 +107,14 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
 
     /// @notice The orchestrator proxy's beacon as an `address`.
     function beaconBinding() internal view returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]), "");
+        return ConfigBinding(
+            "",
+            "address",
+            abi.encode(
+                LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+            ),
+            ""
+        );
     }
 
     /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
