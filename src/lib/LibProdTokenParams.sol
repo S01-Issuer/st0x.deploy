@@ -40,9 +40,7 @@ library LibProdTokenParams {
             beaconPerNetwork: new RegistryBeaconOnNetwork[](0),
             data: tokenData(config),
             // The clone factory's effective salt already hashes `data`.
-            salt: bytes32(0),
-            implementation: address(0),
-            implementationRuntimeCode: ""
+            salt: bytes32(0)
         });
     }
 

@@ -60,9 +60,22 @@ import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.so
 import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "../lib/LibBeaconInvariants.sol";
-import {RUNTIME_CODE as STOX_RECEIPT_VAULT_RUNTIME_CODE} from "../generated/candidate/StoxReceiptVault.sol";
-import {RUNTIME_CODE as STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE} from "../generated/candidate/StoxWrappedTokenVault.sol";
-import {RUNTIME_CODE as ST0X_ORCHESTRATOR_RUNTIME_CODE} from "../generated/candidate/ST0xOrchestrator.sol";
+import {
+    DEPLOYED_ADDRESS as STOX_RECEIPT_VAULT_0_1_30,
+    RUNTIME_CODE as STOX_RECEIPT_VAULT_0_1_30_RUNTIME_CODE
+} from "../generated/0_1_30/StoxReceiptVault.sol";
+import {
+    DEPLOYED_ADDRESS as STOX_WRAPPED_TOKEN_VAULT_0_1_1,
+    RUNTIME_CODE as STOX_WRAPPED_TOKEN_VAULT_0_1_1_RUNTIME_CODE
+} from "../generated/0_1_1/StoxWrappedTokenVault.sol";
+import {
+    DEPLOYED_ADDRESS as ST0X_ORCHESTRATOR_0_1_30,
+    RUNTIME_CODE as ST0X_ORCHESTRATOR_0_1_30_RUNTIME_CODE
+} from "../generated/0_1_30/ST0xOrchestrator.sol";
+
+/// @notice A live beacon serves an implementation with no pinned runtime code.
+/// @param implementation The unpinned implementation.
+error UnpinnedLiveImplementation(address implementation);
 
 /// @title StoxDeploySuites
 /// @notice Every deterministic deployment this repo makes, declared once for
@@ -462,9 +475,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.tokenDependencies(),
-                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE,
-                implementation: LibProdDeployCurrent.STOX_RECEIPT_VAULT,
-                implementationRuntimeCode: STOX_RECEIPT_VAULT_RUNTIME_CODE
+                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
             });
         }
         return suites;
@@ -484,9 +495,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
-                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE,
-                implementation: LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
-                implementationRuntimeCode: STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE
+                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
             });
         }
         return suites;
@@ -510,9 +519,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             data: params.data,
             salt: params.salt,
             dependencies: dependencies,
-            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE,
-            implementation: LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            implementationRuntimeCode: ST0X_ORCHESTRATOR_RUNTIME_CODE
+            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
         });
         return suites;
     }
@@ -534,15 +541,28 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             }
             address beacon = LibBeaconInvariants.prodBeaconsForChainId(chainId)[index];
             bytes memory proxyRuntimeCode = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beacon);
+            address implementation = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId)[index];
             entries[i] = RegistryBeaconOnNetwork({
                 chainId: chainId,
                 beacon: beacon,
                 codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(chainId)[index],
                 proxyCodeHash: keccak256(proxyRuntimeCode),
-                proxyRuntimeCode: proxyRuntimeCode
+                proxyRuntimeCode: proxyRuntimeCode,
+                implementation: implementation,
+                implementationRuntimeCode: liveImplementationRuntimeCode(implementation)
             });
         }
         return entries;
+    }
+
+    /// @notice The pinned runtime code of an implementation a live beacon serves.
+    /// @param implementation An entry of `LibBeaconInvariants.prodExpectedImplementationsForChainId`.
+    /// @return The implementation's pinned runtime code.
+    function liveImplementationRuntimeCode(address implementation) internal pure returns (bytes memory) {
+        if (implementation == STOX_RECEIPT_VAULT_0_1_30) return STOX_RECEIPT_VAULT_0_1_30_RUNTIME_CODE;
+        if (implementation == STOX_WRAPPED_TOKEN_VAULT_0_1_1) return STOX_WRAPPED_TOKEN_VAULT_0_1_1_RUNTIME_CODE;
+        if (implementation == ST0X_ORCHESTRATOR_0_1_30) return ST0X_ORCHESTRATOR_0_1_30_RUNTIME_CODE;
+        revert UnpinnedLiveImplementation(implementation);
     }
 
     function zoltu(

@@ -21,9 +21,7 @@ library LibProdOrchestratorParams {
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
             beaconPerNetwork: new RegistryBeaconOnNetwork[](0),
             data: "",
-            salt: keccak256(bytes(ORCHESTRATOR)),
-            implementation: address(0),
-            implementationRuntimeCode: ""
+            salt: keccak256(bytes(ORCHESTRATOR))
         });
     }
 }
