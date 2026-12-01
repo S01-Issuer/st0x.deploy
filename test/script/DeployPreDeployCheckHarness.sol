@@ -6,9 +6,10 @@ import {
     DeployDeclaration,
     DeploySuite,
     UnknownDeploymentSuite
-} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
+} from "rain-deploy-0.1.45/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.45/src/lib/LibRainDeployDeclaration.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.22/src/lib/LibRainDeployCloneMechanism.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -36,6 +37,10 @@ contract DeployPreDeployCheckHarness is Deploy {
         return suiteByName(declaration(), GOVERNANCE_TIMELOCK);
     }
 
+    function orchestratorProxySuite() external view returns (DeploySuite memory) {
+        return suiteByName(declaration(), ORCHESTRATOR_PROXY);
+    }
+
     function authoriserSuite() external view returns (DeploySuite memory) {
         return suiteByName(declaration(), AUTHORISER);
     }
@@ -45,14 +50,24 @@ contract DeployPreDeployCheckHarness is Deploy {
         deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, suiteByName(declared, AUTHORISER));
     }
 
-    function beaconSuites() external view returns (DeploySuite[] memory) {
+    /// @dev Every registry beacon proxy suite's key and its deploy step data on `chainId`.
+    function registryBeaconProxyStepData(uint256 chainId) external view returns (string[] memory, bytes[] memory) {
         DeployDeclaration memory declared = declaration();
-        string[] memory names = beaconOwnerSuites();
-        DeploySuite[] memory suites = new DeploySuite[](names.length);
-        for (uint256 i = 0; i < names.length; i++) {
-            suites[i] = suiteByName(declared, names[i]);
+        DeploySuite[] memory all = allSuites(declared);
+        uint256 count = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (mechanismIdOf(all[i]) == REGISTRY_BEACON_PROXY_MECHANISM) count++;
         }
-        return suites;
+        string[] memory names = new string[](count);
+        bytes[] memory data = new bytes[](count);
+        count = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (mechanismIdOf(all[i]) != REGISTRY_BEACON_PROXY_MECHANISM) continue;
+            names[count] = all[i].suite;
+            data[count] = deployStepData(declared, all[i], chainId);
+            count++;
+        }
+        return (names, data);
     }
 
     function declaredTokenSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
@@ -83,14 +98,11 @@ contract DeployPreDeployCheckHarness is Deploy {
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
-        string[] memory beacons = beaconOwnerSuites();
-        uint256 head = 2 + beacons.length;
+        uint256 head = 3;
         string[] memory names = new string[](head + 2 * configs.length);
         names[0] = GOVERNANCE_TIMELOCK;
-        for (uint256 i = 0; i < beacons.length; i++) {
-            names[1 + i] = beacons[i];
-        }
-        names[1 + beacons.length] = AUTHORISER;
+        names[1] = ORCHESTRATOR_PROXY;
+        names[2] = AUTHORISER;
         for (uint256 i = 0; i < configs.length; i++) {
             names[head + 2 * i] = tokenSuiteName(configs[i]);
             names[head + 1 + 2 * i] = string.concat(tokenSuiteName(configs[i]), WRAPPER_SUFFIX);

@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
@@ -17,6 +17,7 @@ contract DeployZerogNetworksTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
     function setUp() public {
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         harness = new DeployPreDeployCheckHarness();
     }
 

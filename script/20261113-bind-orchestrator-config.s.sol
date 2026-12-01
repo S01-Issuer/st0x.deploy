@@ -3,19 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.43/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
-import {ConfigBinding} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryRegister.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
-import {LibRegistryDelegates} from "rain-deploy-0.1.43/src/lib/LibRegistryDelegates.sol";
-import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.45/src/abstract/SafeBundleScript.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
+import {ConfigBinding} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryRegister.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryDelegates} from "rain-deploy-0.1.45/src/lib/LibRegistryDelegates.sol";
+import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
@@ -84,11 +84,11 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
-        address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
-        if (beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
-            revert OrchestratorBeaconCodehashMismatch(
-                beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, beacon.codehash
-            );
+        address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        bytes32 expectedCodehash =
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        if (beacon.codehash != expectedCodehash) {
+            revert OrchestratorBeaconCodehashMismatch(beacon, expectedCodehash, beacon.codehash);
         }
 
         LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);
@@ -104,8 +104,8 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice The orchestrator proxy's beacon as an `address`.
-    function beaconBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
+    function beaconBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]), "");
     }
 
     /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
