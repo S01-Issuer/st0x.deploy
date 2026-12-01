@@ -122,6 +122,17 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     string constant GOVERNANCE_TIMELOCK_PATH = "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock";
 
     /// @inheritdoc RainDeploySuitesBase
+    function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        virtual
+        override
+        returns (bytes32)
+    {
+        return LibRainDeployCloneMechanism.expectedBytecodeHash(suite, chainId);
+    }
+
+    /// @inheritdoc RainDeploySuitesBase
     function declaration() internal view virtual override returns (DeployDeclaration memory) {
         DeployDeclaration memory declared;
         LibRainDeployDeclaration.extend(declared);
