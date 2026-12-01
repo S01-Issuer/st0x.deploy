@@ -24,7 +24,7 @@ import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {OwnedStoxReceiptVault} from "./OwnedStoxReceiptVault.sol";
 
-/// `setUnderlyingSymbol`, `setUnderlyingName` and `setUnderlyingIsin` on
+/// `setUnderlyingTicker`, `setUnderlyingName` and `setUnderlyingIsin` on
 /// tokens built as in production, through the vault's fallback and the facet.
 contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     address internal constant AUTHORITY = address(uint160(uint256(keccak256("AUTHORITY"))));
@@ -34,7 +34,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     string internal constant META_ISIN = "US30303M1027";
     string internal constant AAPL_ISIN = "US0378331005";
 
-    uint256 internal constant SYMBOL = 0;
+    uint256 internal constant TICKER = 0;
     uint256 internal constant NAME = 1;
     uint256 internal constant ISIN = 2;
 
@@ -60,8 +60,8 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     }
 
     function setField(StoxReceiptVault token, uint256 field, string memory value) internal {
-        if (field == SYMBOL) {
-            IStoxUnderlyingV2(address(token)).setUnderlyingSymbol(value);
+        if (field == TICKER) {
+            IStoxUnderlyingV2(address(token)).setUnderlyingTicker(value);
         } else if (field == NAME) {
             IStoxUnderlyingV2(address(token)).setUnderlyingName(value);
         } else {
@@ -105,19 +105,19 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         return isins[index % isins.length];
     }
 
-    function newValues(bytes32 symbolSeed, uint256 symbolLength, bytes memory nameSeed, uint256 isinIndex)
+    function newValues(bytes32 tickerSeed, uint256 tickerLength, bytes memory nameSeed, uint256 isinIndex)
         internal
         pure
         returns (string[3] memory)
     {
-        return [wellFormedTicker(symbolSeed, symbolLength), wellFormedName(nameSeed), wellFormedIsin(isinIndex)];
+        return [wellFormedTicker(tickerSeed, tickerLength), wellFormedName(nameSeed), wellFormedIsin(isinIndex)];
     }
 
     function assertSetsOnlyField(StoxReceiptVault token, uint256 field, string memory value, uint256 timestamp)
         internal
     {
         string[3] memory before = current(token);
-        string[3] memory expected = [before[SYMBOL], before[NAME], before[ISIN]];
+        string[3] memory expected = [before[TICKER], before[NAME], before[ISIN]];
         expected[field] = value;
 
         vm.warp(timestamp);
@@ -130,7 +130,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         for (uint256 other = 0; other < 3; other++) {
             assertEq(got[other], expected[other]);
         }
-        assertEq(token.symbol(), LibSecurity.vaultSymbol(expected[SYMBOL]));
+        assertEq(token.symbol(), LibSecurity.vaultSymbol(expected[TICKER]));
         assertEq(token.name(), LibSecurity.vaultName(expected[NAME]));
         assertEq(storedTimestamp(token), timestamp);
 
@@ -141,24 +141,24 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         assertEq(logs[0].topics[1], bytes32(uint256(uint160(OWNER))));
         assertEq(
             logs[0].data,
-            abi.encode(before[SYMBOL], before[NAME], before[ISIN], expected[SYMBOL], expected[NAME], expected[ISIN])
+            abi.encode(before[TICKER], before[NAME], before[ISIN], expected[TICKER], expected[NAME], expected[ISIN])
         );
     }
 
     function testSingleFieldSetterOnAFreshToken(
-        bytes32 symbolSeed,
-        uint256 symbolLength,
+        bytes32 tickerSeed,
+        uint256 tickerLength,
         bytes memory nameSeed,
         uint256 isinIndex,
         uint32 timestamp
     ) external {
-        string[3] memory values = newValues(symbolSeed, symbolLength, nameSeed, isinIndex);
+        string[3] memory values = newValues(tickerSeed, tickerLength, nameSeed, isinIndex);
         uint256 fresh = vm.snapshotState();
         for (uint256 field = 0; field < 3; field++) {
             vm.revertToState(fresh);
             StoxReceiptVault token = newToken();
             string[3] memory listing = current(token);
-            assertEq(listing[SYMBOL], "NVDA");
+            assertEq(listing[TICKER], "NVDA");
             assertEq(listing[NAME], "NVIDIA Corporation");
             assertEq(listing[ISIN], NVDA_ISIN);
             assertEq(storedTimestamp(token), 0);
@@ -167,14 +167,14 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     }
 
     function testSingleFieldSetterAfterAnOverride(
-        bytes32 symbolSeed,
-        uint256 symbolLength,
+        bytes32 tickerSeed,
+        uint256 tickerLength,
         bytes memory nameSeed,
         uint256 isinIndex,
         uint32 overrideTimestamp,
         uint32 timestamp
     ) external {
-        string[3] memory values = newValues(symbolSeed, symbolLength, nameSeed, isinIndex);
+        string[3] memory values = newValues(tickerSeed, tickerLength, nameSeed, isinIndex);
         vm.assume(overrideTimestamp != timestamp);
         uint256 fresh = vm.snapshotState();
         for (uint256 field = 0; field < 3; field++) {
@@ -185,7 +185,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
             IStoxUnderlyingV2(address(token)).setUnderlying("FB", "Meta Platforms, Inc.", META_ISIN);
             assertEq(storedTimestamp(token), overrideTimestamp);
             string[3] memory overridden = current(token);
-            assertEq(overridden[SYMBOL], "FB");
+            assertEq(overridden[TICKER], "FB");
             assertEq(overridden[NAME], "Meta Platforms, Inc.");
             assertEq(overridden[ISIN], META_ISIN);
             assertSetsOnlyField(token, field, values[field], timestamp);
@@ -194,13 +194,13 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
 
     function testSingleFieldSettersKeepEarlierSingleFieldSets() external {
         StoxReceiptVault token = newToken();
-        assertSetsOnlyField(token, SYMBOL, "NVDX", 100);
+        assertSetsOnlyField(token, TICKER, "NVDX", 100);
         assertSetsOnlyField(token, NAME, "NVIDIA Holdings", 200);
         assertSetsOnlyField(token, ISIN, AAPL_ISIN, 300);
-        assertSetsOnlyField(token, SYMBOL, "NVDQ", 400);
+        assertSetsOnlyField(token, TICKER, "NVDQ", 400);
 
         string[3] memory got = current(token);
-        assertEq(got[SYMBOL], "NVDQ");
+        assertEq(got[TICKER], "NVDQ");
         assertEq(got[NAME], "NVIDIA Holdings");
         assertEq(got[ISIN], AAPL_ISIN);
     }
@@ -246,10 +246,10 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         assertEq(storedTimestamp(token), 0);
     }
 
-    function testSetUnderlyingSymbolMalformedReverts(bytes memory symbol) external {
-        vm.assume(!LibSecurity.tickerWellFormed(symbol));
+    function testSetUnderlyingTickerMalformedReverts(bytes memory ticker) external {
+        vm.assume(!LibSecurity.tickerWellFormed(ticker));
         assertRejected(
-            newToken(), SYMBOL, string(symbol), abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, symbol)
+            newToken(), TICKER, string(ticker), abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, ticker)
         );
     }
 
@@ -266,10 +266,10 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     /// The values `StoxReceiptVaultUnderlyingTest` shows `setUnderlying` refusing.
     function testSingleFieldSettersRejectWhatSetUnderlyingRejects() external {
         StoxReceiptVault token = newToken();
-        string[4] memory symbols = ["", "nvda", "NV DA", "AAAAAAAAAAAAAAAAA"];
-        for (uint256 i = 0; i < symbols.length; i++) {
+        string[4] memory tickers = ["", "nvda", "NV DA", "AAAAAAAAAAAAAAAAA"];
+        for (uint256 i = 0; i < tickers.length; i++) {
             assertRejected(
-                token, SYMBOL, symbols[i], abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, symbols[i])
+                token, TICKER, tickers[i], abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, tickers[i])
             );
         }
         string[6] memory names = [
@@ -289,21 +289,21 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         }
     }
 
-    function testSetUnderlyingSymbolTickerLengthBoundary() external {
+    function testSetUnderlyingTickerLengthBoundary() external {
         StoxReceiptVault token = newToken();
         assertRejected(
             token,
-            SYMBOL,
+            TICKER,
             "ABCDEFGHIJKLMNOPQ",
             abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, "ABCDEFGHIJKLMNOPQ")
         );
-        assertSetsOnlyField(token, SYMBOL, "ABCDEFGHIJKLMNOP", 100);
+        assertSetsOnlyField(token, TICKER, "ABCDEFGHIJKLMNOP", 100);
         assertEq(token.symbol(), "tABCDEFGHIJKLMNOP");
     }
 
     /// The kept ISIN is checked like a new one, so a token whose `assetId()`
     /// is "" refuses a ticker or name set.
-    function testSetUnderlyingSymbolAndNameWithEmptyAssetIdRevert() external {
+    function testSetUnderlyingTickerAndNameWithEmptyAssetIdRevert() external {
         StoxReceiptVault token = new OwnedStoxReceiptVault(OWNER);
         vm.store(
             address(token),
@@ -316,13 +316,13 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
             bytes32(0x4e5649444941000000000000000000000000000000000000000000000000000c)
         );
         string[3] memory before = current(token);
-        assertEq(before[SYMBOL], "NVDA");
+        assertEq(before[TICKER], "NVDA");
         assertEq(before[NAME], "NVIDIA");
         assertEq(before[ISIN], "");
 
         vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingIsin.selector, ""));
         vm.prank(OWNER);
-        IStoxUnderlyingV2(address(token)).setUnderlyingSymbol("NVDX");
+        IStoxUnderlyingV2(address(token)).setUnderlyingTicker("NVDX");
 
         vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingIsin.selector, ""));
         vm.prank(OWNER);
