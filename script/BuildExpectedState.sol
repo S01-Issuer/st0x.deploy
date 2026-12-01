@@ -3,15 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.38/src/lib/LibSafe.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.38/src/lib/LibRainDeployDeclaration.sol";
-import {ZOLTU_MECHANISM_ID} from "rain-deploy-0.1.38/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibConfigRegistryDeploy.sol";
-import {LibStoxReleasedNetworks} from "../src/lib/LibStoxReleasedNetworks.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
+import {
+    LibRainDeployZoltuMechanism,
+    ZOLTU_MECHANISM_ID
+} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
@@ -19,12 +21,12 @@ import {LibOrchestratorInvariants} from "../src/lib/LibOrchestratorInvariants.so
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxReleasedNetworks} from "../src/lib/LibStoxReleasedNetworks.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants, TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibTokenMetadata, TokenMetadataState} from "../src/lib/LibTokenMetadata.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibUnderlyingNamingRollout} from "../src/lib/LibUnderlyingNamingRollout.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {LibProdDeployV2} from "../src/lib/LibProdDeployV2.sol";
 import {LibProdDeployV2BaseOverrides} from "../src/lib/LibProdDeployV2BaseOverrides.sol";
@@ -33,20 +35,15 @@ import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
 /// @title BuildExpectedState
 /// @notice Writes `expected-state.json`, the live state the dashboard checks. Under `chains`, per deployment network:
 /// `network`, `beaconSetDeployer`, `beacons` (the four in-use beacons: beacon,
-/// codehash, implementation, renamedImplementation once `upgradeMigration` is recorded, owner), the token-owner `safe`
+/// codehash, implementation, owner), the token-owner `safe`
 /// lock-down, the `timelock`, the `orchestrator`, the V4
 /// `authoriser` and `euAuthoriser` clones (address, codehash), every released Zoltu suite declared on that network
-/// under `zoltu` (key, address, codehash), `upgradeMigration` (the beacon batch's record,
-/// `LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS`, on every network), `renameMigration` (the rename
-/// batch's record,
-/// `LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME`, on every network: its record on the chain selects the
-/// renamed fields, which repeat the current ones on a network the rename and beacon batches were not cut for, 0G),
+/// under `zoltu` (key, address, codehash),
 /// `registryDelegates` (each delegation the root is expected to have approved in a
 /// registry it writes through: `registry`, `account`, `delegate`, `unscoped`; an unscoped one carries no `scope`, a
 /// scoped one its non-zero `scope`), and per production token under `tokens`: `underlying`, `assetId`, `listingTicker`,
-/// `listingName`, `region` (`US` or `EU`), `name`, `renamedName`, `symbol`, `decimals`, `wrappedTokenVaultName`,
-/// `wrappedTokenVaultRenamedName`, `wrappedTokenVaultSymbol`,
-/// `wrappedTokenVaultRenamedSymbol`, `wrappedTokenVaultDecimals`, `receiptVault`, `receipt`, `wrappedTokenVault`,
+/// `listingName`, `region` (`US` or `EU`), `name`, `symbol`, `decimals`, `wrappedTokenVaultName`,
+/// `wrappedTokenVaultSymbol`, `wrappedTokenVaultDecimals`, `receiptVault`, `receipt`, `wrappedTokenVault`,
 /// `receiptVaultReceipt` (`receiptVault.receipt()`), `receiptManager` (`receipt.manager()`), `wrappedTokenVaultAsset`
 /// (`wrappedTokenVault.asset()`), the
 /// per-leg beacons `receiptVaultBeacon`, `receiptBeacon`, `wrappedTokenVaultBeacon`, the per-leg proxy codehashes
@@ -58,22 +55,10 @@ import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
 contract BuildExpectedState is Script {
     string internal constant PATH = "expected-state.json";
 
-    /// The implementations `upgradeMigration`'s beacon batch moves the beacons to; the current ones where the batch was
-    /// not cut (`LibUnderlyingNamingRollout.cutForChain`).
-    function renamedImplementations(uint256 chainId) internal pure returns (address[4] memory) {
-        address[4] memory impls = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId);
-        if (!LibUnderlyingNamingRollout.cutForChain(chainId)) return impls;
-        impls[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX] = LibUnderlyingNamingRollout.RECEIPT_VAULT_IMPLEMENTATION;
-        impls[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX] =
-        LibUnderlyingNamingRollout.WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
-        return impls;
-    }
-
     function beaconsJson(uint256 chainId, string memory key) internal returns (string[] memory) {
         address[4] memory derived = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
         address[4] memory implementations = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId);
         bytes32[4] memory codehashes = LibBeaconInvariants.prodBeaconCodehashesForChainId(chainId);
-        address[4] memory renamed = renamedImplementations(chainId);
         address owner = LibTimelockInvariants.timelockForChainId(chainId);
         string[] memory rows = new string[](derived.length);
         for (uint256 rowIndex = 0; rowIndex < rows.length; rowIndex++) {
@@ -81,7 +66,6 @@ contract BuildExpectedState is Script {
             vm.serializeAddress(row, "beacon", derived[rowIndex]);
             vm.serializeBytes32(row, "codehash", codehashes[rowIndex]);
             vm.serializeAddress(row, "implementation", implementations[rowIndex]);
-            vm.serializeAddress(row, "renamedImplementation", renamed[rowIndex]);
             rows[rowIndex] = vm.serializeAddress(row, "owner", owner);
         }
         return rows;
@@ -148,13 +132,7 @@ contract BuildExpectedState is Script {
         return vm.serializeAddress(at, "instance", LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE);
     }
 
-    function tokenMetadataJson(
-        uint256 chainId,
-        string memory row,
-        uint256 i,
-        TokenInstance memory token,
-        TokenConfig memory config
-    ) internal {
+    function tokenMetadataJson(string memory row, TokenInstance memory token, TokenConfig memory config) internal {
         vm.serializeString(row, "underlying", token.underlying);
         vm.serializeString(row, "assetId", config.assetId.id);
         vm.serializeString(row, "listingTicker", config.listingTicker);
@@ -163,18 +141,11 @@ contract BuildExpectedState is Script {
         TokenMetadataState state = token.receiptVault == LibProdTokenParams.tokenAddress(config)
             ? TokenMetadataState.Listed
             : TokenMetadataState.Initialized;
-        TokenMetadataState renamed = LibUnderlyingNamingRollout.cutForChain(chainId)
-            && LibUnderlyingNamingRollout.renamesRow(i)
-            ? TokenMetadataState.Renamed
-            : state;
         vm.serializeString(row, "name", LibTokenMetadata.vaultName(config, state));
-        vm.serializeString(row, "renamedName", LibTokenMetadata.vaultName(config, renamed));
         vm.serializeString(row, "symbol", LibTokenMetadata.vaultSymbol(config, state));
         vm.serializeUint(row, "decimals", LibTokenMetadata.RECEIPT_VAULT_DECIMALS);
         vm.serializeString(row, "wrappedTokenVaultName", LibTokenMetadata.wrappedName(config, state));
-        vm.serializeString(row, "wrappedTokenVaultRenamedName", LibTokenMetadata.wrappedName(config, renamed));
         vm.serializeString(row, "wrappedTokenVaultSymbol", LibTokenMetadata.wrappedSymbol(config, state));
-        vm.serializeString(row, "wrappedTokenVaultRenamedSymbol", LibTokenMetadata.wrappedSymbol(config, renamed));
         vm.serializeUint(row, "wrappedTokenVaultDecimals", LibTokenMetadata.WRAPPED_TOKEN_VAULT_DECIMALS);
     }
 
@@ -225,7 +196,7 @@ contract BuildExpectedState is Script {
         for (uint256 i = 0; i < tokens.length; i++) {
             string memory row = string.concat(key, ".token.", vm.toString(i));
             TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
-            tokenMetadataJson(chainId, row, i, tokens[i], config);
+            tokenMetadataJson(row, tokens[i], config);
             tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
             rows[i] = tokenAuthorityJson(chainId, row, config.region, usAuthoriser);
         }
@@ -245,9 +216,11 @@ contract BuildExpectedState is Script {
         return vm.serializeAddress(row, "authoriser", LibAuthoriserInvariants.authoriserForChainId(chainId));
     }
 
-    function releasedSuites() internal pure returns (DeploySuite[] memory) {
+    /// Every released suite is Zoltu-deployed, so the Zoltu mechanism is the only one `addReleased` needs.
+    function releasedSuites() internal view returns (DeploySuite[] memory) {
         DeployDeclaration memory declared;
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
+        LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
         return declared.released;
     }
@@ -257,8 +230,10 @@ contract BuildExpectedState is Script {
             && LibRainDeploy.hasChainId(LibRainDeploy.declaredNetworkConfigs(suite.networks), chainId);
     }
 
-    function zoltuJson(uint256 chainId, string memory key) internal returns (string[] memory) {
-        DeploySuite[] memory suites = releasedSuites();
+    function zoltuJson(uint256 chainId, string memory key, DeploySuite[] memory suites)
+        internal
+        returns (string[] memory)
+    {
         uint256 count = 0;
         for (uint256 i = 0; i < suites.length; i++) {
             if (zoltuOn(suites[i], chainId)) {
@@ -331,7 +306,10 @@ contract BuildExpectedState is Script {
             : LibBeaconInvariants.prodBeaconSetDeployerForChainId(chainId);
     }
 
-    function chainJson(SupportedNetwork memory network, TokenConfig[] memory configs) internal returns (string memory) {
+    function chainJson(SupportedNetwork memory network, TokenConfig[] memory configs, DeploySuite[] memory released)
+        internal
+        returns (string memory)
+    {
         uint256 chainId = network.chainId;
         string memory key = vm.toString(chainId);
         vm.serializeString(key, "network", network.name);
@@ -358,9 +336,7 @@ contract BuildExpectedState is Script {
                 LibEuAuthoriserClone.cloneDeployedCodehash()
             )
         );
-        vm.serializeString(key, "zoltu", zoltuJson(chainId, key));
-        vm.serializeBytes32(key, "upgradeMigration", LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_BEACONS);
-        vm.serializeBytes32(key, "renameMigration", LibStoxMigrations.SCHEDULE_UNDERLYING_NAMING_RENAME);
+        vm.serializeString(key, "zoltu", zoltuJson(chainId, key, released));
         vm.serializeString(key, "registryDelegates", registryDelegatesJson(chainId, key));
         if (chainId == LibSafeInvariants.BASE_CHAIN_ID) {
             vm.serializeString(key, "qsep", qsepJson(chainId, key));
@@ -491,9 +467,12 @@ contract BuildExpectedState is Script {
         SupportedNetwork[] memory networks =
             LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks());
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
+        DeploySuite[] memory released = releasedSuites();
         string memory chains;
         for (uint256 i = 0; i < networks.length; i++) {
-            chains = vm.serializeString("chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs));
+            chains = vm.serializeString(
+                "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+            );
         }
         SupportedNetwork[] memory v2 = LibRainDeploy.declaredNetworkConfigs(LibProdDeployV2.deployedNetworks());
         string memory v2Chains;

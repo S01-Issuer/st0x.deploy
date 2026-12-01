@@ -227,6 +227,29 @@ library LibAuthoriserInvariants {
     /// which is why the map below is parameterised on it rather than restated.
     address internal constant GRANTEE_EU_MINTER = 0x0958d9E94D9D4139280947ACd86D4a50F13bfA8C;
 
+    /// @notice The seven `_ADMIN` roles on the admin holder, in grant-map
+    /// order. The two corporate-action admins are the ones the 0.1.1 impl adds.
+    /// @param adminHolder The holder of the seven `_ADMIN` roles.
+    /// @return The `ADMIN_ROLE_COUNT` `(role, adminHolder)` pairs.
+    function adminGrants(address adminHolder) internal pure returns (RoleGrant[] memory) {
+        RoleGrant[] memory grants = new RoleGrant[](ADMIN_ROLE_COUNT);
+        grants[0] = RoleGrant(keccak256("DEPOSIT_ADMIN"), adminHolder);
+        grants[1] = RoleGrant(keccak256("WITHDRAW_ADMIN"), adminHolder);
+        grants[2] = RoleGrant(keccak256("CERTIFY_ADMIN"), adminHolder);
+        grants[3] = RoleGrant(keccak256("CONFISCATE_SHARES_ADMIN"), adminHolder);
+        grants[4] = RoleGrant(keccak256("CONFISCATE_RECEIPT_ADMIN"), adminHolder);
+        grants[5] = RoleGrant(keccak256("SCHEDULE_CORPORATE_ACTION_ADMIN"), adminHolder);
+        grants[6] = RoleGrant(keccak256("CANCEL_CORPORATE_ACTION_ADMIN"), adminHolder);
+        return grants;
+    }
+
+    function copyAdminGrants(RoleGrant[] memory grants, address adminHolder) private pure {
+        RoleGrant[] memory admins = adminGrants(adminHolder);
+        for (uint256 i = 0; i < ADMIN_ROLE_COUNT; i++) {
+            grants[i] = admins[i];
+        }
+    }
+
     /// @notice The full `(role, grantee)` map in effect on the Base
     /// production authoriser: Base's token-owner Safe in the operational
     /// slots, Base's governance timelock holding the seven `_ADMIN` roles.
@@ -252,17 +275,7 @@ library LibAuthoriserInvariants {
         // Init grants (block 41715184 on Base) — the admin holder receives
         // every `_ADMIN` (the Safe at init; the governance timelock once the
         // timelock migration executes).
-        grants[0] = RoleGrant(keccak256("DEPOSIT_ADMIN"), adminHolder);
-        grants[1] = RoleGrant(keccak256("WITHDRAW_ADMIN"), adminHolder);
-        grants[2] = RoleGrant(keccak256("CERTIFY_ADMIN"), adminHolder);
-        grants[3] = RoleGrant(keccak256("CONFISCATE_SHARES_ADMIN"), adminHolder);
-        grants[4] = RoleGrant(keccak256("CONFISCATE_RECEIPT_ADMIN"), adminHolder);
-
-        // The two corporate-action admins the 0.1.1 impl adds. On Base the
-        // clone-deploy broadcast transferred them to the Safe alongside the
-        // other five and renounced them from the deploy key.
-        grants[5] = RoleGrant(keccak256("SCHEDULE_CORPORATE_ACTION_ADMIN"), adminHolder);
-        grants[6] = RoleGrant(keccak256("CANCEL_CORPORATE_ACTION_ADMIN"), adminHolder);
+        copyAdminGrants(grants, adminHolder);
 
         // Safe holds the corresponding action roles (Base blocks 42704120,
         // 42704140, 44076075) for direct operational use.
@@ -324,13 +337,7 @@ library LibAuthoriserInvariants {
         // source, which declares only five of them.
         RoleGrant[] memory grants = new RoleGrant[](15);
 
-        grants[0] = RoleGrant(keccak256("DEPOSIT_ADMIN"), adminHolder);
-        grants[1] = RoleGrant(keccak256("WITHDRAW_ADMIN"), adminHolder);
-        grants[2] = RoleGrant(keccak256("CERTIFY_ADMIN"), adminHolder);
-        grants[3] = RoleGrant(keccak256("CONFISCATE_SHARES_ADMIN"), adminHolder);
-        grants[4] = RoleGrant(keccak256("CONFISCATE_RECEIPT_ADMIN"), adminHolder);
-        grants[5] = RoleGrant(keccak256("SCHEDULE_CORPORATE_ACTION_ADMIN"), adminHolder);
-        grants[6] = RoleGrant(keccak256("CANCEL_CORPORATE_ACTION_ADMIN"), adminHolder);
+        copyAdminGrants(grants, adminHolder);
 
         grants[7] = RoleGrant(keccak256("DEPOSIT"), minter);
         grants[8] = RoleGrant(keccak256("WITHDRAW"), minter);

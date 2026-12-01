@@ -7,8 +7,8 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.38/src/abstract/SafeBundleScript.sol";
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
@@ -16,7 +16,7 @@ import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
-import {LibServiceSignerRevoke} from "../src/lib/LibServiceSignerRevoke.sol";
+import {LibTimelockRoleRevoke} from "../src/lib/LibTimelockRoleRevoke.sol";
 
 /// @notice The timelock does not hold the admin role of `role`.
 /// @param timelock The timelock.
@@ -27,20 +27,28 @@ error TimelockLacksAdminRole(address timelock, bytes32 adminRole);
 /// @param role The role.
 error ServiceSignerLacksRole(bytes32 role);
 
-/// @notice The revoke batch is already registered on the timelock.
-/// @param id The operation id.
-error RevokeAlreadyScheduled(bytes32 id);
-
 /// @notice After the bundle the operation is not pending, or is ready inside its delay.
 /// @param id The operation id.
 error RevokeNotPendingInsideDelay(bytes32 id);
 
-/// @notice This script's declaration: the Safe's record, after the naming execute.
+/// @dev The batch salt; the operation id on every chain depends on it.
+bytes32 constant REVOKE_SERVICE_SIGNER_SALT = keccak256("st0x.revoke-service-signer-deposit-withdraw");
+
+/// @notice The roles revoked from the service signer, in batch order.
+/// @return The roles.
+function revokeServiceSignerRoles() pure returns (bytes32[] memory) {
+    bytes32[] memory roles = new bytes32[](2);
+    roles[0] = keccak256("DEPOSIT");
+    roles[1] = keccak256("WITHDRAW");
+    return roles;
+}
+
+/// @notice This script's declaration: the Safe's record, after the Safe-owned Base vault handover.
 /// @return The declaration.
 function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.EXECUTE_UNDERLYING_NAMING,
+        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
         history: false
     });
 }
@@ -100,8 +108,9 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         if (!access.hasRole(keccak256("DEPOSIT"), signer)) revert ServiceSignerLacksRole(keccak256("DEPOSIT"));
         if (!access.hasRole(keccak256("WITHDRAW"), signer)) revert ServiceSignerLacksRole(keccak256("WITHDRAW"));
 
-        bytes32 id = LibServiceSignerRevoke.operationId(timelock(), block.chainid);
-        if (TimelockController(payable(timelock())).isOperation(id)) revert RevokeAlreadyScheduled(id);
+        LibTimelockRoleRevoke.assertNotScheduled(
+            timelock(), authoriser, signer, revokeServiceSignerRoles(), REVOKE_SERVICE_SIGNER_SALT
+        );
     }
 
     /// @inheritdoc SafeBundleScript
@@ -111,7 +120,12 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
         txs[0] = SafeTx({
             to: timelock(),
             value: 0,
-            data: LibServiceSignerRevoke.scheduleCalldata(block.chainid),
+            data: LibTimelockRoleRevoke.scheduleCalldata(
+                LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                revokeServiceSignerRoles(),
+                REVOKE_SERVICE_SIGNER_SALT
+            ),
             operation: Enum.Operation.Call
         });
         txs[1] = LibStoxMigrations.recordTx(scheduleRevokeServiceSignerDeclaration());
@@ -121,7 +135,13 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     /// @inheritdoc SafeBundleScript
     function assertPostState() internal view override {
         TimelockController controller = TimelockController(payable(timelock()));
-        bytes32 id = LibServiceSignerRevoke.operationId(timelock(), block.chainid);
+        bytes32 id = LibTimelockRoleRevoke.operationId(
+            timelock(),
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles(),
+            REVOKE_SERVICE_SIGNER_SALT
+        );
         if (!controller.isOperationPending(id) || controller.isOperationReady(id)) {
             revert RevokeNotPendingInsideDelay(id);
         }
@@ -140,14 +160,17 @@ contract ScheduleRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISt
     function proveExecution() internal {
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibServiceSignerRevoke.batch(block.chainid);
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+        );
         vm.prank(address(0xdead));
         TimelockController(payable(timelock()))
-            .executeBatch(targets, values, payloads, bytes32(0), LibServiceSignerRevoke.SALT);
+            .executeBatch(targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT);
 
-        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
-        LibServiceSignerRevoke.assertRevoked(authoriser);
+        LibTimelockRoleRevoke.assertRevoked(
+            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+        );
         LibAuthoriserInvariants.assertExpectedGrants(authoriser, address(safe()), timelock());
         console2.log("Execution proven: service signer DEPOSIT and WITHDRAW revoked by a roleless executor");
     }

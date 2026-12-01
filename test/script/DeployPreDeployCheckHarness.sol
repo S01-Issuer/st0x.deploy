@@ -6,9 +6,10 @@ import {
     DeployDeclaration,
     DeploySuite,
     UnknownDeploymentSuite
-} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.18/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.21/src/lib/LibRainDeployCloneMechanism.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -38,6 +39,15 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     function orchestratorProxySuite() external view returns (DeploySuite memory) {
         return suiteByName(declaration(), ORCHESTRATOR_PROXY);
+    }
+
+    function authoriserSuite() external view returns (DeploySuite memory) {
+        return suiteByName(declaration(), AUTHORISER);
+    }
+
+    function deployAuthoriserCloneOnChain() external {
+        DeployDeclaration memory declared = declaration();
+        deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, suiteByName(declared, AUTHORISER));
     }
 
     /// @dev Every registry beacon proxy suite's key and its deploy step data on `chainId`.
@@ -88,10 +98,11 @@ contract DeployPreDeployCheckHarness is Deploy {
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
-        uint256 head = 2;
+        uint256 head = 3;
         string[] memory names = new string[](head + 2 * configs.length);
         names[0] = GOVERNANCE_TIMELOCK;
         names[1] = ORCHESTRATOR_PROXY;
+        names[2] = AUTHORISER;
         for (uint256 i = 0; i < configs.length; i++) {
             names[head + 2 * i] = tokenSuiteName(configs[i]);
             names[head + 1 + 2 * i] = string.concat(tokenSuiteName(configs[i]), WRAPPER_SUFFIX);
