@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployCandidate} from "rain-deploy-0.1.45/src/abstract/RainDeploySuitesBase.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {DeployDependency} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -32,7 +32,10 @@ contract StoxDeploySuitesBeaconInitialOwnerUnreadTest is Test, StoxDeploySuites 
         DeployCandidate[] memory candidates = candidateSuites();
         assertGt(candidates.length, 0);
         for (uint256 i = 0; i < candidates.length; i++) {
-            LibRainDeploy.etchDependencies(vm, candidates[i].snapshot.dependencies);
+            DeployDependency[] memory dependencies = candidates[i].snapshot.dependencies;
+            for (uint256 j = 0; j < dependencies.length; j++) {
+                vm.etch(dependencies[j].deployedAddress, dependencies[j].runtimeCode);
+            }
             bytes memory creationCode = candidates[i].snapshot.creationCode;
             address deployed;
             assembly ("memory-safe") {
