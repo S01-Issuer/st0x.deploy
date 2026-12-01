@@ -17,9 +17,9 @@ contract LibFacetForwardTest is Test {
         harness = new LibFacetForwardHarness(address(probe));
     }
 
-    function isProbeSelector(bytes4 selector) internal pure returns (bool) {
-        return selector == ForwardProbeFacet.lastSender.selector || selector == ForwardProbeFacet.lastValue.selector
-            || selector == ForwardProbeFacet.lastWord.selector || selector == ForwardProbeFacet.record.selector
+    function isProbeSelector(bytes4 selector) internal view returns (bool) {
+        return selector == probe.lastSender.selector || selector == probe.lastValue.selector
+            || selector == probe.lastWord.selector || selector == ForwardProbeFacet.record.selector
             || selector == ForwardProbeFacet.returnRaw.selector || selector == ForwardProbeFacet.returnRepeated.selector
             || selector == ForwardProbeFacet.revertRaw.selector;
     }
@@ -45,8 +45,7 @@ contract LibFacetForwardTest is Test {
     }
 
     function testForwardReturnsEmptyFacetReturndata() external {
-        (bool success, bytes memory returned) =
-            address(harness).call(abi.encodeCall(ForwardProbeFacet.returnRaw, ("")));
+        (bool success, bytes memory returned) = address(harness).call(abi.encodeCall(ForwardProbeFacet.returnRaw, ("")));
 
         assertTrue(success);
         assertEq(returned.length, 0);
@@ -76,8 +75,7 @@ contract LibFacetForwardTest is Test {
     }
 
     function testForwardBubblesEmptyFacetRevertData() external {
-        (bool success, bytes memory returned) =
-            address(harness).call(abi.encodeCall(ForwardProbeFacet.revertRaw, ("")));
+        (bool success, bytes memory returned) = address(harness).call(abi.encodeCall(ForwardProbeFacet.revertRaw, ("")));
 
         assertFalse(success);
         assertEq(returned.length, 0);
@@ -115,8 +113,7 @@ contract LibFacetForwardTest is Test {
     function testForwardServesViewFacetFunctionUnderStaticcall(uint256 word) external {
         vm.store(address(harness), bytes32(uint256(2)), bytes32(word));
 
-        (bool success, bytes memory returned) =
-            address(harness).staticcall(abi.encodeCall(ForwardProbeFacet.lastWord, ()));
+        (bool success, bytes memory returned) = address(harness).staticcall(abi.encodeCall(probe.lastWord, ()));
 
         assertTrue(success);
         assertEq(abi.decode(returned, (uint256)), word);
