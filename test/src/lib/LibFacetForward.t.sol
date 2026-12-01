@@ -82,6 +82,7 @@ contract LibFacetForwardTest is Test {
     }
 
     function testForwardPassesFullCalldataToFacet(bytes memory data) external {
+        // forge-lint: disable-next-line(unsafe-typecast)
         vm.assume(data.length < 4 || !isProbeSelector(bytes4(data)));
 
         (bool success, bytes memory returned) = address(harness).call(data);
