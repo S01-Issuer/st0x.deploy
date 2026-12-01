@@ -17,11 +17,11 @@ import {AssetId, AssetIdKind, Region} from "../interface/IStoxTokenConfigV1.sol"
 /// `name` + `symbol` were their only free initialization inputs.
 ///
 /// The underlying ticker, name and ISIN are not deploy inputs: the underlying
-/// snapshot records each row's `ticker`, `underlyingName` and `isin` against
-/// its token. A token reads its `IStoxUnderlyingV2.setUnderlying` override if
-/// set after the snapshot's `asOf`, else its snapshot row, else its override,
-/// else its `StoxTokenConfigV1` listing. From what it reads, the receipt vault
-/// reports `LibSecurity.vaultName` / `LibSecurity.vaultSymbol`
+/// snapshot records each token config's `ticker`, `underlyingName` and `isin`
+/// against its token. A token reads its `IStoxUnderlyingV2.setUnderlying`
+/// override if set after the snapshot's `asOf`, else its snapshot entry, else
+/// its override, else its `StoxTokenConfigV1` listing. From what it reads, the
+/// receipt vault reports `LibSecurity.vaultName` / `LibSecurity.vaultSymbol`
 /// (`name + " (ST0x)"` / `"t" + ticker`) and the wrapped token vault the
 /// receipt vault's name / `ticker + "s"`. A token deployed before
 /// `StoxTokenConfigV1` that reads none of these reports the `name` + `symbol`
