@@ -12,6 +12,7 @@ import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {AuthorizerMissingCorporateActionAdmin, CorporateActionsFacetNotDeployed} from "../error/ErrCorporateAction.sol";
 import {IStoxTokenConfigV1} from "../interface/IStoxTokenConfigV1.sol";
+import {StoxCorporateActionsFacet} from "./StoxCorporateActionsFacet.sol";
 
 /// @title StoxReceiptVault
 /// @notice An OffchainAssetReceiptVault that supports corporate actions such
@@ -82,29 +83,18 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
         return super.initialize(abi.decode(result, (bytes)));
     }
 
-    /// @notice Forwarded to the corporate actions facet.
+    /// @notice The corporate actions facet's `resolvedName`, staticcalled on
+    /// this vault so it reaches the facet through `fallback`.
     /// @return The name.
     function name() public view virtual override returns (string memory) {
-        return forwardStringToFacetView();
+        return StoxCorporateActionsFacet(address(this)).resolvedName();
     }
 
-    /// @notice Forwarded to the corporate actions facet.
+    /// @notice The corporate actions facet's `resolvedSymbol`, staticcalled on
+    /// this vault so it reaches the facet through `fallback`.
     /// @return The symbol.
     function symbol() public view virtual override returns (string memory) {
-        return forwardStringToFacetView();
-    }
-
-    /// @dev A view cannot delegatecall, so `forwardToFacet` is cast to a view;
-    /// the facet's `name` and `symbol` are views. The string return type is
-    /// nominal: `forwardToFacet` returns the facet's returndata itself.
-    /// @return Never reached.
-    function forwardStringToFacetView() internal view returns (string memory) {
-        function() internal f = forwardToFacet;
-        function() internal view returns (string memory) g;
-        assembly ("memory-safe") {
-            g := f
-        }
-        return g();
+        return StoxCorporateActionsFacet(address(this)).resolvedSymbol();
     }
 
     /// @dev Delegatecalls the facet with this call's calldata and returns or

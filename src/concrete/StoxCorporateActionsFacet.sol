@@ -244,17 +244,17 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         return resolveUnderlying().isin;
     }
 
-    /// @notice The vault's ERC-20 name, forwarded here by `StoxReceiptVault`.
+    /// @notice The vault's ERC-20 name, read by `StoxReceiptVault.name`.
     /// @return The name.
-    function name() external view onlyDelegatecalled returns (string memory) {
+    function resolvedName() external view onlyDelegatecalled returns (string memory) {
         string memory underlying = resolveUnderlying().name;
         if (bytes(underlying).length == 0) return LibERC20Storage.getStorage()._name;
         return LibSecurity.vaultName(underlying);
     }
 
-    /// @notice The vault's ERC-20 symbol, forwarded here by `StoxReceiptVault`.
+    /// @notice The vault's ERC-20 symbol, read by `StoxReceiptVault.symbol`.
     /// @return The symbol.
-    function symbol() external view onlyDelegatecalled returns (string memory) {
+    function resolvedSymbol() external view onlyDelegatecalled returns (string memory) {
         string memory ticker = resolveUnderlying().ticker;
         if (bytes(ticker).length == 0) return LibERC20Storage.getStorage()._symbol;
         return LibSecurity.vaultSymbol(ticker);
