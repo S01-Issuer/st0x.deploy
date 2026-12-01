@@ -9,6 +9,7 @@ import {LibCorporateAction, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} 
 import {LibRebase} from "../lib/LibRebase.sol";
 import {LibTotalSupply} from "../lib/LibTotalSupply.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
+import {LibFacetForward} from "../lib/LibFacetForward.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {AuthorizerMissingCorporateActionAdmin, CorporateActionsFacetNotDeployed} from "../error/ErrCorporateAction.sol";
 import {IStoxTokenConfigV1} from "../interface/IStoxTokenConfigV1.sol";
@@ -95,27 +96,6 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
     /// @return The symbol.
     function symbol() public view virtual override returns (string memory) {
         return StoxCorporateActionsFacet(address(this)).resolvedSymbol();
-    }
-
-    /// @dev Delegatecalls the facet with this call's calldata and returns or
-    /// reverts with its returndata; it never returns to the caller.
-    function forwardToFacet() internal {
-        address facet = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
-        bytes4 notDeployed = CorporateActionsFacetNotDeployed.selector;
-        assembly ("memory-safe") {
-            if iszero(extcodesize(facet)) {
-                mstore(0, notDeployed)
-                mstore(4, facet)
-                revert(0, 0x24)
-            }
-            let ptr := mload(0x40)
-            calldatacopy(ptr, 0, calldatasize())
-            let success := delegatecall(gas(), facet, ptr, calldatasize(), 0, 0)
-            returndatacopy(ptr, 0, returndatasize())
-            switch success
-            case 0 { revert(ptr, returndatasize()) }
-            default { return(ptr, returndatasize()) }
-        }
     }
 
     /// @notice Returns `account`'s ERC20 balance including any pending rebase
@@ -256,7 +236,7 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
     /// per-function comments for the per-method argument that the
     /// linked-list and cursor writes remain consistent under re-entry.
     fallback() external payable virtual override {
-        forwardToFacet();
+        LibFacetForward.forward(LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET);
     }
 
     /// @notice Reject authorizers that don't configure admin hierarchies
