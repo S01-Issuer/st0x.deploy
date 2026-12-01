@@ -3,8 +3,6 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {DeployDependency, LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.45/src/generated/0_1_29/ConfigRegistry.sol";
@@ -18,14 +16,16 @@ import {
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
-import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxTokenProxy} from "../../../src/generated/LibStoxTokenProxy.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {Region, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG, AssetIdKind} from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibTestRegistryBeaconProxy} from "../../lib/LibTestRegistryBeaconProxy.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 
@@ -36,16 +36,12 @@ contract LibProdTokenParamsTest is Test {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
-    function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
-        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
-        assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
-        assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
+    function setUp() external {
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
     }
 
-    function testEachParamsIsARegistryBeaconProxyOfItsRowOverTheRootVaultBeacon() external pure {
+    function testEachParamsIsARegistryBeaconProxyOfItsRowUnderTheRootVaultBeaconName() external pure {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         assertEq(params.length, configs.length, "one params per row");
@@ -54,7 +50,7 @@ contract LibProdTokenParamsTest is Test {
             assertEq(params[i].registry, CONFIG_REGISTRY_ADDRESS, configs[i].underlying);
             assertEq(params[i].authority, LibRegistryAuthority.ROOT_AUTHORITY, configs[i].underlying);
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
-            assertEq(params[i].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
+            assertEq(params[i].beaconPerNetwork.length, 0, configs[i].underlying);
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }
     }
@@ -102,25 +98,26 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryAndVaultBeaconAsDeployed() external {
-        (, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+    function testDependenciesAreTheV8FactoryAndRegistryAsDeployed() external {
+        LibRainDeploy.etchZoltuFactory(vm);
+        LibTestTokenEnvironment.deployFactoryAndRegistry();
         DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
-        assertEq(deps.length, 3, "dependencies");
+        assertEq(deps.length, 2, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_ADDRESS.code, "registry code");
-        assertEq(deps[2].deployedAddress, beacon, "beacon address");
-        assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
-        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
+        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
+        address vaultBeacon =
+            LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         for (uint256 i = 0; i < params.length; i++) {
+            params[i].beaconPerNetwork = LibTestRegistryBeaconProxy.onActiveChain(vaultBeacon);
             address deployed = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(
                 vm, "base", DEPLOYER, abi.encode(params[i])
             );
