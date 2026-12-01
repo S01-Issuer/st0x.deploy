@@ -66,6 +66,15 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         narrowToSuite(d, requestedSuite());
     }
 
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        override(RainDeploySuitesBase, StoxDeploySuites)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// @notice The suite this run deploys: `DEPLOYMENT_SUITE`, the variable
     /// `run` selects the suite by.
     /// @return The suite key, empty when the variable is unset.
