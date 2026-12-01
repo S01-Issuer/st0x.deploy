@@ -523,7 +523,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return suites;
     }
 
-    /// @notice Each candidate network's live beacon at `index`, its codehash, and the registry beacon proxy over it.
+    /// @notice Each candidate network's beacon at `index`, its codehash, and the registry beacon proxy over it, from
+    /// pinned and derived per-chain data only, never the active chain's state.
     /// @param index A `LibBeaconInvariants` `*_BEACON_INDEX`.
     /// @return The per-network entries, in `LibStoxDeployNetworks.networksWithout(ZEROG)` order.
     function beaconsOnNetworks(uint256 index) internal view returns (RegistryBeaconOnNetwork[] memory) {
@@ -538,7 +539,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                     break;
                 }
             }
-            address beacon = LibBeaconInvariants.prodBeaconsForChainId(chainId)[index];
+            address beacon = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[index];
             bytes memory proxyRuntimeCode = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beacon);
             address implementation = LibBeaconInvariants.prodExpectedImplementationsForChainId(chainId)[index];
             entries[i] = RegistryBeaconOnNetwork({
