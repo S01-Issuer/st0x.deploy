@@ -144,7 +144,10 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         vm.assume(other != timelock());
         bind(other);
         bytes memory refusal = abi.encodeWithSelector(
-            RootNameBoundToOther.selector, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, abi.encode(other), block.timestamp
+            RootNameBoundToOther.selector,
+            LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+            abi.encode(other),
+            block.timestamp
         );
         vm.expectRevert(refusal);
         sScript.callPreflight();

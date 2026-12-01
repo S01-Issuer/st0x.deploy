@@ -63,7 +63,8 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
             to: address(CONFIG_REGISTRY),
             value: 0,
             data: abi.encodeCall(
-                IConfigRegistryV5.registerV5, (LibRegistryAuthority.ROOT_AUTHORITY, name, "address", abi.encode(value), "")
+                IConfigRegistryV5.registerV5,
+                (LibRegistryAuthority.ROOT_AUTHORITY, name, "address", abi.encode(value), "")
             ),
             operation: Enum.Operation.Call
         });

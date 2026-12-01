@@ -76,18 +76,14 @@ contract LibRootConfigBindingTest is Test {
     function testFuzzANameBoundToAnotherValueIsRefused(bytes32 name, address value, address other) external {
         vm.assume(value != other);
         bindAsRoot(name, "address", other);
-        vm.expectRevert(
-            abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(other), block.timestamp)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(other), block.timestamp));
         this.externalNeedsBinding(name, addressBinding(value));
         assertBound(name, value, false, abi.encode(other), block.timestamp);
     }
 
     function testFuzzANameBoundToTheValueAsAnotherTypeIsRefused(bytes32 name, address value) external {
         bindAsRoot(name, "uint256", value);
-        vm.expectRevert(
-            abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(value), block.timestamp)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(value), block.timestamp));
         this.externalNeedsBinding(name, addressBinding(value));
         assertBound(name, value, false, abi.encode(value), block.timestamp);
     }
