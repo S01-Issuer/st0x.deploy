@@ -45,8 +45,8 @@ interface IStoxUnderlyingV2 {
 
     /// @notice Sets this token's underlying ticker override, keeping the
     /// current `underlyingName()` and `assetId()`, as `setUnderlying` does.
-    /// @param newSymbol The underlying ticker, e.g. "NVDA".
-    function setUnderlyingSymbol(string calldata newSymbol) external;
+    /// @param newTicker The underlying ticker, e.g. "NVDA".
+    function setUnderlyingTicker(string calldata newTicker) external;
 
     /// @notice Sets this token's underlying name override, keeping the
     /// current `underlyingSymbol()` and `assetId()`, as `setUnderlying` does.

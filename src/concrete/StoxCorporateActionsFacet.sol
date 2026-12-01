@@ -269,8 +269,8 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     }
 
     /// @inheritdoc IStoxUnderlyingV2
-    function setUnderlyingSymbol(string calldata newSymbol) external override onlyDelegatecalled {
-        _setUnderlying(newSymbol, underlyingName(), assetId());
+    function setUnderlyingTicker(string calldata newTicker) external override onlyDelegatecalled {
+        _setUnderlying(newTicker, underlyingName(), assetId());
     }
 
     /// @inheritdoc IStoxUnderlyingV2
@@ -283,23 +283,23 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         _setUnderlying(underlyingSymbol(), underlyingName(), newIsin);
     }
 
-    function _setUnderlying(string memory newSymbol, string memory newName, string memory newIsin) internal {
+    function _setUnderlying(string memory newTicker, string memory newName, string memory newIsin) internal {
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
-        if (!LibSecurity.tickerWellFormed(bytes(newSymbol))) revert MalformedUnderlyingSymbol(newSymbol);
+        if (!LibSecurity.tickerWellFormed(bytes(newTicker))) revert MalformedUnderlyingSymbol(newTicker);
         if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
         if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
-        emit UnderlyingSet(msg.sender, underlyingSymbol(), underlyingName(), assetId(), newSymbol, newName, newIsin);
+        emit UnderlyingSet(msg.sender, underlyingSymbol(), underlyingName(), assetId(), newTicker, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
-        underlyingStorage.symbol = newSymbol;
+        underlyingStorage.symbol = newTicker;
         underlyingStorage.name = newName;
         underlyingStorage.isin = newIsin;
         underlyingStorage.timestamp = uint256(block.timestamp);
 
         ERC20Upgradeable.ERC20Storage storage erc20Storage = LibERC20Storage.getStorage();
-        erc20Storage._symbol = LibSecurity.vaultSymbol(newSymbol);
+        erc20Storage._symbol = LibSecurity.vaultSymbol(newTicker);
         erc20Storage._name = LibSecurity.vaultName(newName);
     }
 
