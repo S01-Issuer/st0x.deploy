@@ -12,17 +12,17 @@ import {
 import {ExternalDeployment} from "rain-deploy-0.1.45/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.45/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.45/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.22/src/lib/LibRainDeployClone.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.23/src/lib/LibRainDeployClone.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
-import {LibCloneCandidates} from "rain-factory-0.2.22/src/lib/LibCloneCandidates.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.22/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibCloneCandidates} from "rain-factory-0.2.23/src/lib/LibCloneCandidates.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.23/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,

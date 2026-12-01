@@ -8,8 +8,8 @@ import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.45/src/abstract/Ra
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibConfigRegistryRegister} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryRegister.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.22/src/interface/ICloneableFactoryV7.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.23/src/interface/ICloneableFactoryV7.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,

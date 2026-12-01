@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {RegistryBeaconOnNetwork, RegistryBeaconProxyParams} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork, RegistryBeaconProxyParams} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";

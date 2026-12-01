@@ -8,7 +8,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthor
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";

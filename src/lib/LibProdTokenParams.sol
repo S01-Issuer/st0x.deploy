@@ -8,7 +8,7 @@ import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams,
     RegistryBeaconOnNetwork
-} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
