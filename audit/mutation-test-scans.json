@@ -14,7 +14,10 @@
       "confirmed": 2,
       "testsBefore": 24,
       "testsAfter": 38,
-      "filed": ["#447", "#448"],
+      "filed": [
+        "#447",
+        "#448"
+      ],
       "killedBefore": 38,
       "survivedBefore": 8,
       "killedAfter": 47,
@@ -66,6 +69,31 @@
       "killedAfter": 30,
       "survivedAfter": 0,
       "notes": "No survivors, so no test was added and the AFTER numbers are the BEFORE numbers at the same tree. M02 (declaration marked history) and M22 (migration id preimage) are killed only by the migrations.json git-clean regeneration, not by any forge test. The adversarial pass derived the bound admin from LibTimelockInvariants.expectedTimelockAddress(safe) rather than the script's timelockForChainId, which the existing suite already does, and found no candidate."
+    }
+  },
+  {
+    "timestamp": "2026-12-01T12:45:09Z",
+    "commit": "72e3a19f205080273dd0ba23f14a31833016c885",
+    "testsAfterCommit": "b598ee3237a2b5ddd356dd5176791cc26476d915",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2288,
+    "scope": "pr:661 (issue #666): LibTimelockRoleRevoke (batch, operationId, scheduleCalldata, assertNotScheduled, assertRevoked), the 20261109 schedule and execute revoke scripts and their constants. Suite: forge test over test/{src/lib/LibTimelockRoleRevoke*,script/20261109-*}.t.sol forked from archive RPCs with a private fork cache; failures re-run up to twice, and a failure still carrying an RPC error scores NO-RUN, never a kill. 57 mutants: M01-M21 library, M22-M25 constants, S26-S43 schedule script, E44-E57 execute script. No test was written before the BEFORE pass, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 60,
+      "candidates": 1,
+      "confirmed": 1,
+      "testsBefore": 57,
+      "testsAfter": 58,
+      "filed": [
+        "#668"
+      ],
+      "killedBefore": 57,
+      "survivedBefore": 0,
+      "killedAfter": 60,
+      "survivedAfter": 0,
+      "notes": "BEFORE: 57/57 killed. The adversarial pass found #668: an empty role set gave a no-op batch whose operation id ignored the target and account, and an assertRevoked that passed vacuously. The fix reverts NoRolesToRevoke in batch (covering operationId, scheduleCalldata and assertNotScheduled) and in assertRevoked; testEveryEntryPointRefusesAnEmptyRoleSet kills F01 (batch guard dropped) and F02 (assertRevoked guard dropped), and the non-empty fuzz tests kill F03 (guard widened to one role). The fix mutants ran against test/src/lib/LibTimelockRoleRevoke.t.sol at testsAfterCommit. E50 scored NO-RUN once (a failure the suite could not name) and KILLED on its re-run."
     }
   }
 ]
