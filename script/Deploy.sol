@@ -18,7 +18,6 @@ import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE_HASH
 } from "rain-vats-0.2.25/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
-import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
@@ -44,7 +43,7 @@ error AuthoriserInitialAdminMismatch(address bound, address expected);
 /// initialisation resolves is bound to this repo's pin for that chain (an
 /// unbound name reverts in the registry), for authoriser suites, unless the
 /// authoriser's initial admin is the chain's governance timelock in its pinned
-/// state, and, for token and wrapper suites, unless the governance timelock is
+/// state, and, for token and wrapper suites, unless the chain's governance timelock is
 /// in its pinned state and the bound vault, receipt or wrapper beacon is the
 /// chain's live `LibBeaconInvariants` beacon, owned by the chain's timelock and
 /// serving its pinned implementation and code.
@@ -183,8 +182,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
         OffchainAssetReceiptVaultRbacV1 memory rbac =
             LibOffchainAssetReceiptVaultRbac.decodeCanonical(LibRegistryAuthority.ROOT_AUTHORITY, rbacName, value);
-        if (rbac.owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
-            revert RbacOwnerMismatch(rbacName, rbac.owner, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        if (rbac.owner != timelock) {
+            revert RbacOwnerMismatch(rbacName, rbac.owner, timelock);
         }
         if (address(rbac.authorizer) != expectedAuthorizer) {
             revert RbacAuthorizerMismatch(rbacName, address(rbac.authorizer), expectedAuthorizer);
@@ -192,13 +192,14 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         checkGovernanceTimelock();
     }
 
-    /// @notice Reverts unless the governance timelock that owns the beacons and token RBACs has its pinned code,
-    /// delay and roles, with the chain's pinned Safe address as proposer; the Safe's own policy is not checked here.
+    /// @notice Reverts unless the chain's live governance timelock, `LibTimelockInvariants.timelockForChainId`, which
+    /// owns the beacons and token RBACs, has its pinned code, delay and roles, with the chain's pinned Safe address as
+    /// proposer; the Safe's own policy is not checked here.
     /// @dev `AccessControl` cannot list a role's members, so this proves the Safe holds its roles, not that no other
     /// account holds them.
     function checkGovernanceTimelock() internal view {
         LibTimelockInvariants.assertTimelockState(
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
+            LibTimelockInvariants.timelockForChainId(block.chainid), LibSafeInvariants.safeForChainId(block.chainid)
         );
     }
 
