@@ -14,16 +14,15 @@ import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
-import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
-/// @notice The orchestrator beacon has code that is not its pinned runtime
-/// codehash.
+/// @notice The chain's live orchestrator beacon does not have its pinned
+/// runtime codehash.
 /// @param beacon The beacon.
 /// @param expected The pinned codehash.
 /// @param actual The codehash on chain.
@@ -55,8 +54,8 @@ function bindOrchestratorConfigDeclaration() pure returns (ScriptDeclaration mem
 
 /// @title BindOrchestratorConfig
 /// @notice Authors the per-chain Safe bundle that binds
-/// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the orchestrator proxy's beacon
-/// and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
+/// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the chain's live orchestrator
+/// beacon, which must have its pinned codehash, and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
 /// `LibTimelockInvariants.timelockForChainId(block.chainid)` under the root authority, as
 /// the root's approved delegate, each unless already bound to it, and records it. Refuses a name
 /// bound to anything else.
@@ -86,11 +85,12 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
-        address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
-        if (beacon.code.length != 0 && beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
-            revert OrchestratorBeaconCodehashMismatch(
-                beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, beacon.codehash
-            );
+        address beacon = liveOrchestratorBeacon();
+        bytes32 expected = LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
+            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
+        ];
+        if (beacon.codehash != expected) {
+            revert OrchestratorBeaconCodehashMismatch(beacon, expected, beacon.codehash);
         }
 
         LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);
@@ -109,9 +109,16 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice The orchestrator proxy's beacon as an `address`.
-    function beaconBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
+    /// @notice The chain's live orchestrator beacon.
+    function liveOrchestratorBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodDerivedBeaconsForChainId(block.chainid)[
+            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
+        ];
+    }
+
+    /// @notice `liveOrchestratorBeacon()` as an `address`.
+    function beaconBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(liveOrchestratorBeacon()), "");
     }
 
     /// @notice `LibTimelockInvariants.timelockForChainId(block.chainid)` as an
