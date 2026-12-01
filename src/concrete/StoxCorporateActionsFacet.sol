@@ -270,6 +270,28 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         override
         onlyDelegatecalled
     {
+        _setUnderlying(newTicker, newName, newIsin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingTicker(string calldata newTicker) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(newTicker, current.name, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingName(string calldata newName) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, newName, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingIsin(string calldata newIsin) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, current.name, newIsin);
+    }
+
+    function _setUnderlying(string memory newTicker, string memory newName, string memory newIsin) internal {
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
