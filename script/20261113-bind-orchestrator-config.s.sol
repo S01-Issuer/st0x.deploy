@@ -86,9 +86,9 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
         address beacon = liveOrchestratorBeacon();
-        bytes32 expected = LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
-            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
-        ];
+        bytes32 expected = LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
         if (beacon.codehash != expected) {
             revert OrchestratorBeaconCodehashMismatch(beacon, expected, beacon.codehash);
         }
@@ -111,9 +111,10 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
 
     /// @notice The chain's live orchestrator beacon.
     function liveOrchestratorBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodDerivedBeaconsForChainId(block.chainid)[
-            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
-        ];
+        return
+            LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice `liveOrchestratorBeacon()` as an `address`.
