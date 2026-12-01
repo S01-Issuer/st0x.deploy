@@ -18,12 +18,10 @@ import {
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../src/concrete/StoxCorporateActionsFacet.sol";
 import {StoxWrappedTokenVault} from "../src/concrete/StoxWrappedTokenVault.sol";
-import {StoxWrappedTokenVaultBeacon} from "../src/concrete/StoxWrappedTokenVaultBeacon.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
@@ -31,14 +29,13 @@ import {
     StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1
 } from "../src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 import {ST0xOrchestrator} from "../src/concrete/ST0xOrchestrator.sol";
-import {ST0xOrchestratorBeacon} from "../src/concrete/ST0xOrchestratorBeacon.sol";
 import {St0xAttestSubParser} from "../src/concrete/St0xAttestSubParser.sol";
 import {StoxGovernanceTimelock} from "../src/concrete/StoxGovernanceTimelock.sol";
 import {LibSt0xAttestSubParser, PARSE_META_BUILD_DEPTH} from "../src/lib/LibSt0xAttestSubParser.sol";
-import {StoxReceiptBeacon} from "../src/concrete/StoxReceiptBeacon.sol";
-import {StoxReceiptVaultBeacon} from "../src/concrete/StoxReceiptVaultBeacon.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
+import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
@@ -149,14 +146,20 @@ contract Build is Script, StoxDeploySuites {
         genUnderlyingSnapshot();
     }
 
+    function liveProxyRuntimeCode(RegistryBeaconProxyParams memory params, uint256 index)
+        internal
+        returns (bytes memory)
+    {
+        params.beaconPerNetwork = beaconsOnNetworks(index);
+        return LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+            Vm(address(vm)), params, LibSafeInvariants.BASE_CHAIN_ID
+        );
+    }
+
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        // Scratch etch address only; the proxy runtime code commits to the beacon name, not its address.
-        address beacon = LibRainDeploy.zoltuAddress(type(StoxReceiptVaultBeacon).creationCode);
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)), params, beacon, V4.STOX_RECEIPT_VAULT_0_1_1, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_1
-        );
+        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
         writeGeneratedHeader(GEN_TOKEN_PROXY_PATH);
         vm.writeLine(GEN_TOKEN_PROXY_PATH, "");
         vm.writeLine(GEN_TOKEN_PROXY_PATH, "library LibStoxTokenProxy {");
@@ -215,10 +218,7 @@ contract Build is Script, StoxDeploySuites {
     function genWrapperProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        address beacon = LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVaultBeacon).creationCode);
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)), params, beacon, V4.STOX_WRAPPED_TOKEN_VAULT_0_1_1, V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
-        );
+        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
         writeGeneratedHeader(GEN_WRAPPER_PROXY_PATH);
         vm.writeLine(GEN_WRAPPER_PROXY_PATH, "");
         vm.writeLine(GEN_WRAPPER_PROXY_PATH, "library LibStoxWrapperProxy {");
@@ -231,14 +231,7 @@ contract Build is Script, StoxDeploySuites {
 
     function genOrchestratorProxy() internal {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        address beacon = LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode);
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            params,
-            beacon,
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
-            address(new ST0xOrchestrator()).code
-        );
+        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
         writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
         vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");
         vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "library LibST0xOrchestratorProxy {");
