@@ -8,7 +8,7 @@ import {MockERC20} from "./MockERC20.sol";
 contract RevertingUnderlyingERC20 is MockERC20 {
     error NoUnderlying();
 
-    function underlyingSymbol() external pure returns (string memory) {
+    function underlyingTicker() external pure returns (string memory) {
         revert NoUnderlying();
     }
 
