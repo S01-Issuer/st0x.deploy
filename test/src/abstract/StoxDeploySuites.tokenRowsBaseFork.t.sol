@@ -159,7 +159,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         StoxReceiptVault vault = StoxReceiptVault(payable(token));
         assertEq(vault.name(), LibTokenMetadata.vaultName(config, TokenMetadataState.Listed), config.underlying);
         assertEq(vault.symbol(), LibTokenMetadata.vaultSymbol(config, TokenMetadataState.Listed), config.underlying);
-        assertEq(IStoxUnderlyingV2(token).underlyingSymbol(), config.listingTicker, config.underlying);
+        assertEq(IStoxUnderlyingV2(token).underlyingTicker(), config.listingTicker, config.underlying);
         assertEq(IStoxUnderlyingV2(token).underlyingName(), config.listingName, config.underlying);
         assertEq(vault.owner(), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, config.underlying);
         assertEq(

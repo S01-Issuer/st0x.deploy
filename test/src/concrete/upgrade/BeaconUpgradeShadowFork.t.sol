@@ -129,7 +129,7 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertSupplyIntact();
 
         upgradeVault();
-        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingSymbol(), "");
+        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "");
         assertMetadataUnchanged();
         assertSupplyIntact();
 
