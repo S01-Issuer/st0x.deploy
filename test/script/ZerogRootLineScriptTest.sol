@@ -20,8 +20,8 @@ interface IRunnableRecordScript {
 }
 
 /// @title ZerogRootLineScriptTest
-/// @notice `RootLineRecordScriptTest` for a 0G arm on `ZerogRootLineFixture`: before the onto, the line walked to the
-/// migration before it; the onto landed as the fixture lands it.
+/// @notice `RootLineRecordScriptTest` on 0G on `ZerogRootLineFixture`: before the onto, the line walked to the
+/// migration before it; the onto landed as the fixture lands it. The bundle is what live 0G lacks, then the record.
 abstract contract ZerogRootLineScriptTest is ZerogRootLineFixture, RootLineRecordScriptTest {
     function landBeforeOnto() internal virtual override {
         forkZerogAtTheTokenRecord();
@@ -32,25 +32,41 @@ abstract contract ZerogRootLineScriptTest is ZerogRootLineFixture, RootLineRecor
         landZerogLineThrough(declaredOnto());
     }
 
-    function testZerogBundleIsTheRecordAlone() external view {
-        assertEq(block.chainid, LibSafeInvariants.ZEROG_CHAIN_ID, "on 0G");
-        assertEq(sScript.callAuthorBundle().length, 1, "record alone");
+    /// @dev The bundle the script authors on live 0G at the onto: the record alone unless the suite says what else
+    /// 0G lacks.
+    function expectedZerogBundle() internal view virtual returns (SafeTx[] memory) {
+        SafeTx[] memory txs = new SafeTx[](1);
+        txs[0] = LibStoxMigrations.recordTx(declared());
+        return txs;
     }
 
-    /// `run()`, as `run-script` dispatches it on 0G: the record alone through the Safe, the post-state, the 0G
-    /// reversibility proof, and the record alone as the artifact.
-    function testZerogRunWritesTheRecordAlone() external {
+    function assertExpectedZerogBundle(SafeTx[] memory txs, SafeTx[] memory expected) internal pure {
+        assertEq(txs.length, expected.length, "bundle length");
+        for (uint256 i = 0; i < expected.length; i++) {
+            assertEq(txs[i].to, expected[i].to, "to");
+            assertEq(txs[i].value, expected[i].value, "value");
+            assertEq(txs[i].data, expected[i].data, "data");
+            assertEq(uint8(txs[i].operation), uint8(expected[i].operation), "operation");
+        }
+    }
+
+    function testZerogBundleIsWhatZerogLacksThenTheRecord() external view {
+        assertEq(block.chainid, LibSafeInvariants.ZEROG_CHAIN_ID, "on 0G");
+        assertExpectedZerogBundle(sScript.callAuthorBundle(), expectedZerogBundle());
+    }
+
+    /// `run()`, as `run-script` dispatches it on 0G: the bundle through the Safe, the post-state, the reversibility
+    /// proof, and the bundle as the artifact.
+    function testZerogRunWritesItsBundle() external {
+        SafeTx[] memory expected = expectedZerogBundle();
         IRunnableRecordScript script = IRunnableRecordScript(address(sScript));
         script.run();
         assertEq(LibStoxMigrations.head(), declaredId(), "recorded");
         (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(script.callArtifactPath()));
-        assertEq(txs.length, 1, "record alone");
-        SafeTx memory record = LibStoxMigrations.recordTx(declared());
-        assertEq(txs[0].to, record.to, "registry");
-        assertEq(txs[0].data, record.data, "record calldata");
+        assertExpectedZerogBundle(txs, expected);
     }
 
-    /// The arm refuses a 0G Safe off the policy threshold.
+    /// The script refuses a 0G Safe off the policy threshold.
     function testZerogPreflightRefusesASafeOffPolicy() external {
         vm.mockCall(safeAddress(), abi.encodeCall(OwnerManager.getThreshold, ()), abi.encode(uint256(1)));
         vm.expectRevert(
