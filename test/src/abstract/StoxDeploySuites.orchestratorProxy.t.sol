@@ -25,11 +25,13 @@ import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvaria
 import {LibProdOrchestratorParams} from "../../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig, ZeroOrchestratorInitialAdmin} from "../../../src/lib/LibStoxConfig.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
 contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     function setUp() external {
+        LibLocalProdState.beacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
     }
 
