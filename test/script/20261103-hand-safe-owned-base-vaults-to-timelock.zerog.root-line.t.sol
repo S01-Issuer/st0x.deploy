@@ -30,7 +30,9 @@ contract HandSafeOwnedBaseVaultsToTimelockZerogRootLineTest is ZerogRootLineScri
 
     function testZerogHandsNothingOver() external {
         assertEq(
-            HandSafeOwnedBaseVaultsToTimelockHarness(address(sScript)).callVaultsOnSafe().length, 0, "nothing on the Safe"
+            HandSafeOwnedBaseVaultsToTimelockHarness(address(sScript)).callVaultsOnSafe().length,
+            0,
+            "nothing on the Safe"
         );
         executeBundle();
         LibTokenInvariants.assertUniformOwnership(LibTokenInvariants.productionTokensZerog(), zerogTimelock());

@@ -19,8 +19,9 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title OrchestratorAdminToTimelockZerogRootLineTest
 /// @notice The orchestrator admin move on 0G, onto the beacon-initial-owner bind: the record alone, since the
-/// orchestrator was created with the timelock as its admin. The arm refuses the Safe holding `DEFAULT_ADMIN_ROLE`, the
-/// timelock not holding it, and the Safe without `EMERGENCY_ROLE`.
+/// orchestrator was created with the timelock as its admin. A Safe holding `DEFAULT_ADMIN_ROLE` gets the renounce, and a
+/// timelock without it the grant; the post-state refuses either left in place, and the pre-flight and post-state refuse
+/// the Safe without `EMERGENCY_ROLE`.
 contract OrchestratorAdminToTimelockZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new OrchestratorAdminToTimelockHarness("zerog-root-line")));
@@ -72,10 +73,33 @@ contract OrchestratorAdminToTimelockZerogRootLineTest is ZerogRootLineScriptTest
         vm.expectRevert(abi.encodeWithSelector(RoleHeld.selector, bytes32(0), address(zerogSafe())));
     }
 
-    function testZerogPreflightRefusesTheSafeAsAdmin() external {
+    function assertOrchestratorCall(SafeTx memory safeTx, bytes memory data) internal pure {
+        assertEq(safeTx.to, LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE, "orchestrator");
+        assertEq(safeTx.value, 0, "value");
+        assertEq(safeTx.data, data, "calldata");
+        assertEq(uint8(safeTx.operation), uint8(Enum.Operation.Call), "operation");
+    }
+
+    function grantCalldata() internal pure returns (bytes memory) {
+        return abi.encodeCall(IAccessControl.grantRole, (bytes32(0), zerogTimelock()));
+    }
+
+    function renounceCalldata() internal pure returns (bytes memory) {
+        return abi.encodeCall(IAccessControl.renounceRole, (bytes32(0), address(zerogSafe())));
+    }
+
+    /// The Safe granted `DEFAULT_ADMIN_ROLE` beside the timelock: the bundle renounces it, then records.
+    function testZerogSafeAsAdminIsRenouncedThenRecorded() external {
         grantTheSafeAdmin();
-        expectSafeAdminRefused();
         sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 2, "the renounce then the record");
+        assertOrchestratorCall(txs[0], renounceCalldata());
+        assertEq(txs[1].data, LibStoxMigrations.recordTx(declared()).data, "record calldata");
+
+        executeBundle();
+        sScript.callAssertPostState();
+        assertRolesUnmoved();
     }
 
     function testZerogPostStateRefusesTheSafeAsAdmin() external {
@@ -94,10 +118,21 @@ contract OrchestratorAdminToTimelockZerogRootLineTest is ZerogRootLineScriptTest
         vm.expectRevert(abi.encodeWithSelector(RoleNotHeld.selector, bytes32(0), zerogTimelock()));
     }
 
-    function testZerogPreflightRefusesTheTimelockWithoutAdmin() external {
+    /// The timelock renounced `DEFAULT_ADMIN_ROLE` after granting it to the Safe: the bundle grants it back, renounces
+    /// the Safe's, then records.
+    function testZerogTimelockWithoutAdminIsGrantedThenTheSafeRenounces() external {
+        grantTheSafeAdmin();
         renounceTheTimelocksAdmin();
-        expectTimelockWithoutAdminRefused();
         sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 3, "the grant, the renounce, then the record");
+        assertOrchestratorCall(txs[0], grantCalldata());
+        assertOrchestratorCall(txs[1], renounceCalldata());
+        assertEq(txs[2].data, LibStoxMigrations.recordTx(declared()).data, "record calldata");
+
+        executeBundle();
+        sScript.callAssertPostState();
+        assertRolesUnmoved();
     }
 
     function testZerogPostStateRefusesTheTimelockWithoutAdmin() external {

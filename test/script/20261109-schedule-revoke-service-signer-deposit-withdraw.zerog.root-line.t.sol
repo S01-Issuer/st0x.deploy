@@ -3,9 +3,12 @@
 pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 
-import {TimelockLacksAdminRole} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {AccountStillHoldsRole, RevokePending} from "../../src/lib/LibTimelockRoleRevoke.sol";
+import {
+    RevokeNotPendingInsideDelay,
+    TimelockLacksAdminRole
+} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {
@@ -14,8 +17,9 @@ import {
 import {ZerogServiceSignerState} from "./ZerogServiceSignerState.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest
-/// @notice The revoke's schedule on 0G, onto the Safe-owned Base vault handover: the record alone, since 0G's US
-/// authoriser never granted the service signer `DEPOSIT` or `WITHDRAW`.
+/// @notice The revoke's schedule on 0G, onto the Safe-owned Base vault handover: the record alone while 0G's US
+/// authoriser grants the service signer neither `DEPOSIT` nor `WITHDRAW`, and the schedule then the record once it
+/// grants either.
 contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogServiceSignerState {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new ScheduleRevokeServiceSignerDepositWithdrawHarness("zerog-root-line")));
@@ -29,10 +33,24 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
         return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
-    function testZerogPreflightRefusesAScheduledRevoke() external {
-        scheduleRevoke();
-        vm.expectRevert(abi.encodeWithSelector(RevokePending.selector, revokeId()));
+    function testZerogSchedulesWhileTheSignerHoldsEitherRole(bool deposit) external {
+        grantSigner(deposit);
         sScript.callPreflight();
+        assertEq(sScript.callAuthorBundle().length, 2, "schedule then record");
+        executeBundle();
+        sScript.callAssertPostState();
+        TimelockController timelock = TimelockController(payable(zerogTimelock()));
+        assertTrue(timelock.isOperationPending(revokeId()) && !timelock.isOperationReady(revokeId()), "in the delay");
+    }
+
+    /// A registered revoke with neither role held leaves the record alone to land, and the revoke stays pending.
+    function testZerogIsTheRecordAloneWithARevokePending() external {
+        scheduleRevoke();
+        sScript.callPreflight();
+        assertEq(sScript.callAuthorBundle().length, 1, "record alone");
+        executeBundle();
+        sScript.callAssertPostState();
+        assertTrue(TimelockController(payable(zerogTimelock())).isOperationPending(revokeId()), "still pending");
     }
 
     function testZerogPreflightRefusesATimelockWithoutEitherAdmin(bool deposit) external {
@@ -43,17 +61,10 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
         sScript.callPreflight();
     }
 
-    function testZerogPostStateRefusesASignerWithEitherRole(bool deposit) external {
+    function testZerogPostStateRefusesASignerHoldingEitherRoleWithNothingPending(bool deposit) external {
         executeBundle();
-        bytes32 role = grantSigner(deposit);
-        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, signer(), role));
-        sScript.callAssertPostState();
-    }
-
-    function testZerogPostStateRefusesAScheduledRevoke() external {
-        executeBundle();
-        scheduleRevoke();
-        vm.expectRevert(abi.encodeWithSelector(RevokePending.selector, revokeId()));
+        grantSigner(deposit);
+        vm.expectRevert(abi.encodeWithSelector(RevokeNotPendingInsideDelay.selector, revokeId()));
         sScript.callAssertPostState();
     }
 }
