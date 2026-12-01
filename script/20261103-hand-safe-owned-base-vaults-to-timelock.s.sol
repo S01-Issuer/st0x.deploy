@@ -102,7 +102,7 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
 
     /// @inheritdoc SafeBundleScript
     function bundleName() internal pure override returns (string memory) {
-        return "ST0x: hand the Safe-owned Base vaults (tWMT, tMC, tDIS, tIFX, tSOI, tTPRO) to the governance timelock";
+        return "ST0x: hand the Safe-owned production vaults to the governance timelock";
     }
 
     /// @inheritdoc SafeBundleScript
