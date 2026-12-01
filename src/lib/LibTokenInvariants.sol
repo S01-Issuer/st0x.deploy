@@ -13,7 +13,7 @@ import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 error NoTokenTableForChain(uint256 chainId);
 
 /// @notice One production token's contract triple on a single chain, keyed
-/// by the underlying ticker. The underlying symbol (e.g. "MSTR", not
+/// by the underlying ticker. The underlying ticker (e.g. "MSTR", not
 /// "tMSTR" / "wtMSTR") is the chain-agnostic join key: it matches the
 /// issuer-side asset identity, so cross-chain checks pair instances by
 /// `underlying` and then compare the on-chain `name()` / `symbol()` /

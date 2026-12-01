@@ -15,7 +15,7 @@ import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActi
 import {IStoxUnderlyingV2} from "../../../src/interface/IStoxUnderlyingV2.sol";
 import {IStoxAssetIdV1} from "../../../src/interface/IStoxAssetIdV1.sol";
 import {
-    MalformedUnderlyingSymbol,
+    MalformedUnderlyingTicker,
     MalformedUnderlyingName,
     MalformedUnderlyingIsin
 } from "../../../src/error/ErrUnderlying.sol";
@@ -71,7 +71,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
 
     function current(StoxReceiptVault token) internal view returns (string[3] memory) {
         return [
-            IStoxUnderlyingV2(address(token)).underlyingSymbol(),
+            IStoxUnderlyingV2(address(token)).underlyingTicker(),
             IStoxUnderlyingV2(address(token)).underlyingName(),
             IStoxAssetIdV1(address(token)).assetId()
         ];
@@ -249,7 +249,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
     function testSetUnderlyingTickerMalformedReverts(bytes memory ticker) external {
         vm.assume(!LibSecurity.tickerWellFormed(ticker));
         assertRejected(
-            newToken(), TICKER, string(ticker), abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, ticker)
+            newToken(), TICKER, string(ticker), abi.encodeWithSelector(MalformedUnderlyingTicker.selector, ticker)
         );
     }
 
@@ -269,7 +269,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         string[4] memory tickers = ["", "nvda", "NV DA", "AAAAAAAAAAAAAAAAA"];
         for (uint256 i = 0; i < tickers.length; i++) {
             assertRejected(
-                token, TICKER, tickers[i], abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, tickers[i])
+                token, TICKER, tickers[i], abi.encodeWithSelector(MalformedUnderlyingTicker.selector, tickers[i])
             );
         }
         string[6] memory names = [
@@ -295,7 +295,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
             token,
             TICKER,
             "ABCDEFGHIJKLMNOPQ",
-            abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, "ABCDEFGHIJKLMNOPQ")
+            abi.encodeWithSelector(MalformedUnderlyingTicker.selector, "ABCDEFGHIJKLMNOPQ")
         );
         assertSetsOnlyField(token, TICKER, "ABCDEFGHIJKLMNOP", 100);
         assertEq(token.symbol(), "tABCDEFGHIJKLMNOP");

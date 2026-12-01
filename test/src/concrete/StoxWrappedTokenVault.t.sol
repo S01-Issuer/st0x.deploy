@@ -120,12 +120,12 @@ contract StoxWrappedTokenVaultTest is Test {
 
     /// The derivation holds for any non-empty values and tracks changes on
     /// the asset without any action on the wrapper.
-    function testNameAndSymbolFromUnderlyingFuzz(string memory newSymbol, string memory newName) external {
-        vm.assume(bytes(newSymbol).length > 0 && bytes(newName).length > 0);
+    function testNameAndSymbolFromUnderlyingFuzz(string memory newTicker, string memory newName) external {
+        vm.assume(bytes(newTicker).length > 0 && bytes(newName).length > 0);
         MockUnderlyingERC20 asset = new MockUnderlyingERC20();
         StoxWrappedTokenVault vault = newWrapper(address(asset));
-        asset.setUnderlyingValues(newSymbol, newName);
-        assertEq(vault.symbol(), string.concat(newSymbol, "s"));
+        asset.setUnderlyingValues(newTicker, newName);
+        assertEq(vault.symbol(), string.concat(newTicker, "s"));
         assertEq(vault.name(), "Test Token");
     }
 

@@ -89,7 +89,7 @@ contract StoxUnderlyingIntegrationTest is Test {
             address(this), "NVDA", "NVIDIA Corporation", NVDA_ISIN, "NVDX", "NVIDIA Holdings", NEW_ISIN
         );
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDX", "NVIDIA Holdings", NEW_ISIN);
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDX");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDX");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Holdings");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN);
         assertEq(sWrapper.symbol(), "NVDXs");
@@ -105,7 +105,7 @@ contract StoxUnderlyingIntegrationTest is Test {
     /// Unset: the underlying getters fall back to the listing ticker and
     /// name, so both tokens carry the names built from them.
     function testUnsetFallsBackToTheListingTickerAndName() external view {
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation");
         assertEq(sVault.symbol(), "tNVDA");
         assertEq(sVault.name(), "NVIDIA Corporation (ST0x)");
@@ -184,7 +184,7 @@ contract StoxUnderlyingIntegrationTest is Test {
         upgradeVaultBeacon(moved);
         assertEq(UpgradeableBeacon(LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1).implementation(), moved, "upgraded");
         vm.etch(facet, "");
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA", "underlying symbol moved");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA", "underlying ticker moved");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation", "underlying name moved");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN, "asset id moved");
         assertEq(sVault.symbol(), "tNVDA", "symbol moved");
@@ -197,7 +197,7 @@ contract StoxUnderlyingIntegrationTest is Test {
             LibProdDeployV4.STOX_RECEIPT_VAULT_CANDIDATE,
             "upgraded back"
         );
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA", "underlying symbol back");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA", "underlying ticker back");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation", "underlying name back");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN, "asset id back");
         assertEq(sVault.symbol(), "tNVDA", "symbol back");

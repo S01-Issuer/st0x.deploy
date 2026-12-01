@@ -26,7 +26,7 @@ import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
 import {IOwnable} from "../interface/IOwnable.sol";
 import {LibSecurity} from "../lib/LibSecurity.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
-import {MalformedUnderlyingSymbol, MalformedUnderlyingName, MalformedUnderlyingIsin} from "../error/ErrUnderlying.sol";
+import {MalformedUnderlyingTicker, MalformedUnderlyingName, MalformedUnderlyingIsin} from "../error/ErrUnderlying.sol";
 import {IStoxTokenConfigV1, StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {
     InvalidStoxTokenConfigTag,
@@ -229,10 +229,10 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     }
 
     /// @inheritdoc IStoxUnderlyingV2
-    function underlyingSymbol() public view override onlyDelegatecalled returns (string memory) {
-        string memory symbol = LibSecurity.getStorage().symbol;
-        if (bytes(symbol).length == 0) symbol = LibStoxTokenConfig.getStorage().listingTicker;
-        return symbol;
+    function underlyingTicker() public view override onlyDelegatecalled returns (string memory) {
+        string memory ticker = LibSecurity.getStorage().ticker;
+        if (bytes(ticker).length == 0) ticker = LibStoxTokenConfig.getStorage().listingTicker;
+        return ticker;
     }
 
     /// @inheritdoc IStoxUnderlyingV2
@@ -260,12 +260,12 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     /// keeps OZ's plain storage-reading getters, so the metadata costs the
     /// vault no bytecode. The initialized name and symbol are overwritten;
     /// they stay on record in the vault's initialization event.
-    function setUnderlying(string calldata newSymbol, string calldata newName, string calldata newIsin)
+    function setUnderlying(string calldata newTicker, string calldata newName, string calldata newIsin)
         external
         override
         onlyDelegatecalled
     {
-        _setUnderlying(newSymbol, newName, newIsin);
+        _setUnderlying(newTicker, newName, newIsin);
     }
 
     /// @inheritdoc IStoxUnderlyingV2
@@ -275,25 +275,25 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
 
     /// @inheritdoc IStoxUnderlyingV2
     function setUnderlyingName(string calldata newName) external override onlyDelegatecalled {
-        _setUnderlying(underlyingSymbol(), newName, assetId());
+        _setUnderlying(underlyingTicker(), newName, assetId());
     }
 
     /// @inheritdoc IStoxUnderlyingV2
     function setUnderlyingIsin(string calldata newIsin) external override onlyDelegatecalled {
-        _setUnderlying(underlyingSymbol(), underlyingName(), newIsin);
+        _setUnderlying(underlyingTicker(), underlyingName(), newIsin);
     }
 
     function _setUnderlying(string memory newTicker, string memory newName, string memory newIsin) internal {
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
-        if (!LibSecurity.tickerWellFormed(bytes(newTicker))) revert MalformedUnderlyingSymbol(newTicker);
+        if (!LibSecurity.tickerWellFormed(bytes(newTicker))) revert MalformedUnderlyingTicker(newTicker);
         if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
         if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
-        emit UnderlyingSet(msg.sender, underlyingSymbol(), underlyingName(), assetId(), newTicker, newName, newIsin);
+        emit UnderlyingSet(msg.sender, underlyingTicker(), underlyingName(), assetId(), newTicker, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
-        underlyingStorage.symbol = newTicker;
+        underlyingStorage.ticker = newTicker;
         underlyingStorage.name = newName;
         underlyingStorage.isin = newIsin;
         underlyingStorage.timestamp = uint256(block.timestamp);
