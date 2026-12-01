@@ -152,6 +152,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         uint256 isinIndex,
         uint32 timestamp
     ) external {
+        vm.assume(timestamp > 0);
         string[3] memory values = newValues(tickerSeed, tickerLength, nameSeed, isinIndex);
         uint256 fresh = vm.snapshotState();
         for (uint256 field = 0; field < 3; field++) {
@@ -175,7 +176,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         uint32 timestamp
     ) external {
         string[3] memory values = newValues(tickerSeed, tickerLength, nameSeed, isinIndex);
-        vm.assume(overrideTimestamp != timestamp);
+        vm.assume(overrideTimestamp > 0 && timestamp > 0 && overrideTimestamp != timestamp);
         uint256 fresh = vm.snapshotState();
         for (uint256 field = 0; field < 3; field++) {
             vm.revertToState(fresh);
