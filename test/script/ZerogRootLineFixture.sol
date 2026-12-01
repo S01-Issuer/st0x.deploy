@@ -28,7 +28,7 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 /// @notice Live 0G at the token creation's record, then the root line walked past it: the 0G orchestrator roles
 /// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
 /// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner, the orchestrator
-/// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to the
+/// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to 0G's live
 /// orchestrator beacon. Every other later migration's 0G bundle is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =

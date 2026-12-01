@@ -27,9 +27,9 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title BindOrchestratorConfigZerogRootLineTest
 /// @notice The orchestrator config bind on 0G, onto the tQSEP record of the walked line, with the root's unscoped
-/// approval of the Safe from the walk: binds the orchestrator beacon name to the current-source beacon and the initial
-/// admin name to 0G's timelock, each unless the root already bound it to that, and refuses either bound to anything
-/// else. The beacon has no code on 0G, so its codehash is checked only once it has.
+/// approval of the Safe from the walk: binds the orchestrator beacon name to 0G's live orchestrator beacon, which must
+/// have its pinned codehash, and the initial admin name to 0G's timelock, each unless the root already bound it to
+/// that, and refuses either bound to anything else.
 contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-root-line")));
@@ -43,8 +43,8 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
         return LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
     }
 
-    function beacon() internal pure returns (address) {
-        return LibProdOrchestratorParams.orchestratorParams().beacon;
+    function beacon() internal view returns (address) {
+        return LibTestOrchestratorConfigBind.liveBeacon();
     }
 
     function timelock() internal view returns (address) {
@@ -75,10 +75,6 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
         txs[1] = registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
         txs[2] = LibStoxMigrations.recordTx(declared());
         return txs;
-    }
-
-    function testZerogCurrentSourceOrchestratorHasNoCode() external view {
-        assertEq(beacon().code.length, 0, "no current-source orchestrator beacon on 0G");
     }
 
     function testZerogBundleBindsTheBeaconAndTheChainsTimelock() external {
@@ -166,17 +162,17 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAssertPostState();
     }
 
-    /// Once the beacon has code on 0G, the pre-flight requires its pinned codehash.
-    function testZerogPreflightChecksTheBeaconOnceItHasCode() external {
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
-        assertEq(beacon().codehash, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, "pinned beacon");
+    /// 0G's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
+    function testZerogPreflightRefusesTheLiveBeaconOffItsCodehash() external {
+        assertTrue(beacon() != LibProdOrchestratorParams.orchestratorParams().beacon, "not the candidate beacon");
+        assertEq(beacon().codehash, LibTestOrchestratorConfigBind.liveBeaconCodehash(), "pinned beacon");
         sScript.callPreflight();
         vm.etch(beacon(), hex"00");
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon(),
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
+                LibTestOrchestratorConfigBind.liveBeaconCodehash(),
                 keccak256(hex"00")
             )
         );

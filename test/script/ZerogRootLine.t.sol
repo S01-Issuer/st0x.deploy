@@ -27,7 +27,6 @@ import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibOrchestratorInvariants} from "../../src/lib/LibOrchestratorInvariants.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -105,7 +104,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     /// other later migration as the record alone, one Safe transaction each, and nothing else changes: the authoriser
     /// grants and the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the
     /// vault owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to
-    /// 0G's timelock, and the orchestrator beacon name to the current-source beacon.
+    /// 0G's timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
@@ -148,8 +147,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         assertEq(LibStoxConfig.beaconInitialOwner(), zerogTimelock(), "beacon initial owner is 0G's timelock");
         assertEq(
             LibTestOrchestratorConfigBind.boundBeacon(),
-            LibProdOrchestratorParams.orchestratorParams().beacon,
-            "orchestrator beacon is the current-source beacon"
+            LibTestOrchestratorConfigBind.liveBeacon(),
+            "orchestrator beacon is 0G's live orchestrator beacon"
         );
         assertEq(
             LibStoxConfig.orchestratorInitialAdmin(), zerogTimelock(), "orchestrator initial admin is 0G's timelock"

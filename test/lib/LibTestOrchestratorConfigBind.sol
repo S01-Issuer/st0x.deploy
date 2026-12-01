@@ -20,15 +20,18 @@ library LibTestOrchestratorConfigBind {
 
     /// @notice The chain's live orchestrator beacon.
     function liveBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodDerivedBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        return
+            LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The pinned runtime codehash of the chain's live orchestrator
     /// beacon.
     function liveBeaconCodehash() internal view returns (bytes32) {
-        return LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
-            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
-        ];
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The bound orchestrator beacon.
