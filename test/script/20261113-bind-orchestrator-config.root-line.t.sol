@@ -20,7 +20,6 @@ import {
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
@@ -57,7 +56,6 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
         LibTestOrchestratorConfigBind.approveSafe(vm, safeAddress());
     }
 
@@ -65,8 +63,8 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 
-    function beacon() internal pure returns (address) {
-        return LibProdOrchestratorParams.orchestratorParams().beacon;
+    function beacon() internal view returns (address) {
+        return LibTestOrchestratorConfigBind.liveBeacon();
     }
 
     function timelock() internal view returns (address) {

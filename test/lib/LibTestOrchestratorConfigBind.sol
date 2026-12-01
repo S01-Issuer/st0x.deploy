@@ -4,14 +4,11 @@ pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibConfigRegistry} from "rain-deploy-0.1.43/src/lib/LibConfigRegistry.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 
+import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestConfigRegistryDelegates} from "./LibTestConfigRegistryDelegates.sol";
-import {LibTestDeploy} from "./LibTestDeploy.sol";
-import {LibTestOrchestratorDeploy} from "./LibTestOrchestratorDeploy.sol";
 
 /// @title LibTestOrchestratorConfigBind
 /// @notice The orchestrator config bind's ConfigRegistry state on a fork.
@@ -21,24 +18,17 @@ library LibTestOrchestratorConfigBind {
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safe);
     }
 
-    /// @notice Deploys the candidate orchestrator beacon, owned by the bound
-    /// beacon initial owner.
-    function deployBeacon(Vm vm) internal {
-        LibRainDeploy.etchZoltuFactory(vm);
-        LibTestOrchestratorDeploy.deployBeacon();
+    /// @notice The chain's live orchestrator beacon.
+    function liveBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodDerivedBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
-    /// @notice Binds the chain's governance timelock as the beacon initial
-    /// owner, then deploys the candidate orchestrator beacon owned by it.
-    function deployTargets(Vm vm) internal {
-        LibTestDeploy.bind(
-            vm,
-            LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
-            "address",
-            abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid))
-        );
-        deployBeacon(vm);
+    /// @notice The pinned runtime codehash of the chain's live orchestrator
+    /// beacon.
+    function liveBeaconCodehash() internal view returns (bytes32) {
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
+            LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX
+        ];
     }
 
     /// @notice The bound orchestrator beacon.
