@@ -14,10 +14,7 @@
       "confirmed": 2,
       "testsBefore": 24,
       "testsAfter": 38,
-      "filed": [
-        "#447",
-        "#448"
-      ],
+      "filed": ["#447", "#448"],
       "killedBefore": 38,
       "survivedBefore": 8,
       "killedAfter": 47,
