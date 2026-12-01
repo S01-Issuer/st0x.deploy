@@ -142,7 +142,9 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon,
-                LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
+                LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                    block.chainid
+                )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
                 beacon.codehash
             )
         );

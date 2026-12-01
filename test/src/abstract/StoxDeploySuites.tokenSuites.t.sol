@@ -247,10 +247,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function testEachWrapperSuiteDeclaresEachNetworksLiveWrappedTokenVaultBeaconAndDependsOnItsToken()
-        external
-        view
-    {
+    function testEachWrapperSuiteDeclaresEachNetworksLiveWrappedTokenVaultBeaconAndDependsOnItsToken() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory all = allSuites(declared);
         DeploySuite[] memory wrappers = declaredSuitesWhere(declared, isWrapperSuite);

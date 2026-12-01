@@ -57,7 +57,11 @@ library LibTestOrchestratorDeploy {
         params.beaconPerNetwork = LibTestRegistryBeaconProxy.onActiveChain(beacon);
         vm.etch(params.factory, CLONE_FACTORY_RUNTIME_CODE);
         LibTestDeploy.bind(
-            vm, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.ORCHESTRATOR_BEACON_NAME, "address", abi.encode(beacon)
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
+            "address",
+            abi.encode(beacon)
         );
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(vm, "base", deployer, abi.encode(params));
     }
