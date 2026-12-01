@@ -58,7 +58,6 @@ import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
-import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "../lib/LibBeaconInvariants.sol";
 import {
     DEPLOYED_ADDRESS as STOX_RECEIPT_VAULT_0_1_30,
