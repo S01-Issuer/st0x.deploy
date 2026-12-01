@@ -44,5 +44,28 @@
       "survivedAfter": 0,
       "notes": "BEFORE survivors: M01 (instance code check) and M02 (vault-logic lock) in assertInstance, M14 and M15 (retire run() and verify() calling assertInstance), M13 (grant emergency post-state EmergencyNotGranted), M16 and M17 (grant emergency preflight and post-state calling assertInstance). testInstanceWithoutCodeTrips and testVaultLogicUnexpectedTrips kill M01 and M02, and testRunRefusesOrchestratorInstanceOffInvariant and testVerifyRefusesOrchestratorInstanceOffInvariant kill M14 and M15. testPostStateRefusesSafeWithoutEmergency kills M13 without a fork: a local Base with the pinned registry etched, a v1.4.1 Safe built from the canonical runtime code in the token-owner policy, and the orchestrator code etched at the instance and initialised to the Safe, with the bundle executed through the Safe. M01, M02, M14 and M15 were scored AFTER at 2efb6149571e37db973fad86fc813b43987c390e; M13 at 77d8716b78381eb0b6ac35a62af26865f0f2f37c. testPreflightRefusesOrchestratorWithFailingVaultLogicLock and testPostStateRefusesOrchestratorWithFailingVaultLogicLock kill M16 and M17 on the same fork-free setup, extended with the pinned timelock and the 0.1.30 orchestrator beacon set Zoltu-deployed and the beacon owned by the timelock: each expects OrchestratorVaultLogicUnexpected(instance), since an instance without code fails the earlier hasRole read at both call sites. M16 and M17 were scored AFTER at testsAfterCommit. The admin move's three role asserts and the two assertHolds mutants were killed BEFORE by the forked testPreflightRefusesSafeWithoutEmergency and testPostStateRefusesMissingRole, which return early once every chain records the move; both now run on the same local Base with the grant executed and the V3 backfill recorded as the Safe's head, in OrchestratorAdminToTimelockLocalTest, and all five were re-scored KILLED there at testsAfterCommit."
     }
+  },
+  {
+    "timestamp": "2026-11-30T21:27:10Z",
+    "commit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
+    "testsAfterCommit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2275,
+    "scope": "pr:658 (issue #665): script/20261130-bind-authoriser-initial-admin.s.sol (declaration, bundle name, artifact path, Safe, preflight, binding, bundle, post-state), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN and the run-script.yaml dispatch choice. Suite: forge test --fuzz-seed 665 over test/script/{20261130-bind-authoriser-initial-admin*,BuildMigrations*,WorkflowChoices}.t.sol forked from public archive RPCs, then forge script BuildMigrations.sol with migrations.json required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M25, then a second pass over M26-M30 from re-surveying the unit; no test was written at any point, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 30,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 89,
+      "testsAfter": 89,
+      "filed": [],
+      "killedBefore": 30,
+      "survivedBefore": 0,
+      "killedAfter": 30,
+      "survivedAfter": 0,
+      "notes": "No survivors, so no test was added and the AFTER numbers are the BEFORE numbers at the same tree. M02 (declaration marked history) and M22 (migration id preimage) are killed only by the migrations.json git-clean regeneration, not by any forge test. The adversarial pass derived the bound admin from LibTimelockInvariants.expectedTimelockAddress(safe) rather than the script's timelockForChainId, which the existing suite already does, and found no candidate."
+    }
   }
 ]
