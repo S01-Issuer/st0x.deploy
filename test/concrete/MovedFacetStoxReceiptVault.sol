@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {StoxReceiptVault} from "../../src/concrete/StoxReceiptVault.sol";
+import {LibFacetForward} from "../../src/lib/LibFacetForward.sol";
 
 /// A vault implementation whose fallback delegatecalls a corporate-actions facet at another address, the shape of a
 /// facet upgrade. The inherited `name` and `symbol` reach it through that fallback.
@@ -15,14 +16,6 @@ contract MovedFacetStoxReceiptVault is StoxReceiptVault {
     }
 
     fallback() external payable override {
-        address facet = I_FACET;
-        assembly ("memory-safe") {
-            calldatacopy(0, 0, calldatasize())
-            let success := delegatecall(gas(), facet, 0, calldatasize(), 0, 0)
-            returndatacopy(0, 0, returndatasize())
-            switch success
-            case 0 { revert(0, returndatasize()) }
-            default { return(0, returndatasize()) }
-        }
+        LibFacetForward.forward(I_FACET);
     }
 }
