@@ -30,11 +30,6 @@ import {LibTokenInvariants, TokenInstance} from "../src/lib/LibTokenInvariants.s
 /// @param owner Its owner.
 error HandoverVaultNotOnSafe(address vault, address owner);
 
-/// @notice A checked vault this migration does not hand over is not owned by the timelock.
-/// @param vault The vault.
-/// @param owner Its owner.
-error VaultNotOnTimelock(address vault, address owner);
-
 /// @notice A handover vault's beacon is not the chain's production receipt vault beacon.
 /// @param vault The vault.
 /// @param expected The production receipt vault beacon.
