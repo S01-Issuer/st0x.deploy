@@ -27,7 +27,8 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 /// @title ZerogRootLineFixture
 /// @notice Live 0G at the token creation's record, then the root line walked past it: the 0G orchestrator roles
 /// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
-/// bundle. The authoriser initial admin bind, last, binds 0G's timelock as the root's approved delegate; every other
+/// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner and the orchestrator
+/// config to the suite timelock and the orchestrator beacon, the authoriser initial admin to 0G's timelock. Every other
 /// later migration's 0G bundle is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
@@ -78,9 +79,8 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
         revert("next is not on 0G's line after the token creation");
     }
 
-    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them, the
-    /// authoriser initial admin bind as the Safe lands it once the root approves it, and any other migration's 0G
-    /// bundle.
+    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them, each
+    /// bind as the Safe lands it once the root approves it, and any other migration's 0G bundle as the record alone.
     function landZerogMigration(bytes32 migration, bytes32 onto) internal {
         assertEq(LibStoxMigrations.head(), onto, "line at the onto");
         if (migration == LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES) {
@@ -89,10 +89,9 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
             executeAfterTheDelay();
             runRecordOnly(IRecordScriptHooks(address(new ExecuteZerogOrchestratorRolesHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN) {
-            LibTestConfigRegistryDelegates.approveUnscoped(vm, address(zerogSafe()));
-            runBundle(IRecordScriptHooks(address(new BindAuthoriserInitialAdminHarness("zerog-line"))));
+            runBind(IRecordScriptHooks(address(new BindAuthoriserInitialAdminHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.BIND_BEACON_INITIAL_OWNER) {
-            runRecordOnly(IRecordScriptHooks(address(new BindBeaconInitialOwnerHarness("zerog-line"))));
+            runBind(IRecordScriptHooks(address(new BindBeaconInitialOwnerHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK) {
             runRecordOnly(IRecordScriptHooks(address(new OrchestratorAdminToTimelockHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK) {
@@ -108,7 +107,7 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
         } else if (migration == LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER) {
             runRecordOnly(IRecordScriptHooks(address(new QsepSetFleetAuthoriserHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG) {
-            runRecordOnly(IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-line"))));
+            runBind(IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-line"))));
         } else {
             revert("no 0G landing for the migration");
         }
@@ -119,6 +118,12 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     /// record alone.
     function runRecordOnly(IRecordScriptHooks script) internal {
         assertEq(script.callAuthorBundle().length, 1, "0G bundle is the record alone");
+        runBundle(script);
+    }
+
+    /// @notice The root approves the 0G Safe as its delegate, then the bind lands as `runBundle` lands it.
+    function runBind(IRecordScriptHooks script) internal {
+        LibTestConfigRegistryDelegates.approveUnscoped(vm, address(zerogSafe()));
         runBundle(script);
     }
 
