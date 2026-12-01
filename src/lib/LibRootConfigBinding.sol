@@ -14,6 +14,13 @@ import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 /// @param registeredAt When it was bound.
 error RootNameBound(bytes32 name, uint256 registeredAt);
 
+/// @notice `name` is bound under the root to a value other than the one the
+/// caller binds.
+/// @param name The config name.
+/// @param value The bound value.
+/// @param registeredAt When it was bound.
+error RootNameBoundToOther(bytes32 name, bytes value, uint256 registeredAt);
+
 /// @title LibRootConfigBinding
 /// @notice Binds config names under `LibRegistryAuthority.ROOT_AUTHORITY` in
 /// the config registry, and checks the binding a bundle wrote.
@@ -40,6 +47,33 @@ library LibRootConfigBinding {
         (, uint256 registeredAt, bytes32 typeHash) =
             LibConfigRegistryRegister.currentBinding(LibRegistryAuthority.ROOT_AUTHORITY, name);
         if (registeredAt != 0 || typeHash != bytes32(0)) revert RootNameBound(name, registeredAt);
+    }
+
+    /// @notice Whether `name` still needs binding under the root: false if it
+    /// is bound to `binding`, true if unbound. Reverts `RootNameBoundToOther`
+    /// if it is bound to anything else.
+    /// @param name The config name.
+    /// @param binding The binding.
+    /// @return True if `name` is unbound.
+    function needsBinding(bytes32 name, ConfigBinding memory binding) internal view returns (bool) {
+        (bytes memory value, uint256 registeredAt, bytes32 typeHash) =
+            LibConfigRegistryRegister.currentBinding(LibRegistryAuthority.ROOT_AUTHORITY, name);
+        if (registeredAt == 0 && typeHash == bytes32(0)) return true;
+        if (LibConfigRegistryRegister.isBound(value, typeHash, binding)) return false;
+        revert RootNameBoundToOther(name, value, registeredAt);
+    }
+
+    /// @notice Whether `name` is bound under the root to `binding`, with what
+    /// it is bound to and when.
+    /// @param name The config name.
+    /// @param binding The expected binding.
+    /// @return Whether it is bound to `binding`.
+    /// @return The bound value.
+    /// @return When it was bound.
+    function bound(bytes32 name, ConfigBinding memory binding) internal view returns (bool, bytes memory, uint256) {
+        (bytes memory value, uint256 registeredAt, bytes32 typeHash) =
+            LibConfigRegistryRegister.currentBinding(LibRegistryAuthority.ROOT_AUTHORITY, name);
+        return (LibConfigRegistryRegister.isBound(value, typeHash, binding), value, registeredAt);
     }
 
     /// @notice Whether `name` is bound under the root to `binding` in this
