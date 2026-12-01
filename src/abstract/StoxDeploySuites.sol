@@ -13,12 +13,13 @@ import {ExternalDeployment} from "rain-deploy-0.1.45/src/abstract/RainDeployDecl
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.45/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.45/src/lib/LibRainDeployZoltuMechanism.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.22/src/lib/LibRainDeployClone.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
 import {LibCloneCandidates} from "rain-factory-0.2.22/src/lib/LibCloneCandidates.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.22/src/lib/LibRainDeployCloneMechanism.sol";
 import {
+    RegistryBeaconOnNetwork,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
@@ -57,6 +58,11 @@ import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
+import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
+import {LibBeaconInvariants} from "../lib/LibBeaconInvariants.sol";
+import {RUNTIME_CODE as STOX_RECEIPT_VAULT_RUNTIME_CODE} from "../generated/candidate/StoxReceiptVault.sol";
+import {RUNTIME_CODE as STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE} from "../generated/candidate/StoxWrappedTokenVault.sol";
+import {RUNTIME_CODE as ST0X_ORCHESTRATOR_RUNTIME_CODE} from "../generated/candidate/ST0xOrchestrator.sol";
 
 /// @title StoxDeploySuites
 /// @notice Every deterministic deployment this repo makes, declared once for
@@ -452,11 +458,13 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: beaconsOnNetworks(LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX),
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.tokenDependencies(),
-                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
+                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE,
+                implementation: LibProdDeployCurrent.STOX_RECEIPT_VAULT,
+                implementationRuntimeCode: STOX_RECEIPT_VAULT_RUNTIME_CODE
             });
         }
         return suites;
@@ -472,11 +480,13 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: beaconsOnNetworks(LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX),
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
-                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
+                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE,
+                implementation: LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
+                implementationRuntimeCode: STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE
             });
         }
         return suites;
@@ -496,13 +506,43 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             registry: params.registry,
             authority: params.authority,
             beaconName: params.beaconName,
-            beacon: params.beacon,
+            beaconPerNetwork: beaconsOnNetworks(LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX),
             data: params.data,
             salt: params.salt,
             dependencies: dependencies,
-            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
+            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE,
+            implementation: LibProdDeployCurrent.ST0X_ORCHESTRATOR,
+            implementationRuntimeCode: ST0X_ORCHESTRATOR_RUNTIME_CODE
         });
         return suites;
+    }
+
+    /// @notice Each candidate network's live beacon at `index`, its codehash, and the registry beacon proxy over it.
+    /// @param index A `LibBeaconInvariants` `*_BEACON_INDEX`.
+    /// @return The per-network entries, in `LibStoxDeployNetworks.networksWithout(ZEROG)` order.
+    function beaconsOnNetworks(uint256 index) internal view returns (RegistryBeaconOnNetwork[] memory) {
+        string[] memory networks = LibStoxDeployNetworks.networksWithout(LibStoxDeployNetworks.ZEROG);
+        SupportedNetwork[] memory configs = LibRainDeploy.supportedNetworkConfigs();
+        RegistryBeaconOnNetwork[] memory entries = new RegistryBeaconOnNetwork[](networks.length);
+        for (uint256 i = 0; i < networks.length; i++) {
+            uint256 chainId = 0;
+            for (uint256 j = 0; j < configs.length; j++) {
+                if (keccak256(bytes(configs[j].name)) == keccak256(bytes(networks[i]))) {
+                    chainId = configs[j].chainId;
+                    break;
+                }
+            }
+            address beacon = LibBeaconInvariants.prodBeaconsForChainId(chainId)[index];
+            bytes memory proxyRuntimeCode = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beacon);
+            entries[i] = RegistryBeaconOnNetwork({
+                chainId: chainId,
+                beacon: beacon,
+                codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(chainId)[index],
+                proxyCodeHash: keccak256(proxyRuntimeCode),
+                proxyRuntimeCode: proxyRuntimeCode
+            });
+        }
+        return entries;
     }
 
     function zoltu(

@@ -22,10 +22,6 @@ import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
-import {
-    REGISTRY_BEACON_PROXY_MECHANISM
-} from "rain-factory-0.2.22/src/lib/LibRainDeployCloneMechanism.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
@@ -68,7 +64,6 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     {
         d = super.declaration();
         narrowToSuite(d, requestedSuite());
-        bindLiveBeacons(d);
     }
 
     /// @notice The suite this run deploys: `DEPLOYMENT_SUITE`, the variable
@@ -196,22 +191,6 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibTimelockInvariants.assertTimelockState(
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
         );
-    }
-
-    /// @notice Writes this chain's live beacon into every registry beacon proxy suite's factory call, so the
-    /// upstream binding check refuses unless the registry resolves the beacon name to it.
-    /// @param d The declaration, mutated.
-    function bindLiveBeacons(DeployDeclaration memory d) internal view {
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            DeploySuite memory snapshot = d.candidates[i].snapshot;
-            if (abi.decode(snapshot.mechanismData, (bytes32)) != REGISTRY_BEACON_PROXY_MECHANISM) {
-                continue;
-            }
-            (bytes32 mechanism, bytes memory paramsData) = abi.decode(snapshot.mechanismData, (bytes32, bytes));
-            RegistryBeaconProxyParams memory params = abi.decode(paramsData, (RegistryBeaconProxyParams));
-            params.beacon = liveBeacon(params.beaconName);
-            snapshot.mechanismData = abi.encode(mechanism, abi.encode(params));
-        }
     }
 
     function checkLiveBeacon(address beacon, uint256 index) internal view {

@@ -320,10 +320,15 @@ library LibBeaconInvariants {
     /// @param beacon The beacon the proxy reads.
     /// @return The proxy's runtime codehash.
     function registryBeaconProxyCodehash(address beacon) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encodePacked(
-                REGISTRY_BEACON_PROXY_PREFIX, bytes32(uint256(uint160(beacon))), REGISTRY_BEACON_PROXY_SUFFIX
-            )
+        return keccak256(registryBeaconProxyRuntimeCode(beacon));
+    }
+
+    /// @notice Runtime code of a `RegistryBeaconProxy` over `beacon`.
+    /// @param beacon The beacon the proxy reads.
+    /// @return The proxy's runtime code.
+    function registryBeaconProxyRuntimeCode(address beacon) internal pure returns (bytes memory) {
+        return abi.encodePacked(
+            REGISTRY_BEACON_PROXY_PREFIX, bytes32(uint256(uint160(beacon))), REGISTRY_BEACON_PROXY_SUFFIX
         );
     }
 

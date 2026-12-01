@@ -6,7 +6,8 @@ import {DeployDependency} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
-    RegistryBeaconProxyParams
+    RegistryBeaconProxyParams,
+    RegistryBeaconOnNetwork
 } from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
@@ -36,11 +37,12 @@ library LibProdTokenParams {
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.VAULT_BEACON_NAME,
-            // Deploy binds the chain's live beacon; the token address commits only to `beaconName`.
-            beacon: address(0),
+            beaconPerNetwork: new RegistryBeaconOnNetwork[](0),
             data: tokenData(config),
             // The clone factory's effective salt already hashes `data`.
-            salt: bytes32(0)
+            salt: bytes32(0),
+            implementation: address(0),
+            implementationRuntimeCode: ""
         });
     }
 

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork, RegistryBeaconProxyParams} from "rain-factory-0.2.22/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
@@ -19,10 +19,11 @@ library LibProdOrchestratorParams {
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
-            // Deploy binds the chain's live beacon; the proxy address commits only to `beaconName`.
-            beacon: address(0),
+            beaconPerNetwork: new RegistryBeaconOnNetwork[](0),
             data: "",
-            salt: keccak256(bytes(ORCHESTRATOR))
+            salt: keccak256(bytes(ORCHESTRATOR)),
+            implementation: address(0),
+            implementationRuntimeCode: ""
         });
     }
 }
