@@ -107,7 +107,11 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// @notice The Safe Transaction Builder `meta.name`.
     /// @return The name.
     function bundleName() internal view returns (string memory) {
-        if (authorBundle().length > 1) return "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles";
+        bool swap = swapPending();
+        bool revokes = authorBundle().length > (swap ? 2 : 1);
+        if (swap && revokes) return "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles";
+        if (swap) return "ST0x tQSEP: setAuthorizer to the fleet authoriser";
+        if (revokes) return "ST0x tQSEP: revoke 0x1c66 V3 roles";
         return "ST0x migration record: qsep-set-fleet-authoriser";
     }
 
