@@ -21,7 +21,7 @@ import {OwnedStoxReceiptVault} from "./OwnedStoxReceiptVault.sol";
 import {UnderlyingSetForwarder} from "../../concrete/UnderlyingSetForwarder.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
-/// `IStoxUnderlyingV2.setUnderlying` on a bare vault that no snapshot row
+/// `IStoxUnderlyingV2.setUnderlying` on a bare vault that no snapshot entry
 /// names, so every set value is an override that applies.
 contract StoxReceiptVaultUnderlyingTest is Test {
     address internal constant OWNER = address(0x0123);

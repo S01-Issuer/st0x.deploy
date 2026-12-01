@@ -305,13 +305,13 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
         assertTrue(networks.length > 0, "networks");
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        uint256 snapshotRows = LibProdTokenConfig.productionTokenConfigs().length;
+        uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             for (uint256 j = 0; j < configs.length; j++) {
                 IAuthorizeV1 authorizer = configs[j].region == Region.US ? usAuthorizer : euAuthorizer;
-                deployTokenAndWrapper(declared, all, networks[i], configs[j], j < snapshotRows, authorizer);
+                deployTokenAndWrapper(declared, all, networks[i], configs[j], j < productionTokenCount, authorizer);
             }
             assertTrue(vm.revertToState(preDeploy), networks[i].name);
         }

@@ -38,8 +38,8 @@ import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarn
 /// @title StoxDeploySuitesTokenRowsBaseForkTest
 /// @notice On a Base fork pinned before the release, with the release up, every token row, production and test, deploys
 /// its token suite from a keyless address through the real `Deploy` pre-flight, initialized from its listing at deploy
-/// and named from its snapshot row if it is a production row, else from its listing; a front-run deploy by someone else
-/// is the same token at the same address.
+/// and named from its snapshot entry if it is a production token, else from its listing; a front-run deploy by someone
+/// else is the same token at the same address.
 /// @dev Each suite runs the broadcaster's address, chain id and dependency checks and `preDeployCheck`, not its seat
 /// checks.
 contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
@@ -156,9 +156,9 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         return broadcast(declaration(), name, deployer);
     }
 
-    /// A production row reads its snapshot row; a test row has none and reads its listing.
-    function readState(uint256 row) internal pure returns (TokenMetadataState) {
-        return row < LibProdTokenConfig.productionTokenConfigs().length
+    /// A production token reads its snapshot entry; a test token has none and reads its listing.
+    function readState(uint256 index) internal pure returns (TokenMetadataState) {
+        return index < LibProdTokenConfig.productionTokenConfigs().length
             ? TokenMetadataState.Renamed
             : TokenMetadataState.Listed;
     }
@@ -206,7 +206,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         assertEq(count, 1, config.underlying);
     }
 
-    function testEveryTokenRowDeploysKeylessAndReadsItsSnapshotRowElseItsListing() external {
+    function testEveryTokenDeploysKeylessAndReadsItsSnapshotEntryElseItsListing() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         DeploySuite[] memory suites = harness.declaredTokenSuites(configs);

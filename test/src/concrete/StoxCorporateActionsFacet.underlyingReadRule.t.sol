@@ -30,7 +30,7 @@ import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "../../../scri
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LegacyInitStoxReceiptVault} from "../../concrete/LegacyInitStoxReceiptVault.sol";
 
-/// Which of the override, the snapshot row and the listing values every name,
+/// Which of the override, the snapshot entry and the listing values every name,
 /// ticker and ISIN read resolves to, for vaults behind the real beacon proxy.
 contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
     address internal constant AUTHORITY = address(uint160(uint256(keccak256("AUTHORITY"))));
@@ -40,9 +40,9 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
     string internal constant LISTING_TICKER = "NVDA";
     string internal constant LISTING_NAME = "NVIDIA Corporation";
     string internal constant LISTING_ISIN = "US67066G1040";
-    string internal constant ROW_TICKER = "NVDX";
-    string internal constant ROW_NAME = "NVIDIA Holdings";
-    string internal constant ROW_ISIN = "US0378331005";
+    string internal constant SNAPSHOT_TICKER = "NVDX";
+    string internal constant SNAPSHOT_NAME = "NVIDIA Holdings";
+    string internal constant SNAPSHOT_ISIN = "US0378331005";
     string internal constant OVERRIDE_TICKER = "NVDO";
     string internal constant OVERRIDE_NAME = "NVIDIA Overridden";
     string internal constant OVERRIDE_ISIN = "US30303M1027";
@@ -109,16 +109,16 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         vm.etch(UNDERLYING_SNAPSHOT_ROOT, root.code);
     }
 
-    /// A snapshot with a row for `token` among rows for other tokens.
-    function plantSnapshotWithRow(uint256 asOf, address token) internal {
+    /// A snapshot with an entry for `token` among entries for other tokens.
+    function plantSnapshotWithEntry(uint256 asOf, address token) internal {
         UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](3);
         rows[0] = UnderlyingSnapshotRow(address(0x1111), "AAA", "Other One", "US5949181045");
-        rows[1] = UnderlyingSnapshotRow(token, ROW_TICKER, ROW_NAME, ROW_ISIN);
+        rows[1] = UnderlyingSnapshotRow(token, SNAPSHOT_TICKER, SNAPSHOT_NAME, SNAPSHOT_ISIN);
         rows[2] = UnderlyingSnapshotRow(address(0x2222), "BBB", "Other Two", "US5949181045");
         plantSnapshot(asOf, rows);
     }
 
-    function plantSnapshotWithoutRow(uint256 asOf) internal {
+    function plantSnapshotWithoutEntry(uint256 asOf) internal {
         UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](1);
         rows[0] = UnderlyingSnapshotRow(address(0x1111), "AAA", "Other One", "US5949181045");
         plantSnapshot(asOf, rows);
@@ -144,8 +144,8 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         assertResolves(vault, OVERRIDE_TICKER, OVERRIDE_NAME, OVERRIDE_ISIN);
     }
 
-    function assertResolvesToRow(StoxReceiptVault vault) internal view {
-        assertResolves(vault, ROW_TICKER, ROW_NAME, ROW_ISIN);
+    function assertResolvesToSnapshotEntry(StoxReceiptVault vault) internal view {
+        assertResolves(vault, SNAPSHOT_TICKER, SNAPSHOT_NAME, SNAPSHOT_ISIN);
     }
 
     function assertResolvesToListing(StoxReceiptVault vault) internal view {
@@ -192,12 +192,12 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
     /// A root whose shard has no code refuses every read, the wrapper's included.
     function testEveryReadRevertsWithoutItsShard() external {
         UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](1);
-        rows[0] = UnderlyingSnapshotRow(address(sVault), ROW_TICKER, ROW_NAME, ROW_ISIN);
+        rows[0] = UnderlyingSnapshotRow(address(sVault), SNAPSHOT_TICKER, SNAPSHOT_NAME, SNAPSHOT_ISIN);
         plantSnapshot(AS_OF, rows);
         (, bytes[] memory shardCodes) = LibUnderlyingSnapshotBuilder.build(AS_OF, rows);
         assertEq(shardCodes.length, 1);
         address shard = LibRainDeploy.zoltuAddress(shardCodes[0]);
-        assertResolvesToRow(sVault);
+        assertResolvesToSnapshotEntry(sVault);
         vm.etch(shard, "");
         bytes memory err = abi.encodeWithSelector(MalformedUnderlyingSnapshot.selector, shard);
         assertEveryReadRevertsWith(sVault, err);
@@ -230,22 +230,22 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         IStoxUnderlyingV2(address(sVault)).setUnderlying(OVERRIDE_TICKER, OVERRIDE_NAME, OVERRIDE_ISIN);
     }
 
-    function testNoOverrideNoRowReadsListingValues() external {
-        plantSnapshotWithoutRow(AS_OF);
+    function testNoOverrideNoSnapshotEntryReadsListingValues() external {
+        plantSnapshotWithoutEntry(AS_OF);
         assertResolvesToListing(sVault);
         assertEq(sWrapper.symbol(), "NVDAs");
         assertEq(sWrapper.name(), "NVIDIA Corporation (ST0x)");
     }
 
-    function testNoOverrideReadsSnapshotRow() external {
-        plantSnapshotWithRow(AS_OF, address(sVault));
-        assertResolvesToRow(sVault);
+    function testNoOverrideReadsSnapshotEntry() external {
+        plantSnapshotWithEntry(AS_OF, address(sVault));
+        assertResolvesToSnapshotEntry(sVault);
         assertEq(sWrapper.symbol(), "NVDXs");
         assertEq(sWrapper.name(), "NVIDIA Holdings (ST0x)");
     }
 
-    function testOverrideNewerThanAsOfBeatsRow() external {
-        plantSnapshotWithRow(AS_OF, address(sVault));
+    function testOverrideNewerThanAsOfBeatsSnapshotEntry() external {
+        plantSnapshotWithEntry(AS_OF, address(sVault));
         setOverrideAt(sVault, AS_OF + 1);
         assertResolvesToOverride(sVault);
         assertEq(sWrapper.symbol(), "NVDOs");
@@ -253,51 +253,53 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
     }
 
     /// A tie goes to the snapshot.
-    function testOverrideAtAsOfLosesToRow() external {
-        plantSnapshotWithRow(AS_OF, address(sVault));
+    function testOverrideAtAsOfLosesToSnapshotEntry() external {
+        plantSnapshotWithEntry(AS_OF, address(sVault));
         setOverrideAt(sVault, AS_OF);
-        assertResolvesToRow(sVault);
+        assertResolvesToSnapshotEntry(sVault);
     }
 
-    function testOverrideOlderThanAsOfLosesToRow(uint256 timestamp) external {
+    function testOverrideOlderThanAsOfLosesToSnapshotEntry(uint256 timestamp) external {
         timestamp = bound(timestamp, 1, AS_OF);
-        plantSnapshotWithRow(AS_OF, address(sVault));
+        plantSnapshotWithEntry(AS_OF, address(sVault));
         setOverrideAt(sVault, timestamp);
-        assertResolvesToRow(sVault);
+        assertResolvesToSnapshotEntry(sVault);
     }
 
-    /// A newer snapshot cut after the override takes the row back.
-    function testNewerSnapshotTakesRowBackFromOverride() external {
-        plantSnapshotWithRow(AS_OF, address(sVault));
+    /// A newer snapshot cut after the override takes the entry back.
+    function testNewerSnapshotTakesEntryBackFromOverride() external {
+        plantSnapshotWithEntry(AS_OF, address(sVault));
         setOverrideAt(sVault, AS_OF + 1);
         assertResolvesToOverride(sVault);
-        plantSnapshotWithRow(AS_OF + 1, address(sVault));
-        assertResolvesToRow(sVault);
+        plantSnapshotWithEntry(AS_OF + 1, address(sVault));
+        assertResolvesToSnapshotEntry(sVault);
     }
 
-    /// With no row to compete with, an override applies at any age.
-    function testOverrideWithoutRowAppliesAtAnyAge(uint256 timestamp) external {
+    /// With no snapshot entry to compete with, an override applies at any age.
+    function testOverrideWithoutSnapshotEntryAppliesAtAnyAge(uint256 timestamp) external {
         timestamp = bound(timestamp, 1, type(uint64).max);
-        plantSnapshotWithoutRow(AS_OF);
+        plantSnapshotWithoutEntry(AS_OF);
         setOverrideAt(sVault, timestamp);
         assertResolvesToOverride(sVault);
     }
 
-    /// The rule as one oracle over every combination of override, row and age.
-    function testReadRuleMatchesOracle(bool hasOverride, bool hasRow, uint256 asOf, uint256 timestamp) external {
+    /// The rule as one oracle over every combination of override, snapshot entry and age.
+    function testReadRuleMatchesOracle(bool hasOverride, bool hasSnapshotEntry, uint256 asOf, uint256 timestamp)
+        external
+    {
         asOf = bound(asOf, 0, type(uint64).max);
         timestamp = bound(timestamp, 1, type(uint64).max);
-        if (hasRow) {
-            plantSnapshotWithRow(asOf, address(sVault));
+        if (hasSnapshotEntry) {
+            plantSnapshotWithEntry(asOf, address(sVault));
         } else {
-            plantSnapshotWithoutRow(asOf);
+            plantSnapshotWithoutEntry(asOf);
         }
         if (hasOverride) setOverrideAt(sVault, timestamp);
 
-        if (hasOverride && (timestamp > asOf || !hasRow)) {
+        if (hasOverride && (timestamp > asOf || !hasSnapshotEntry)) {
             assertResolvesToOverride(sVault);
-        } else if (hasRow) {
-            assertResolvesToRow(sVault);
+        } else if (hasSnapshotEntry) {
+            assertResolvesToSnapshotEntry(sVault);
         } else {
             assertResolvesToListing(sVault);
         }

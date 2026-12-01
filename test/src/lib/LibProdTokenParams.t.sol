@@ -124,7 +124,7 @@ contract LibProdTokenParamsTest is Test {
             LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        uint256 snapshotRows = LibProdTokenConfig.productionTokenConfigs().length;
+        uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         for (uint256 i = 0; i < params.length; i++) {
             address deployed = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(
@@ -137,7 +137,7 @@ contract LibProdTokenParamsTest is Test {
 
             StoxReceiptVault token = StoxReceiptVault(payable(deployed));
             bool us = configs[i].region == Region.US;
-            bool inSnapshot = i < snapshotRows;
+            bool inSnapshot = i < productionTokenCount;
             assertEq(
                 token.name(),
                 string.concat(inSnapshot ? configs[i].underlyingName : configs[i].listingName, ST0X_NAME_SUFFIX),

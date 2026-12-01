@@ -27,7 +27,7 @@ contract StoxReceiptVaultAssetIdTest is Test {
     uint256 internal constant AS_OF = 1_000_000;
 
     string internal constant INIT_ISIN = "US67066G1040";
-    string internal constant ROW_ISIN = "US0378331005";
+    string internal constant SNAPSHOT_ISIN = "US0378331005";
     string internal constant OVERRIDE_ISIN = "US30303M1027";
 
     StoxReceiptVault internal sVault;
@@ -72,13 +72,13 @@ contract StoxReceiptVaultAssetIdTest is Test {
         return shards;
     }
 
-    function plantSnapshotWithRow(uint256 asOf) internal returns (address[] memory) {
+    function plantSnapshotWithEntry(uint256 asOf) internal returns (address[] memory) {
         UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](1);
-        rows[0] = UnderlyingSnapshotRow(address(sVault), "NVDX", "NVIDIA Holdings", ROW_ISIN);
+        rows[0] = UnderlyingSnapshotRow(address(sVault), "NVDX", "NVIDIA Holdings", SNAPSHOT_ISIN);
         return plantSnapshot(asOf, rows);
     }
 
-    function plantSnapshotWithoutRow(uint256 asOf) internal {
+    function plantSnapshotWithoutEntry(uint256 asOf) internal {
         UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](1);
         rows[0] = UnderlyingSnapshotRow(address(0x1111), "AAA", "Other One", "US5949181045");
         plantSnapshot(asOf, rows);
@@ -90,36 +90,36 @@ contract StoxReceiptVaultAssetIdTest is Test {
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDO", "NVIDIA Overridden", OVERRIDE_ISIN);
     }
 
-    function testNoRowNoOverrideReadsTheInitializedAssetId() external {
+    function testNoSnapshotEntryNoOverrideReadsTheInitializedAssetId() external {
         StoxReceiptVault aapl = newVault("US0378331005", "AAPL", "Apple Inc.");
-        plantSnapshotWithoutRow(AS_OF);
+        plantSnapshotWithoutEntry(AS_OF);
         assertEq(assetIdOf(sVault), INIT_ISIN);
         assertEq(assetIdOf(aapl), "US0378331005");
     }
 
-    function testRowWithoutOverrideWinsOverTheInitializedAssetId() external {
-        plantSnapshotWithRow(AS_OF);
-        assertEq(assetIdOf(sVault), ROW_ISIN);
+    function testSnapshotEntryWithoutOverrideWinsOverTheInitializedAssetId() external {
+        plantSnapshotWithEntry(AS_OF);
+        assertEq(assetIdOf(sVault), SNAPSHOT_ISIN);
     }
 
     /// A tie goes to the snapshot.
-    function testRowWinsOverAnOverrideNoNewerThanAsOf(uint256 timestamp) external {
+    function testSnapshotEntryWinsOverAnOverrideNoNewerThanAsOf(uint256 timestamp) external {
         timestamp = bound(timestamp, 1, AS_OF);
-        plantSnapshotWithRow(AS_OF);
+        plantSnapshotWithEntry(AS_OF);
         setOverrideAt(timestamp);
-        assertEq(assetIdOf(sVault), ROW_ISIN);
+        assertEq(assetIdOf(sVault), SNAPSHOT_ISIN);
     }
 
-    function testOverrideNewerThanAsOfWinsOverTheRow(uint256 timestamp) external {
+    function testOverrideNewerThanAsOfWinsOverTheSnapshotEntry(uint256 timestamp) external {
         timestamp = bound(timestamp, AS_OF + 1, type(uint64).max);
-        plantSnapshotWithRow(AS_OF);
+        plantSnapshotWithEntry(AS_OF);
         setOverrideAt(timestamp);
         assertEq(assetIdOf(sVault), OVERRIDE_ISIN);
     }
 
-    function testOverrideWithoutRowWinsAtAnyAge(uint256 timestamp) external {
+    function testOverrideWithoutSnapshotEntryWinsAtAnyAge(uint256 timestamp) external {
         timestamp = bound(timestamp, 1, type(uint64).max);
-        plantSnapshotWithoutRow(AS_OF);
+        plantSnapshotWithoutEntry(AS_OF);
         setOverrideAt(timestamp);
         assertEq(assetIdOf(sVault), OVERRIDE_ISIN);
     }
@@ -127,7 +127,7 @@ contract StoxReceiptVaultAssetIdTest is Test {
     /// `assetId()` reports each `setUnderlying` ISIN, and only on the vault it was set on.
     function testAssetIdFollowsSetUnderlyingIsin() external {
         StoxReceiptVault aapl = newVault("US0378331005", "AAPL", "Apple Inc.");
-        plantSnapshotWithoutRow(AS_OF);
+        plantSnapshotWithoutEntry(AS_OF);
         vm.prank(OWNER);
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDQ", "NVIDIA Corp", OVERRIDE_ISIN);
         assertEq(assetIdOf(sVault), OVERRIDE_ISIN, "first set");
@@ -137,13 +137,13 @@ contract StoxReceiptVaultAssetIdTest is Test {
         assertEq(assetIdOf(aapl), "US0378331005", "other vault");
     }
 
-    /// `UnderlyingSet`'s old ISIN is `assetId()` before the update: the snapshot row's on the first set, the previous
+    /// `UnderlyingSet`'s old ISIN is `assetId()` before the update: the snapshot entry's on the first set, the previous
     /// override after.
     function testUnderlyingSetOldIsinIsThePriorAssetId() external {
-        plantSnapshotWithRow(AS_OF);
+        plantSnapshotWithEntry(AS_OF);
         vm.warp(AS_OF + 1);
         string[2] memory newIsins = [OVERRIDE_ISIN, INIT_ISIN];
-        string[2] memory priors = [ROW_ISIN, OVERRIDE_ISIN];
+        string[2] memory priors = [SNAPSHOT_ISIN, OVERRIDE_ISIN];
         for (uint256 i = 0; i < newIsins.length; i++) {
             string memory prior = assetIdOf(sVault);
             assertEq(prior, priors[i]);
@@ -170,7 +170,7 @@ contract StoxReceiptVaultAssetIdTest is Test {
     }
 
     function testMissingShardRevertsLikeName() external {
-        address[] memory shards = plantSnapshotWithRow(AS_OF);
+        address[] memory shards = plantSnapshotWithEntry(AS_OF);
         assertEq(shards.length, 1);
         vm.etch(shards[0], "");
         bytes memory err = abi.encodeWithSelector(MalformedUnderlyingSnapshot.selector, shards[0]);
