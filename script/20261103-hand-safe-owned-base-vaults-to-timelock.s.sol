@@ -79,6 +79,10 @@ error ProofReadyInsideDelay(bytes32 id);
 /// @param owner Its owner.
 error ProofNotExecuted(address vault, address owner);
 
+/// @notice Post-state: the Safe still owns a production vault.
+/// @param vault The vault.
+error VaultStillOnSafe(address vault);
+
 /// @notice This script's declaration: the Safe's record, after the orchestrator admin handover.
 /// @return The declaration.
 function handSafeOwnedBaseVaultsToTimelockDeclaration() pure returns (ScriptDeclaration memory) {
@@ -241,12 +245,8 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
     function assertPostState() internal view override {
         LibStoxMigrations.assertRecorded(handSafeOwnedBaseVaultsToTimelockDeclaration());
         LibTokenInvariants.assertUniformOwnership(ownershipRows(), timelock());
-        if (block.chainid == LibSafeInvariants.BASE_CHAIN_ID) {
-            LibInvariants.assertProductionState(
-                LibTokenInvariants.productionTokensForChainId(block.chainid),
-                LibAuthoriserInvariants.authoriserForChainId(block.chainid)
-            );
-        }
+        address[] memory vaults = vaultsOnSafe();
+        if (vaults.length > 0) revert VaultStillOnSafe(vaults[0]);
     }
 
     /// @inheritdoc SafeBundleScript
