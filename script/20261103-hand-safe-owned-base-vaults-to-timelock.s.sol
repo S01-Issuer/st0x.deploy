@@ -90,8 +90,8 @@ function handSafeOwnedBaseVaultsToTimelockDeclaration() pure returns (ScriptDecl
 }
 
 /// @title HandSafeOwnedBaseVaultsToTimelock
-/// @notice Per-chain Safe bundle: on Base, `transferOwnership(timelock)` on each of tWMT, tMC, tDIS, tIFX, tSOI and
-/// tTPRO the Safe still owns, then this migration's root-line record; elsewhere the record alone.
+/// @notice Per-chain Safe bundle: `transferOwnership(timelock)` on each production vault the Safe still owns, then
+/// this migration's root-line record.
 /// @dev A vault the timelock already owns is skipped.
 contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript {
     bytes32 internal constant PROOF_SALT = keccak256("st0x.hand-safe-owned-base-vaults-to-timelock.proof");
@@ -123,17 +123,14 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
         return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
-    /// @notice The vaults this migration hands over: tWMT, tMC, tDIS, tIFX, tSOI and tTPRO on Base, none elsewhere.
+    /// @notice Every production vault on the chain.
     /// @return The vaults.
     function handoverVaults() internal view returns (address[] memory) {
-        if (block.chainid != LibSafeInvariants.BASE_CHAIN_ID) return new address[](0);
-        address[] memory vaults = new address[](6);
-        vaults[0] = LibTokenInvariants.WMT_RECEIPT_VAULT;
-        vaults[1] = LibTokenInvariants.MC_RECEIPT_VAULT;
-        vaults[2] = LibTokenInvariants.DIS_RECEIPT_VAULT;
-        vaults[3] = LibTokenInvariants.IFX_RECEIPT_VAULT;
-        vaults[4] = LibTokenInvariants.SOI_RECEIPT_VAULT;
-        vaults[5] = LibTokenInvariants.TPRO_RECEIPT_VAULT;
+        TokenInstance[] memory tokens = ownershipRows();
+        address[] memory vaults = new address[](tokens.length);
+        for (uint256 i = 0; i < tokens.length; i++) {
+            vaults[i] = tokens[i].receiptVault;
+        }
         return vaults;
     }
 
@@ -158,17 +155,6 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
         return LibTokenInvariants.productionTokensForChainId(block.chainid);
     }
 
-    /// @notice Whether `vault` is one of the handover vaults.
-    /// @param vault The vault.
-    /// @return True if it is.
-    function isHandoverVault(address vault) internal view returns (bool) {
-        address[] memory vaults = handoverVaults();
-        for (uint256 i = 0; i < vaults.length; i++) {
-            if (vaults[i] == vault) return true;
-        }
-        return false;
-    }
-
     /// @inheritdoc SafeBundleScript
     function preflight() internal view override {
         address chainSafe = address(safe());
@@ -176,12 +162,12 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
 
         LibStoxMigrations.assertNext(handSafeOwnedBaseVaultsToTimelockDeclaration(), chainSafe);
 
-        // Authoriser grant maps are checked only on Base, the one chain where vaults move.
+        // Authoriser grant maps are checked when a vault moves.
         LibTimelockInvariants.assertTimelockState(
             chainTimelock, LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid)
         );
         LibBeaconInvariants.assertProdBeaconsOwnedByChainTimelock(block.chainid);
-        if (block.chainid == LibSafeInvariants.BASE_CHAIN_ID) {
+        if (vaultsOnSafe().length > 0) {
             address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
             LibInvariants.assertProductionState(
                 LibTokenInvariants.productionTokensForChainId(block.chainid), authoriser
@@ -201,10 +187,6 @@ contract HandSafeOwnedBaseVaultsToTimelock is StoxSafeBundleScript, IStoxScript 
         for (uint256 i = 0; i < tokens.length; i++) {
             address vault = tokens[i].receiptVault;
             address owner = Ownable(vault).owner();
-            if (!isHandoverVault(vault)) {
-                if (owner != chainTimelock) revert VaultNotOnTimelock(vault, owner);
-                continue;
-            }
             if (owner == chainTimelock) continue;
             if (owner != chainSafe) revert HandoverVaultNotOnSafe(vault, owner);
             uint256 frozenUntil = IOwnerFreezableV1(vault).ownerFrozenUntil();
