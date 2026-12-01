@@ -323,23 +323,24 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
 
     /// @dev Reverts when the snapshot root has no code. Empty for a legacy vault
     /// with no override.
-    /// @return This vault's snapshot row, its `ticker`, `name` and `isin`
-    /// replaced by the override or the listing values when those win.
+    /// @return This vault's snapshot `asOf` and `found`, with `ticker`, `name`
+    /// and `isin` from whichever of the override, snapshot or listing wins.
     function resolveUnderlying() internal view returns (LibUnderlyingSnapshot.Lookup memory) {
-        LibUnderlyingSnapshot.Lookup memory row = LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
+        LibUnderlyingSnapshot.Lookup memory resolved =
+            LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
         LibSecurity.UnderlyingStorage storage o = LibSecurity.getStorage();
-        if (o.timestamp > row.asOf || (!row.found && o.timestamp > 0)) {
-            row.ticker = o.symbol;
-            row.name = o.name;
-            row.isin = o.isin;
-            return row;
+        if (o.timestamp > resolved.asOf || (!resolved.found && o.timestamp > 0)) {
+            resolved.ticker = o.symbol;
+            resolved.name = o.name;
+            resolved.isin = o.isin;
+            return resolved;
         }
-        if (row.found) return row;
+        if (resolved.found) return resolved;
         LibStoxTokenConfig.StoxTokenConfigStorage storage c = LibStoxTokenConfig.getStorage();
-        row.ticker = c.listingTicker;
-        row.name = c.listingName;
-        row.isin = c.assetId.id;
-        return row;
+        resolved.ticker = c.listingTicker;
+        resolved.name = c.listingName;
+        resolved.isin = c.assetId.id;
+        return resolved;
     }
 
     /// @dev Authorize via the vault's authorizer. Since this facet is
