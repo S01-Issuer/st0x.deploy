@@ -17,12 +17,14 @@ import {BeaconInitialOwnerBindingMismatch} from "../../script/20261022-bind-beac
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
+import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
+import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 
@@ -66,10 +68,6 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safeAddress(), "bind-root-line");
     }
 
-    function restampAtThisMoment() internal override {
-        bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-    }
-
     function bindBeaconInitialOwner(address owner) internal {
         vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
         CONFIG_REGISTRY.registerV5(
@@ -97,18 +95,32 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         sScript.callAssertPostState();
     }
 
-    function testPostStateRefusesABindingFromAnotherBlock() external {
-        executeProvenBundle();
+    /// The suite timelock bound in an earlier block is the binding the bundle would make, so it records alone, and the
+    /// Safe needs no approval to bind.
+    function testFuzzTheSuiteTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
+        bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         uint256 boundAt = block.timestamp;
-        vm.warp(boundAt + 1);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconInitialOwnerBindingMismatch.selector,
-                abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
-                boundAt
-            )
+        vm.warp(boundAt + age);
+        LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        executeProvenBundle();
+        (, uint256 registeredAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.BEACON_INITIAL_OWNER_NAME);
+        assertEq(registeredAt, boundAt, "binding untouched");
+    }
+
+    function testFuzzPreflightRefusesTheNameBoundToAnother(address other) external {
+        vm.assume(other != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        bindBeaconInitialOwner(other);
+        bytes memory refusal = abi.encodeWithSelector(
+            RootNameBoundToOther.selector, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, abi.encode(other), block.timestamp
         );
-        sScript.callAssertPostState();
+        vm.expectRevert(refusal);
+        sScript.callPreflight();
+        vm.expectRevert(refusal);
+        sScript.callAuthorBundle();
     }
 
     function testPreflightRefusesAnUnpinnedRegistry() external {

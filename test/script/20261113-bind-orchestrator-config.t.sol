@@ -9,7 +9,7 @@ import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.43/src/lib/LibSafeTxBuilderJson.sol";
 
-import {LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
 
 import {
     OrchestratorBeaconCodehashMismatch,
@@ -30,6 +30,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
@@ -121,33 +122,44 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         return (script, safe);
     }
 
-    function testPreflightRefusesAnUndeployedTimelock() external {
+    /// The suite timelock's state is checked where it has code, and an undeployed one is accepted.
+    function testPreflightChecksTheSuiteTimelockOnlyWhereItHasCode() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-timelock");
+        address timelock = LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
         LibTestOrchestratorConfigBind.deployBeacon(vm);
         script.callPreflight();
-        vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "");
+        vm.mockCall(timelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
-                LibTimelockController.TimelockNotDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
+                LibTimelockController.TimelockMinDelayMismatch.selector,
+                timelock,
+                LibTimelockInvariants.TIMELOCK_MIN_DELAY,
+                1
             )
         );
         script.callPreflight();
+        vm.clearMockedCalls();
+        vm.etch(timelock, "");
+        script.callPreflight();
     }
 
-    function testPreflightRefusesAnUndeployedBeacon() external {
+    /// The beacon's codehash is checked where it has code, and an undeployed one is accepted.
+    function testPreflightChecksTheBeaconOnlyWhereItHasCode() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-beacon");
         address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
         assertEq(beacon.code.length, 0, "beacon undeployed");
+        script.callPreflight();
+        LibTestOrchestratorConfigBind.deployBeacon(vm);
+        script.callPreflight();
+        vm.etch(beacon, hex"00");
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon,
                 LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
-                beacon.codehash
+                keccak256(hex"00")
             )
         );
-        script.callPreflight();
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
         script.callPreflight();
     }
 
