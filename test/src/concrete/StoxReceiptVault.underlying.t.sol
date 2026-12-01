@@ -336,6 +336,17 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         sVault.name();
     }
 
+    function testSymbolAndNameUnderStaticcall() external {
+        vm.prank(OWNER);
+        underlying().setUnderlying("NVDA", "NVIDIA Corporation", NVDA_ISIN);
+        (bool success, bytes memory result) = address(sVault).staticcall(abi.encodeCall(sVault.symbol, ()));
+        assertTrue(success, "symbol");
+        assertEq(abi.decode(result, (string)), "tNVDA");
+        (success, result) = address(sVault).staticcall(abi.encodeCall(sVault.name, ()));
+        assertTrue(success, "name");
+        assertEq(abi.decode(result, (string)), "NVIDIA Corporation (ST0x)");
+    }
+
     function testFacetDirectCallsRevert() external {
         StoxCorporateActionsFacet facet =
             StoxCorporateActionsFacet(LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE);
@@ -346,9 +357,9 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
         facet.assetId();
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
-        facet.name();
+        facet.resolvedName();
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
-        facet.symbol();
+        facet.resolvedSymbol();
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
         facet.setUnderlying("NVDA", "NVIDIA Corporation", NVDA_ISIN);
     }
