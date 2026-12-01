@@ -70,7 +70,8 @@ error LineHeadMismatch(bytes32 head);
 /// Every chain's line holds every migration. A migration with nothing to do on
 /// a chain is recorded there alone, record-only: the rehearsals off Base, the
 /// backfilled history on 0G (`withoutHistory`), the 0G token creation off 0G,
-/// and on 0G each later migration whose change 0G does not need.
+/// and each later migration on a chain whose live state already holds its
+/// change.
 /// On a `withoutHistory` chain a backfilled record proves only that the line
 /// passed it, not that its step ran: a script there asserts the state it
 /// depends on directly.

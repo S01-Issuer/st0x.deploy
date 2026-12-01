@@ -145,7 +145,9 @@ contract ScheduleZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
     /// @dev On 0G the schedule, then the record; elsewhere the record alone.
     function authorBundle() internal view override returns (SafeTx[] memory txs) {
         if (!onZerog()) {
-            return LibStoxMigrations.recordOnlyBundle(scheduleZerogOrchestratorRolesDeclaration());
+            txs = new SafeTx[](1);
+            txs[0] = LibStoxMigrations.recordTx(scheduleZerogOrchestratorRolesDeclaration());
+            return txs;
         }
         txs = new SafeTx[](2);
         txs[0] = scheduleTx();
