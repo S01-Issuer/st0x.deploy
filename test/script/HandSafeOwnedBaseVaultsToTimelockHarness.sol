@@ -42,8 +42,8 @@ contract HandSafeOwnedBaseVaultsToTimelockHarness is HandSafeOwnedBaseVaultsToTi
         return artifactPath();
     }
 
-    function callHandoverVaults() external view returns (address[] memory) {
-        return handoverVaults();
+    function callVaultsOnSafe() external view returns (address[] memory) {
+        return vaultsOnSafe();
     }
 
     function callAssertPostState() external view {
