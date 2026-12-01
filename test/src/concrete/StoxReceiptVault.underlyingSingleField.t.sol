@@ -315,6 +315,7 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
             bytes32(uint256(UNDERLYING_STORAGE_LOCATION) + 1),
             bytes32(0x4e5649444941000000000000000000000000000000000000000000000000000c)
         );
+        vm.store(address(token), bytes32(uint256(UNDERLYING_STORAGE_LOCATION) + 3), bytes32(uint256(100)));
         string[3] memory before = current(token);
         assertEq(before[TICKER], "NVDA");
         assertEq(before[NAME], "NVIDIA");
@@ -332,6 +333,6 @@ contract StoxReceiptVaultUnderlyingSingleFieldTest is Test {
         for (uint256 other = 0; other < 3; other++) {
             assertEq(got[other], before[other]);
         }
-        assertEq(storedTimestamp(token), 0);
+        assertEq(storedTimestamp(token), 100);
     }
 }
