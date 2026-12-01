@@ -22,7 +22,8 @@ import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
-/// @notice The orchestrator beacon does not have its pinned runtime codehash.
+/// @notice The orchestrator beacon has code that is not its pinned runtime
+/// codehash.
 /// @param beacon The beacon.
 /// @param expected The pinned codehash.
 /// @param actual The codehash on chain.
@@ -35,7 +36,7 @@ error OrchestratorBeaconCodehashMismatch(address beacon, bytes32 expected, bytes
 error SafeNotOrchestratorConfigDelegate(bytes32 name, address safe);
 
 /// @notice After the bundle, an orchestrator config name is not bound to its
-/// expected value in this block.
+/// expected value.
 /// @param name The name.
 /// @param value The bound value.
 /// @param registeredAt When it was bound.
@@ -56,10 +57,9 @@ function bindOrchestratorConfigDeclaration() pure returns (ScriptDeclaration mem
 /// @notice Authors the per-chain Safe bundle that binds
 /// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the orchestrator proxy's beacon
 /// and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` under the root authority, as
-/// the root's approved delegate, and records it. On 0G the bundle is the
-/// record alone: no current-source orchestrator deploys there to read the
-/// bindings.
+/// this chain's timelock under the root authority, as the root's approved
+/// delegate, each unless already bound to it, and records it. Refuses a name
+/// bound to anything else.
 contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
@@ -83,38 +83,23 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function preflight() internal view override {
-        if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            preflightZerog();
-            return;
-        }
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
-        LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
+        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
         address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
-        if (beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
+        if (beacon.code.length != 0 && beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
             revert OrchestratorBeaconCodehashMismatch(
                 beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH, beacon.codehash
             );
         }
 
         LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);
-        assertDelegate(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, chainSafe);
-        assertDelegate(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, chainSafe);
-    }
-
-    /// @notice 0G's pre-flight: the Safe, 0G's timelock and the line, then
-    /// `assertNothingToBindOnZerog`.
-    function preflightZerog() internal view {
-        address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
-        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
-        LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);
-        assertNothingToBindOnZerog();
-    }
-
-    /// @notice Reverts unless both names are unbound under the root.
-    function assertNothingToBindOnZerog() internal view {
-        LibRootConfigBinding.assertUnbound(LibStoxConfig.ORCHESTRATOR_BEACON_NAME);
-        LibRootConfigBinding.assertUnbound(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME);
+        if (LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding())) {
+            assertDelegate(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, chainSafe);
+        }
+        if (LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding())) {
+            assertDelegate(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, chainSafe);
+        }
     }
 
     function assertDelegate(bytes32 name, address chainSafe) internal view {
@@ -129,36 +114,36 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
     }
 
-    /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
-    function initialAdminBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK), "");
+    /// @notice This chain's timelock as an `address`.
+    function initialAdminBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            return LibStoxMigrations.recordOnlyBundle(bindOrchestratorConfigDeclaration());
+        bool bindBeacon = LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
+        bool bindInitialAdmin =
+            LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
+        SafeTx[] memory txs = new SafeTx[]((bindBeacon ? 1 : 0) + (bindInitialAdmin ? 1 : 0) + 1);
+        uint256 i = 0;
+        if (bindBeacon) {
+            txs[i++] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
         }
-        SafeTx[] memory txs = new SafeTx[](3);
-        txs[0] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
-        txs[1] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
-        txs[2] = LibStoxMigrations.recordTx(bindOrchestratorConfigDeclaration());
+        if (bindInitialAdmin) {
+            txs[i++] =
+                LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
+        }
+        txs[i] = LibStoxMigrations.recordTx(bindOrchestratorConfigDeclaration());
         return txs;
     }
 
     function assertBound(bytes32 name, ConfigBinding memory binding) internal view {
-        (bool bound, bytes memory value, uint256 registeredAt) = LibRootConfigBinding.boundThisBlock(name, binding);
-        if (!bound) revert OrchestratorConfigBindingMismatch(name, value, registeredAt);
+        (bool isBound, bytes memory value, uint256 registeredAt) = LibRootConfigBinding.bound(name, binding);
+        if (!isBound) revert OrchestratorConfigBindingMismatch(name, value, registeredAt);
     }
 
     /// @inheritdoc SafeBundleScript
     function assertPostState() internal view override {
-        if (block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID) {
-            LibStoxMigrations.assertRecorded(bindOrchestratorConfigDeclaration());
-            LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
-            assertNothingToBindOnZerog();
-            return;
-        }
         assertBound(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
         assertBound(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
         LibStoxMigrations.assertRecorded(bindOrchestratorConfigDeclaration());
