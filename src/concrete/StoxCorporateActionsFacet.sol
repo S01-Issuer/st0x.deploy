@@ -25,7 +25,7 @@ import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
 import {IOwnable} from "../interface/IOwnable.sol";
 import {LibSecurity} from "../lib/LibSecurity.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
-import {MalformedUnderlyingSymbol, MalformedUnderlyingName, MalformedUnderlyingIsin} from "../error/ErrUnderlying.sol";
+import {MalformedUnderlyingTicker, MalformedUnderlyingName, MalformedUnderlyingIsin} from "../error/ErrUnderlying.sol";
 import {IStoxTokenConfigV1, StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {
     InvalidStoxTokenConfigTag,
@@ -230,7 +230,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     }
 
     /// @inheritdoc IStoxUnderlyingV2
-    function underlyingSymbol() external view override onlyDelegatecalled returns (string memory) {
+    function underlyingTicker() external view override onlyDelegatecalled returns (string memory) {
         return resolveUnderlying().ticker;
     }
 
@@ -265,7 +265,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     /// values are the vault's ERC-20 metadata, an owner surface like
     /// `setAuthorizer`. `owner()` is a call back into the vault, which
     /// resolves it from its own selector table without reaching this facet.
-    function setUnderlying(string calldata newSymbol, string calldata newName, string calldata newIsin)
+    function setUnderlying(string calldata newTicker, string calldata newName, string calldata newIsin)
         external
         override
         onlyDelegatecalled
@@ -273,14 +273,14 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
-        if (!LibSecurity.tickerWellFormed(bytes(newSymbol))) revert MalformedUnderlyingSymbol(newSymbol);
+        if (!LibSecurity.tickerWellFormed(bytes(newTicker))) revert MalformedUnderlyingTicker(newTicker);
         if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
         if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
         LibUnderlyingSnapshot.Lookup memory old = resolveUnderlying();
-        emit UnderlyingSet(msg.sender, old.ticker, old.name, old.isin, newSymbol, newName, newIsin);
+        emit UnderlyingSet(msg.sender, old.ticker, old.name, old.isin, newTicker, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
-        underlyingStorage.symbol = newSymbol;
+        underlyingStorage.ticker = newTicker;
         underlyingStorage.name = newName;
         underlyingStorage.isin = newIsin;
         underlyingStorage.timestamp = uint256(block.timestamp);
@@ -330,7 +330,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
             LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
         LibSecurity.UnderlyingStorage storage o = LibSecurity.getStorage();
         if (o.timestamp > resolved.asOf || (!resolved.found && o.timestamp > 0)) {
-            resolved.ticker = o.symbol;
+            resolved.ticker = o.ticker;
             resolved.name = o.name;
             resolved.isin = o.isin;
             return resolved;

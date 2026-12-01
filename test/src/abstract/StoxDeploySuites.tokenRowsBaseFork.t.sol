@@ -177,7 +177,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         assertEq(vault.name(), LibTokenMetadata.vaultName(config, state), config.underlying);
         assertEq(vault.symbol(), LibTokenMetadata.vaultSymbol(config, state), config.underlying);
         assertEq(
-            IStoxUnderlyingV2(token).underlyingSymbol(),
+            IStoxUnderlyingV2(token).underlyingTicker(),
             renamed ? config.ticker : config.listingTicker,
             config.underlying
         );

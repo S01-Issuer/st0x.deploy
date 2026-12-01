@@ -39,14 +39,14 @@ library LibSecurity {
     /// ERC-7201 namespaced slot inside an upgradeable beacon-proxy vault, so
     /// field offsets are positional. New state may only be added at the end
     /// of the struct.
-    /// @param symbol The underlying ticker, e.g. "NVDA". Empty when unset.
+    /// @param ticker The underlying ticker, e.g. "NVDA". Empty when unset.
     /// @param name The underlying asset's name, e.g. "NVIDIA Corporation".
     /// Empty when unset.
     /// @param isin The underlying asset's current ISIN. Empty when unset.
     /// @param timestamp The `block.timestamp` of the last `setUnderlying`.
     /// Zero when unset.
     struct UnderlyingStorage {
-        string symbol;
+        string ticker;
         string name;
         string isin;
         uint256 timestamp;

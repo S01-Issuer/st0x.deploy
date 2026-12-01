@@ -9,7 +9,7 @@ import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActi
 import {IStoxUnderlyingV2} from "../../../src/interface/IStoxUnderlyingV2.sol";
 import {IStoxAssetIdV1} from "../../../src/interface/IStoxAssetIdV1.sol";
 import {
-    MalformedUnderlyingSymbol,
+    MalformedUnderlyingTicker,
     MalformedUnderlyingName,
     MalformedUnderlyingIsin
 } from "../../../src/error/ErrUnderlying.sol";
@@ -103,14 +103,14 @@ contract StoxReceiptVaultUnderlyingTest is Test {
             bytes32(uint256(UNDERLYING_STORAGE_LOCATION) + 1),
             bytes32(0x4e5649444941000000000000000000000000000000000000000000000000000c)
         );
-        assertEq(underlying().underlyingSymbol(), "");
+        assertEq(underlying().underlyingTicker(), "");
         assertEq(underlying().underlyingName(), "");
         assertEq(sVault.symbol(), "");
         assertEq(sVault.name(), "");
     }
 
     function testGettersUnset() external view {
-        assertEq(underlying().underlyingSymbol(), "");
+        assertEq(underlying().underlyingTicker(), "");
         assertEq(underlying().underlyingName(), "");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), "");
     }
@@ -133,7 +133,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
     function testSetUnderlyingStoresValues() external {
         vm.prank(OWNER);
         underlying().setUnderlying("NVDA", "NVIDIA Corporation", NVDA_ISIN);
-        assertEq(underlying().underlyingSymbol(), "NVDA");
+        assertEq(underlying().underlyingTicker(), "NVDA");
         assertEq(underlying().underlyingName(), "NVIDIA Corporation");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NVDA_ISIN);
     }
@@ -145,13 +145,13 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         assertEq(sVault.name(), "NVIDIA Corporation (ST0x)");
     }
 
-    function testSymbolAndNameDerivedFromUnderlyingFuzz(bytes32 symbolSeed, uint256 symbolLength, bytes memory nameSeed)
+    function testSymbolAndNameDerivedFromUnderlyingFuzz(bytes32 tickerSeed, uint256 tickerLength, bytes memory nameSeed)
         external
     {
         bytes memory tickerAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.";
-        bytes memory newSymbol = new bytes(bound(symbolLength, 1, 16));
-        for (uint256 byteIndex = 0; byteIndex < newSymbol.length; byteIndex++) {
-            newSymbol[byteIndex] = tickerAlphabet[uint8(symbolSeed[byteIndex]) % tickerAlphabet.length];
+        bytes memory newTicker = new bytes(bound(tickerLength, 1, 16));
+        for (uint256 byteIndex = 0; byteIndex < newTicker.length; byteIndex++) {
+            newTicker[byteIndex] = tickerAlphabet[uint8(tickerSeed[byteIndex]) % tickerAlphabet.length];
         }
         bytes memory newName = new bytes(nameSeed.length);
         for (uint256 byteIndex = 0; byteIndex < newName.length; byteIndex++) {
@@ -160,8 +160,8 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         }
         vm.assume(LibSecurity.nameWellFormed(newName));
         vm.prank(OWNER);
-        underlying().setUnderlying(string(newSymbol), string(newName), NVDA_ISIN);
-        assertEq(sVault.symbol(), string.concat("t", string(newSymbol)));
+        underlying().setUnderlying(string(newTicker), string(newName), NVDA_ISIN);
+        assertEq(sVault.symbol(), string.concat("t", string(newTicker)));
         assertEq(sVault.name(), string.concat(string(newName), ST0X_NAME_SUFFIX));
     }
 
@@ -199,7 +199,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         vm.prank(OWNER);
         underlying().setUnderlying("META", "Meta Platforms Inc", NVDA_ISIN);
 
-        assertEq(underlying().underlyingSymbol(), "META");
+        assertEq(underlying().underlyingTicker(), "META");
         assertEq(underlying().underlyingName(), "Meta Platforms Inc");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NVDA_ISIN);
         assertEq(sVault.symbol(), "tMETA");
@@ -221,7 +221,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         );
         vm.prank(OWNER, OWNER);
         forwarder.forward(underlying(), "NVDA", "NVIDIA Corporation", NVDA_ISIN);
-        assertEq(underlying().underlyingSymbol(), "");
+        assertEq(underlying().underlyingTicker(), "");
         assertEq(underlying().underlyingName(), "");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), "");
     }
@@ -231,20 +231,20 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         vm.expectRevert(abi.encodeWithSelector(OwnableUpgradeable.OwnableUnauthorizedAccount.selector, caller));
         vm.prank(caller, OWNER);
         underlying().setUnderlying("NVDA", "NVIDIA Corporation", NVDA_ISIN);
-        assertEq(underlying().underlyingSymbol(), "");
+        assertEq(underlying().underlyingTicker(), "");
         assertEq(underlying().underlyingName(), "");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), "");
     }
 
     /// A ticker init would refuse as a listing is rejected, the empty one included.
-    function testSetUnderlyingMalformedSymbolReverts() external {
-        string[4] memory symbols = ["", "nvda", "NV DA", "AAAAAAAAAAAAAAAAA"];
-        for (uint256 i = 0; i < symbols.length; i++) {
-            vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, symbols[i]));
+    function testSetUnderlyingMalformedTickerReverts() external {
+        string[4] memory tickers = ["", "nvda", "NV DA", "AAAAAAAAAAAAAAAAA"];
+        for (uint256 i = 0; i < tickers.length; i++) {
+            vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingTicker.selector, tickers[i]));
             vm.prank(OWNER);
-            underlying().setUnderlying(symbols[i], "NVIDIA Corporation", NVDA_ISIN);
+            underlying().setUnderlying(tickers[i], "NVIDIA Corporation", NVDA_ISIN);
         }
-        assertEq(underlying().underlyingSymbol(), "");
+        assertEq(underlying().underlyingTicker(), "");
     }
 
     /// "t" + a 16-byte ticker is the longest symbol; mints cap it at 31 bytes.
@@ -254,7 +254,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         assertEq(sVault.symbol(), "tABCDEFGHIJKLMNOP");
         assertLe(bytes(sVault.symbol()).length, 31);
 
-        vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, "ABCDEFGHIJKLMNOPQ"));
+        vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingTicker.selector, "ABCDEFGHIJKLMNOPQ"));
         vm.prank(OWNER);
         underlying().setUnderlying("ABCDEFGHIJKLMNOPQ", "NVIDIA Corporation", NVDA_ISIN);
     }
@@ -290,7 +290,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
 
     /// The checks run ticker, then name, then ISIN.
     function testSetUnderlyingChecksInOrder() external {
-        vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingSymbol.selector, ""));
+        vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingTicker.selector, ""));
         vm.prank(OWNER);
         underlying().setUnderlying("", "", "");
         vm.expectRevert(abi.encodeWithSelector(MalformedUnderlyingName.selector, ""));
@@ -325,7 +325,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         vm.prank(OWNER);
         underlying().setUnderlying("NVDA", "NVIDIA Corporation", NVDA_ISIN);
         vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
-        underlying().underlyingSymbol();
+        underlying().underlyingTicker();
         vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
         underlying().underlyingName();
         vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
@@ -340,7 +340,7 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         StoxCorporateActionsFacet facet =
             StoxCorporateActionsFacet(LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE);
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
-        facet.underlyingSymbol();
+        facet.underlyingTicker();
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);
         facet.underlyingName();
         vm.expectRevert(StoxCorporateActionsFacet.FacetMustBeDelegatecalled.selector);

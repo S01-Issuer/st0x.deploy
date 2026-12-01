@@ -133,7 +133,7 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         internal
         view
     {
-        assertEq(IStoxUnderlyingV2(address(vault)).underlyingSymbol(), ticker, "underlyingSymbol");
+        assertEq(IStoxUnderlyingV2(address(vault)).underlyingTicker(), ticker, "underlyingTicker");
         assertEq(IStoxUnderlyingV2(address(vault)).underlyingName(), name, "underlyingName");
         assertEq(IStoxAssetIdV1(address(vault)).assetId(), isin, "assetId");
         assertEq(vault.symbol(), string.concat("t", ticker), "symbol");
@@ -160,7 +160,7 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
 
     function assertEveryReadRevertsWith(StoxReceiptVault vault, bytes memory err) internal {
         vm.expectRevert(err);
-        IStoxUnderlyingV2(address(vault)).underlyingSymbol();
+        IStoxUnderlyingV2(address(vault)).underlyingTicker();
         vm.expectRevert(err);
         IStoxUnderlyingV2(address(vault)).underlyingName();
         vm.expectRevert(err);
@@ -308,7 +308,7 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
     function testLegacyVaultWithoutOverrideKeepsItsStoredNames() external {
         StoxReceiptVault legacy = newLegacyVault();
         StoxWrappedTokenVault legacyWrapper = LibTestDeploy.newWrapper(AUTHORITY, address(legacy));
-        assertEq(IStoxUnderlyingV2(address(legacy)).underlyingSymbol(), "");
+        assertEq(IStoxUnderlyingV2(address(legacy)).underlyingTicker(), "");
         assertEq(IStoxUnderlyingV2(address(legacy)).underlyingName(), "");
         assertEq(IStoxAssetIdV1(address(legacy)).assetId(), "");
         assertEq(legacy.symbol(), "tNVDA");
