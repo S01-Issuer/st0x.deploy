@@ -9,7 +9,6 @@ import {
 } from "rain-deploy-0.1.45/src/generated/0_1_18/TimelockController.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {RoleGrant} from "./RoleGrant.sol";
-import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 
 /// @notice No ST0x governance timelock address is pinned for the active
 /// chain. Deliberately a typed revert rather than a silent fallback to
@@ -209,15 +208,10 @@ library LibTimelockInvariants {
         return grants;
     }
 
-    /// @notice The runtime codehash the governance timelock at `timelock`
-    /// must have: the suite codehash at the suite timelock's address, the
-    /// per-Safe codehash at every other address.
-    /// @param timelock The governance timelock.
+    /// @notice The runtime codehash every governance timelock must have.
     /// @return The expected runtime codehash.
-    function timelockCodehash(address timelock) internal pure returns (bytes32) {
-        return timelock == LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-            ? LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK_CODEHASH
-            : TIMELOCK_BYTECODE_HASH;
+    function timelockCodehash(address) internal pure returns (bytes32) {
+        return TIMELOCK_BYTECODE_HASH;
     }
 
     /// @notice Assert the governance timelock at `timelock` is in its pinned
