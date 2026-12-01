@@ -57,7 +57,7 @@ function bindOrchestratorConfigDeclaration() pure returns (ScriptDeclaration mem
 /// @notice Authors the per-chain Safe bundle that binds
 /// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the orchestrator proxy's beacon
 /// and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` under the root authority, as
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)` under the root authority, as
 /// the root's approved delegate, each unless already bound to it, and records it. Refuses a name
 /// bound to anything else.
 contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
@@ -85,9 +85,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     function preflight() internal view override {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
-        if (LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK.code.length != 0) {
-            LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
-        }
+        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
         address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
         if (beacon.code.length != 0 && beacon.codehash != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH) {
             revert OrchestratorBeaconCodehashMismatch(
@@ -116,9 +114,10 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         return ConfigBinding("", "address", abi.encode(LibProdOrchestratorParams.orchestratorParams().beacon), "");
     }
 
-    /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
-    function initialAdminBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK), "");
+    /// @notice `LibTimelockInvariants.timelockForChainId(block.chainid)` as an
+    /// `address`.
+    function initialAdminBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript

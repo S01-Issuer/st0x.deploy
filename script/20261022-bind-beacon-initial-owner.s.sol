@@ -14,7 +14,6 @@ import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
-import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
@@ -27,7 +26,7 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 error SafeNotBeaconInitialOwnerDelegate(address safe);
 
 /// @notice After the bundle, the beacon initial owner binding is not
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK`.
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)`.
 /// @param value The bound value.
 /// @param registeredAt When it was bound.
 error BeaconInitialOwnerBindingMismatch(bytes value, uint256 registeredAt);
@@ -47,7 +46,7 @@ function bindBeaconInitialOwnerDeclaration() pure returns (ScriptDeclaration mem
 /// @title BindBeaconInitialOwner
 /// @notice Authors the per-chain Safe bundle that binds
 /// `LibStoxConfig.BEACON_INITIAL_OWNER_NAME` under the root authority to
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK`, as the root's approved
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)`, as the root's approved
 /// delegate, unless it is already bound to it, and records it. Refuses a name bound to anything
 /// else.
 contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
@@ -75,9 +74,7 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
     function preflight() internal view override {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
-        if (LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK.code.length != 0) {
-            LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
-        }
+        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
 
         LibStoxMigrations.assertNext(bindBeaconInitialOwnerDeclaration(), chainSafe);
         if (!LibRootConfigBinding.needsBinding(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding())) return;
@@ -89,9 +86,10 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
-    function timelockBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK), "");
+    /// @notice `LibTimelockInvariants.timelockForChainId(block.chainid)` as an
+    /// `address`.
+    function timelockBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript
