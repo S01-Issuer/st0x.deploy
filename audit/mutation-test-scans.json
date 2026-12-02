@@ -90,5 +90,28 @@
       "survivedAfter": 0,
       "notes": "No survivors, so AFTER equals BEFORE at the same tree. Scored on a full re-run after adding the RPC-error rule; every kill names its killing test. M36 (length check accepts shorter values) is killed only by the fuzz test testFuzzAuthoriserInitialAdminRefusesShortValue. Adversarial pass: the binding is only ever set by the 20261130 bind script to each chain timelock, and the clone init reads it, so an existing clone can only carry that admin; checkExistingAuthoriserClone asserts held, not exclusive, admin roles, consistent with assertHeld everywhere else. No candidate."
     }
+  },
+  {
+    "timestamp": "2026-12-01T15:03:08Z",
+    "commit": "89733bc0a36cfe629ed61d524c13d2f29e1fdf1f",
+    "testsAfterCommit": "72b22afef2aa5159a1fa6025e81b6b8e508e3c5a",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2243,
+    "scope": "pr:604 (issue #662): the StoxDeploySuites authoriser clone declaration and external deployments, LibAuthoriserClone (implementation, cloneData, cloneDeployedAddress), LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME and BuildExpectedState.releasedSuites. Suite: forge test over test/{src/abstract/StoxDeploy*,src/lib/LibAuthoriserClone*,src/lib/LibStoxConfig*,script/BuildExpectedState*,script/Deploy.*}.t.sol forked from public archive RPCs, then forge script BuildExpectedState.sol with the expected state required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M26 with no test written; the two survivors were re-probed with the new test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 26,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 153,
+      "testsAfter": 169,
+      "filed": [],
+      "killedBefore": 24,
+      "survivedBefore": 2,
+      "killedAfter": 26,
+      "survivedAfter": 0,
+      "notes": "M17 (clone salt preimage) and M24 (initial admin binding name preimage) survived: both move the open-salt clone address, but every test derived the expected address from the same library. testCloneDeployedAddressIsPinned pins the address as a literal and kills both. M22 scored NO-RUN on the first pass and KILLED on its rerun. testsAfter counts 169 at testsAfterCommit, which sits on a newer main: one of the 16 extra tests is the pin, the rest came with main. The adversarial pass checked the clone data against the rain-vats 0.2.25 authoriser initialize and the clone address against CloneFactory open-salt derivation and found no candidate."
+    }
   }
 ]
