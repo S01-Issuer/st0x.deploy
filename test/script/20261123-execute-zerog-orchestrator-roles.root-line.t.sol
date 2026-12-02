@@ -2,9 +2,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
+import {ExpectedGrantMissing, LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
+import {LibOrchestratorInvariants, OrchestratorRoleMissing} from "../../src/lib/LibOrchestratorInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {RoleGrant} from "../../src/lib/RoleGrant.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
@@ -40,5 +45,48 @@ contract ExecuteZerogOrchestratorRolesRootLineTest is ZerogRootLineFixture, Root
     function testBundleIsTheRecordAlone() external view {
         SafeTx[] memory txs = sScript.callAuthorBundle();
         assertEq(txs.length, 1, "bundle length");
+    }
+
+    /// @dev The landed post-state with `role` on `target` reading as not held by `holder`.
+    function postStateWithoutRole(address target, bytes32 role, address holder, bytes memory refusal) internal {
+        uint256 landed = vm.snapshotState();
+        vm.mockCall(target, abi.encodeCall(IAccessControl.hasRole, (role, holder)), abi.encode(false));
+        vm.expectRevert(refusal);
+        sScript.callAssertPostState();
+        assertTrue(vm.revertToState(landed), "landed");
+    }
+
+    /// The post-state refuses the US authoriser missing any pair `LibIdealRoles` expects of it, not only the batch's.
+    function testPostStateRefusesTheAuthoriserMissingAnExpectedGrant() external {
+        executeBundle();
+        sScript.callAssertPostState();
+        address authoriser = LibAuthoriserInvariants.activeChainAuthoriser();
+        RoleGrant[] memory expected = LibAuthoriserInvariants.expectedGrants(
+            safeAddress(), LibTimelockInvariants.timelockForChainId(block.chainid)
+        );
+        for (uint256 i = 0; i < expected.length; i++) {
+            if (i == LibAuthoriserInvariants.ORCHESTRATOR_GRANT_INDEX) continue;
+            if (i == LibAuthoriserInvariants.ORCHESTRATOR_GRANT_INDEX + 1) continue;
+            postStateWithoutRole(
+                authoriser,
+                expected[i].role,
+                expected[i].grantee,
+                abi.encodeWithSelector(ExpectedGrantMissing.selector, authoriser, expected[i].role, expected[i].grantee)
+            );
+        }
+    }
+
+    /// The post-state refuses the orchestrator without the timelock as its admin, a pair outside the batch.
+    function testPostStateRefusesTheOrchestratorWithoutItsTimelockAdmin() external {
+        executeBundle();
+        sScript.callAssertPostState();
+        address orchestrator = LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE;
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        postStateWithoutRole(
+            orchestrator,
+            bytes32(0),
+            timelock,
+            abi.encodeWithSelector(OrchestratorRoleMissing.selector, orchestrator, bytes32(0), timelock)
+        );
     }
 }
