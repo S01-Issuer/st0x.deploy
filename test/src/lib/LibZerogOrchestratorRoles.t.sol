@@ -163,8 +163,7 @@ contract LibZerogOrchestratorRolesTest is Test {
     /// @notice On 0G the batch is the five `grantRole` calls, at zero value.
     function testZerogBatchIsTheFiveGrantRoleCalls() external {
         vm.chainId(LibSafeInvariants.ZEROG_CHAIN_ID);
-        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
-            LibZerogOrchestratorRoles.batch();
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibZerogOrchestratorRoles.batch();
         (address[] memory expectedTargets, bytes[] memory expectedPayloads) = zerogBatch();
         assertEq(targets, expectedTargets, "targets");
         assertEq(values, new uint256[](5), "values");
@@ -346,7 +345,10 @@ contract LibZerogOrchestratorRolesTest is Test {
             while ((heldMask >> first) & 1 == 0) first++;
             vm.expectRevert(
                 abi.encodeWithSelector(
-                    ZerogOrchestratorRoleAlreadyGranted.selector, targets[first], pairs[first].role, pairs[first].grantee
+                    ZerogOrchestratorRoleAlreadyGranted.selector,
+                    targets[first],
+                    pairs[first].role,
+                    pairs[first].grantee
                 )
             );
         }
