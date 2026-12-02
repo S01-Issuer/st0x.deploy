@@ -40,12 +40,12 @@ function revokeServiceSignerRoles() pure returns (bytes32[] memory) {
     return roles;
 }
 
-/// @notice This script's declaration: the Safe's record, after the Safe-owned Base vault handover.
+/// @notice This script's declaration: the Safe's record, after the 0G orchestrator roles schedule.
 /// @return The declaration.
 function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+        onto: LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
         history: false
     });
 }
