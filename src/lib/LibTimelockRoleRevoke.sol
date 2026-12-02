@@ -16,8 +16,7 @@ error AccountStillHoldsRole(address account, bytes32 role);
 /// @param id The operation id.
 error RevokeAlreadyScheduled(bytes32 id);
 
-/// @notice The revoke names no role, so its batch would make no call and its
-/// operation id would not depend on the target or the account.
+/// @notice An empty role set, whose batch would make no call.
 error NoRolesToRevoke();
 
 /// @title LibTimelockRoleRevoke

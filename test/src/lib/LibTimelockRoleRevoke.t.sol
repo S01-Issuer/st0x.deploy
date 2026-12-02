@@ -409,10 +409,7 @@ contract LibTimelockRoleRevokeTest is Test {
         harness.callAssertNotScheduled(timelock, address(authoriser), account, moreRoles, salt);
     }
 
-    /// @notice An empty role set is refused by every entry point, even while
-    /// the account holds a role on the target, rather than yielding a no-op
-    /// batch whose id ignores the target and the account or a post-check that
-    /// checks nothing.
+    /// @notice Every entry point refuses an empty role set.
     function testEveryEntryPointRefusesAnEmptyRoleSet(address account, bytes32 role, bytes32 salt, uint256 chainSeed)
         external
     {
