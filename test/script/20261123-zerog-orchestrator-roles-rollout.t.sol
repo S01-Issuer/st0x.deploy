@@ -283,10 +283,10 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     }
 
     /// @notice The cancel recovery end to end. The signers schedule, then the Safe cancels: the line stays at the
-    /// schedule record, `run()` refuses, the execute record refuses with nothing registered and the grants missing,
-    /// and `reschedule()` authors the one direct call. Its artifact verifies, the signers land it at the hash it
-    /// printed, the same operation is pending inside the delay, and after it a roleless key executes and the Safe
-    /// records the execution.
+    /// schedule record, `run()` refuses, at its onto the execute record refuses with nothing registered and the
+    /// grants missing, and `reschedule()` authors the one direct call. Its artifact verifies, the signers land it at
+    /// the hash it printed, the same operation is pending inside the delay, and after it a roleless key executes and
+    /// the Safe records the execution.
     function testCancelledBatchRecoversByADirectReschedule() external {
         scheduleAsSigners();
         TimelockController timelock = TimelockController(payable(zerogTimelock()));
@@ -309,6 +309,8 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         );
         schedule.callPreflight();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("cancelled");
+        uint256 beforeRevoke = vm.snapshotState();
+        landRevokeRecords();
         vm.expectRevert(
             abi.encodeWithSelector(
                 ZerogOrchestratorRoleNotGranted.selector,
@@ -318,6 +320,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
             )
         );
         record.callPreflight();
+        vm.revertToState(beforeRevoke);
 
         SafeTx memory direct = schedule.callScheduleTx();
         assertEq(direct.to, zerogTimelock(), "to");
