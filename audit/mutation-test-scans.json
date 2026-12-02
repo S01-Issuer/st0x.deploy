@@ -163,5 +163,28 @@
       "survivedAfter": 0,
       "notes": "M01-M09 (each moved onto swapped back or elsewhere, or history set true) are killed by BuildMigrations itself reverting (ForkedLine and kin), which CI runs as the migrations.json git-clean step; M10 (manifest hand-edit) is killed by git-clean. No forge test is reached on those mutants, so the regeneration is the guard. The adversarial pass checked #687 against the CLAUDE.md root-line insertion rule and filed #689: tQSEP was declared onto EXECUTE_REVOKE_SERVICE_SIGNER from #591 to #687, which becomes the live head once the new order executes the revoke, so an old-order tQSEP artifact would then land ahead of execute-zerog and fork the line."
     }
+  },
+  {
+    "timestamp": "2026-12-02T16:20:54Z",
+    "commit": "3fb8bb6d836c88982beb6069479ddf2f29d57fea",
+    "testsAfterCommit": "3fb8bb6d836c88982beb6069479ddf2f29d57fea",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2399,
+    "scope": "pr:655 (issue #675): StoxCorporateActionsFacet setUnderlyingTicker, setUnderlyingName, setUnderlyingIsin and the shared _setUnderlying (owner check, ticker/name/ISIN validation and order, UnderlyingSet arguments, the four storage writes, the ERC-20 symbol/name writes), each setter argument choice and onlyDelegatecalled gate. Suite: Build.sol plus forge fmt repeated to a fixed point so the facet candidate pins follow the mutation, then forge test --fuzz-seed 675 over StoxReceiptVaultUnderlying(SingleField)Test (36 tests); survivors confirmed against a wider match adding StoxCorporateActionsFacetTest.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 43,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 36,
+      "testsAfter": 36,
+      "filed": [],
+      "killedBefore": 40,
+      "survivedBefore": 3,
+      "killedAfter": 40,
+      "survivedAfter": 3,
+      "notes": "M39-M41 (dropping onlyDelegatecalled from the three single-field setters) survive the per-mutant suite and the wider one, and are equivalent at the scanned commit: each setter reads underlyingTicker/underlyingName/assetId, which are public and onlyDelegatecalled, so a direct call still reverts FacetMustBeDelegatecalled. On main (#593 reads through the ungated internal resolveUnderlying) the same three mutations are KILLED by the existing testEveryEntryPointDirectCallReverts, so no test was added. The adversarial pass found no candidate: listing values are validated at init with the same LibSecurity functions, and no release tag carries setUnderlying, so no stored override can hold values that fail current validation."
+    }
   }
 ]
