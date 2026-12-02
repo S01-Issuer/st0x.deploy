@@ -27,9 +27,7 @@ contract LibAuthoriserCloneTest is Test {
         assertEq(config.initialAdminName, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, "initial admin name");
     }
 
-    /// @notice The open-salt clone sits at one address on every chain, and the
-    /// deploy check and the bind script both read that address, so any change
-    /// to the salt, the name or the init data moves it.
+    /// @notice A literal pin, so a change to the salt, name or init data that moves the clone fails here.
     function testCloneDeployedAddressIsPinned() external pure {
         assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0xF06F688a947FA8DAb119048D67421Ed219D8D0Da);
     }
