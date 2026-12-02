@@ -111,7 +111,7 @@ library LibSt0xAttestSubParser {
         );
     }
 
-    /// @notice `lead-ticker`: the symbol the lead attested.
+    /// @notice `lead-ticker`: the ticker the lead attested.
     /// @return Whether the sub parse succeeded.
     /// @return The bytecode for the context opcode.
     /// @return The constants for the context opcode, always empty.
@@ -153,7 +153,7 @@ library LibSt0xAttestSubParser {
         return LibSubParse.subParserContext(CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTATION_ROW_TIME);
     }
 
-    /// @notice `attested-ticker<N>`: the symbol pool attestor `N` attested.
+    /// @notice `attested-ticker<N>`: the ticker pool attestor `N` attested.
     /// @param operand `N`.
     /// @return Whether the sub parse succeeded.
     /// @return The bytecode for the context opcode.
@@ -345,7 +345,7 @@ library LibSt0xAttestSubParser {
         );
         meta[SUB_PARSER_WORD_LEAD_TICKER] = AuthoringMetaV2(
             "lead-ticker",
-            "The token symbol the lead attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. No operand. A string: compare it with binary-equal-to, never numerically."
+            "The ticker the lead attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. No operand. A string: compare it with binary-equal-to, never numerically."
         );
         meta[SUB_PARSER_WORD_LEAD_PRICE] =
             AuthoringMetaV2("lead-price", "The price the lead attested, as a Rain Float. No operand.");
@@ -354,7 +354,7 @@ library LibSt0xAttestSubParser {
         );
         meta[SUB_PARSER_WORD_ATTESTED_TICKER] = AuthoringMetaV2(
             "attested-ticker",
-            "The token symbol pool attestor N attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. N is the operand and is required. A string: compare it with binary-equal-to, never numerically. Reverts at eval if fewer than N+1 pool attestations were provided."
+            "The ticker pool attestor N attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. N is the operand and is required. A string: compare it with binary-equal-to, never numerically. Reverts at eval if fewer than N+1 pool attestations were provided."
         );
         meta[SUB_PARSER_WORD_ATTESTED_PRICE] = AuthoringMetaV2(
             "attested-price",
@@ -397,7 +397,7 @@ library LibSt0xAttestSubParser {
         );
         meta[SUB_PARSER_WORD_UNDERLYING_TICKER] = AuthoringMetaV2(
             "underlying-ticker",
-            "The underlyingTicker() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested symbols. One input, one output, no operand. Reverts at eval if the symbol is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
+            "The underlyingTicker() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested tickers. One input, one output, no operand. Reverts at eval if the ticker is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
         );
         return abi.encode(meta);
     }

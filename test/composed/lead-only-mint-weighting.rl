@@ -19,7 +19,7 @@ price-domain: [eip712-domain-separator name "prices" version "1"],
 ),
 
 :ensure(
-  binary-equal-to(lead-ticker() symbol)
+  binary-equal-to(lead-ticker() ticker)
   "Attestation for another token"
 ),
 

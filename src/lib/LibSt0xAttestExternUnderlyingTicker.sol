@@ -22,12 +22,12 @@ library LibSt0xAttestExternUnderlyingTicker {
         bytes32 input = StackItem.unwrap(inputs[0]);
         if (uint256(input) >> 160 != 0) revert UnderlyingTickerNotAnAddress(input);
         address token = address(uint160(uint256(input)));
-        string memory symbol = IStoxUnderlyingV2(token).underlyingTicker();
-        if (bytes(symbol).length == 0) revert UnderlyingTickerEmpty(token);
+        string memory ticker = IStoxUnderlyingV2(token).underlyingTicker();
+        if (bytes(ticker).length == 0) revert UnderlyingTickerEmpty(token);
         // `fromStringV3` keeps the length mod 32, so a longer ticker would alias a shorter one.
-        if (bytes(symbol).length > LENGTH_MASK_V3) revert UnderlyingTickerTooLong(token, bytes(symbol).length);
+        if (bytes(ticker).length > LENGTH_MASK_V3) revert UnderlyingTickerTooLong(token, bytes(ticker).length);
         StackItem[] memory outputs = new StackItem[](1);
-        outputs[0] = StackItem.wrap(bytes32(IntOrAString.unwrap(LibIntOrAString.fromStringV3(symbol))));
+        outputs[0] = StackItem.wrap(bytes32(IntOrAString.unwrap(LibIntOrAString.fromStringV3(ticker))));
         return outputs;
     }
 

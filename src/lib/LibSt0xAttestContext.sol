@@ -13,9 +13,9 @@ import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV
 //   column 1  mint               [token, amount]
 //   column 2  signers            [lead, attestor 0, attestor 1, ...]
 //   column 3  domain separators  [lead, attestor 0, attestor 1, ...]
-//   column 4  lead               [symbol, price, time, source, currency, ...]
-//   column 5  attestor 0         [symbol, price, time, source, currency, ...]
-//   column 6  attestor 1         [symbol, price, time, source, currency, ...]
+//   column 4  lead               [ticker, price, time, source, currency, ...]
+//   column 5  attestor 0         [ticker, price, time, source, currency, ...]
+//   column 6  attestor 1         [ticker, price, time, source, currency, ...]
 //   ...
 //
 // A caller that wants the words to mean what they say builds its context with
@@ -57,7 +57,7 @@ uint256 constant CONTEXT_LEAD_COLUMN = 4;
 /// `CONTEXT_ATTESTOR_0_COLUMN + N`.
 uint256 constant CONTEXT_ATTESTOR_0_COLUMN = 5;
 
-/// @dev Every attestation begins with five values in this order: the symbol,
+/// @dev Every attestation begins with five values in this order: the ticker,
 /// the price, the time, the source, the currency. The rows are the same for
 /// the lead's column and every pool attestor's column.
 uint256 constant CONTEXT_ATTESTATION_ROW_TICKER = 0;
@@ -87,7 +87,7 @@ library LibSt0xAttestContext {
     /// @param mintToken The address of the token being minted.
     /// @param mintAmount The amount being requested, a Rain Float.
     /// @param attestations The signed attestations, the lead's first. Each
-    /// context begins `[symbol, price, time, source, currency]`; later rows are
+    /// context begins `[ticker, price, time, source, currency]`; later rows are
     /// carried but not read. The layout is not checked here; a short column
     /// reverts at eval when a word reads past it.
     /// @return The context grid.
