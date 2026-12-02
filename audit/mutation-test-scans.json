@@ -69,6 +69,29 @@
     }
   },
   {
+    "timestamp": "2026-12-01T10:14:04Z",
+    "commit": "9317702de531f25073e38312dfb84eead7841869",
+    "testsAfterCommit": "9317702de531f25073e38312dfb84eead7841869",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2264,
+    "scope": "pr:605 (issue #664): Deploy.sol stox-authoriser pre-deploy arm and checkExistingAuthoriserClone, LibStoxConfig.authoriserInitialAdmin, LibAuthoriserInvariants.adminGrants and its copy into expectedGrants/expectedEuGrants. Two suites forked from public archive RPCs with a private fork cache, where a failure carrying an RPC error scores NO-RUN, never a kill: test/script/Deploy.{authoriserInitialAdmin,beaconInitialOwner,governanceTimelockSafe,tokenBindings,zerogNetworks} + StoxDeploySuites.tokenRowsBaseFork (M01-M12, 69 tests) and Deploy.authoriserInitialAdmin + LibStoxConfig, LibAuthoriserInvariants, LibInvariants, LibIdealRoles, LibEuAuthoriserClone (M13-M39, 66 tests); the 13 Deploy.authoriserInitialAdmin tests run in both, so 122 distinct. No test was written, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 39,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 122,
+      "testsAfter": 122,
+      "filed": [],
+      "killedBefore": 39,
+      "survivedBefore": 0,
+      "killedAfter": 39,
+      "survivedAfter": 0,
+      "notes": "No survivors, so AFTER equals BEFORE at the same tree. Scored on a full re-run after adding the RPC-error rule; every kill names its killing test. M36 (length check accepts shorter values) is killed only by the fuzz test testFuzzAuthoriserInitialAdminRefusesShortValue. Adversarial pass: the binding is only ever set by the 20261130 bind script to each chain timelock, and the clone init reads it, so an existing clone can only carry that admin; checkExistingAuthoriserClone asserts held, not exclusive, admin roles, consistent with assertHeld everywhere else. No candidate."
+    }
+  },
+  {
     "timestamp": "2026-12-01T12:45:09Z",
     "commit": "72e3a19f205080273dd0ba23f14a31833016c885",
     "testsAfterCommit": "b598ee3237a2b5ddd356dd5176791cc26476d915",
@@ -83,7 +106,9 @@
       "confirmed": 1,
       "testsBefore": 57,
       "testsAfter": 58,
-      "filed": ["#668"],
+      "filed": [
+        "#668"
+      ],
       "killedBefore": 57,
       "survivedBefore": 0,
       "killedAfter": 60,
