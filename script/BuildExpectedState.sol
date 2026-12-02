@@ -21,7 +21,7 @@ import {LibOrchestratorInvariants} from "../src/lib/LibOrchestratorInvariants.so
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
-import {LibStoxReleasedNetworks} from "../src/lib/LibStoxReleasedNetworks.sol";
+import {LibReleasedSuites} from "../src/lib/LibReleasedSuites.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants, TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
@@ -221,7 +221,7 @@ contract BuildExpectedState is Script {
         DeployDeclaration memory declared;
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeployZoltuMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
+        LibRainDeployDeclaration.addReleased(declared, LibReleasedSuites.releasedSuites());
         return declared.released;
     }
 

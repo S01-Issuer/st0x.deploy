@@ -48,10 +48,10 @@ library LibStoxDeployNetworks {
     /// the networks before 0G, then 0G.
     /// @dev A dispatch forks each network its suite is declared on and skips any
     /// that already has code at the expected address, so one dispatch ships a
-    /// suite everywhere and a repeat dispatch is a no-op wherever it landed. 0G
-    /// runs the audited 0.1.1 and 0.1.30 releases except the ones
-    /// `LibStoxReleasedNetworks.releasesNotOnZerog` names, and the EU and US
-    /// authoriser clones (`StoxDeploySuites.setCandidateNetworks`).
+    /// suite everywhere and a repeat dispatch is a no-op wherever it landed. Every
+    /// release is required on every one of these, 0G included. Of the
+    /// candidates, 0G runs only the EU and US authoriser clones
+    /// (`StoxDeploySuites.setCandidateNetworks`).
     /// @return The `foundry.toml` rpc aliases to deploy to.
     function deploymentNetworks() internal pure returns (string[] memory) {
         string[] memory before = networksBeforeZerog();
@@ -64,8 +64,8 @@ library LibStoxDeployNetworks {
     }
 
     /// @notice The networks ST0x deployed to before 0G joined, as `foundry.toml`
-    /// rpc aliases. Frozen: the releases 0G does not run stay on these, the
-    /// networks they were cut for. A network added later is not one of them.
+    /// rpc aliases. Frozen: the networks that ran the migration history 0G
+    /// did not. A network added later is not one of them.
     /// @return The `foundry.toml` rpc aliases.
     function networksBeforeZerog() internal pure returns (string[] memory) {
         string[] memory networks = new string[](5);

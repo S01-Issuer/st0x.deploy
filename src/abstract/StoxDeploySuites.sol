@@ -49,7 +49,7 @@ import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../lib/LibAuthoriserClo
 import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../lib/LibEuAuthoriserClone.sol";
 import {US_AUTHORISER_SALT} from "../lib/LibUsAuthoriserClone.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
-import {LibStoxReleasedNetworks} from "../lib/LibStoxReleasedNetworks.sol";
+import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig} from "../lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../lib/LibProdTokenParams.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
@@ -128,7 +128,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployCloneMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
+        LibRainDeployDeclaration.addReleased(declared, LibReleasedSuites.releasedSuites());
         LibRainDeployDeclaration.addCandidates(declared, candidateSuites());
         LibCloneCandidates.addClones(declared, candidateAuthoriserClones());
         LibRainDeployDeclaration.addCandidates(declared, underlyingSnapshotSuites());
@@ -156,8 +156,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     /// Puts the US assets authoriser on 0G alone, keeps the EU assets
     /// authoriser on every network, and puts every other candidate on every
     /// deployment network but 0G. So no check requires a candidate on 0G but
-    /// the two clones, and no other dispatch reaches 0G. 0G runs the audited
-    /// releases `LibStoxReleasedNetworks` keeps on it, and its tokens come from
+    /// the two clones, and no other candidate dispatch reaches 0G. Every release
+    /// is required on 0G as on every other network, and 0G's tokens come from
     /// the 0G token creation, not the token suites.
     /// @param declared The declaration, mutated.
     function setCandidateNetworks(DeployDeclaration memory declared) internal pure {

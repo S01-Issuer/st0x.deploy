@@ -242,6 +242,13 @@
 
 ### Deploy scripts
 
+- **Every release is required on every deployment network, 0G included.**
+  `LibStoxReleasedNetworks` is removed: the declaration takes
+  `LibReleasedSuites.releasedSuites()` unnarrowed, so the 0.1.1 payment-mint
+  authoriser (`stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1`)
+  is now required on 0G too, and the expected state lists it there.
+  `networksBeforeZerog()` stays for the migration tests: 0G ran none of the
+  migration history.
 - **0G runs the orchestrator.** The 0.1.30 orchestrator beacon-set deployer is
   on 0G, and its first `deploy` claimed the instance for the 0G timelock in the
   same transaction, so `LibAuthoriserInvariants.grantsOrchestrator` and
