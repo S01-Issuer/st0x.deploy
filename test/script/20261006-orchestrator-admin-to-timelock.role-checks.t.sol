@@ -54,8 +54,20 @@ contract OrchestratorAdminToTimelockLocalTest is LocalBaseOrchestratorFixture, R
         LibTestRootLine.write(
             vm,
             address(safe),
-            LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES
+        );
+        LibTestRootLine.write(
+            vm,
+            address(safe),
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER
+        );
+        LibTestRootLine.write(
+            vm,
+            address(safe),
+            LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
         );
     }
 

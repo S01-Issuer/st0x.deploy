@@ -14,6 +14,7 @@ import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript
 import {
     scheduleRevokeServiceSignerDeclaration
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
+import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {
     ScheduleRevokeServiceSignerDepositWithdrawHarness
 } from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -35,33 +36,45 @@ abstract contract RevokeServiceSignerDepositWithdrawFixture is Test {
         LibTestRootLine.write(vm, LibSafeInvariants.safeForChainId(block.chainid), declared.id, declared.onto);
     }
 
-    /// @notice Lands, as the Safe would, the root-line records before the
-    /// Safe-owned Base vault handover: the V5 backfill, the 0G token creation
-    /// record, the beacon-initial-owner bind, then the orchestrator admin move.
-    function advanceRootLineToHandover() internal {
-        Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
+    /// @notice Lands, as the Safe would, the root-line records before the 0G
+    /// orchestrator roles' schedule: the V5 backfill, then the 0G token
+    /// creation record.
+    function advanceRootLineToTokenCreation() internal {
+        address safe = LibSafeInvariants.safeForChainId(block.chainid);
         BackfillMigrationRegistryV5Harness backfill = new BackfillMigrationRegistryV5Harness("revoke");
         backfill.callPreflight();
-        LibSafeFork.executeBundle(vm, safe, backfill.callAuthorBundle());
-        LibTestBeaconInitialOwnerBind.execute(vm, address(safe), "revoke");
-        OrchestratorAdminToTimelockHarness adminMove = new OrchestratorAdminToTimelockHarness("revoke");
-        adminMove.callPreflight();
-        LibSafeFork.executeBundle(vm, safe, adminMove.callAuthorBundle());
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), backfill.callAuthorBundle());
+        LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safe, "revoke");
     }
 
-    function landHandover() internal {
-        HandSafeOwnedBaseVaultsToTimelockHarness handover = new HandSafeOwnedBaseVaultsToTimelockHarness("revoke");
-        handover.callPreflight();
-        LibSafeFork.executeBundle(
-            vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), handover.callAuthorBundle()
+    function landZerogOrchestratorRolesSchedule() internal {
+        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesScheduleRecord(
+            vm, LibSafeInvariants.safeForChainId(block.chainid), "revoke"
         );
     }
 
     /// @notice Lands the root line up to the revoke schedule's onto.
     function advanceRootLineToRevokeSchedule() internal {
-        advanceRootLineToHandover();
-        landHandover();
+        advanceRootLineToTokenCreation();
+        landZerogOrchestratorRolesSchedule();
         assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration().onto, "line at the revoke onto");
+    }
+
+    /// @notice Lands, as the Safe would, from the revoke's execution record to
+    /// the tQSEP record's onto: the 0G orchestrator roles' execution record,
+    /// the beacon-initial-owner bind, the orchestrator admin move, then the
+    /// Safe-owned Base vault handover.
+    function advanceRootLineFromRevokeToQsepOnto() internal {
+        address safe = LibSafeInvariants.safeForChainId(block.chainid);
+        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesExecutionRecord(vm, safe, "revoke");
+        LibTestBeaconInitialOwnerBind.executeBind(vm, safe, "revoke");
+        OrchestratorAdminToTimelockHarness adminMove = new OrchestratorAdminToTimelockHarness("revoke");
+        adminMove.callPreflight();
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), adminMove.callAuthorBundle());
+        HandSafeOwnedBaseVaultsToTimelockHarness handover = new HandSafeOwnedBaseVaultsToTimelockHarness("revoke");
+        handover.callPreflight();
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), handover.callAuthorBundle());
+        assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the tQSEP onto");
     }
 
     /// @notice `run()` authors and proves the bundle on a snapshot, `verify`

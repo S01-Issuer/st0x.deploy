@@ -45,12 +45,12 @@ contract BindAuthoriserInitialAdminZerogTest is ZerogOrchestratorRolesFixture {
 
     function advanceRootLineToOrchestratorConfigOnto() internal {
         writeRecord(scheduleZerogOrchestratorRolesDeclaration());
+        writeRecord(scheduleRevokeServiceSignerDeclaration());
+        writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 

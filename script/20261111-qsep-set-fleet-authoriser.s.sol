@@ -60,12 +60,12 @@ error RetiredSignerStillHoldsV3Role(bytes32 role);
 error QsepSetFleetAuthoriserRecorded(bytes32 id);
 
 /// @notice This script's declaration: the Safe's record, after the
-/// service-signer revoke's execution record.
+/// Safe-owned Base vault handover.
 /// @return The declaration.
 function qsepSetFleetAuthoriserDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
-        onto: LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
         history: false
     });
 }

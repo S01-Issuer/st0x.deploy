@@ -11,7 +11,7 @@ import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title QsepSetFleetAuthoriserZerogRootLineTest
-/// @notice The tQSEP migration on 0G, onto the revoke's execution record.
+/// @notice The tQSEP migration on 0G, onto the Safe-owned Base vault handover.
 contract QsepSetFleetAuthoriserZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new QsepSetFleetAuthoriserHarness("zerog-root-line")));
@@ -22,7 +22,7 @@ contract QsepSetFleetAuthoriserZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
+        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
     function ownRecordPreflightRefusal() internal pure override returns (bytes memory) {

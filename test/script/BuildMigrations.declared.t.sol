@@ -154,12 +154,16 @@ contract BuildMigrationsDeclaredTest is Test {
     }
 
     /// @notice The 0G token creation is recorded right after the backfill on
-    /// every chain, the 0G orchestrator roles' schedule and execution follow
-    /// it, and the first migration no chain has run yet follows them.
+    /// every chain, the 0G orchestrator roles' schedule follows it, the
+    /// service-signer revoke's schedule and execution follow that, then the 0G
+    /// orchestrator roles' execution, and the first migration no chain has run
+    /// yet follows them.
     function testEveryChainRecordsTheTokenCreationRightAfterTheBackfill() external view {
         (string memory json, uint256 rows) = manifest();
         uint256 creation = rowOf(json, rows, LibStoxMigrations.CREATE_ZEROG_TOKENS);
         uint256 schedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES);
+        uint256 revokeSchedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER);
+        uint256 revokeExecution = rowOf(json, rows, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
         uint256 execution = rowOf(json, rows, LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES);
         uint256 bind = rowOf(json, rows, LibStoxMigrations.BIND_BEACON_INITIAL_OWNER);
         SupportedNetwork[] memory nets = networks();
@@ -174,8 +178,20 @@ contract BuildMigrationsDeclaredTest is Test {
             assertEq(ontoOf(json, schedule, chainId), LibStoxMigrations.CREATE_ZEROG_TOKENS, chain(schedule, chainId));
             assertEq(executedAtOf(json, schedule, chainId), 0, chain(schedule, chainId));
             assertEq(
-                ontoOf(json, execution, chainId),
+                ontoOf(json, revokeSchedule, chainId),
                 LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
+                chain(revokeSchedule, chainId)
+            );
+            assertEq(executedAtOf(json, revokeSchedule, chainId), 0, chain(revokeSchedule, chainId));
+            assertEq(
+                ontoOf(json, revokeExecution, chainId),
+                LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+                chain(revokeExecution, chainId)
+            );
+            assertEq(executedAtOf(json, revokeExecution, chainId), 0, chain(revokeExecution, chainId));
+            assertEq(
+                ontoOf(json, execution, chainId),
+                LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
                 chain(execution, chainId)
             );
             assertEq(executedAtOf(json, execution, chainId), 0, chain(execution, chainId));

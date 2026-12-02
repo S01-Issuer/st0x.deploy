@@ -25,8 +25,8 @@ import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawRootLineTest
-/// @notice The revoke schedule on Base, from the line at the Safe-owned Base vault handover's
-/// onto.
+/// @notice The revoke schedule on Base, from the line at the 0G orchestrator
+/// roles' schedule.
 contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     RevokeServiceSignerDepositWithdrawFixture,
     RootLineRecordScriptTest
@@ -40,16 +40,16 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+        return LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES;
     }
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibRainDeploy.BASE);
-        advanceRootLineToHandover();
+        advanceRootLineToTokenCreation();
     }
 
     function landOnto() internal override {
-        landHandover();
+        landZerogOrchestratorRolesSchedule();
     }
 
     /// @dev Past the delay the post-state refuses the ready operation before the record.

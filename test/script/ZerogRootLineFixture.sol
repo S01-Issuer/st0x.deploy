@@ -38,12 +38,12 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     function zerogLine() internal pure returns (bytes32[10] memory) {
         return [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.BIND_BEACON_INITIAL_OWNER,
             LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK,
             LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
             LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG,
             LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN
