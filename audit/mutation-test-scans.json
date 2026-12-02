@@ -140,6 +140,31 @@
     }
   },
   {
+    "timestamp": "2026-12-02T15:37:53Z",
+    "commit": "805878600fb9265a769e6d1b5e6649759b6e5aa8",
+    "testsAfterCommit": "805878600fb9265a769e6d1b5e6649759b6e5aa8",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2668,
+    "scope": "pr:687 (issue #688): the three root-line onto declarations #687 moved (20261109 schedule-revoke onto SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, 20261123 execute-zerog onto EXECUTE_REVOKE_SERVICE_SIGNER, 20261111 qsep onto HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK) and migrations.json. Suite: forge build, forge script BuildMigrations.sol (a revert scores a [FAIL] regen-BuildMigrations kill, a build failure is unscorable), migrations.json required git-clean, then forge test over BuildMigrationsDeclared, ZerogRootLine and the matching script root-line contracts (106 tests) forked from archive RPCs. A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 10,
+      "candidates": 1,
+      "confirmed": 1,
+      "testsBefore": 106,
+      "testsAfter": 106,
+      "filed": [
+        "#689"
+      ],
+      "killedBefore": 10,
+      "survivedBefore": 0,
+      "killedAfter": 10,
+      "survivedAfter": 0,
+      "notes": "M01-M09 (each moved onto swapped back or elsewhere, or history set true) are killed by BuildMigrations itself reverting (ForkedLine and kin), which CI runs as the migrations.json git-clean step; M10 (manifest hand-edit) is killed by git-clean. No forge test is reached on those mutants, so the regeneration is the guard. The adversarial pass checked #687 against the CLAUDE.md root-line insertion rule and filed #689: tQSEP was declared onto EXECUTE_REVOKE_SERVICE_SIGNER from #591 to #687, which becomes the live head once the new order executes the revoke, so an old-order tQSEP artifact would then land ahead of execute-zerog and fork the line."
+    }
+  },
+  {
     "timestamp": "2026-12-02T15:04:07Z",
     "commit": "4ff8104eb4d659390e31b9e7eb2580b209116d89",
     "testsAfterCommit": "97e12c78734a5aae51b91a89cfae6bbc6e23f568",
