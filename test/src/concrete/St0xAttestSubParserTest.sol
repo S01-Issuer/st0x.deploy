@@ -159,33 +159,33 @@ abstract contract St0xAttestSubParserTest is Test, WeightingFixture {
         return keccak256(abi.encodePacked(hex"1901", domain, structHash));
     }
 
-    /// An attestation column `[symbol, price, time]`.
-    function attestation(bytes32 attestedSymbol, bytes32 price, bytes32 time) internal pure returns (bytes32[] memory) {
+    /// An attestation column `[ticker, price, time]`.
+    function attestation(bytes32 attestedTicker, bytes32 price, bytes32 time) internal pure returns (bytes32[] memory) {
         bytes32[] memory context = new bytes32[](CONTEXT_ATTESTATION_ROWS);
-        context[0] = attestedSymbol;
+        context[0] = attestedTicker;
         context[1] = price;
         context[2] = time;
         return context;
     }
 
-    /// An attestation of `[symbol, price, time]` signed by `key` under
+    /// An attestation of `[ticker, price, time]` signed by `key` under
     /// `priceDomain()`.
-    function attest(uint256 key, bytes32 attestedSymbol, bytes32 price, bytes32 time)
+    function attest(uint256 key, bytes32 attestedTicker, bytes32 price, bytes32 time)
         internal
         pure
         returns (SignedContextV2 memory)
     {
-        return attestUnder(key, priceDomain(), attestedSymbol, price, time);
+        return attestUnder(key, priceDomain(), attestedTicker, price, time);
     }
 
-    /// An attestation of `[symbol, price, time]` signed by `key` under
+    /// An attestation of `[ticker, price, time]` signed by `key` under
     /// `domain`.
-    function attestUnder(uint256 key, bytes32 domain, bytes32 attestedSymbol, bytes32 price, bytes32 time)
+    function attestUnder(uint256 key, bytes32 domain, bytes32 attestedTicker, bytes32 price, bytes32 time)
         internal
         pure
         returns (SignedContextV2 memory)
     {
-        return signUnder(key, domain, attestation(attestedSymbol, price, time));
+        return signUnder(key, domain, attestation(attestedTicker, price, time));
     }
 
     /// Signs an arbitrary column as an attestation under `priceDomain()`, for
@@ -252,19 +252,19 @@ abstract contract St0xAttestSubParserTest is Test, WeightingFixture {
     }
 
     /// A grid with the lead and `poolSize` pool attestors all attesting the
-    /// same `[symbol, price, time]`, and the given mint.
+    /// same `[ticker, price, time]`, and the given mint.
     function uniformGrid(
         bytes32 mintToken,
         bytes32 mintAmount,
-        bytes32 attestedSymbol,
+        bytes32 attestedTicker,
         bytes32 price,
         bytes32 time,
         uint256 poolSize
     ) internal view returns (bytes32[][] memory) {
         SignedContextV2[] memory attestations = new SignedContextV2[](poolSize + 1);
-        attestations[0] = attest(LEAD_KEY, attestedSymbol, price, time);
+        attestations[0] = attest(LEAD_KEY, attestedTicker, price, time);
         for (uint256 i = 0; i < poolSize; i++) {
-            attestations[i + 1] = attest(OPERATOR_KEY_0 + i, attestedSymbol, price, time);
+            attestations[i + 1] = attest(OPERATOR_KEY_0 + i, attestedTicker, price, time);
         }
         return LibSt0xAttestContext.build(mintToken, mintAmount, attestations);
     }

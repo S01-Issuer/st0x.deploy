@@ -25,7 +25,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         return Attestation({
             key: key,
             domain: priceDomain(),
-            attestedSymbol: symbol(TICKER),
+            attestedTicker: symbol(TICKER),
             price: decimal(PRICE, 0),
             time: at(0),
             priceSource: symbol(key == LEAD_KEY ? LEAD_SOURCE : POOL_SOURCE_0),
@@ -52,7 +52,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
     function signedAt(string memory ticker, Float time) internal pure override returns (SignedContextV2[] memory) {
         Attestation[] memory attestations = quorum();
         for (uint256 i = 0; i < attestations.length; i++) {
-            attestations[i].attestedSymbol = symbol(ticker);
+            attestations[i].attestedTicker = symbol(ticker);
             attestations[i].time = time;
         }
         return signAll(attestations);
@@ -122,7 +122,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
             others[i] = attestationBy(OPERATOR_KEY_0 + 2);
         }
         others[3].domain = OTHER_DOMAIN;
-        others[4].attestedSymbol = symbol(OTHER_TICKER);
+        others[4].attestedTicker = symbol(OTHER_TICKER);
         others[5].time = at(-10 * MAX_TIME_SPREAD);
         others[6].price = decimal(2 * PRICE, 0);
 
@@ -325,7 +325,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         for (uint256 i = 0; i < tickers.length; i++) {
             Attestation[] memory attestations = quorum();
             for (uint256 j = 0; j < attestations.length; j++) {
-                attestations[j].attestedSymbol = symbol(tickers[i]);
+                attestations[j].attestedTicker = symbol(tickers[i]);
             }
             accepted(underlyingToken(tickers[i]), decimal(AMOUNT, 0), signAll(attestations), decimal(AMOUNT * PRICE, 0));
         }
@@ -334,7 +334,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
     function testAnotherTokensTickerInAnySeatIsRefused() external {
         for (uint256 i = 0; i < 3; i++) {
             Attestation[] memory attestations = quorum();
-            attestations[i].attestedSymbol = symbol(OTHER_TICKER);
+            attestations[i].attestedTicker = symbol(OTHER_TICKER);
             refused(attestations, "Attestation for another token");
         }
         refused(otherToken, signAll(quorum()), ensureError("Attestation for another token"));
@@ -344,7 +344,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         assertEq(IERC20Metadata(token).symbol(), VAULT_SYMBOL, "premise: the token's symbol");
         Attestation[] memory attestations = quorum();
         for (uint256 i = 0; i < attestations.length; i++) {
-            attestations[i].attestedSymbol = symbol(VAULT_SYMBOL);
+            attestations[i].attestedTicker = symbol(VAULT_SYMBOL);
         }
         refused(attestations, "Attestation for another token");
         accepted(quorum(), decimal(AMOUNT * PRICE, 0));
@@ -516,7 +516,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
             attestations[i].domain = OTHER_DOMAIN;
             attestations[i].priceSource = symbol("euronext");
             attestations[i].currency = symbol("EUR");
-            attestations[i].attestedSymbol = symbol(OTHER_TICKER);
+            attestations[i].attestedTicker = symbol(OTHER_TICKER);
             attestations[i].price = decimal(MAX_PRICE + 1, 0);
         }
         attestations[1].price = decimal(2 * MAX_PRICE, 0);
@@ -544,7 +544,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         attestations[2].key = OPERATOR_KEY_0 + 1;
         refused(mintToken, signAll(attestations), ensureError("Attestation for another token"));
         for (uint256 i = 0; i < attestations.length; i++) {
-            attestations[i].attestedSymbol = symbol(TICKER);
+            attestations[i].attestedTicker = symbol(TICKER);
         }
         refused(mintToken, signAll(attestations), ensureError("Price not in USD"));
         for (uint256 i = 0; i < attestations.length; i++) {

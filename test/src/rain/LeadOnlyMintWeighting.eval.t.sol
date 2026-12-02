@@ -20,7 +20,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         return Attestation({
             key: LEAD_KEY,
             domain: priceDomain(),
-            attestedSymbol: symbol(TICKER),
+            attestedTicker: symbol(TICKER),
             price: decimal(PRICE, 0),
             time: at(0),
             priceSource: symbol(LEAD_SOURCE),
@@ -36,7 +36,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
 
     function signedAt(string memory ticker, Float time) internal pure override returns (SignedContextV2[] memory) {
         Attestation memory attestation = lead();
-        attestation.attestedSymbol = symbol(ticker);
+        attestation.attestedTicker = symbol(ticker);
         attestation.time = time;
         return signAll(only(attestation));
     }
@@ -152,7 +152,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         }
         others[0].key = OPERATOR_KEY_0;
         others[1].domain = OTHER_DOMAIN;
-        others[2].attestedSymbol = symbol(OTHER_TICKER);
+        others[2].attestedTicker = symbol(OTHER_TICKER);
         others[3].currency = symbol("EUR");
         others[4].time = at(-10 * MAX_TIME_SPREAD);
         others[5].price = decimal(10 * MAX_PRICE, 0);
@@ -244,7 +244,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         ];
         for (uint256 i = 0; i < tickers.length; i++) {
             Attestation memory attestation = lead();
-            attestation.attestedSymbol = symbol(tickers[i]);
+            attestation.attestedTicker = symbol(tickers[i]);
             accepted(
                 underlyingToken(tickers[i]), decimal(AMOUNT, 0), signAll(only(attestation)), decimal(AMOUNT * PRICE, 0)
             );
@@ -253,7 +253,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
 
     function testAnotherTokensTickerIsRefused() external {
         Attestation memory attestation = lead();
-        attestation.attestedSymbol = symbol(OTHER_TICKER);
+        attestation.attestedTicker = symbol(OTHER_TICKER);
         refused(token, only(attestation), ensureError("Attestation for another token"));
         refused(otherToken, only(lead()), ensureError("Attestation for another token"));
     }
@@ -261,16 +261,16 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
     function testAttestingTheTokenSymbolIsRefusedAndItsUnderlyingTickerAccepted() external {
         assertEq(IERC20Metadata(token).symbol(), VAULT_SYMBOL, "premise: the token's symbol");
         Attestation memory attestation = lead();
-        attestation.attestedSymbol = symbol(VAULT_SYMBOL);
+        attestation.attestedTicker = symbol(VAULT_SYMBOL);
         refused(attestation, "Attestation for another token");
-        attestation.attestedSymbol = symbol(TICKER);
+        attestation.attestedTicker = symbol(TICKER);
         accepted(attestation, decimal(AMOUNT * PRICE, 0));
     }
 
-    function testAnyLeadSymbolButTheTickerIsRefused(bytes32 attestedSymbol) external {
-        vm.assume(attestedSymbol != symbol(TICKER));
+    function testAnyLeadTickerButTheTokensIsRefused(bytes32 attestedTicker) external {
+        vm.assume(attestedTicker != symbol(TICKER));
         Attestation memory attestation = lead();
-        attestation.attestedSymbol = attestedSymbol;
+        attestation.attestedTicker = attestedTicker;
         refused(attestation, "Attestation for another token");
     }
 
@@ -297,7 +297,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         attestation.key = OPERATOR_KEY_0;
         attestation.domain = OTHER_DOMAIN;
         attestation.priceSource = symbol("yahoo");
-        attestation.attestedSymbol = symbol(OTHER_TICKER);
+        attestation.attestedTicker = symbol(OTHER_TICKER);
         attestation.currency = symbol("EUR");
         attestation.time = at(-MAX_TIME_SPREAD - 1);
         attestation.price = decimal(MAX_PRICE + 1, 0);
@@ -312,7 +312,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         refused(mintToken, only(attestation), ensureError("Lead source mismatch"));
         attestation.priceSource = symbol(LEAD_SOURCE);
         refused(mintToken, only(attestation), ensureError("Attestation for another token"));
-        attestation.attestedSymbol = symbol(TICKER);
+        attestation.attestedTicker = symbol(TICKER);
         refused(mintToken, only(attestation), ensureError("Price not in USD"));
         attestation.currency = symbol("USD");
         refused(mintToken, only(attestation), ensureError("Times disagree"));

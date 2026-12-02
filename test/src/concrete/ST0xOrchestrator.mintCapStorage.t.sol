@@ -22,7 +22,7 @@ contract ST0xOrchestratorMintCapStorageTest is ST0xOrchestratorMintWeightingFixt
     string internal constant TICKER = "AAPL";
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
-    function tokenSymbol() internal pure override returns (string memory) {
+    function tokenTicker() internal pure override returns (string memory) {
         return TICKER;
     }
 

@@ -26,11 +26,11 @@ import {
     UnderlyingTickerTooLong,
     UnderlyingTickerNotAnAddress
 } from "src/error/ErrSt0xAttest.sol";
-import {IStoxUnderlyingV1} from "src/interface/IStoxUnderlyingV1.sol";
+import {IStoxUnderlyingV2} from "src/interface/IStoxUnderlyingV2.sol";
 
 /// `underlying-ticker(token)` reads `token`'s `underlyingTicker()` at eval, as
 /// the string a Rainlang literal of the ticker parses to.
-contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
+contract St0xAttestSubParserUnderlyingTickerTest is St0xAttestSubParserTest {
     string internal constant WORD = "underlying-ticker(mint-token())";
 
     function mintGrid(address token) internal view returns (bytes32[][] memory) {
@@ -116,11 +116,11 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
         checkWord(WORD, mintGrid(token), symbol(ticker));
     }
 
-    function testReadsTheUnderlyingSymbolNotTheSymbol() external {
+    function testReadsTheUnderlyingTickerNotTheSymbol() external {
         address token = underlyingToken("AAPL");
         assertEq(IERC20Metadata(token).symbol(), "tAAPL", "premise: the token's symbol");
         bytes32 read = evalWord(WORD, mintGrid(token));
-        assertEq(read, symbol("AAPL"), "underlying symbol");
+        assertEq(read, symbol("AAPL"), "underlying ticker");
         assertNotEq(read, symbol("tAAPL"), "not the symbol");
     }
 
@@ -140,7 +140,7 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
         checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingTickerTooLong.selector, token, length));
     }
 
-    function testATokenWithoutAnUnderlyingSymbolRevertsWithNoReason() external {
+    function testATokenWithoutAnUnderlyingTickerRevertsWithNoReason() external {
         address token = address(new MockERC20());
         bytes memory bytecode = I_COMPILER.parse2(bytes(string.concat(usingWords(), "_: ", WORD, ";")));
         try this.evalExternal(bytecode, mintGrid(token)) {
@@ -220,7 +220,7 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
     function testTheHighestAddressReadsItsTicker() external {
         address token = address(type(uint160).max);
         vm.etch(token, hex"00");
-        vm.mockCall(token, abi.encodeWithSelector(IStoxUnderlyingV1.underlyingSymbol.selector), abi.encode("AAPL"));
+        vm.mockCall(token, abi.encodeWithSelector(IStoxUnderlyingV2.underlyingTicker.selector), abi.encode("AAPL"));
         checkWord(WORD, mintGrid(token), symbol("AAPL"));
     }
 }

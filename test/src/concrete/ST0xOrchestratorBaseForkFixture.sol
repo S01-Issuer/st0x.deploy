@@ -42,7 +42,7 @@ import {ST0xOrchestratorMintWeightingFixture} from "test/src/concrete/ST0xOrches
 import {
     OBSERVATION_SIGNER,
     OBSERVATION_DOMAIN,
-    OBSERVATION_SYMBOL,
+    OBSERVATION_TICKER,
     OBSERVATION_PRICE,
     OBSERVATION_TIME,
     ALPACA_SOURCE,
@@ -71,7 +71,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
     using Strings for address;
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
-    function tokenSymbol() internal pure override returns (string memory) {
+    function tokenTicker() internal pure override returns (string memory) {
         return "AAPL";
     }
 
@@ -93,7 +93,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
         LibTestOrchestratorDeploy.deployBeacon();
         orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
 
-        _mockToken(TOKEN, tokenSymbol());
+        _mockToken(TOKEN, tokenTicker());
 
         bytes32 mintRole = orchestrator.MINT_ROLE();
         vm.prank(OWNER);
@@ -130,7 +130,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
 
     function _observation(bytes32 source, bytes memory signature) internal pure returns (SignedContextV2 memory) {
         bytes32[] memory context = new bytes32[](OBSERVATION_ROWS);
-        context[0] = OBSERVATION_SYMBOL;
+        context[0] = OBSERVATION_TICKER;
         context[1] = OBSERVATION_PRICE;
         context[2] = OBSERVATION_TIME;
         context[3] = source;

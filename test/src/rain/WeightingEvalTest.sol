@@ -18,7 +18,7 @@ import {
     CONTEXT_ATTESTATION_ROW_SOURCE,
     CONTEXT_ATTESTATION_ROW_CURRENCY
 } from "src/lib/LibSt0xAttestContext.sol";
-import {IStoxUnderlyingV1} from "src/interface/IStoxUnderlyingV1.sol";
+import {IStoxUnderlyingV2} from "src/interface/IStoxUnderlyingV2.sol";
 import {St0xAttestSubParserTest} from "test/src/concrete/St0xAttestSubParserTest.sol";
 
 abstract contract WeightingEvalTest is St0xAttestSubParserTest {
@@ -27,7 +27,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
     struct Attestation {
         uint256 key;
         bytes32 domain;
-        bytes32 attestedSymbol;
+        bytes32 attestedTicker;
         Float price;
         Float time;
         bytes32 priceSource;
@@ -102,7 +102,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
     }
 
     function tickerOf(address mintToken) internal view returns (string memory) {
-        return IStoxUnderlyingV1(mintToken).underlyingTicker();
+        return IStoxUnderlyingV2(mintToken).underlyingTicker();
     }
 
     function leadTimeKey(address mintToken) internal pure returns (bytes32) {
@@ -123,7 +123,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
         assertTrue(Float.wrap(StackItem.unwrap(stack[0])).eq(value), "value");
         assertEq(StackItem.unwrap(stack[1]), key, "lead-time-key");
         assertEq(StackItem.unwrap(stack[2]), priceDomain(), "price-domain");
-        assertEq(StackItem.unwrap(stack[3]), symbol(tickerOf(mintToken)), "symbol");
+        assertEq(StackItem.unwrap(stack[3]), symbol(tickerOf(mintToken)), "ticker");
         return (stack, writes);
     }
 
@@ -131,7 +131,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
         SignedContextV2[] memory signed = new SignedContextV2[](attestations.length);
         for (uint256 i = 0; i < attestations.length; i++) {
             bytes32[] memory context = new bytes32[](CONTEXT_ATTESTATION_ROWS);
-            context[CONTEXT_ATTESTATION_ROW_TICKER] = attestations[i].attestedSymbol;
+            context[CONTEXT_ATTESTATION_ROW_TICKER] = attestations[i].attestedTicker;
             context[CONTEXT_ATTESTATION_ROW_PRICE] = Float.unwrap(attestations[i].price);
             context[CONTEXT_ATTESTATION_ROW_TIME] = Float.unwrap(attestations[i].time);
             context[CONTEXT_ATTESTATION_ROW_SOURCE] = attestations[i].priceSource;

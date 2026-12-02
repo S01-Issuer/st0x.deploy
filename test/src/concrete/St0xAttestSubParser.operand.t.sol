@@ -56,7 +56,7 @@ contract St0xAttestSubParserOperandTest is St0xAttestSubParserTest {
 
     /// `underlying-ticker` takes exactly one input, the token, and leaves
     /// exactly one output, its ticker.
-    function testUnderlyingSymbolInputsAndOutputs() external {
+    function testUnderlyingTickerInputsAndOutputs() external {
         checkParseReverts("underlying-ticker()", abi.encodeWithSelector(ExternIntegrityInputsMismatch.selector, 0, 1));
         checkParseReverts(
             "underlying-ticker(mint-token() mint-token())",

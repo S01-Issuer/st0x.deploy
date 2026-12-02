@@ -18,7 +18,7 @@ address constant OBSERVATION_SIGNER = 0xC2163A2289a988ae9dF2eAd74F69a10941AA4f2b
 /// @dev Domain separator both observations are signed under.
 bytes32 constant OBSERVATION_DOMAIN = 0x7fcea108f1d99ecebbc296ddbd0cb92b55c1f11c5124d455748e1d8a4345a5b3;
 /// @dev Row 0, the symbol "AAPL" as an IntOrAString.
-bytes32 constant OBSERVATION_SYMBOL = 0x0000000000000000000000000000000000000000000000000000004141504ce4;
+bytes32 constant OBSERVATION_TICKER = 0x0000000000000000000000000000000000000000000000000000004141504ce4;
 /// @dev Row 1, the price as a Rain Float.
 bytes32 constant OBSERVATION_PRICE = 0xfffffffe0000000000000000000000000000000000000000000000000000869f;
 /// @dev Row 2, the time.
@@ -53,7 +53,7 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
 
     function observationContext(bytes32 source) internal pure returns (bytes32[] memory) {
         bytes32[] memory context = new bytes32[](OBSERVATION_ROWS);
-        context[0] = OBSERVATION_SYMBOL;
+        context[0] = OBSERVATION_TICKER;
         context[1] = OBSERVATION_PRICE;
         context[2] = OBSERVATION_TIME;
         context[3] = source;
@@ -146,13 +146,13 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
             assertEq(toString(currency), "USD", currencyWords[i]);
         }
 
-        string[2] memory symbolWords = [string("lead-ticker()"), "attested-ticker<0>()"];
+        string[2] memory tickerWords = [string("lead-ticker()"), "attested-ticker<0>()"];
         string[2] memory priceWords = [string("lead-price()"), "attested-price<0>()"];
         string[2] memory timeWords = [string("lead-time()"), "attested-time<0>()"];
         for (uint256 i = 0; i < 2; i++) {
-            bytes32 attestedSymbol = evalWord(symbolWords[i], context);
-            assertEq(attestedSymbol, symbol("AAPL"), symbolWords[i]);
-            assertEq(toString(attestedSymbol), "AAPL", symbolWords[i]);
+            bytes32 attestedTicker = evalWord(tickerWords[i], context);
+            assertEq(attestedTicker, symbol("AAPL"), tickerWords[i]);
+            assertEq(toString(attestedTicker), "AAPL", tickerWords[i]);
 
             Float price = Float.wrap(evalWord(priceWords[i], context));
             (int256 coefficient, int256 exponent) = LibDecimalFloat.unpack(price);
@@ -218,12 +218,12 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
         attestations[1] = sign(OPERATOR_KEY_0, values);
         bytes32[][] memory context = LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), attestations);
 
-        checkWord("lead-ticker()", context, OBSERVATION_SYMBOL);
+        checkWord("lead-ticker()", context, OBSERVATION_TICKER);
         checkWord("lead-price()", context, OBSERVATION_PRICE);
         checkWord("lead-time()", context, OBSERVATION_TIME);
         checkWord("lead-source()", context, source);
         checkWord("lead-currency()", context, currency);
-        checkWord("attested-ticker<0>()", context, OBSERVATION_SYMBOL);
+        checkWord("attested-ticker<0>()", context, OBSERVATION_TICKER);
         checkWord("attested-price<0>()", context, OBSERVATION_PRICE);
         checkWord("attested-time<0>()", context, OBSERVATION_TIME);
         checkWord("attested-source<0>()", context, source);

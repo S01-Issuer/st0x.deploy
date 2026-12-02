@@ -15,7 +15,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
     address internal constant MINT_TOKEN = address(0xA11E);
 
-    /// An attestation of `[symbol, price, time, source, currency]` signed by
+    /// An attestation of `[ticker, price, time, source, currency]` signed by
     /// `key` under `domain`.
     function attestRows(uint256 key, bytes32 domain, bytes32[5] memory rows)
         internal
@@ -201,7 +201,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
         checkWordReverts("attested-currency<0>()", context, stdError.indexOOBError);
     }
 
-    /// An attestation of only `[symbol, price, time]` has no source and no
+    /// An attestation of only `[ticker, price, time]` has no source and no
     /// currency, and one of four values has a source but no currency: each
     /// word past the end reverts rather than reading a zero, and the rows
     /// before it still read.

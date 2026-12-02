@@ -12,7 +12,7 @@ import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalF
 import {EvaluableV4, SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
 
 import {ST0xOrchestrator} from "src/concrete/ST0xOrchestrator.sol";
-import {IStoxUnderlyingV1} from "src/interface/IStoxUnderlyingV1.sol";
+import {IStoxUnderlyingV2} from "src/interface/IStoxUnderlyingV2.sol";
 import {LibTestDeploy} from "test/lib/LibTestDeploy.sol";
 import {LibTimelockInvariants} from "src/lib/LibTimelockInvariants.sol";
 import {IST0xOrchestratorV2, MintAuthV1, MintCapKind} from "src/interface/IST0xOrchestratorV2.sol";
@@ -25,7 +25,7 @@ import {MockMintRecipient} from "test/src/concrete/MockMintRecipient.sol";
 /// @notice A real orchestrator proxy with the vault side mocked, as in
 /// `ST0xOrchestrator.t.sol`, for the tests that mint through a Rainlang
 /// weighting. The token is mocked with 18 decimals, the underlying ticker
-/// `tokenSymbol()` answers and the symbol "t" + that ticker, so
+/// `tokenTicker()` answers and the symbol "t" + that ticker, so
 /// `mint-amount()` is the amount in WHOLE tokens and a mint of `2e18` units
 /// at a lead price of `150` is worth `300`, not `2e18`.
 abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTest {
@@ -68,7 +68,7 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
     MockMintRecipient internal recipient;
 
     /// What the token answers `underlyingTicker()` with.
-    function tokenSymbol() internal pure virtual returns (string memory);
+    function tokenTicker() internal pure virtual returns (string memory);
 
     function setUp() public virtual {
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, OWNER);
@@ -79,7 +79,7 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
         BeaconProxy proxy = new BeaconProxy(address(beacon), abi.encodeCall(ST0xOrchestrator.initialize, ("")));
         orchestrator = ST0xOrchestrator(payable(address(proxy)));
 
-        _mockToken(TOKEN, tokenSymbol());
+        _mockToken(TOKEN, tokenTicker());
 
         bytes32 mintRole = orchestrator.MINT_ROLE();
         vm.prank(OWNER);
@@ -101,7 +101,7 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
         vm.mockCall(
             token, abi.encodeWithSelector(IERC20Metadata.symbol.selector), abi.encode(string.concat("t", ticker))
         );
-        vm.mockCall(token, abi.encodeWithSelector(IStoxUnderlyingV1.underlyingSymbol.selector), abi.encode(ticker));
+        vm.mockCall(token, abi.encodeWithSelector(IStoxUnderlyingV2.underlyingTicker.selector), abi.encode(ticker));
         vm.mockCall(token, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(TOKEN_DECIMALS));
         vm.mockCall(token, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
     }
@@ -169,11 +169,11 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
         vm.stopPrank();
     }
 
-    /// One attestation, the lead's, of `[attestedSymbol, price, now]` under
+    /// One attestation, the lead's, of `[attestedTicker, price, now]` under
     /// `priceDomain()`.
-    function _lead(string memory attestedSymbol, int256 price) internal view returns (SignedContextV2[] memory) {
+    function _lead(string memory attestedTicker, int256 price) internal view returns (SignedContextV2[] memory) {
         SignedContextV2[] memory attestations = new SignedContextV2[](1);
-        attestations[0] = attest(LEAD_KEY, symbol(attestedSymbol), float(price), float(int256(block.timestamp)));
+        attestations[0] = attest(LEAD_KEY, symbol(attestedTicker), float(price), float(int256(block.timestamp)));
         return attestations;
     }
 

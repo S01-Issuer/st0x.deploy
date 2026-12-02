@@ -36,7 +36,7 @@ contract ST0xOrchestratorMintWeightingTest is ST0xOrchestratorMintWeightingFixtu
     string internal constant TICKER = "AAPL";
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
-    function tokenSymbol() internal pure override returns (string memory) {
+    function tokenTicker() internal pure override returns (string memory) {
         return TICKER;
     }
 
@@ -175,16 +175,16 @@ contract ST0xOrchestratorMintWeightingTest is ST0xOrchestratorMintWeightingFixtu
         _setLimits(CAPACITY, CAPACITY);
         _setWeighting(
             string.concat(
-                ":ensure(binary-equal-to(lead-ticker() underlying-ticker(mint-token())) \"attested another symbol\"),\n",
+                ":ensure(binary-equal-to(lead-ticker() underlying-ticker(mint-token())) \"attested another ticker\"),\n",
                 PRICED
             )
         );
-        SignedContextV2[] memory otherSymbol = _lead("MSFT", PRICE);
+        SignedContextV2[] memory otherTicker = _lead("MSFT", PRICE);
         _mockVaultMint(AMOUNT);
-        vm.expectRevert("attested another symbol");
+        vm.expectRevert("attested another ticker");
         vm.prank(MINTER);
         orchestrator.mint(
-            TOKEN, address(recipient), AMOUNT, MintAuthV1({nonce: keccak256("msft"), signature: ""}), "", otherSymbol
+            TOKEN, address(recipient), AMOUNT, MintAuthV1({nonce: keccak256("msft"), signature: ""}), "", otherTicker
         );
         _assertFloatEq(_headroom(), CAPACITY, "nothing was charged");
 
