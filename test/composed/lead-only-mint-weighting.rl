@@ -1,5 +1,5 @@
 /* 0. weighting */ 
-using-words-from 0xd88B84a6471f5d21212C614945321f73e4b35919
+using-words-from 0x36024dad893427c0de2D215062D98bfB3B9726da
 
 :ensure(
   binary-equal-to(lead() 0xB05Da3f2e145C6b156D97872386Bc8645B34b668)
