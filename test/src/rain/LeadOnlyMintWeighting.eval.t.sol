@@ -232,7 +232,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         refused(attestation, "Lead source mismatch");
     }
 
-    function testATickerOfAnyLengthIsAccepted() external {
+    function testATickerOfUpTo31BytesIsAccepted() external {
         string[7] memory tickers = [
             string("MU"),
             "TSM",

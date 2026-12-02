@@ -397,7 +397,7 @@ library LibSt0xAttestSubParser {
         );
         meta[SUB_PARSER_WORD_UNDERLYING_TICKER] = AuthoringMetaV2(
             "underlying-ticker",
-            "The underlyingTicker() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested tickers. One input, one output, no operand. Reverts at eval if the ticker is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
+            "The underlyingTicker() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested tickers. One input, one output, no operand. Reverts at eval if the input has bits set above the low 160 so is not an address, if the token does not implement underlyingTicker(), or if the ticker is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
         );
         return abi.encode(meta);
     }

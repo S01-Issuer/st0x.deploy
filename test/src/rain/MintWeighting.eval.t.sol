@@ -312,7 +312,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         }
     }
 
-    function testATickerOfAnyLengthIsAccepted() external {
+    function testATickerOfUpTo31BytesIsAccepted() external {
         string[7] memory tickers = [
             string("MU"),
             "TSM",
