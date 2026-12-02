@@ -163,5 +163,51 @@
       "survivedAfter": 0,
       "notes": "M01-M09 (each moved onto swapped back or elsewhere, or history set true) are killed by BuildMigrations itself reverting (ForkedLine and kin), which CI runs as the migrations.json git-clean step; M10 (manifest hand-edit) is killed by git-clean. No forge test is reached on those mutants, so the regeneration is the guard. The adversarial pass checked #687 against the CLAUDE.md root-line insertion rule and filed #689: tQSEP was declared onto EXECUTE_REVOKE_SERVICE_SIGNER from #591 to #687, which becomes the live head once the new order executes the revoke, so an old-order tQSEP artifact would then land ahead of execute-zerog and fork the line."
     }
+  },
+  {
+    "timestamp": "2026-12-02T14:54:49Z",
+    "commit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "testsAfterCommit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2639,
+    "scope": "pr:624 (issue #678), library half: LibRootConfigBinding (needsBinding, bound, RootNameBoundToOther), LibStoxMigrations.recordOnlyBundle, LibTimelockRoleRevoke.assertNotPending (RevokePending), LibZerogOrchestratorRoles (grants() for block.chainid, pairOf, GRANT_COUNT, assertGranted, assertNoneGranted). Suite: forge test over test/src/lib/{LibRootConfigBinding,LibStoxMigrations,LibStoxMigrations.declarations,LibTimelockRoleRevoke,LibZerogOrchestratorRoles}.t.sol, excluding the fork test testGovernanceTimelockExecutionOnEveryDeploymentNetwork, which reads none of the scoped code and was rate-limited by public RPCs; a failure carrying an RPC error scores NO-RUN, never a kill. 60 mutants: R01-R19 LibRootConfigBinding, S01-S05 recordOnlyBundle, T01-T09 assertNotPending, Z01-Z27 LibZerogOrchestratorRoles. No test was written before the BEFORE pass, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 60,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 59,
+      "testsAfter": 59,
+      "filed": [],
+      "killedBefore": 54,
+      "survivedBefore": 6,
+      "killedAfter": 54,
+      "survivedAfter": 6,
+      "notes": "BEFORE: 54/60 killed, 0 NO-RUN, 0 harness errors. The 6 survivors are equivalent or unreachable and are recorded in audit/known-false-positives.md: R01-R03 (needsBinding unbound test as ||, or one term alone; the config registry makes unbound, registeredAt == 0 and typeHash == 0 the same condition), Z03 (authoriser expectedGrants with Safe and timelock swapped; the orchestrator pairs grantees are constants), Z14 (pairOf NotExpected revert unreachable from grants()), Z15 (pairOf loop skipping index 0, DEFAULT_ADMIN_ROLE, never looked up). No test was added, so testsAfterCommit equals commit. Adversarial pass: no candidate; each NatSpec claim (needsBinding three arms, bound triple, record-only bundle as the record call alone, assertNotPending refusing waiting and ready only, grants() as the five pairs on block.chainid with orchestrator 0x3A73...03E2 and GRANTEE_ORCHESTRATOR the same address) checked against the code and the real ConfigRegistry / TimelockController."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T15:04:07Z",
+    "commit": "4ff8104eb4d659390e31b9e7eb2580b209116d89",
+    "testsAfterCommit": "97e12c78734a5aae51b91a89cfae6bbc6e23f568",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2378,
+    "scope": "pr:670 (issue #673): the sites #670 renamed (underlyingSymbol -> underlyingTicker, storage symbol -> ticker, setUnderlying/UnderlyingSet ticker params, MalformedUnderlyingTicker) in src/concrete/StoxCorporateActionsFacet.sol, and the wrapper's underlyingTicker.selector read in src/concrete/StoxWrappedTokenVault.sol. 20 mutants: F01-F16 facet, W01-W04 wrapper. Suite: forge test over test/src/concrete/{StoxReceiptVault.underlying*,StoxWrappedTokenVault}.t.sol, no forks. Two views of each mutant at commit: the suite as-is, and a pin-neutral view that counts a test failing on a pinned candidate address ('... address mismatch' in setUp or LibTestDeploy) as not run, since it never reached its assertion. No test was written before the BEFORE pass. AFTER tests target the code as it is on main, which later PRs reshaped (resolveUnderlying, single-field setters, no ERC-20 storage write).",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 20,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 74,
+      "testsAfter": 88,
+      "filed": [],
+      "killedBefore": 14,
+      "survivedBefore": 6,
+      "killedAfter": 19,
+      "survivedAfter": 1,
+      "notes": "As-is suite at commit: 20/20 killed, but every facet and wrapper mutant also fails the integration setUp and every wrapper test on the pinned Zoltu address, so those kills say nothing about behaviour. Pin-neutral at commit: 14/20; killed/survived Before counts use this view. Killers credit pre-existing tests in StoxReceiptVault.underlying.t.sol (deployCodeTo, unpinned): testSetUnderlyingStoresValues/Overwrites (F01,F03,F04,F11,F12,F13), testSetUnderlyingMalformedTickerReverts/TickerLengthBoundary/ChecksInOrder (F05,F07,F08), testSetUnderlyingMalformedIsinReverts and others (F06), testSetUnderlyingEmitsEvent/UnderlyingSetIndexesSender (F09,F10,F16), testSetUnderlyingWritesOzErc20Slots (F15). Survivors: F02 (listing fallback dropped), W01-W04 (wrapper reads underlyingName / asset symbol, drops the s, accepts an empty ticker), F14 (vaultSymbol(underlyingTicker()) instead of newTicker). F14 is equivalent at commit: the ticker is written before _symbol, so underlyingTicker() already returns newTicker; main no longer writes _symbol, so it has no counterpart. AFTER on the main-based branch (testsAfterCommit), both views: testUnsetTickerFallsBackToListingTicker kills F02 (main's resolveUnderlying listing ticker line); testSymbolIsUnderlyingTickerPlusS kills W01-W03; testSymbolEmptyOrMissingTickerFallsBack kills W01, W02, W04. The wrapper tests use a Clones clone of an implementation built from source, so no pin intercepts them. testsBefore counts the in-scope tests at commit; testsAfter those at testsAfterCommit, where main had added StoxReceiptVault.underlyingSingleField.t.sol and other tests. No NO-RUN in the scored passes; an abandoned attempt to regenerate pins per mutant with script/Build.sol failed (Build.sol reverts on its second run under a mutated facet) and its results were discarded. Adversarial pass: the interface NatSpec (ticker else listing ticker else empty; oldTicker is underlyingTicker() before the update; wrapper symbol ticker+s else w+symbol) matches the code; no released sol-v* tag exposes underlyingSymbol under IStoxUnderlyingV2; no candidate."
+    }
   }
 ]
