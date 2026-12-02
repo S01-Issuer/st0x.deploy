@@ -267,7 +267,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
         accepted(attestation, decimal(AMOUNT * PRICE, 0));
     }
 
-    function testAnyLeadTickerButTheTokensIsRefused(bytes32 attestedTicker) external {
+    function testAnyLeadTickerButTheUnderlyingIsRefused(bytes32 attestedTicker) external {
         vm.assume(attestedTicker != symbol(TICKER));
         Attestation memory attestation = lead();
         attestation.attestedTicker = attestedTicker;

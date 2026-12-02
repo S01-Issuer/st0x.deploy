@@ -78,7 +78,7 @@ contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
 
         address vaultOwner = vault.owner();
         vm.prank(vaultOwner);
-        IStoxUnderlyingV2(address(vault)).setUnderlying("TEST", "Test");
+        IStoxUnderlyingV2(address(vault)).setUnderlyingTicker("TEST");
 
         uint256 amount = 2e18;
         bytes32 nonce = keccak256("refused");
