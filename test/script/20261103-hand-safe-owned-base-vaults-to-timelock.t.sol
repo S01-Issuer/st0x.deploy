@@ -11,12 +11,12 @@ import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.38/src/lib/LibSafe.sol";
-import {LibTimelockController} from "rain-deploy-0.1.38/src/lib/LibTimelockController.sol";
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.38/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.38/src/lib/LibSafeTxBuilderJson.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
+import {LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.43/src/lib/LibSafeTxBuilderJson.sol";
 
 import {
     DirectTransferNotRefused,
@@ -27,8 +27,7 @@ import {
     HandoverVaultNotOnSafe,
     HandoverVaultOwnerFrozen,
     HandoverVaultReceiptMismatch,
-    SafeHoldsAdminRole,
-    VaultNotOnTimelock
+    SafeHoldsAdminRole
 } from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
@@ -54,7 +53,6 @@ import {
     ReceiptVaultOwnerMismatch,
     TokenInstance
 } from "../../src/lib/LibTokenInvariants.sol";
-import {LibUnderlyingNamingRollout} from "../../src/lib/LibUnderlyingNamingRollout.sol";
 
 contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
     function forkAtBackfill(string memory network, string memory tag)
@@ -136,9 +134,8 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         );
     }
 
-    function vaultOutsideTheRenameRows() internal view returns (address) {
+    function lastProductionVault() internal view returns (address) {
         TokenInstance[] memory tokens = LibTokenInvariants.productionTokensForChainId(block.chainid);
-        assertGt(tokens.length, LibUnderlyingNamingRollout.TOKEN_COUNT, "a production vault outside the rename's rows");
         return tokens[tokens.length - 1].receiptVault;
     }
 
@@ -156,14 +153,12 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
             LibAuthoriserInvariants.GRANTEE_EU_MINTER
         );
         LibTokenInvariants.assertUniformOwnership(tokens, timelock);
-        LibUnderlyingNamingRollout.assertTickersBound(block.chainid);
 
         // tMSTR, moved to the timelock by the 2026-07-29 migration.
         TokenInstance memory migrated = tokens[0];
         address referenceBeacon = probe.callBeaconOf(migrated.receiptVault);
         for (uint256 i = 0; i < tokens.length; i++) {
             TokenInstance memory token = tokens[i];
-            if (!isHandoverVault(token.receiptVault)) continue;
             assertEq(Ownable(token.receiptVault).owner(), Ownable(migrated.receiptVault).owner(), token.underlying);
             assertEq(probe.callBeaconOf(token.receiptVault), referenceBeacon, token.underlying);
             assertEq(probe.callBeaconOf(token.receipt), probe.callBeaconOf(migrated.receipt), token.underlying);
@@ -179,7 +174,8 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         }
     }
 
-    function handoverVaults() internal pure returns (address[6] memory) {
+    /// The six vaults the Base Safe owns at the pinned pre-backfill block.
+    function safeOwnedBaseVaults() internal pure returns (address[6] memory) {
         return [
             LibTokenInvariants.WMT_RECEIPT_VAULT,
             LibTokenInvariants.MC_RECEIPT_VAULT,
@@ -190,14 +186,6 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         ];
     }
 
-    function isHandoverVault(address vault) internal pure returns (bool) {
-        address[6] memory vaults = handoverVaults();
-        for (uint256 i = 0; i < vaults.length; i++) {
-            if (vaults[i] == vault) return true;
-        }
-        return false;
-    }
-
     /// The production artifact path is the one `run-script` uploads (`out/*.json`) and the runbook's `verify` reads.
     function testProductionArtifactPathIsTheUploadedJson() external {
         HandSafeOwnedBaseVaultsToTimelockHarness script = new HandSafeOwnedBaseVaultsToTimelockHarness("path");
@@ -205,7 +193,9 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         assertEq(script.callProductionArtifactPath(), "out/20261103-hand-safe-owned-base-vaults-to-timelock-8453.json");
     }
 
-    function assertRecordAloneOffBase(string memory network) internal {
+    /// Every production vault on `network` is on the timelock, so the bundle is the record alone; a vault moved onto
+    /// the Safe is transferred back before the record.
+    function assertHandsOverOnlyTheSafesVaults(string memory network) internal {
         HandSafeOwnedBaseVaultsToTimelockHarness script = forkAtBackfill(network, network);
         SafeTx[] memory txs = script.callAuthorBundle();
         assertEq(txs.length, 1, "the record alone");
@@ -215,11 +205,20 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         uint256 snapshot = vm.snapshotState();
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        address vault = vaultOutsideTheRenameRows();
+        address vault = lastProductionVault();
         vm.prank(timelock);
         Ownable(vault).transferOwnership(safe);
-        vm.expectRevert(abi.encodeWithSelector(VaultNotOnTimelock.selector, vault, safe));
         script.callPreflight();
+        txs = script.callAuthorBundle();
+        assertEq(txs.length, 2, "the transfer then the record");
+        assertEq(txs[0].to, vault, "transfer target");
+        assertEq(txs[0].value, 0, "transfer value");
+        assertEq(txs[0].data, abi.encodeCall(Ownable.transferOwnership, (timelock)), "transfer calldata");
+        assertEq(uint8(txs[0].operation), uint8(Enum.Operation.Call), "transfer operation");
+        assertRecordTx(txs[1]);
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), txs);
+        script.callAssertPostState();
+        assertEq(Ownable(vault).owner(), timelock, "vault on the timelock");
         vm.revertToState(snapshot);
 
         // `run()` authors the artifact; from the pre-run state `verify` holds it, the Safe signs it and the post-state holds.
@@ -239,20 +238,20 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         script.callAssertPostState();
     }
 
-    function testRecordAloneOffBaseEthereum() external {
-        assertRecordAloneOffBase(LibStoxDeployNetworks.ETHEREUM);
+    function testHandsOverOnlyTheSafesVaultsEthereum() external {
+        assertHandsOverOnlyTheSafesVaults(LibStoxDeployNetworks.ETHEREUM);
     }
 
-    function testRecordAloneOffBaseHyperEvm() external {
-        assertRecordAloneOffBase(LibStoxDeployNetworks.HYPEREVM);
+    function testHandsOverOnlyTheSafesVaultsHyperEvm() external {
+        assertHandsOverOnlyTheSafesVaults(LibStoxDeployNetworks.HYPEREVM);
     }
 
-    function testRecordAloneOffBaseRobinhood() external {
-        assertRecordAloneOffBase(LibStoxDeployNetworks.ROBINHOOD);
+    function testHandsOverOnlyTheSafesVaultsRobinhood() external {
+        assertHandsOverOnlyTheSafesVaults(LibStoxDeployNetworks.ROBINHOOD);
     }
 
-    function testRecordAloneOffBaseBsc() external {
-        assertRecordAloneOffBase(LibStoxDeployNetworks.BSC);
+    function testHandsOverOnlyTheSafesVaultsBsc() external {
+        assertHandsOverOnlyTheSafesVaults(LibStoxDeployNetworks.BSC);
     }
 
     /// A vault the timelock already owns is skipped: the bundle moves only the rest, and the record still lands.
@@ -278,7 +277,7 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         HandSafeOwnedBaseVaultsToTimelockHarness script = forkBaseAtBackfill("queued");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        address[6] memory vaults = handoverVaults();
+        address[6] memory vaults = safeOwnedBaseVaults();
         for (uint256 i = 0; i < vaults.length; i++) {
             vm.prank(safe);
             Ownable(vaults[i]).transferOwnership(timelock);
@@ -302,15 +301,22 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         script.callPreflight();
     }
 
-    function testRefusesOtherVaultOffTimelock() external {
+    /// Any production vault on the Safe moves with the six: tMSTR, first in Base's token table, moved onto the Safe.
+    function testHandsOverAnyProductionVaultOnTheSafe() external {
         HandSafeOwnedBaseVaultsToTimelockHarness script = forkBaseAtBackfill("other-vault");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         address vault = LibTokenInvariants.MSTR_RECEIPT_VAULT;
         vm.prank(timelock);
         Ownable(vault).transferOwnership(safe);
-        vm.expectRevert(abi.encodeWithSelector(VaultNotOnTimelock.selector, vault, safe));
         script.callPreflight();
+        SafeTx[] memory txs = script.callAuthorBundle();
+        assertEq(txs.length, 8, "seven transfers and the record");
+        assertEq(txs[0].to, vault, "tMSTR first");
+        assertEq(txs[0].data, abi.encodeCall(Ownable.transferOwnership, (timelock)), "transfer calldata");
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), txs);
+        script.callAssertPostState();
+        assertGovernedLikeTheRest();
     }
 
     function testRefusesForeignBeacon() external {
@@ -354,8 +360,8 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         assertRefusesTimelockDrift(forkBaseAtBackfill("timelock-drift"));
     }
 
-    function testRefusesTimelockDriftOffBase() external {
-        assertRefusesTimelockDrift(forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "off-base-timelock-drift"));
+    function testRefusesTimelockDriftOnEthereum() external {
+        assertRefusesTimelockDrift(forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "ethereum-timelock-drift"));
     }
 
     function assertRefusesTimelockDrift(HandSafeOwnedBaseVaultsToTimelockHarness script) internal {
@@ -379,8 +385,8 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         assertRefusesBeaconOffTimelock(forkBaseAtBackfill("beacon-owner"));
     }
 
-    function testRefusesBeaconOffTimelockOffBase() external {
-        assertRefusesBeaconOffTimelock(forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "off-base-beacon-owner"));
+    function testRefusesBeaconOffTimelockOnEthereum() external {
+        assertRefusesBeaconOffTimelock(forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "ethereum-beacon-owner"));
     }
 
     function assertRefusesBeaconOffTimelock(HandSafeOwnedBaseVaultsToTimelockHarness script) internal {
@@ -466,7 +472,7 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         HandSafeOwnedBaseVaultsToTimelockHarness script = handedOverFork("post-owner");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        address[6] memory vaults = handoverVaults();
+        address[6] memory vaults = safeOwnedBaseVaults();
         for (uint256 i = 0; i < vaults.length; i++) {
             uint256 clean = vm.snapshotState();
             vm.prank(timelock);
@@ -625,19 +631,40 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         );
     }
 
-    /// Off Base the governance proof schedules and executes its empty batch through the chain's timelock.
-    function testProofRunsOffBase() external {
+    function productionVaults() internal view returns (address[] memory) {
+        TokenInstance[] memory tokens = LibTokenInvariants.productionTokensForChainId(block.chainid);
+        address[] memory vaults = new address[](tokens.length);
+        for (uint256 i = 0; i < tokens.length; i++) {
+            vaults[i] = tokens[i].receiptVault;
+        }
+        return vaults;
+    }
+
+    function handBackPayloads(uint256 count) internal view returns (bytes[] memory) {
+        bytes memory transfer =
+            abi.encodeCall(Ownable.transferOwnership, (LibSafeInvariants.safeForChainId(block.chainid)));
+        bytes[] memory payloads = new bytes[](count);
+        for (uint256 i = 0; i < count; i++) {
+            payloads[i] = transfer;
+        }
+        return payloads;
+    }
+
+    /// On Ethereum, every production vault already on the timelock, the governance proof hands every production vault
+    /// back to the Safe through the chain's timelock.
+    function testProofHandsEveryProductionVaultBackOnEthereum() external {
         HandSafeOwnedBaseVaultsToTimelockHarness script =
-            forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "off-base-proof");
-        LibSafeFork.executeBundle(
-            vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), script.callAuthorBundle()
-        );
+            forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "ethereum-proof");
+        address safe = LibSafeInvariants.safeForChainId(block.chainid);
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), script.callAuthorBundle());
         TimelockController controller =
             TimelockController(payable(LibTimelockInvariants.timelockForChainId(block.chainid)));
+        address[] memory vaults = productionVaults();
+        assertGt(vaults.length, 0, "Ethereum has production vaults");
         bytes32 id = controller.hashOperationBatch(
-            new address[](0),
-            new uint256[](0),
-            new bytes[](0),
+            vaults,
+            new uint256[](vaults.length),
+            handBackPayloads(vaults.length),
             bytes32(0),
             keccak256("st0x.hand-safe-owned-base-vaults-to-timelock.proof")
         );
@@ -645,30 +672,37 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         script.callProveGovernance();
         assertTrue(controller.isOperationDone(id), "proof executed");
         assertEq(block.timestamp, scheduledAt + LibTimelockInvariants.TIMELOCK_MIN_DELAY, "proof executed at the delay");
+        for (uint256 i = 0; i < vaults.length; i++) {
+            assertEq(Ownable(vaults[i]).owner(), safe, "vault handed back");
+        }
     }
 
-    /// Off Base `assertReversible` runs the governance proof: the chain's timelock executes its empty batch, and the
-    /// snapshot rolls the proof back.
-    function testReversibleRunsTheProofOffBase() external {
+    /// On Ethereum `assertReversible` runs the governance proof over every production vault, and the snapshot rolls
+    /// the proof back.
+    function testReversibleRollsBackTheProofOnEthereum() external {
         HandSafeOwnedBaseVaultsToTimelockHarness script =
-            forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "off-base-reversible");
+            forkAtBackfill(LibStoxDeployNetworks.ETHEREUM, "ethereum-reversible");
         LibSafeFork.executeBundle(
             vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), script.callAuthorBundle()
         );
-        TimelockController controller =
-            TimelockController(payable(LibTimelockInvariants.timelockForChainId(block.chainid)));
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        TimelockController controller = TimelockController(payable(timelock));
         bytes32 salt = keccak256("st0x.hand-safe-owned-base-vaults-to-timelock.proof");
-        bytes32 id = controller.hashOperationBatch(new address[](0), new uint256[](0), new bytes[](0), bytes32(0), salt);
+        address[] memory vaults = productionVaults();
+        uint256[] memory values = new uint256[](vaults.length);
+        bytes[] memory payloads = handBackPayloads(vaults.length);
+        bytes32 id = controller.hashOperationBatch(vaults, values, payloads, bytes32(0), salt);
         uint256 before = block.timestamp;
         vm.expectCall(
             address(controller),
-            abi.encodeCall(
-                TimelockController.executeBatch, (new address[](0), new uint256[](0), new bytes[](0), bytes32(0), salt)
-            )
+            abi.encodeCall(TimelockController.executeBatch, (vaults, values, payloads, bytes32(0), salt))
         );
         script.callAssertReversible();
         assertFalse(controller.isOperation(id), "the proof leaked");
         assertEq(block.timestamp, before, "the proof's warp leaked");
+        for (uint256 i = 0; i < vaults.length; i++) {
+            assertEq(Ownable(vaults[i]).owner(), timelock, "the proof's hand-back leaked");
+        }
     }
 
     function testRefusesForeignReceipt() external {
@@ -704,7 +738,7 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         HandSafeOwnedBaseVaultsToTimelockHarness script = forkBaseAtBackfill("frozen");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         uint256 until = block.timestamp + 1 days;
-        address[6] memory vaults = handoverVaults();
+        address[6] memory vaults = safeOwnedBaseVaults();
         for (uint256 i = 0; i < vaults.length; i++) {
             uint256 clean = vm.snapshotState();
             vm.prank(safe);

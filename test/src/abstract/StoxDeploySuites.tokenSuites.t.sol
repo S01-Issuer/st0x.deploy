@@ -3,30 +3,30 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
 } from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.18/src/interface/ICloneableFactoryV7.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.21/src/interface/ICloneableFactoryV7.sol";
 import {
     LibRainDeployCloneMechanism,
     REGISTRY_BEACON_PROXY_MECHANISM
-} from "rain-factory-0.2.18/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-factory-0.2.21/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.18/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxWrappedTokenVault} from "../../../src/concrete/StoxWrappedTokenVault.sol";
-import {StoxTokenConfigV1} from "../../../src/interface/IStoxTokenConfigV1.sol";
+import {StoxTokenConfigV1, Region} from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
-import {Region, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
@@ -109,7 +109,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
                     == keccak256(
                         abi.encode(LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(tokens[j]))
                     )
-                : keccak256(bytes(listed.assetId)) == keccak256(bytes(configs[j].assetId))
+                : keccak256(abi.encode(listed.assetId)) == keccak256(abi.encode(configs[j].assetId))
                     && keccak256(bytes(listed.listingTicker)) == keccak256(bytes(configs[j].listingTicker))
                     && keccak256(bytes(listed.listingName)) == keccak256(bytes(configs[j].listingName))
                     && listed.region == configs[j].region;
@@ -171,7 +171,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
             );
             assertEq(abi.encode(suiteParams), abi.encode(params[j]), configs[j].underlying);
             (, StoxTokenConfigV1 memory config) = abi.decode(suiteParams.data, (bytes32, StoxTokenConfigV1));
-            assertEq(config.assetId, configs[j].assetId, configs[j].underlying);
+            assertEq(abi.encode(config.assetId), abi.encode(configs[j].assetId), configs[j].underlying);
             assertEq(config.listingTicker, configs[j].listingTicker, configs[j].underlying);
             assertEq(config.listingName, configs[j].listingName, configs[j].underlying);
         }
@@ -262,12 +262,17 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     function assertToken(
         StoxReceiptVault token,
         TokenConfig memory config,
+        bool inSnapshot,
         IAuthorizeV1 authorizer,
         string memory label
     ) internal view {
         bool us = config.region == Region.US;
-        assertEq(token.name(), string.concat(config.listingName, ST0X_NAME_SUFFIX), label);
-        assertEq(token.symbol(), string.concat("t", config.listingTicker), label);
+        assertEq(
+            token.name(),
+            string.concat(inSnapshot ? config.underlyingName : config.listingName, ST0X_NAME_SUFFIX),
+            label
+        );
+        assertEq(token.symbol(), string.concat("t", inSnapshot ? config.ticker : config.listingTicker), label);
         assertEq(token.owner(), us ? US_OWNER : EU_OWNER, label);
         assertEq(address(token.authorizer()), address(authorizer), label);
         assertEq(
@@ -288,36 +293,43 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     function testEveryTokenAndWrapperSuiteLandsAtItsStoredAddressOnEveryNetwork() external {
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
             LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
-        address wrapperBeacon = LibRainDeploy.deployZoltu(V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE);
         LibTestDeploy.bind(
             vm,
             LibRegistryAuthority.ROOT_AUTHORITY,
             LibStoxConfig.WRAPPER_BEACON_NAME,
             "address",
-            abi.encode(wrapperBeacon)
+            abi.encode(LibRainDeploy.deployZoltu(V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE))
         );
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory all = allSuites(declared);
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
         assertTrue(networks.length > 0, "networks");
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
+        uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             for (uint256 j = 0; j < configs.length; j++) {
-                string memory key = tokenKey(configs[j]);
-                string memory label = string.concat(key, " on ", networks[i].name);
-                address token = deploySuite(declared, all, key, networks[i]);
-                assertToken(
-                    StoxReceiptVault(payable(token)),
-                    configs[j],
-                    configs[j].region == Region.US ? usAuthorizer : euAuthorizer,
-                    label
-                );
-                address wrapper = deploySuite(declared, all, string.concat(key, WRAPPER_SUFFIX), networks[i]);
-                assertEq(StoxWrappedTokenVault(wrapper).asset(), token, label);
+                IAuthorizeV1 authorizer = configs[j].region == Region.US ? usAuthorizer : euAuthorizer;
+                deployTokenAndWrapper(declared, all, networks[i], configs[j], j < productionTokenCount, authorizer);
             }
             assertTrue(vm.revertToState(preDeploy), networks[i].name);
         }
+    }
+
+    function deployTokenAndWrapper(
+        DeployDeclaration memory declared,
+        DeploySuite[] memory all,
+        SupportedNetwork memory network,
+        TokenConfig memory config,
+        bool inSnapshot,
+        IAuthorizeV1 authorizer
+    ) internal {
+        string memory key = tokenKey(config);
+        string memory label = string.concat(key, " on ", network.name);
+        address token = deploySuite(declared, all, key, network);
+        assertToken(StoxReceiptVault(payable(token)), config, inSnapshot, authorizer, label);
+        address wrapper = deploySuite(declared, all, string.concat(key, WRAPPER_SUFFIX), network);
+        assertEq(StoxWrappedTokenVault(wrapper).asset(), token, label);
     }
 }

@@ -4,11 +4,11 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {StoxWrappedTokenVault, ZeroAsset} from "../../../src/concrete/StoxWrappedTokenVault.sol";
-import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.18/src/interface/ICloneableV2.sol";
+import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.21/src/interface/ICloneableV2.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
 import {ERC1967Utils} from "@openzeppelin-contracts-5.7.0/proxy/ERC1967/ERC1967Utils.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
 import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -120,12 +120,12 @@ contract StoxWrappedTokenVaultTest is Test {
 
     /// The derivation holds for any non-empty values and tracks changes on
     /// the asset without any action on the wrapper.
-    function testNameAndSymbolFromUnderlyingFuzz(string memory newSymbol, string memory newName) external {
-        vm.assume(bytes(newSymbol).length > 0 && bytes(newName).length > 0);
+    function testNameAndSymbolFromUnderlyingFuzz(string memory newTicker, string memory newName) external {
+        vm.assume(bytes(newTicker).length > 0 && bytes(newName).length > 0);
         MockUnderlyingERC20 asset = new MockUnderlyingERC20();
         StoxWrappedTokenVault vault = newWrapper(address(asset));
-        asset.setUnderlyingValues(newSymbol, newName);
-        assertEq(vault.symbol(), string.concat(newSymbol, "s"));
+        asset.setUnderlyingValues(newTicker, newName);
+        assertEq(vault.symbol(), string.concat(newTicker, "s"));
         assertEq(vault.name(), "Test Token");
     }
 

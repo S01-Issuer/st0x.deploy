@@ -3,13 +3,13 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.38/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.38/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.38/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.38/src/lib/LibSafeTxBuilderJson.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.43/src/lib/LibSafeTxBuilderJson.sol";
 
-import {LibTimelockController} from "rain-deploy-0.1.38/src/lib/LibTimelockController.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
 
 import {
     OrchestratorBeaconCodehashMismatch,
@@ -30,6 +30,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
@@ -56,13 +57,9 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         bytes32 id = LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG;
         LibTestOrchestratorConfigBind.approveSafe(vm, safe);
 
-        uint256 genesis = vm.snapshotState();
-        LibTestOrchestratorConfigBind.deployTargets(vm, safe);
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, MIGRATION_HEAD_GENESIS));
         script.callPreflight();
-        vm.revertToState(genesis);
         advanceRootLineToQsepOnto();
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
         vm.expectRevert(
             abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER)
         );
@@ -82,12 +79,12 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
 
         assertEq(
             LibTestOrchestratorConfigBind.boundBeacon(),
-            LibProdOrchestratorParams.orchestratorParams().beacon,
+            LibTestOrchestratorConfigBind.liveBeacon(),
             onChain("bound beacon")
         );
         assertEq(
             LibStoxConfig.orchestratorInitialAdmin(),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibTimelockInvariants.timelockForChainId(block.chainid),
             onChain("bound initial admin")
         );
         assertEq(LibStoxMigrations.applied(id), block.timestamp, onChain("record moment"));
@@ -105,7 +102,6 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         BindOrchestratorConfigHarness script = new BindOrchestratorConfigHarness(tag);
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         advanceRootLineToQsepOnto();
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
         writeRecord(qsepSetFleetAuthoriserDeclaration());
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safe);
         return (script, safe);
@@ -121,33 +117,39 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         return (script, safe);
     }
 
-    function testPreflightRefusesAnUndeployedTimelock() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-timelock");
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
+    /// The chain's own timelock, not the candidate suite timelock, is the one checked.
+    function testPreflightRefusesTheChainsTimelockOffState() external {
+        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("timelock-off-state");
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        assertTrue(timelock != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
         script.callPreflight();
-        vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "");
+        vm.mockCall(timelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
-                LibTimelockController.TimelockNotDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
+                LibTimelockController.TimelockMinDelayMismatch.selector,
+                timelock,
+                LibTimelockInvariants.TIMELOCK_MIN_DELAY,
+                1
             )
         );
         script.callPreflight();
     }
 
-    function testPreflightRefusesAnUndeployedBeacon() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-beacon");
-        address beacon = LibProdOrchestratorParams.orchestratorParams().beacon;
-        assertEq(beacon.code.length, 0, "beacon undeployed");
+    /// The chain's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
+    function testPreflightRefusesTheLiveBeaconOffItsCodehash() external {
+        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("beacon-codehash");
+        address beacon = LibTestOrchestratorConfigBind.liveBeacon();
+        assertTrue(beacon != LibProdOrchestratorParams.orchestratorParams().beacon, "not the candidate beacon");
+        script.callPreflight();
+        vm.etch(beacon, hex"00");
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon,
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
-                beacon.codehash
+                LibTestOrchestratorConfigBind.liveBeaconCodehash(),
+                keccak256(hex"00")
             )
         );
-        script.callPreflight();
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
         script.callPreflight();
     }
 

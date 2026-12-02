@@ -4,17 +4,17 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibRainDeploySnapshot} from "rain-deploy-0.1.38/src/lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRainDeploySnapshot} from "rain-deploy-0.1.43/src/lib/LibRainDeploySnapshot.sol";
 import {
     DeployCandidate,
     DeployDeclaration,
     DeploySuite
-} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
+} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.18/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
@@ -42,11 +42,13 @@ import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.so
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/0_1_29/ConfigRegistry.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.38/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
+import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
+import {TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibGenParseMeta} from "rainlang-0.2.41/src/lib/codegen/LibGenParseMeta.sol";
 
 contract Build is Script, StoxDeploySuites {
@@ -152,6 +154,7 @@ contract Build is Script, StoxDeploySuites {
         genTokenProxy();
         genWrapperProxy();
         genOrchestratorProxy();
+        genUnderlyingSnapshot();
     }
 
     function genTokenProxy() internal {
@@ -170,6 +173,51 @@ contract Build is Script, StoxDeploySuites {
             string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
         );
         vm.writeLine(GEN_TOKEN_PROXY_PATH, "}");
+    }
+
+    function genUnderlyingSnapshot() internal {
+        TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
+        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](configs.length);
+        for (uint256 i = 0; i < configs.length; i++) {
+            rows[i] = UnderlyingSnapshotRow(
+                LibProdTokenParams.tokenAddress(configs[i]),
+                configs[i].ticker,
+                configs[i].underlyingName,
+                configs[i].isin
+            );
+        }
+        (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, rows);
+        string memory path = GEN_UNDERLYING_SNAPSHOT_PATH;
+        writeGeneratedHeader(path);
+        vm.writeLine(path, "");
+        vm.writeLine(
+            path,
+            string.concat(
+                "address constant UNDERLYING_SNAPSHOT_ROOT = ", vm.toString(LibRainDeploy.zoltuAddress(root)), ";"
+            )
+        );
+        vm.writeLine(path, "");
+        vm.writeLine(path, "library LibUnderlyingSnapshotCode {");
+        vm.writeLine(
+            path,
+            string.concat('    bytes constant ROOT_CREATION_CODE = hex"', vm.replace(vm.toString(root), "0x", ""), '";')
+        );
+        vm.writeLine(path, "");
+        vm.writeLine(path, "    function shardCreationCodes() internal pure returns (bytes[] memory) {");
+        vm.writeLine(
+            path, string.concat("        bytes[] memory codes = new bytes[](", vm.toString(shards.length), ");")
+        );
+        for (uint256 i = 0; i < shards.length; i++) {
+            vm.writeLine(
+                path,
+                string.concat(
+                    "        codes[", vm.toString(i), '] = hex"', vm.replace(vm.toString(shards[i]), "0x", ""), '";'
+                )
+            );
+        }
+        vm.writeLine(path, "        return codes;");
+        vm.writeLine(path, "    }");
+        vm.writeLine(path, "}");
     }
 
     function genWrapperProxy() internal {
@@ -286,6 +334,7 @@ contract Build is Script, StoxDeploySuites {
     string constant GEN_V4_PATH = "src/generated/LibProdDeployV4.sol";
     string constant GEN_CURRENT_PATH = "src/generated/LibProdDeployCurrent.sol";
     string constant GEN_TOKEN_PROXY_PATH = "src/generated/LibStoxTokenProxy.sol";
+    string constant GEN_UNDERLYING_SNAPSHOT_PATH = "src/generated/LibUnderlyingSnapshotCode.sol";
     string constant GEN_WRAPPER_PROXY_PATH = "src/generated/LibStoxWrapperProxy.sol";
     string constant GEN_ORCHESTRATOR_PROXY_PATH = "src/generated/LibST0xOrchestratorProxy.sol";
     string constant GEN_OWNER = "0x8E4bdeec7CEB9570D440676345dA1dCe10329f5b";

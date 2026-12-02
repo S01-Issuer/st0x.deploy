@@ -20,13 +20,12 @@ import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalF
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 import {OffchainAssetReceiptVault} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
 import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/access/OwnableUpgradeable.sol";
-import {ERC20Upgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/token/ERC20/ERC20Upgradeable.sol";
-import {IStoxUnderlyingV1} from "../interface/IStoxUnderlyingV1.sol";
+import {IStoxUnderlyingV2} from "../interface/IStoxUnderlyingV2.sol";
 import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
 import {IOwnable} from "../interface/IOwnable.sol";
 import {LibSecurity} from "../lib/LibSecurity.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
-import {EmptyUnderlyingSymbol, EmptyUnderlyingName} from "../error/ErrUnderlying.sol";
+import {MalformedUnderlyingTicker, MalformedUnderlyingName, MalformedUnderlyingIsin} from "../error/ErrUnderlying.sol";
 import {IStoxTokenConfigV1, StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {
     InvalidStoxTokenConfigTag,
@@ -37,6 +36,8 @@ import {
     StoxTokenAlreadyInitialized
 } from "../error/ErrStoxTokenConfig.sol";
 import {LibStoxTokenConfig} from "../lib/LibStoxTokenConfig.sol";
+import {LibUnderlyingSnapshot} from "../lib/LibUnderlyingSnapshot.sol";
+import {UNDERLYING_SNAPSHOT_ROOT} from "../generated/LibUnderlyingSnapshotCode.sol";
 import {LibInitializableStorage} from "../lib/LibInitializableStorage.sol";
 import {
     OffchainAssetReceiptVaultConfigV3,
@@ -58,13 +59,13 @@ import {
 ///
 /// Corporate-action storage lives at the ERC-7201 namespace
 /// `rain.storage.corporate-action.1` (see `LibCorporateAction`). The facet
-/// also implements `IStoxUnderlyingV1`, whose ticker and name live at
+/// also implements `IStoxUnderlyingV2`, whose override lives at
 /// `rain.storage.underlying.1` (see `LibSecurity`). `initializeStoxToken` writes
 /// `rain.storage.stox-token-config.1` (see `LibStoxTokenConfig`) and reads the
 /// vault's OZ `Initializable` slot (see `LibInitializableStorage`). Any future external
 /// entry points added here (e.g. list traversal) must also carry
 /// `onlyDelegatecalled`.
-contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IStoxTokenConfigV1, IStoxAssetIdV1 {
+contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IStoxTokenConfigV1, IStoxAssetIdV1 {
     /// @notice Thrown when a function is called directly on the standalone
     /// facet deployment rather than via delegatecall from the vault.
     error FacetMustBeDelegatecalled();
@@ -228,51 +229,83 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         return cumulative;
     }
 
-    /// @inheritdoc IStoxUnderlyingV1
-    function underlyingSymbol() public view override onlyDelegatecalled returns (string memory) {
-        string memory symbol = LibSecurity.getStorage().symbol;
-        if (bytes(symbol).length == 0) symbol = LibStoxTokenConfig.getStorage().listingTicker;
-        return symbol;
+    /// @inheritdoc IStoxUnderlyingV2
+    function underlyingTicker() external view override onlyDelegatecalled returns (string memory) {
+        return resolveUnderlying().ticker;
     }
 
-    /// @inheritdoc IStoxUnderlyingV1
-    function underlyingName() public view override onlyDelegatecalled returns (string memory) {
-        string memory name = LibSecurity.getStorage().name;
-        if (bytes(name).length == 0) name = LibStoxTokenConfig.getStorage().listingName;
-        return name;
+    /// @inheritdoc IStoxUnderlyingV2
+    function underlyingName() external view override onlyDelegatecalled returns (string memory) {
+        return resolveUnderlying().name;
     }
 
     /// @inheritdoc IStoxAssetIdV1
     function assetId() external view override onlyDelegatecalled returns (string memory) {
-        return LibStoxTokenConfig.getStorage().assetId;
+        return resolveUnderlying().isin;
     }
 
-    /// @inheritdoc IStoxUnderlyingV1
+    /// @notice The vault's ERC-20 name, read by `StoxReceiptVault.name`.
+    /// @return The name.
+    function resolvedName() external view onlyDelegatecalled returns (string memory) {
+        string memory underlying = resolveUnderlying().name;
+        if (bytes(underlying).length == 0) return LibERC20Storage.getStorage()._name;
+        return LibSecurity.vaultName(underlying);
+    }
+
+    /// @notice The vault's ERC-20 symbol, read by `StoxReceiptVault.symbol`.
+    /// @return The symbol.
+    function resolvedSymbol() external view onlyDelegatecalled returns (string memory) {
+        string memory ticker = resolveUnderlying().ticker;
+        if (bytes(ticker).length == 0) return LibERC20Storage.getStorage()._symbol;
+        return LibSecurity.vaultSymbol(ticker);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
     /// @dev Gated on the vault's `owner()` rather than the authorizer: the
-    /// values set the vault's ERC-20 metadata, which is an owner surface
-    /// like `setAuthorizer`. `owner()` is a call back into the vault, which
+    /// values are the vault's ERC-20 metadata, an owner surface like
+    /// `setAuthorizer`. `owner()` is a call back into the vault, which
     /// resolves it from its own selector table without reaching this facet.
-    ///
-    /// Also writes the vault's ERC-20 `symbol()` / `name()` into OZ's own
-    /// `ERC20Storage`: "t" + ticker and name + `ST0X_NAME_SUFFIX`. The vault
-    /// keeps OZ's plain storage-reading getters, so the metadata costs the
-    /// vault no bytecode. The initialized name and symbol are overwritten;
-    /// they stay on record in the vault's initialization event.
-    function setUnderlying(string calldata newSymbol, string calldata newName) external override onlyDelegatecalled {
+    function setUnderlying(string calldata newTicker, string calldata newName, string calldata newIsin)
+        external
+        override
+        onlyDelegatecalled
+    {
+        _setUnderlying(newTicker, newName, newIsin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingTicker(string calldata newTicker) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(newTicker, current.name, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingName(string calldata newName) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, newName, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingIsin(string calldata newIsin) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, current.name, newIsin);
+    }
+
+    function _setUnderlying(string memory newTicker, string memory newName, string memory newIsin) internal {
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
-        if (bytes(newSymbol).length == 0) revert EmptyUnderlyingSymbol();
-        if (bytes(newName).length == 0) revert EmptyUnderlyingName();
+        if (!LibSecurity.tickerWellFormed(bytes(newTicker))) revert MalformedUnderlyingTicker(newTicker);
+        if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
+        if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
-        emit UnderlyingSet(msg.sender, underlyingSymbol(), underlyingName(), newSymbol, newName);
+        LibUnderlyingSnapshot.Lookup memory old = resolveUnderlying();
+        emit UnderlyingSet(msg.sender, old.ticker, old.name, old.isin, newTicker, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
-        underlyingStorage.symbol = newSymbol;
+        underlyingStorage.ticker = newTicker;
         underlyingStorage.name = newName;
-
-        ERC20Upgradeable.ERC20Storage storage erc20Storage = LibERC20Storage.getStorage();
-        erc20Storage._symbol = LibSecurity.vaultSymbol(newSymbol);
-        erc20Storage._name = LibSecurity.vaultName(newName);
+        underlyingStorage.isin = newIsin;
+        underlyingStorage.timestamp = uint256(block.timestamp);
     }
 
     /// @inheritdoc IStoxTokenConfigV1
@@ -283,7 +316,7 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         if (tag != STOX_TOKEN_CONFIG_V1_TAG) revert InvalidStoxTokenConfigTag(tag);
         (, StoxTokenConfigV1 memory config) = abi.decode(data, (bytes32, StoxTokenConfigV1));
         if (keccak256(abi.encode(tag, config)) != keccak256(data)) revert NonCanonicalStoxTokenConfig();
-        if (!LibSecurity.isinWellFormed(config.assetId)) revert MalformedAssetId(config.assetId);
+        if (!LibSecurity.isinWellFormed(config.assetId.id)) revert MalformedAssetId(config.assetId.id);
         if (!LibSecurity.tickerWellFormed(bytes(config.listingTicker))) {
             revert MalformedListingTicker(config.listingTicker);
         }
@@ -294,7 +327,6 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
         tokenConfigStorage.listingTicker = config.listingTicker;
         tokenConfigStorage.listingName = config.listingName;
         tokenConfigStorage.region = config.region;
-        tokenConfigStorage.assetIdKind = config.assetIdKind;
 
         emit StoxTokenInitialized(msg.sender, config);
 
@@ -309,6 +341,28 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV1, IS
                 metadata: config.metadata
             })
         );
+    }
+
+    /// @dev Reverts when the snapshot root has no code. Empty for a legacy vault
+    /// with no override.
+    /// @return This vault's snapshot `asOf` and `found`, with `ticker`, `name`
+    /// and `isin` from whichever of the override, snapshot or listing wins.
+    function resolveUnderlying() internal view returns (LibUnderlyingSnapshot.Lookup memory) {
+        LibUnderlyingSnapshot.Lookup memory resolved =
+            LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
+        LibSecurity.UnderlyingStorage storage o = LibSecurity.getStorage();
+        if (o.timestamp > resolved.asOf || (!resolved.found && o.timestamp > 0)) {
+            resolved.ticker = o.ticker;
+            resolved.name = o.name;
+            resolved.isin = o.isin;
+            return resolved;
+        }
+        if (resolved.found) return resolved;
+        LibStoxTokenConfig.StoxTokenConfigStorage storage c = LibStoxTokenConfig.getStorage();
+        resolved.ticker = c.listingTicker;
+        resolved.name = c.listingName;
+        resolved.isin = c.assetId.id;
+        return resolved;
     }
 
     /// @dev Authorize via the vault's authorizer. Since this facet is

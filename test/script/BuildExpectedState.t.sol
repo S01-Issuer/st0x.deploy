@@ -3,23 +3,22 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.38/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.38/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.38/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.38/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.38/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.38/src/lib/LibConfigRegistryDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
+import {DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.43/src/lib/LibConfigRegistryDeploy.sol";
 import {
     BYTECODE_HASH as TIMELOCK_BYTECODE_HASH,
     RUNTIME_CODE as TIMELOCK_RUNTIME_CODE
-} from "rain-deploy-0.1.38/src/generated/0_1_18/TimelockController.sol";
+} from "rain-deploy-0.1.43/src/generated/0_1_18/TimelockController.sol";
 import {
     LibExtrospectRegistryBeaconProxy,
     REGISTRY_BEACON_PROXY_PREFIX,
     REGISTRY_BEACON_PROXY_SUFFIX
 } from "rain-extrospection-0.1.31/src/lib/LibExtrospectRegistryBeaconProxy.sol";
-import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
 } from "rain-vats-0.2.25/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
@@ -47,7 +46,6 @@ import {LibTokenInvariants, TokenInstance} from "../../src/lib/LibTokenInvariant
 import {LibTokenMetadata, TokenMetadataState} from "../../src/lib/LibTokenMetadata.sol";
 import {LibProdTokenParams} from "../../src/lib/LibProdTokenParams.sol";
 import {LibTestTokenMetadata} from "../lib/LibTestTokenMetadata.sol";
-import {LibUnderlyingNamingRollout} from "../../src/lib/LibUnderlyingNamingRollout.sol";
 
 /// @notice No `zoltu` row carries the key.
 error ZoltuRowMissing(string key);
@@ -56,19 +54,17 @@ error ZoltuRowMissing(string key);
 string constant TOKEN_JSON = "TokenJson(string assetId,address authoriser,uint256 decimals,string listingName,"
     "string listingTicker,string name,address owner,address receipt,address receiptBeacon,bytes32 receiptCodehash,"
     "address receiptManager,address receiptVault,address receiptVaultBeacon,bytes32 receiptVaultCodehash,"
-    "address receiptVaultReceipt,string region,string renamedName,string symbol,string underlying,"
+    "address receiptVaultReceipt,string region,string symbol,string underlying,"
     "address wrappedTokenVault,address wrappedTokenVaultAsset,address wrappedTokenVaultBeacon,"
     "bytes32 wrappedTokenVaultCodehash,uint256 wrappedTokenVaultDecimals,string wrappedTokenVaultName,"
-    "string wrappedTokenVaultRenamedName,string wrappedTokenVaultRenamedSymbol,string wrappedTokenVaultSymbol)";
-string constant TOKEN_METADATA_JSON = "TokenMetadataJson(string name,string renamedName,string symbol,"
-    "string wrappedTokenVaultName,string wrappedTokenVaultRenamedName,string wrappedTokenVaultRenamedSymbol,"
     "string wrappedTokenVaultSymbol)";
+string constant TOKEN_METADATA_JSON =
+    "TokenMetadataJson(string name,string symbol,string wrappedTokenVaultName,string wrappedTokenVaultSymbol)";
 string constant QSEP_JSON = "QsepJson(address authoriser,address owner,address receipt,address receiptBeacon,"
     "bytes32 receiptCodehash,address receiptManager,address receiptVault,address receiptVaultBeacon,"
     "bytes32 receiptVaultCodehash,address receiptVaultReceipt,address wrappedTokenVault,address wrappedTokenVaultAsset,"
     "address wrappedTokenVaultBeacon,bytes32 wrappedTokenVaultCodehash)";
-string constant BEACON_JSON = "BeaconJson(address beacon,bytes32 codehash,address implementation,address owner,"
-    "address renamedImplementation)";
+string constant BEACON_JSON = "BeaconJson(address beacon,bytes32 codehash,address implementation,address owner)";
 string constant DEPLOYMENT_JSON = "DeploymentJson(address address,bytes32 codehash,string key)";
 string constant SAFE_JSON = "SafeJson(address address,address fallbackHandler,bytes32 fallbackHandlerCodehash,"
     "address guard,address[] modules,address[] owners,bytes32[] proxyCodehashes,bytes32[] singletonCodehashes,"
@@ -98,7 +94,6 @@ struct ExpectedToken {
     bytes32 receiptVaultCodehash;
     address receiptVaultReceipt;
     string region;
-    string renamedName;
     string symbol;
     string underlying;
     address wrappedTokenVault;
@@ -107,18 +102,13 @@ struct ExpectedToken {
     bytes32 wrappedTokenVaultCodehash;
     uint256 wrappedTokenVaultDecimals;
     string wrappedTokenVaultName;
-    string wrappedTokenVaultRenamedName;
-    string wrappedTokenVaultRenamedSymbol;
     string wrappedTokenVaultSymbol;
 }
 
 struct ExpectedTokenMetadata {
     string name;
-    string renamedName;
     string symbol;
     string wrappedTokenVaultName;
-    string wrappedTokenVaultRenamedName;
-    string wrappedTokenVaultRenamedSymbol;
     string wrappedTokenVaultSymbol;
 }
 
@@ -144,7 +134,6 @@ struct ExpectedBeacon {
     bytes32 codehash;
     address implementation;
     address owner;
-    address renamedImplementation;
 }
 
 struct ExpectedDeployment {
@@ -329,47 +318,6 @@ contract BuildExpectedStateTest is Test {
         );
     }
 
-    /// `renamedImplementation` is what the rename migration's beacon batch upgrades the row's beacon to, and the row's
-    /// `implementation` where the batch leaves the beacon alone. Checked on the networks the rename's beacon batch was
-    /// cut for: every one before 0G.
-    function testRenamedImplementationsAreTheBeaconBatchsUpgrades() external {
-        string memory json = build.render();
-        SupportedNetwork[] memory nets =
-            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.networksBeforeZerog());
-        for (uint256 c = 0; c < nets.length; c++) {
-            uint256 snapshot = vm.snapshotState();
-            LibLocalProdState.beacons(vm, nets[c].chainId);
-            (address[] memory targets,, bytes[] memory payloads) =
-                LibUnderlyingNamingRollout.beaconBatch(nets[c].chainId);
-            vm.revertToState(snapshot);
-            ExpectedBeacon[] memory rows = beaconRows(json, chain(nets[c]));
-            uint256 upgraded = 0;
-            for (uint256 i = 0; i < 4; i++) {
-                upgraded += assertRenamedImplementation(rows[i], targets, payloads);
-            }
-            assertEq(upgraded, 2);
-        }
-    }
-
-    /// The number of beacon batch calls that upgrade the row's beacon, each to its `renamedImplementation`.
-    function assertRenamedImplementation(ExpectedBeacon memory row, address[] memory targets, bytes[] memory payloads)
-        internal
-        pure
-        returns (uint256)
-    {
-        uint256 upgrades = 0;
-        for (uint256 k = 0; k < targets.length; k++) {
-            if (targets[k] == row.beacon) {
-                assertEq(payloads[k], abi.encodeCall(UpgradeableBeacon.upgradeTo, (row.renamedImplementation)));
-                upgrades++;
-            }
-        }
-        if (upgrades == 0) {
-            assertEq(row.renamedImplementation, row.implementation);
-        }
-        return upgrades;
-    }
-
     /// Every value is concrete: zero appears only as each chain's Safe guard.
     function testZeroIsOnlyTheSafeGuard() external {
         string memory json = build.render();
@@ -519,7 +467,7 @@ contract BuildExpectedStateTest is Test {
                 ExpectedToken memory row = rows[i];
                 TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying);
                 assertEq(row.underlying, tokens[i].underlying);
-                assertEq(row.assetId, config.assetId);
+                assertEq(row.assetId, config.assetId.id);
                 assertEq(row.listingTicker, config.listingTicker);
                 assertEq(row.listingName, config.listingName);
                 assertEq(row.name, config.name);
@@ -575,9 +523,9 @@ contract BuildExpectedStateTest is Test {
         assertTrue(sawMc && sawMstr);
     }
 
-    /// The unprefixed fields are the initialized metadata, the `renamed` fields the metadata once the rename batch has
-    /// run, which renames only its leading rows; each set is one consistent state of the vault and wrapper.
-    function testTokenMetadataIsTheInitializedAndRenamedStates() external {
+    /// Each row's metadata is one consistent state of its vault and wrapper: listed at its suite's address, otherwise
+    /// initialized.
+    function testTokenMetadataIsTheRowsState() external {
         string memory json = build.render();
         SupportedNetwork[] memory nets = networks();
         for (uint256 c = 0; c < nets.length; c++) {
@@ -586,21 +534,12 @@ contract BuildExpectedStateTest is Test {
                 vm.parseJsonTypeArray(json, string.concat(chain(nets[c]), ".tokens"), TOKEN_METADATA_JSON),
                 (ExpectedTokenMetadata[])
             );
-            // 0G has no rename migration (`testZerogHasNoRenameMigration`).
-            bool chainRenames = LibRainDeploy.hasChainId(
-                LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.networksBeforeZerog()), nets[c].chainId
-            );
             for (uint256 i = 0; i < tokens.length; i++) {
                 TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying);
                 TokenMetadataState state = tokens[i].receiptVault == LibProdTokenParams.tokenAddress(config)
                     ? TokenMetadataState.Listed
                     : TokenMetadataState.Initialized;
-                assertTokenMetadata(
-                    rows[i],
-                    config,
-                    state,
-                    chainRenames && LibUnderlyingNamingRollout.renamesRow(i) ? TokenMetadataState.Renamed : state
-                );
+                assertTokenMetadata(rows[i], config, state);
             }
         }
     }
@@ -608,46 +547,17 @@ contract BuildExpectedStateTest is Test {
     function assertTokenMetadata(
         ExpectedTokenMetadata memory metadata,
         TokenConfig memory config,
-        TokenMetadataState state,
-        TokenMetadataState renamedState
+        TokenMetadataState state
     ) internal pure {
-        assertMetadataState(
-            config,
-            state,
-            metadata.name,
-            metadata.symbol,
-            metadata.wrappedTokenVaultName,
-            metadata.wrappedTokenVaultSymbol
+        assertEq(metadata.name, LibTokenMetadata.vaultName(config, state));
+        assertEq(metadata.symbol, LibTokenMetadata.vaultSymbol(config, state));
+        assertEq(metadata.wrappedTokenVaultName, LibTokenMetadata.wrappedName(config, state));
+        assertEq(metadata.wrappedTokenVaultSymbol, LibTokenMetadata.wrappedSymbol(config, state));
+        assertTrue(
+            LibTestTokenMetadata.consistent(
+                config, metadata.name, metadata.symbol, metadata.wrappedTokenVaultName, metadata.wrappedTokenVaultSymbol
+            )
         );
-        assertMetadataState(
-            config,
-            renamedState,
-            metadata.renamedName,
-            metadata.symbol,
-            metadata.wrappedTokenVaultRenamedName,
-            metadata.wrappedTokenVaultRenamedSymbol
-        );
-        if (state == TokenMetadataState.Initialized) {
-            assertEq(
-                LibTestTokenMetadata.vaultRenamed(config, metadata.renamedName),
-                renamedState == TokenMetadataState.Renamed
-            );
-        }
-    }
-
-    function assertMetadataState(
-        TokenConfig memory config,
-        TokenMetadataState state,
-        string memory name,
-        string memory symbol,
-        string memory wrappedName,
-        string memory wrappedSymbol
-    ) internal pure {
-        assertEq(name, LibTokenMetadata.vaultName(config, state));
-        assertEq(symbol, LibTokenMetadata.vaultSymbol(config, state));
-        assertEq(wrappedName, LibTokenMetadata.wrappedName(config, state));
-        assertEq(wrappedSymbol, LibTokenMetadata.wrappedSymbol(config, state));
-        assertTrue(LibTestTokenMetadata.consistent(config, name, symbol, wrappedName, wrappedSymbol));
     }
 
     function testTokenDecimalsAreTheVaultAndWrapperDecimals() external {
@@ -798,41 +708,6 @@ contract BuildExpectedStateTest is Test {
         }
     }
 
-    /// The rename migration is the id of the script that executes the rename batch.
-    function testRenameMigrationIsTheExecuteUnderlyingNamingScript() external {
-        string memory json = build.render();
-        string memory script = "script/20261021-execute-underlying-naming.s.sol";
-        assertTrue(vm.exists(script));
-        SupportedNetwork[] memory nets = networks();
-        for (uint256 c = 0; c < nets.length; c++) {
-            bytes32 id = vm.parseJsonBytes32(json, string.concat(chain(nets[c]), ".renameMigration"));
-            assertEq(id, LibStoxMigrations.EXECUTE_UNDERLYING_NAMING);
-            assertEq(id, keccak256(bytes(script)));
-        }
-    }
-
-    /// The underlying naming's batches were cut for the networks before 0G only: on 0G each beacon's
-    /// `renamedImplementation` is its implementation, and a token's renamed metadata is its current metadata.
-    function testZerogRenamesNothing() external {
-        uint256 id = LibSafeInvariants.ZEROG_CHAIN_ID;
-        ExpectedBeacon[] memory beacons = beaconRows(build.render(), string.concat(".chains.", vm.toString(id)));
-        for (uint256 i = 0; i < 4; i++) {
-            assertEq(beacons[i].renamedImplementation, beacons[i].implementation);
-        }
-
-        BuildExpectedStateHarness harness = new BuildExpectedStateHarness();
-        assertTrue(LibUnderlyingNamingRollout.renamesRow(0), "row 0 renames on a full line");
-        TokenInstance memory token = LibTokenInvariants.productionTokensForChainId(id)[0];
-        assertEq(token.underlying, "MSTR");
-        TokenConfig memory config = LibProdTokenConfig.configOf("MSTR");
-        string memory zerog = harness.tokenMetadata(id, 0, token);
-        assertTokenMetadata(
-            tokenMetadataOf(zerog), config, TokenMetadataState.Initialized, TokenMetadataState.Initialized
-        );
-        string memory base = harness.tokenMetadata(LibSafeInvariants.BASE_CHAIN_ID, 0, token);
-        assertTokenMetadata(tokenMetadataOf(base), config, TokenMetadataState.Initialized, TokenMetadataState.Renamed);
-    }
-
     /// A token at its suite's address was initialized from the row's listing, so its metadata is the
     /// listed state.
     function testATokenAtItsSuiteAddressIsListed() external {
@@ -844,10 +719,9 @@ contract BuildExpectedStateTest is Test {
             receiptVault: LibProdTokenParams.tokenAddress(config),
             wrappedTokenVault: address(0)
         });
-        ExpectedTokenMetadata memory zerog =
-            tokenMetadataOf(harness.tokenMetadata(LibSafeInvariants.ZEROG_CHAIN_ID, 0, token));
-        assertTokenMetadata(zerog, config, TokenMetadataState.Listed, TokenMetadataState.Listed);
-        assertEq(zerog.symbol, string.concat("t", config.listingTicker));
+        ExpectedTokenMetadata memory metadata = tokenMetadataOf(harness.tokenMetadata(token));
+        assertTokenMetadata(metadata, config, TokenMetadataState.Listed);
+        assertEq(metadata.symbol, string.concat("t", config.listingTicker));
     }
 
     function testV2IsTheV2NetworksKeyedByChainId() external {
@@ -1012,9 +886,7 @@ contract BuildExpectedStateTest is Test {
         BuildExpectedStateHarness harness = new BuildExpectedStateHarness();
         vm.expectRevert(abi.encodeWithSelector(UnknownUnderlying.selector, "NOPE"));
         harness.callTokenMetadataJson(
-            LibSafeInvariants.BASE_CHAIN_ID,
             "row",
-            0,
             TokenInstance({
                 underlying: "NOPE", receipt: address(0), receiptVault: address(0), wrappedTokenVault: address(0)
             })
@@ -1024,7 +896,8 @@ contract BuildExpectedStateTest is Test {
     function testRunWritesTheRender() external {
         vm.removeFile("expected-state.json");
         build.run();
-        assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), keccak256(vm.parseJson(build.render())));
+        bytes32 rendered = keccak256(vm.parseJson(build.render()));
+        assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), rendered);
     }
 
     function expectedZoltu(SupportedNetwork memory network) internal pure returns (DeploySuite[] memory) {
@@ -1058,10 +931,6 @@ contract BuildExpectedStateTest is Test {
             }
         }
         return false;
-    }
-
-    function zoltuAddressOf(ExpectedDeployment[] memory rows, string memory key) external pure returns (address) {
-        return zoltuAddress(rows, key);
     }
 
     function zoltuAddress(ExpectedDeployment[] memory rows, string memory key) internal pure returns (address) {
@@ -1173,7 +1042,7 @@ contract BuildExpectedStateTest is Test {
 
     function chainFields(uint256 chainId) internal pure returns (string[] memory) {
         bool isBase = chainId == LibSafeInvariants.BASE_CHAIN_ID;
-        string[] memory fields = new string[](isBase ? 13 : 12);
+        string[] memory fields = new string[](isBase ? 12 : 11);
         fields[0] = "network";
         fields[1] = "beaconSetDeployer";
         fields[2] = "beacons";
@@ -1183,11 +1052,10 @@ contract BuildExpectedStateTest is Test {
         fields[6] = "authoriser";
         fields[7] = "euAuthoriser";
         fields[8] = "zoltu";
-        fields[9] = "renameMigration";
-        fields[10] = "registryDelegates";
-        fields[11] = "tokens";
+        fields[9] = "registryDelegates";
+        fields[10] = "tokens";
         if (isBase) {
-            fields[12] = "qsep";
+            fields[11] = "qsep";
         }
         return fields;
     }
@@ -1205,12 +1073,11 @@ contract BuildExpectedStateTest is Test {
     }
 
     function beaconFields() internal pure returns (string[] memory) {
-        string[] memory fields = new string[](5);
+        string[] memory fields = new string[](4);
         fields[0] = "beacon";
         fields[1] = "codehash";
         fields[2] = "implementation";
-        fields[3] = "renamedImplementation";
-        fields[4] = "owner";
+        fields[3] = "owner";
         return fields;
     }
 
@@ -1257,35 +1124,32 @@ contract BuildExpectedStateTest is Test {
     }
 
     function tokenFields() internal pure returns (string[] memory) {
-        string[] memory fields = new string[](28);
+        string[] memory fields = new string[](25);
         fields[0] = "underlying";
         fields[1] = "assetId";
         fields[2] = "listingTicker";
         fields[3] = "listingName";
         fields[4] = "region";
         fields[5] = "name";
-        fields[6] = "renamedName";
-        fields[7] = "symbol";
-        fields[8] = "decimals";
-        fields[9] = "wrappedTokenVaultName";
-        fields[10] = "wrappedTokenVaultRenamedName";
-        fields[11] = "wrappedTokenVaultSymbol";
-        fields[12] = "wrappedTokenVaultRenamedSymbol";
-        fields[13] = "wrappedTokenVaultDecimals";
-        fields[14] = "receiptVault";
-        fields[15] = "receipt";
-        fields[16] = "wrappedTokenVault";
-        fields[17] = "receiptVaultReceipt";
-        fields[18] = "receiptManager";
-        fields[19] = "wrappedTokenVaultAsset";
-        fields[20] = "receiptVaultBeacon";
-        fields[21] = "receiptBeacon";
-        fields[22] = "wrappedTokenVaultBeacon";
-        fields[23] = "receiptVaultCodehash";
-        fields[24] = "receiptCodehash";
-        fields[25] = "wrappedTokenVaultCodehash";
-        fields[26] = "owner";
-        fields[27] = "authoriser";
+        fields[6] = "symbol";
+        fields[7] = "decimals";
+        fields[8] = "wrappedTokenVaultName";
+        fields[9] = "wrappedTokenVaultSymbol";
+        fields[10] = "wrappedTokenVaultDecimals";
+        fields[11] = "receiptVault";
+        fields[12] = "receipt";
+        fields[13] = "wrappedTokenVault";
+        fields[14] = "receiptVaultReceipt";
+        fields[15] = "receiptManager";
+        fields[16] = "wrappedTokenVaultAsset";
+        fields[17] = "receiptVaultBeacon";
+        fields[18] = "receiptBeacon";
+        fields[19] = "wrappedTokenVaultBeacon";
+        fields[20] = "receiptVaultCodehash";
+        fields[21] = "receiptCodehash";
+        fields[22] = "wrappedTokenVaultCodehash";
+        fields[23] = "owner";
+        fields[24] = "authoriser";
         return fields;
     }
 
@@ -1294,7 +1158,7 @@ contract BuildExpectedStateTest is Test {
         string[] memory token = tokenFields();
         string[] memory fields = new string[](14);
         for (uint256 i = 0; i < fields.length; i++) {
-            fields[i] = token[i + 14];
+            fields[i] = token[i + 11];
         }
         return fields;
     }
