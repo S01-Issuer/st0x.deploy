@@ -17,7 +17,7 @@ import {LibSt0xAttestContext, CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTOR_0_COLUMN} fr
 address constant OBSERVATION_SIGNER = 0xC2163A2289a988ae9dF2eAd74F69a10941AA4f2b;
 /// @dev Domain separator both observations are signed under.
 bytes32 constant OBSERVATION_DOMAIN = 0x7fcea108f1d99ecebbc296ddbd0cb92b55c1f11c5124d455748e1d8a4345a5b3;
-/// @dev Row 0, the symbol "AAPL" as an IntOrAString.
+/// @dev Row 0, the ticker "AAPL" as an IntOrAString.
 bytes32 constant OBSERVATION_TICKER = 0x0000000000000000000000000000000000000000000000000000004141504ce4;
 /// @dev Row 1, the price as a Rain Float.
 bytes32 constant OBSERVATION_PRICE = 0xfffffffe0000000000000000000000000000000000000000000000000000869f;
@@ -208,7 +208,7 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
     }
 
     /// An observation of AAPL at 344.63 that names another source and
-    /// currency reads them back, and the symbol, price and time beside them
+    /// currency reads them back, and the ticker, price and time beside them
     /// are undisturbed.
     function testObservationSourceAndCurrencyReadBack(bytes32 source, bytes32 currency) external view {
         bytes32[] memory values = observationContext(source);
