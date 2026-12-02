@@ -8,7 +8,7 @@ import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV
 import {MessageHashUtils} from "@openzeppelin-contracts-5.7.0/utils/cryptography/MessageHashUtils.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 
-import {UnderlyingSymbolEmpty} from "src/error/ErrSt0xAttest.sol";
+import {UnderlyingTickerEmpty} from "src/error/ErrSt0xAttest.sol";
 import {WeightingEvalTest} from "test/src/rain/WeightingEvalTest.sol";
 
 contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
@@ -305,7 +305,7 @@ contract LeadOnlyMintWeightingEvalTest is WeightingEvalTest {
 
         refused(mintToken, only(attestation), ensureError("Lead attestation missing"));
         attestation.key = LEAD_KEY;
-        refused(mintToken, only(attestation), abi.encodeWithSelector(UnderlyingSymbolEmpty.selector, mintToken));
+        refused(mintToken, only(attestation), abi.encodeWithSelector(UnderlyingTickerEmpty.selector, mintToken));
         mintToken = token;
         refused(mintToken, only(attestation), ensureError("Lead domain mismatch"));
         attestation.domain = priceDomain();

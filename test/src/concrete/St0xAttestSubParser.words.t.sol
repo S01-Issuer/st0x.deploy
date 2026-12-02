@@ -57,19 +57,19 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
         checkWord("attestor-domain<0>()", context, poolDomain);
         checkWord("attestor-domain<1>()", context, otherPoolDomain);
 
-        checkWord("lead-symbol()", context, symbol("AAPL"));
+        checkWord("lead-ticker()", context, symbol("AAPL"));
         checkWord("lead-price()", context, float(150));
         checkWord("lead-time()", context, float(1000));
         checkWord("lead-source()", context, symbol("alpaca"));
         checkWord("lead-currency()", context, symbol("USD"));
 
-        checkWord("attested-symbol<0>()", context, symbol("AAPL-0"));
+        checkWord("attested-ticker<0>()", context, symbol("AAPL-0"));
         checkWord("attested-price<0>()", context, float(151));
         checkWord("attested-time<0>()", context, float(1001));
         checkWord("attested-source<0>()", context, symbol("yahoo"));
         checkWord("attested-currency<0>()", context, symbol("EUR"));
 
-        checkWord("attested-symbol<1>()", context, symbol("AAPL-1"));
+        checkWord("attested-ticker<1>()", context, symbol("AAPL-1"));
         checkWord("attested-price<1>()", context, float(152));
         checkWord("attested-time<1>()", context, float(1002));
         checkWord("attested-source<1>()", context, symbol("euronext"));
@@ -111,7 +111,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
         checkWord("lead()", context, signer(vm.addr(LEAD_KEY)));
         checkWord("lead-domain()", context, leadDomain);
-        checkWord("lead-symbol()", context, leadValues[0]);
+        checkWord("lead-ticker()", context, leadValues[0]);
         checkWord("lead-price()", context, leadValues[1]);
         checkWord("lead-time()", context, leadValues[2]);
         checkWord("lead-source()", context, leadValues[3]);
@@ -122,7 +122,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
         string memory operand = string.concat("<", uint256(n).toString(), ">()");
         checkWord(string.concat("attestor", operand), context, signer(vm.addr(OPERATOR_KEY_0 + n)));
         checkWord(string.concat("attestor-domain", operand), context, poolDomain ^ bytes32(uint256(n)));
-        checkWord(string.concat("attested-symbol", operand), context, poolValues[0] ^ bytes32(uint256(n)));
+        checkWord(string.concat("attested-ticker", operand), context, poolValues[0] ^ bytes32(uint256(n)));
         checkWord(string.concat("attested-price", operand), context, poolValues[1] ^ bytes32(uint256(n)));
         checkWord(string.concat("attested-time", operand), context, poolValues[2] ^ bytes32(uint256(n)));
         checkWord(string.concat("attested-source", operand), context, poolValues[3] ^ bytes32(uint256(n)));
@@ -139,7 +139,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
         checkWordReverts(string.concat("attestor", operand), context, stdError.indexOOBError);
         checkWordReverts(string.concat("attestor-domain", operand), context, stdError.indexOOBError);
-        checkWordReverts(string.concat("attested-symbol", operand), context, stdError.indexOOBError);
+        checkWordReverts(string.concat("attested-ticker", operand), context, stdError.indexOOBError);
         checkWordReverts(string.concat("attested-price", operand), context, stdError.indexOOBError);
         checkWordReverts(string.concat("attested-time", operand), context, stdError.indexOOBError);
         checkWordReverts(string.concat("attested-source", operand), context, stdError.indexOOBError);
@@ -158,14 +158,14 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
         checkWordReverts("lead()", context, stdError.indexOOBError);
         checkWordReverts("lead-domain()", context, stdError.indexOOBError);
-        checkWordReverts("lead-symbol()", context, stdError.indexOOBError);
+        checkWordReverts("lead-ticker()", context, stdError.indexOOBError);
         checkWordReverts("lead-price()", context, stdError.indexOOBError);
         checkWordReverts("lead-time()", context, stdError.indexOOBError);
         checkWordReverts("lead-source()", context, stdError.indexOOBError);
         checkWordReverts("lead-currency()", context, stdError.indexOOBError);
         checkWordReverts("attestor<0>()", context, stdError.indexOOBError);
         checkWordReverts("attestor-domain<0>()", context, stdError.indexOOBError);
-        checkWordReverts("attested-symbol<0>()", context, stdError.indexOOBError);
+        checkWordReverts("attested-ticker<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-price<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-time<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-source<0>()", context, stdError.indexOOBError);
@@ -186,7 +186,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
         checkWord("lead()", context, signer(vm.addr(LEAD_KEY)));
         checkWord("lead-domain()", context, priceDomain());
-        checkWord("lead-symbol()", context, symbol("AAPL"));
+        checkWord("lead-ticker()", context, symbol("AAPL"));
         checkWord("lead-price()", context, float(150));
         checkWordReverts("lead-time()", context, stdError.indexOOBError);
         checkWordReverts("lead-source()", context, stdError.indexOOBError);
@@ -194,7 +194,7 @@ contract St0xAttestSubParserWordsTest is St0xAttestSubParserTest {
 
         checkWord("attestor<0>()", context, signer(vm.addr(OPERATOR_KEY_0)));
         checkWord("attestor-domain<0>()", context, priceDomain());
-        checkWordReverts("attested-symbol<0>()", context, stdError.indexOOBError);
+        checkWordReverts("attested-ticker<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-price<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-time<0>()", context, stdError.indexOOBError);
         checkWordReverts("attested-source<0>()", context, stdError.indexOOBError);

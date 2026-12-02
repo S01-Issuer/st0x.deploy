@@ -20,18 +20,18 @@ import {St0xAttestSubParserTest} from "test/src/concrete/St0xAttestSubParserTest
 import {MockERC20} from "test/concrete/MockERC20.sol";
 import {LibSt0xAttestContext} from "src/lib/LibSt0xAttestContext.sol";
 import {EXTERN_OPCODES_LENGTH} from "src/lib/LibSt0xAttestSubParser.sol";
-import {EXTERN_OP_UNDERLYING_SYMBOL} from "src/lib/LibSt0xAttestExternUnderlyingSymbol.sol";
+import {EXTERN_OP_UNDERLYING_TICKER} from "src/lib/LibSt0xAttestExternUnderlyingTicker.sol";
 import {
-    UnderlyingSymbolEmpty,
-    UnderlyingSymbolTooLong,
-    UnderlyingSymbolNotAnAddress
+    UnderlyingTickerEmpty,
+    UnderlyingTickerTooLong,
+    UnderlyingTickerNotAnAddress
 } from "src/error/ErrSt0xAttest.sol";
 import {IStoxUnderlyingV1} from "src/interface/IStoxUnderlyingV1.sol";
 
-/// `underlying-symbol(token)` reads `token`'s `underlyingSymbol()` at eval, as
+/// `underlying-ticker(token)` reads `token`'s `underlyingTicker()` at eval, as
 /// the string a Rainlang literal of the ticker parses to.
 contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
-    string internal constant WORD = "underlying-symbol(mint-token())";
+    string internal constant WORD = "underlying-ticker(mint-token())";
 
     function mintGrid(address token) internal view returns (bytes32[][] memory) {
         return mintGrid(tokenWord(token));
@@ -91,7 +91,7 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
         parseAndEval(
             bytes(
                 string.concat(
-                    usingWords(), ":ensure(binary-equal-to(underlying-symbol(mint-token()) \"AAPL\") \"ticker\");"
+                    usingWords(), ":ensure(binary-equal-to(underlying-ticker(mint-token()) \"AAPL\") \"ticker\");"
                 )
             ),
             context
@@ -126,18 +126,18 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
 
     function testAnEmptyTickerReverts() external {
         address token = underlyingToken("");
-        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingSymbolEmpty.selector, token));
+        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingTickerEmpty.selector, token));
     }
 
     function testA32ByteTickerReverts() external {
         address token = underlyingToken(repeated("A", 32));
-        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingSymbolTooLong.selector, token, 32));
+        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingTickerTooLong.selector, token, 32));
     }
 
     function testATickerOver31BytesReverts(uint256 length) external {
         length = bound(length, 32, 4096);
         address token = underlyingToken(repeated("A", length));
-        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingSymbolTooLong.selector, token, length));
+        checkWordReverts(WORD, mintGrid(token), abi.encodeWithSelector(UnderlyingTickerTooLong.selector, token, length));
     }
 
     function testATokenWithoutAnUnderlyingSymbolRevertsWithNoReason() external {
@@ -155,7 +155,7 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
         view
     {
         (uint256 inputs, uint256 outputs) = I_SUB_PARSER.externIntegrity(
-            LibExtern.encodeExternDispatch(EXTERN_OP_UNDERLYING_SYMBOL, OperandV2.wrap(bytes32(uint256(operand)))),
+            LibExtern.encodeExternDispatch(EXTERN_OP_UNDERLYING_TICKER, OperandV2.wrap(bytes32(uint256(operand)))),
             expectedInputs,
             expectedOutputs
         );
@@ -171,14 +171,14 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
 
     function testExternReadsTheTicker(uint16 operand) external {
         address token = underlyingToken("AAPL");
-        StackItem[] memory outputs = externCall(EXTERN_OP_UNDERLYING_SYMBOL, operand, one(tokenWord(token)));
+        StackItem[] memory outputs = externCall(EXTERN_OP_UNDERLYING_TICKER, operand, one(tokenWord(token)));
         assertEq(outputs.length, 1, "outputs");
         assertEq(StackItem.unwrap(outputs[0]), symbol("AAPL"), "ticker");
     }
 
     function testExternOpcodesWrapModTheTable(uint16 opcode, uint16 operand) external {
         opcode = uint16(bound(opcode, EXTERN_OPCODES_LENGTH, type(uint16).max));
-        vm.assume(opcode % EXTERN_OPCODES_LENGTH == EXTERN_OP_UNDERLYING_SYMBOL);
+        vm.assume(opcode % EXTERN_OPCODES_LENGTH == EXTERN_OP_UNDERLYING_TICKER);
         address token = underlyingToken("AAPL");
         StackItem[] memory outputs = externCall(opcode, operand, one(tokenWord(token)));
         assertEq(outputs.length, 1, "outputs");
@@ -187,20 +187,20 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
 
     function testExternWithNoInputsPanics() external {
         vm.expectRevert(stdError.indexOOBError);
-        externCall(EXTERN_OP_UNDERLYING_SYMBOL, 0, new StackItem[](0));
+        externCall(EXTERN_OP_UNDERLYING_TICKER, 0, new StackItem[](0));
     }
 
     function testExternRefusesAnInputWithBitsAboveAnAddress(uint256 high) external {
         high = bound(high, 1, type(uint96).max);
         bytes32 input = dirty(underlyingToken("AAPL"), high);
-        vm.expectRevert(abi.encodeWithSelector(UnderlyingSymbolNotAnAddress.selector, input));
-        externCall(EXTERN_OP_UNDERLYING_SYMBOL, 0, one(input));
+        vm.expectRevert(abi.encodeWithSelector(UnderlyingTickerNotAnAddress.selector, input));
+        externCall(EXTERN_OP_UNDERLYING_TICKER, 0, one(input));
     }
 
     function testAMintTokenWithBitsAboveAnAddressReverts(uint256 high) external {
         high = bound(high, 1, type(uint96).max);
         bytes32 input = dirty(underlyingToken("AAPL"), high);
-        checkWordReverts(WORD, mintGrid(input), abi.encodeWithSelector(UnderlyingSymbolNotAnAddress.selector, input));
+        checkWordReverts(WORD, mintGrid(input), abi.encodeWithSelector(UnderlyingTickerNotAnAddress.selector, input));
     }
 
     /// Bit 160 alone and bit 255 alone, over a token whose ticker the low 160
@@ -212,7 +212,7 @@ contract St0xAttestSubParserUnderlyingSymbolTest is St0xAttestSubParserTest {
         for (uint256 i = 0; i < highs.length; i++) {
             bytes32 input = dirty(token, highs[i]);
             checkWordReverts(
-                WORD, mintGrid(input), abi.encodeWithSelector(UnderlyingSymbolNotAnAddress.selector, input)
+                WORD, mintGrid(input), abi.encodeWithSelector(UnderlyingTickerNotAnAddress.selector, input)
             );
         }
     }

@@ -62,10 +62,10 @@ contract St0xAttestSubParserPointersTest is Test {
         string[17] memory expected = [
             "lead",
             "attestor",
-            "lead-symbol",
+            "lead-ticker",
             "lead-price",
             "lead-time",
-            "attested-symbol",
+            "attested-ticker",
             "attested-price",
             "attested-time",
             "mint-token",
@@ -76,7 +76,7 @@ contract St0xAttestSubParserPointersTest is Test {
             "lead-currency",
             "attested-source",
             "attested-currency",
-            "underlying-symbol"
+            "underlying-ticker"
         ];
         assertEq(authoringMeta.length, expected.length);
         for (uint256 i = 0; i < expected.length; i++) {

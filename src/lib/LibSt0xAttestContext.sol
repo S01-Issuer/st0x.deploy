@@ -60,7 +60,7 @@ uint256 constant CONTEXT_ATTESTOR_0_COLUMN = 5;
 /// @dev Every attestation begins with five values in this order: the symbol,
 /// the price, the time, the source, the currency. The rows are the same for
 /// the lead's column and every pool attestor's column.
-uint256 constant CONTEXT_ATTESTATION_ROW_SYMBOL = 0;
+uint256 constant CONTEXT_ATTESTATION_ROW_TICKER = 0;
 
 /// @dev The attested price, as a Rain Float.
 uint256 constant CONTEXT_ATTESTATION_ROW_PRICE = 1;

@@ -6,7 +6,7 @@ using-words-from 0xd88B84a6471f5d21212C614945321f73e4b35919
   "Lead attestation missing"
 ),
 
-symbol: underlying-symbol(mint-token()),
+ticker: underlying-ticker(mint-token()),
 price-domain: [eip712-domain-separator name "prices" version "1"],
 :ensure(
   binary-equal-to(lead-domain() price-domain)
@@ -19,7 +19,7 @@ price-domain: [eip712-domain-separator name "prices" version "1"],
 ),
 
 :ensure(
-  binary-equal-to(lead-symbol() symbol)
+  binary-equal-to(lead-ticker() symbol)
   "Attestation for another token"
 ),
 

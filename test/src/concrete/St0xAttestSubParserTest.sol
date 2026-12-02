@@ -130,7 +130,7 @@ abstract contract St0xAttestSubParserTest is Test, WeightingFixture {
         return bytes32(uint256(uint160(token)));
     }
 
-    /// A token whose `underlyingSymbol()` is `ticker` and whose `symbol()` is
+    /// A token whose `underlyingTicker()` is `ticker` and whose `symbol()` is
     /// "t" + `ticker`, as a vault's are after `setUnderlying`.
     function underlyingToken(string memory ticker) internal returns (address) {
         address token = address(new MockUnderlyingERC20());

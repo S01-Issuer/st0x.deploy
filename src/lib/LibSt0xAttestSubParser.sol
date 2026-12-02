@@ -10,7 +10,7 @@ import {
     CONTEXT_ATTESTATION_ROW_CURRENCY,
     CONTEXT_ATTESTATION_ROW_PRICE,
     CONTEXT_ATTESTATION_ROW_SOURCE,
-    CONTEXT_ATTESTATION_ROW_SYMBOL,
+    CONTEXT_ATTESTATION_ROW_TICKER,
     CONTEXT_ATTESTATION_ROW_TIME,
     CONTEXT_ATTESTOR_0_COLUMN,
     CONTEXT_DOMAIN_SEPARATORS_COLUMN,
@@ -31,14 +31,14 @@ uint8 constant PARSE_META_BUILD_DEPTH = 1;
 uint256 constant SUB_PARSER_WORD_LEAD = 0;
 /// @dev Index of `attestor` in the word list.
 uint256 constant SUB_PARSER_WORD_ATTESTOR = 1;
-/// @dev Index of `lead-symbol` in the word list.
-uint256 constant SUB_PARSER_WORD_LEAD_SYMBOL = 2;
+/// @dev Index of `lead-ticker` in the word list.
+uint256 constant SUB_PARSER_WORD_LEAD_TICKER = 2;
 /// @dev Index of `lead-price` in the word list.
 uint256 constant SUB_PARSER_WORD_LEAD_PRICE = 3;
 /// @dev Index of `lead-time` in the word list.
 uint256 constant SUB_PARSER_WORD_LEAD_TIME = 4;
-/// @dev Index of `attested-symbol` in the word list.
-uint256 constant SUB_PARSER_WORD_ATTESTED_SYMBOL = 5;
+/// @dev Index of `attested-ticker` in the word list.
+uint256 constant SUB_PARSER_WORD_ATTESTED_TICKER = 5;
 /// @dev Index of `attested-price` in the word list.
 uint256 constant SUB_PARSER_WORD_ATTESTED_PRICE = 6;
 /// @dev Index of `attested-time` in the word list.
@@ -59,8 +59,8 @@ uint256 constant SUB_PARSER_WORD_LEAD_CURRENCY = 13;
 uint256 constant SUB_PARSER_WORD_ATTESTED_SOURCE = 14;
 /// @dev Index of `attested-currency` in the word list.
 uint256 constant SUB_PARSER_WORD_ATTESTED_CURRENCY = 15;
-/// @dev Index of `underlying-symbol` in the word list.
-uint256 constant SUB_PARSER_WORD_UNDERLYING_SYMBOL = 16;
+/// @dev Index of `underlying-ticker` in the word list.
+uint256 constant SUB_PARSER_WORD_UNDERLYING_TICKER = 16;
 
 /// @dev The number of words. The parse meta, the word parsers and the operand
 /// handlers are all indexed by the constants above, so all three are this
@@ -111,18 +111,18 @@ library LibSt0xAttestSubParser {
         );
     }
 
-    /// @notice `lead-symbol`: the symbol the lead attested.
+    /// @notice `lead-ticker`: the symbol the lead attested.
     /// @return Whether the sub parse succeeded.
     /// @return The bytecode for the context opcode.
     /// @return The constants for the context opcode, always empty.
     //slither-disable-next-line dead-code
-    function subParserLeadSymbol(uint256, uint256, OperandV2)
+    function subParserLeadTicker(uint256, uint256, OperandV2)
         internal
         pure
         returns (bool, bytes memory, bytes32[] memory)
     {
         //slither-disable-next-line unused-return
-        return LibSubParse.subParserContext(CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTATION_ROW_SYMBOL);
+        return LibSubParse.subParserContext(CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTATION_ROW_TICKER);
     }
 
     /// @notice `lead-price`: the price the lead attested.
@@ -153,20 +153,20 @@ library LibSt0xAttestSubParser {
         return LibSubParse.subParserContext(CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTATION_ROW_TIME);
     }
 
-    /// @notice `attested-symbol<N>`: the symbol pool attestor `N` attested.
+    /// @notice `attested-ticker<N>`: the symbol pool attestor `N` attested.
     /// @param operand `N`.
     /// @return Whether the sub parse succeeded.
     /// @return The bytecode for the context opcode.
     /// @return The constants for the context opcode, always empty.
     //slither-disable-next-line dead-code
-    function subParserAttestedSymbol(uint256, uint256, OperandV2 operand)
+    function subParserAttestedTicker(uint256, uint256, OperandV2 operand)
         internal
         pure
         returns (bool, bytes memory, bytes32[] memory)
     {
         //slither-disable-next-line unused-return
         return LibSubParse.subParserContext(
-            CONTEXT_ATTESTOR_0_COLUMN + uint256(OperandV2.unwrap(operand)), CONTEXT_ATTESTATION_ROW_SYMBOL
+            CONTEXT_ATTESTOR_0_COLUMN + uint256(OperandV2.unwrap(operand)), CONTEXT_ATTESTATION_ROW_TICKER
         );
     }
 
@@ -343,8 +343,8 @@ library LibSt0xAttestSubParser {
             "attestor",
             "The verified signer of pool attestation N, where N is the operand and is required. The pool indexes from zero separately from the lead, so attestor<0> is the first pool attestor. An identity: compare it with binary-equal-to, binary-in or binary-unique, never numerically. Reverts at eval if fewer than N+1 pool attestations were provided."
         );
-        meta[SUB_PARSER_WORD_LEAD_SYMBOL] = AuthoringMetaV2(
-            "lead-symbol",
+        meta[SUB_PARSER_WORD_LEAD_TICKER] = AuthoringMetaV2(
+            "lead-ticker",
             "The token symbol the lead attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. No operand. A string: compare it with binary-equal-to, never numerically."
         );
         meta[SUB_PARSER_WORD_LEAD_PRICE] =
@@ -352,8 +352,8 @@ library LibSt0xAttestSubParser {
         meta[SUB_PARSER_WORD_LEAD_TIME] = AuthoringMetaV2(
             "lead-time", "The time the lead attested, as a Rain Float in seconds comparable against now(). No operand."
         );
-        meta[SUB_PARSER_WORD_ATTESTED_SYMBOL] = AuthoringMetaV2(
-            "attested-symbol",
+        meta[SUB_PARSER_WORD_ATTESTED_TICKER] = AuthoringMetaV2(
+            "attested-ticker",
             "The token symbol pool attestor N attested, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. N is the operand and is required. A string: compare it with binary-equal-to, never numerically. Reverts at eval if fewer than N+1 pool attestations were provided."
         );
         meta[SUB_PARSER_WORD_ATTESTED_PRICE] = AuthoringMetaV2(
@@ -395,9 +395,9 @@ library LibSt0xAttestSubParser {
             "attested-currency",
             "The currency pool attestor N attested its price in, as an IntOrAString bytes32, so a Rainlang string literal compares equal to it. N is the operand and is required. A string: compare it with binary-equal-to, never numerically. Reverts at eval if fewer than N+1 pool attestations were provided."
         );
-        meta[SUB_PARSER_WORD_UNDERLYING_SYMBOL] = AuthoringMetaV2(
-            "underlying-symbol",
-            "The underlyingSymbol() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested symbols. One input, one output, no operand. Reverts at eval if the symbol is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
+        meta[SUB_PARSER_WORD_UNDERLYING_TICKER] = AuthoringMetaV2(
+            "underlying-ticker",
+            "The underlyingTicker() of the token address input, read at eval, as an IntOrAString bytes32 so it compares binary-equal to the attested symbols. One input, one output, no operand. Reverts at eval if the symbol is empty or longer than 31 bytes. A string: compare it with binary-equal-to, never numerically."
         );
         return abi.encode(meta);
     }

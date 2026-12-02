@@ -146,7 +146,7 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
             assertEq(toString(currency), "USD", currencyWords[i]);
         }
 
-        string[2] memory symbolWords = [string("lead-symbol()"), "attested-symbol<0>()"];
+        string[2] memory symbolWords = [string("lead-ticker()"), "attested-ticker<0>()"];
         string[2] memory priceWords = [string("lead-price()"), "attested-price<0>()"];
         string[2] memory timeWords = [string("lead-time()"), "attested-time<0>()"];
         for (uint256 i = 0; i < 2; i++) {
@@ -175,8 +175,8 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
                     ":ensure(binary-equal-to(attestor<0>() ",
                     OBSERVATION_SIGNER.toHexString(),
                     ") \"attestor\"),\n",
-                    ":ensure(binary-equal-to(lead-symbol() \"AAPL\") \"lead-symbol\"),\n",
-                    ":ensure(binary-equal-to(attested-symbol<0>() \"AAPL\") \"attested-symbol\"),\n",
+                    ":ensure(binary-equal-to(lead-ticker() \"AAPL\") \"lead-ticker\"),\n",
+                    ":ensure(binary-equal-to(attested-ticker<0>() \"AAPL\") \"attested-ticker\"),\n",
                     ":ensure(equal-to(lead-price() 344.63) \"lead-price\"),\n",
                     ":ensure(equal-to(attested-price<0>() 344.63) \"attested-price\"),\n",
                     ":ensure(equal-to(lead-time() 1793318400) \"lead-time\"),\n",
@@ -201,7 +201,7 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
         assertEq(context[CONTEXT_ATTESTOR_0_COLUMN], observationContext(YAHOO_SOURCE));
 
         assertTrue(evalWord("lead-source()", context) != evalWord("attested-source<0>()", context));
-        assertEq(evalWord("lead-symbol()", context), evalWord("attested-symbol<0>()", context));
+        assertEq(evalWord("lead-ticker()", context), evalWord("attested-ticker<0>()", context));
         assertEq(evalWord("lead-price()", context), evalWord("attested-price<0>()", context));
         assertEq(evalWord("lead-time()", context), evalWord("attested-time<0>()", context));
         assertEq(evalWord("lead-currency()", context), evalWord("attested-currency<0>()", context));
@@ -218,12 +218,12 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
         attestations[1] = sign(OPERATOR_KEY_0, values);
         bytes32[][] memory context = LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), attestations);
 
-        checkWord("lead-symbol()", context, OBSERVATION_SYMBOL);
+        checkWord("lead-ticker()", context, OBSERVATION_SYMBOL);
         checkWord("lead-price()", context, OBSERVATION_PRICE);
         checkWord("lead-time()", context, OBSERVATION_TIME);
         checkWord("lead-source()", context, source);
         checkWord("lead-currency()", context, currency);
-        checkWord("attested-symbol<0>()", context, OBSERVATION_SYMBOL);
+        checkWord("attested-ticker<0>()", context, OBSERVATION_SYMBOL);
         checkWord("attested-price<0>()", context, OBSERVATION_PRICE);
         checkWord("attested-time<0>()", context, OBSERVATION_TIME);
         checkWord("attested-source<0>()", context, source);

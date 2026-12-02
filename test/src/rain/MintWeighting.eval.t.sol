@@ -7,7 +7,7 @@ import {Float} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
 import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 
-import {UnderlyingSymbolEmpty} from "src/error/ErrSt0xAttest.sol";
+import {UnderlyingTickerEmpty} from "src/error/ErrSt0xAttest.sol";
 import {WeightingEvalTest} from "test/src/rain/WeightingEvalTest.sol";
 
 contract MintWeightingEvalTest is WeightingEvalTest {
@@ -528,7 +528,7 @@ contract MintWeightingEvalTest is WeightingEvalTest {
         refused(mintToken, signAll(attestations), ensureError("Attestor not allowlisted"));
         attestations[1].key = OPERATOR_KEY_0;
         attestations[2].key = OPERATOR_KEY_0;
-        refused(mintToken, signAll(attestations), abi.encodeWithSelector(UnderlyingSymbolEmpty.selector, mintToken));
+        refused(mintToken, signAll(attestations), abi.encodeWithSelector(UnderlyingTickerEmpty.selector, mintToken));
         mintToken = token;
         refused(mintToken, signAll(attestations), ensureError("Lead domain mismatch"));
         attestations[0].domain = priceDomain();

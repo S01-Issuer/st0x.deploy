@@ -12,7 +12,7 @@ import {
     LibSt0xAttestContext,
     CONTEXT_LEAD_COLUMN,
     CONTEXT_ATTESTATION_ROWS,
-    CONTEXT_ATTESTATION_ROW_SYMBOL,
+    CONTEXT_ATTESTATION_ROW_TICKER,
     CONTEXT_ATTESTATION_ROW_PRICE,
     CONTEXT_ATTESTATION_ROW_TIME,
     CONTEXT_ATTESTATION_ROW_SOURCE,
@@ -102,7 +102,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
     }
 
     function tickerOf(address mintToken) internal view returns (string memory) {
-        return IStoxUnderlyingV1(mintToken).underlyingSymbol();
+        return IStoxUnderlyingV1(mintToken).underlyingTicker();
     }
 
     function leadTimeKey(address mintToken) internal pure returns (bytes32) {
@@ -131,7 +131,7 @@ abstract contract WeightingEvalTest is St0xAttestSubParserTest {
         SignedContextV2[] memory signed = new SignedContextV2[](attestations.length);
         for (uint256 i = 0; i < attestations.length; i++) {
             bytes32[] memory context = new bytes32[](CONTEXT_ATTESTATION_ROWS);
-            context[CONTEXT_ATTESTATION_ROW_SYMBOL] = attestations[i].attestedSymbol;
+            context[CONTEXT_ATTESTATION_ROW_TICKER] = attestations[i].attestedSymbol;
             context[CONTEXT_ATTESTATION_ROW_PRICE] = Float.unwrap(attestations[i].price);
             context[CONTEXT_ATTESTATION_ROW_TIME] = Float.unwrap(attestations[i].time);
             context[CONTEXT_ATTESTATION_ROW_SOURCE] = attestations[i].priceSource;

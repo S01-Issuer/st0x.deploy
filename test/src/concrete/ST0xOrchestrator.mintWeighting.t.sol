@@ -32,7 +32,7 @@ contract ST0xOrchestratorMintWeightingTest is ST0xOrchestratorMintWeightingFixtu
     using LibDecimalFloat for Float;
     using Strings for address;
 
-    /// What the token answers `underlyingSymbol()` with.
+    /// What the token answers `underlyingTicker()` with.
     string internal constant TICKER = "AAPL";
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
@@ -175,7 +175,7 @@ contract ST0xOrchestratorMintWeightingTest is ST0xOrchestratorMintWeightingFixtu
         _setLimits(CAPACITY, CAPACITY);
         _setWeighting(
             string.concat(
-                ":ensure(binary-equal-to(lead-symbol() underlying-symbol(mint-token())) \"attested another symbol\"),\n",
+                ":ensure(binary-equal-to(lead-ticker() underlying-ticker(mint-token())) \"attested another symbol\"),\n",
                 PRICED
             )
         );

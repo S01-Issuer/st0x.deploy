@@ -22,7 +22,7 @@ import {
     SUB_PARSER_WORD_PARSERS_LENGTH,
     EXTERN_OPCODES_LENGTH
 } from "../lib/LibSt0xAttestSubParser.sol";
-import {LibSt0xAttestExternUnderlyingSymbol} from "../lib/LibSt0xAttestExternUnderlyingSymbol.sol";
+import {LibSt0xAttestExternUnderlyingTicker} from "../lib/LibSt0xAttestExternUnderlyingTicker.sol";
 import {
     DESCRIBED_BY_META_HASH,
     PARSE_META as SUB_PARSER_PARSE_META,
@@ -32,12 +32,12 @@ import {
 
 /// @title St0xAttestSubParser
 /// @notice Registered in an expression with `using-words-from`, provides
-/// `lead`, `attestor<N>`, `lead-symbol`, `lead-price`, `lead-time`,
-/// `attested-symbol<N>`, `attested-price<N>`, `attested-time<N>`,
+/// `lead`, `attestor<N>`, `lead-ticker`, `lead-price`, `lead-time`,
+/// `attested-ticker<N>`, `attested-price<N>`, `attested-time<N>`,
 /// `mint-token`, `mint-amount`, `lead-domain`, `attestor-domain<N>`,
 /// `lead-source`, `lead-currency`, `attested-source<N>` and
 /// `attested-currency<N>`, each of which compiles to a `context` read of the
-/// grid in `LibSt0xAttestContext`, and `underlying-symbol`, an extern call
+/// grid in `LibSt0xAttestContext`, and `underlying-ticker`, an extern call
 /// back into this contract that reads a token at eval.
 ///
 /// The parse meta, word parser and operand handler tables are constants from
@@ -89,13 +89,13 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
                     LibParseOperand.handleOperandDisallowed,
                     // attestor<N>
                     LibParseOperand.handleOperandSingleFullNoDefault,
-                    // lead-symbol
+                    // lead-ticker
                     LibParseOperand.handleOperandDisallowed,
                     // lead-price
                     LibParseOperand.handleOperandDisallowed,
                     // lead-time
                     LibParseOperand.handleOperandDisallowed,
-                    // attested-symbol<N>
+                    // attested-ticker<N>
                     LibParseOperand.handleOperandSingleFullNoDefault,
                     // attested-price<N>
                     LibParseOperand.handleOperandSingleFullNoDefault,
@@ -117,7 +117,7 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
                     LibParseOperand.handleOperandSingleFullNoDefault,
                     // attested-currency<N>
                     LibParseOperand.handleOperandSingleFullNoDefault,
-                    // underlying-symbol
+                    // underlying-ticker
                     LibParseOperand.handleOperandDisallowed
                 ];
             uint256[] memory handlersDynamic;
@@ -148,10 +148,10 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
                     lengthPointer,
                     LibSt0xAttestSubParser.subParserLead,
                     LibSt0xAttestSubParser.subParserAttestor,
-                    LibSt0xAttestSubParser.subParserLeadSymbol,
+                    LibSt0xAttestSubParser.subParserLeadTicker,
                     LibSt0xAttestSubParser.subParserLeadPrice,
                     LibSt0xAttestSubParser.subParserLeadTime,
-                    LibSt0xAttestSubParser.subParserAttestedSymbol,
+                    LibSt0xAttestSubParser.subParserAttestedTicker,
                     LibSt0xAttestSubParser.subParserAttestedPrice,
                     LibSt0xAttestSubParser.subParserAttestedTime,
                     LibSt0xAttestSubParser.subParserMintToken,
@@ -162,7 +162,7 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
                     LibSt0xAttestSubParser.subParserLeadCurrency,
                     LibSt0xAttestSubParser.subParserAttestedSource,
                     LibSt0xAttestSubParser.subParserAttestedCurrency,
-                    LibSt0xAttestExternUnderlyingSymbol.subParser
+                    LibSt0xAttestExternUnderlyingTicker.subParser
                 ];
             uint256[] memory parsersDynamic;
             assembly ("memory-safe") {
@@ -188,7 +188,7 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
             function(OperandV2, StackItem[] memory)
                 internal
                 view returns (StackItem[] memory)[EXTERN_OPCODES_LENGTH + 1] memory
-                pointersFixed = [lengthPointer, LibSt0xAttestExternUnderlyingSymbol.run];
+                pointersFixed = [lengthPointer, LibSt0xAttestExternUnderlyingTicker.run];
             uint256[] memory pointersDynamic;
             assembly ("memory-safe") {
                 pointersDynamic := pointersFixed
@@ -217,7 +217,7 @@ contract St0xAttestSubParser is BaseRainlangSubParser, BaseRainlangExtern {
                 lengthPointer := length
             }
             function(OperandV2, uint256, uint256) internal pure returns (uint256, uint256)[EXTERN_OPCODES_LENGTH + 1]
-                memory pointersFixed = [lengthPointer, LibSt0xAttestExternUnderlyingSymbol.integrity];
+                memory pointersFixed = [lengthPointer, LibSt0xAttestExternUnderlyingTicker.integrity];
             uint256[] memory pointersDynamic;
             assembly ("memory-safe") {
                 pointersDynamic := pointersFixed

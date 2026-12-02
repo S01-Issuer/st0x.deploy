@@ -67,7 +67,7 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
     ST0xOrchestrator internal orchestrator;
     MockMintRecipient internal recipient;
 
-    /// What the token answers `underlyingSymbol()` with.
+    /// What the token answers `underlyingTicker()` with.
     function tokenSymbol() internal pure virtual returns (string memory);
 
     function setUp() public virtual {
@@ -91,7 +91,7 @@ abstract contract ST0xOrchestratorMintWeightingFixture is St0xAttestSubParserTes
     // ------------------------------------------------------------------ //
 
     /// Etch `token` and its receipt as registry beacon proxies and mock
-    /// `token` as a vault whose `underlyingSymbol()` is `ticker` and ERC20
+    /// `token` as a vault whose `underlyingTicker()` is `ticker` and ERC20
     /// `symbol()` is "t" + `ticker`, with `TOKEN_DECIMALS` decimals, a
     /// receipt, and transfers that succeed.
     function _mockToken(address token, string memory ticker) internal {

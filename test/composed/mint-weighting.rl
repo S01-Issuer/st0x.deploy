@@ -14,7 +14,7 @@ using-words-from 0xd88B84a6471f5d21212C614945321f73e4b35919
   "Attestor not allowlisted"
 ),
 
-symbol: underlying-symbol(mint-token()),
+ticker: underlying-ticker(mint-token()),
 price-domain: [eip712-domain-separator name "prices" version "1"],
 :ensure(
   binary-equal-to(lead-domain() price-domain)
@@ -44,8 +44,8 @@ price-domain: [eip712-domain-separator name "prices" version "1"],
 
 :ensure(
   binary-equal-to(
-    lead-symbol() attested-symbol<0>() attested-symbol<1>()
-    symbol
+    lead-ticker() attested-ticker<0>() attested-ticker<1>()
+    ticker
   )
   "Attestation for another token"
 ),

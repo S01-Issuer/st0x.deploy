@@ -18,7 +18,7 @@ import {OrchestratorIntegrationTest} from "./OrchestratorIntegrationTest.sol";
 /// is charged 300 — not `2e18` — while the vault delivers the `2e18` shares.
 /// A second workflow has the weighting refuse an attestation for another
 /// ticker, so the ticker the expression compares against is the vault's own
-/// `underlyingSymbol()`.
+/// `underlyingTicker()`.
 contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
     using LibDecimalFloat for Float;
 
@@ -68,7 +68,7 @@ contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
     function testMintRefusedByTheWeightingAgainstTheRealVault() external {
         (address eoa, uint256 pk) = makeAddrAndKey("refused-recipient");
         EvaluableV4 memory guarded = _weighting(
-            ":ensure(binary-equal-to(lead-symbol() underlying-symbol(mint-token())) \"attested another symbol\"),\n"
+            ":ensure(binary-equal-to(lead-ticker() underlying-ticker(mint-token())) \"attested another symbol\"),\n"
             "_: mul(mint-amount() lead-price());"
         );
         vm.startPrank(OWNER);
