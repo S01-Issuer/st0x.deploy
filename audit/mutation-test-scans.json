@@ -163,5 +163,28 @@
       "survivedAfter": 0,
       "notes": "M01-M09 (each moved onto swapped back or elsewhere, or history set true) are killed by BuildMigrations itself reverting (ForkedLine and kin), which CI runs as the migrations.json git-clean step; M10 (manifest hand-edit) is killed by git-clean. No forge test is reached on those mutants, so the regeneration is the guard. The adversarial pass checked #687 against the CLAUDE.md root-line insertion rule and filed #689: tQSEP was declared onto EXECUTE_REVOKE_SERVICE_SIGNER from #591 to #687, which becomes the live head once the new order executes the revoke, so an old-order tQSEP artifact would then land ahead of execute-zerog and fork the line."
     }
+  },
+  {
+    "timestamp": "2026-12-02T16:54:25Z",
+    "commit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "testsAfterCommit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2523,
+    "scope": "pr:593 (issue #677): StoxCorporateActionsFacet resolveUnderlying (override vs snapshot asOf, snapshot entry, older override, listing; found/timestamp conditions), underlyingTicker/underlyingName/assetId, resolvedName/resolvedSymbol and the legacy ERC-20 fallback, setUnderlying/_setUnderlying event old values and storage, the single-field setters reading through resolveUnderlying; StoxReceiptVault name/symbol self-staticcall and fallback; LibFacetForward.forward; LibUnderlyingSnapshot rootHeader/lookup; the StoxDeploySuites facet snapshot-root dependency. Suite: Build.sol plus forge fmt repeated to a fixed point so candidate pins follow each mutation, then forge test over the nine issue-named test files (112 tests); the three deploy-suite mutants ran over test/src/abstract/StoxDeploy*.t.sol (56 tests). A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 168,
+      "testsAfter": 168,
+      "filed": [],
+      "killedBefore": 71,
+      "survivedBefore": 2,
+      "killedAfter": 71,
+      "survivedAfter": 2,
+      "notes": "Both survivors are equivalent and recorded in audit/known-false-positives.md: L05 (forward buffer at memory 0; forward always ends in an assembly return or revert) and U10 (rootHeader short-root check < to <=; a 38-byte root fails the shard check with the same error). No test was added. D01-D03 (the facet snapshot-root dependency dropped, expecting TOFU code, at the TOFU address) are all killed by the deploy-suite tests."
+    }
   }
 ]
