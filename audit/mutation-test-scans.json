@@ -209,5 +209,28 @@
       "survivedAfter": 1,
       "notes": "As-is suite at commit: 20/20 killed, but every facet and wrapper mutant also fails the integration setUp and every wrapper test on the pinned Zoltu address, so those kills say nothing about behaviour. Pin-neutral at commit: 14/20; killed/survived Before counts use this view. Killers credit pre-existing tests in StoxReceiptVault.underlying.t.sol (deployCodeTo, unpinned): testSetUnderlyingStoresValues/Overwrites (F01,F03,F04,F11,F12,F13), testSetUnderlyingMalformedTickerReverts/TickerLengthBoundary/ChecksInOrder (F05,F07,F08), testSetUnderlyingMalformedIsinReverts and others (F06), testSetUnderlyingEmitsEvent/UnderlyingSetIndexesSender (F09,F10,F16), testSetUnderlyingWritesOzErc20Slots (F15). Survivors: F02 (listing fallback dropped), W01-W04 (wrapper reads underlyingName / asset symbol, drops the s, accepts an empty ticker), F14 (vaultSymbol(underlyingTicker()) instead of newTicker). F14 is equivalent at commit: the ticker is written before _symbol, so underlyingTicker() already returns newTicker; main no longer writes _symbol, so it has no counterpart. AFTER on the main-based branch (testsAfterCommit), both views: testUnsetTickerFallsBackToListingTicker kills F02 (main's resolveUnderlying listing ticker line); testSymbolIsUnderlyingTickerPlusS kills W01-W03; testSymbolEmptyOrMissingTickerFallsBack kills W01, W02, W04. The wrapper tests use a Clones clone of an implementation built from source, so no pin intercepts them. testsBefore counts the in-scope tests at commit; testsAfter those at testsAfterCommit, where main had added StoxReceiptVault.underlyingSingleField.t.sol and other tests. No NO-RUN in the scored passes; an abandoned attempt to regenerate pins per mutant with script/Build.sol failed (Build.sol reverts on its second run under a mutated facet) and its results were discarded. Adversarial pass: the interface NatSpec (ticker else listing ticker else empty; oldTicker is underlyingTicker() before the update; wrapper symbol ticker+s else w+symbol) matches the code; no released sol-v* tag exposes underlyingSymbol under IStoxUnderlyingV2; no candidate."
     }
+  },
+  {
+    "timestamp": "2026-12-02T18:18:21Z",
+    "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2369,
+    "scope": "pr:603 (issue #667): StoxCorporateActionsFacet.setUnderlying (owner check, ticker/name/ISIN validation and error ids, UnderlyingSet old/new values, the stored override and timestamp, the ERC-20 _symbol/_name writes), assetId override then fallback, both onlyDelegatecalled gates, and LibSecurity (storage layout, namespace, masks, tickerWellFormed, nameWellFormed, isinWellFormed). Suite: generated pins reset, Build.sol plus forge fmt repeated to a fixed point, then forge test over the importers of the facet, IStoxUnderlyingV2 and LibSecurity (364 tests). NET errors and build failures score NO-RUN.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 364,
+      "testsAfter": 364,
+      "filed": [],
+      "killedBefore": 72,
+      "survivedBefore": 1,
+      "killedAfter": 72,
+      "survivedAfter": 1,
+      "notes": "M63 (isinWellFormed Luhn carry > 9 to >= 9) is equivalent: a doubled digit is even, so never 9; recorded in audit/known-false-positives.md. An earlier mutant dropping CMASK_ASCII & in nameWellFormed was found equivalent before probing and replaced. No test was added. Adversarial pass: ISIN Luhn direction, letter expansion and positional rules, ticker and name masks, and the event and fallback semantics checked against IStoxUnderlyingV2 and IStoxAssetIdV1; no candidate. Note on main, not a finding at the scanned commit: resolveUnderlying uses a strict o.timestamp > asOf, so an override set in the same block as a snapshot asOf loses to the snapshot (pinned by testOverrideAtAsOfLosesToSnapshotEntry)."
+    }
   }
 ]
