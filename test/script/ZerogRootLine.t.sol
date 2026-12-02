@@ -49,12 +49,12 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     function declarations() internal pure returns (ScriptDeclaration[10] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
+            scheduleRevokeServiceSignerDeclaration(),
+            executeRevokeServiceSignerDeclaration(),
             executeZerogOrchestratorRolesDeclaration(),
             bindBeaconInitialOwnerDeclaration(),
             orchestratorAdminToTimelockDeclaration(),
             handSafeOwnedBaseVaultsToTimelockDeclaration(),
-            scheduleRevokeServiceSignerDeclaration(),
-            executeRevokeServiceSignerDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
             bindOrchestratorConfigDeclaration(),
             bindAuthoriserInitialAdminDeclaration()

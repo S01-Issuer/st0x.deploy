@@ -59,7 +59,7 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
             vm, Safe(payable(safeAddress())), new BackfillMigrationRegistryV5Harness("root-line").callAuthorBundle()
         );
         LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safeAddress(), "bind-root-line");
-        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safeAddress(), "bind-root-line");
+        LibTestBeaconInitialOwnerBind.executeLineToTheBindOnto(vm, safeAddress(), "bind-root-line");
     }
 
     function timelock() internal view returns (address) {

@@ -56,7 +56,7 @@ contract BindBeaconInitialOwnerTest is Test {
         LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safe, network);
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.CREATE_ZEROG_TOKENS));
         script.callPreflight();
-        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safe, network);
+        LibTestBeaconInitialOwnerBind.executeLineToTheBindOnto(vm, safe, network);
 
         uint256 preRun = vm.snapshotState();
         script.run();
@@ -86,7 +86,7 @@ contract BindBeaconInitialOwnerTest is Test {
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         executeBackfill(safe, tag);
         LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safe, tag);
-        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safe, tag);
+        LibTestBeaconInitialOwnerBind.executeLineToTheBindOnto(vm, safe, tag);
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safe);
         return (script, safe);
     }

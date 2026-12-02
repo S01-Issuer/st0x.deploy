@@ -35,12 +35,12 @@ error ZerogOrchestratorRolesNotReady(bytes32 id, bool pending, bool done);
 /// @param id The operation id.
 error ZerogOrchestratorRolesNotDone(bytes32 id);
 
-/// @notice This script's declaration on the root line: right after the schedule.
+/// @notice This script's declaration on the root line: after the service-signer revoke's execution record.
 /// @return The declaration.
 function executeZerogOrchestratorRolesDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
-        onto: LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
+        onto: LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
         history: false
     });
 }

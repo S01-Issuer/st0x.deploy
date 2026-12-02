@@ -283,10 +283,10 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     }
 
     /// @notice The cancel recovery end to end. The signers schedule, then the Safe cancels: the line stays at the
-    /// schedule record, `run()` refuses, the execute record refuses with nothing registered and the grants missing,
-    /// and `reschedule()` authors the one direct call. Its artifact verifies, the signers land it at the hash it
-    /// printed, the same operation is pending inside the delay, and after it a roleless key executes and the Safe
-    /// records the execution.
+    /// schedule record, `run()` refuses, at its onto the execute record refuses with nothing registered and the
+    /// grants missing, and `reschedule()` authors the one direct call. Its artifact verifies, the signers land it at
+    /// the hash it printed, the same operation is pending inside the delay, and after it a roleless key executes and
+    /// the Safe records the execution.
     function testCancelledBatchRecoversByADirectReschedule() external {
         scheduleAsSigners();
         TimelockController timelock = TimelockController(payable(zerogTimelock()));
@@ -309,6 +309,8 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         );
         schedule.callPreflight();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("cancelled");
+        uint256 beforeRevoke = vm.snapshotState();
+        landRevokeRecords();
         vm.expectRevert(
             abi.encodeWithSelector(
                 ZerogOrchestratorRoleNotGranted.selector,
@@ -318,6 +320,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
             )
         );
         record.callPreflight();
+        vm.revertToState(beforeRevoke);
 
         SafeTx memory direct = schedule.callScheduleTx();
         assertEq(direct.to, zerogTimelock(), "to");
@@ -462,6 +465,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
 
     function testRecordPreflightRefusesTheBatchInsideItsDelay() external {
         scheduleAsSigners();
+        landRevokeRecords();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("early-record");
         bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
         vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotReady.selector, id, true, false));
@@ -474,6 +478,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// @notice A ready batch: the bundle executes it from the Safe, then records, and the post-state holds.
     function testRecordExecutesAReadyBatchThenRecords() external {
         scheduleAsSigners();
+        landRevokeRecords();
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("ready-record");
         record.callPreflight();
@@ -506,6 +511,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// holds.
     function testRecordAloneWithNothingRegisteredAndEveryGrantHeld() external {
         cancelTheBatch();
+        landRevokeRecords();
         grantAsTheTimelock();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("granted-record");
         record.callPreflight();
@@ -519,6 +525,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// @notice Nothing registered: the record preflight refuses each grant missing while the other four hold.
     function testRecordPreflightRefusesEachGrantMissingWithNothingRegistered() external {
         cancelTheBatch();
+        landRevokeRecords();
         grantAsTheTimelock();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("missing-record");
         (address[] memory targets, RoleGrant[] memory grants) = LibZerogOrchestratorRoles.grants();
@@ -543,6 +550,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// registered and not done.
     function testRecordPostStateRefusesARegisteredBatchNotDone() external {
         scheduleAsSigners();
+        landRevokeRecords();
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("not-done-record");
         SafeTx[] memory txs = record.callAuthorBundle();
@@ -562,6 +570,7 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     /// refuses it after the record alone lands.
     function testRecordRefusesEachGrantRevokedAfterTheBatch() external {
         scheduleAsSigners();
+        landRevokeRecords();
         executeAfterTheDelay();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("revoked-record");
         SafeTx[] memory txs = record.callAuthorBundle();

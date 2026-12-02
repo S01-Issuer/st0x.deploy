@@ -12,17 +12,18 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibZerogOrchestratorRoles, ZerogOrchestratorRoleNotGranted} from "../../src/lib/LibZerogOrchestratorRoles.sol";
 import {RoleGrant} from "../../src/lib/RoleGrant.sol";
+import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
-import {ScheduleZerogOrchestratorRolesHarness} from "./ScheduleZerogOrchestratorRolesHarness.sol";
 
 /// @title ExecuteZerogOrchestratorRolesOffZerogRootLineTest
 /// @notice On HyperEVM the five grants already hold and nothing is scheduled, so the bundle is the record alone, right
-/// after the schedule's record alone. HyperEVM at its pinned pre-backfill block, with the executed V5 backfill bundle
-/// and the 0G token creation's record.
+/// after the service-signer revoke's execution. HyperEVM at its pinned pre-backfill block, with the executed V5
+/// backfill bundle, the 0G token creation's record, the 0G orchestrator roles' schedule record and the revoke's
+/// schedule bundle.
 contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new ExecuteZerogOrchestratorRolesHarness("off-zerog-root-line")));
@@ -33,7 +34,7 @@ contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScri
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES;
+        return LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
     }
 
     function landBeforeOnto() internal override {
@@ -47,14 +48,15 @@ contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScri
         creation.callPreflight();
         LibSafeFork.executeBundle(vm, chainSafe, creation.callAuthorBundle());
         creation.callAssertPostState();
+        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesScheduleRecord(
+            vm, safeAddress(), "off-zerog-execute"
+        );
+        LibTestBeaconInitialOwnerBind.executeServiceSignerRevokeSchedule(vm, safeAddress(), "off-zerog-execute");
     }
 
-    /// @dev The schedule's record-only bundle.
+    /// @dev The revoke's execution bundle, after the delay.
     function landOnto() internal override {
-        ScheduleZerogOrchestratorRolesHarness schedule = new ScheduleZerogOrchestratorRolesHarness("off-zerog-onto");
-        schedule.callPreflight();
-        LibSafeFork.executeBundle(vm, Safe(payable(safeAddress())), schedule.callAuthorBundle());
-        schedule.callAssertPostState();
+        LibTestBeaconInitialOwnerBind.executeServiceSignerRevokeExecution(vm, safeAddress(), "off-zerog-onto");
     }
 
     function testBundleIsTheRecordAlone() external view {

@@ -27,6 +27,11 @@ contract LibAuthoriserCloneTest is Test {
         assertEq(config.initialAdminName, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, "initial admin name");
     }
 
+    /// @notice A literal pin, so a change to the salt, name or init data that moves the clone fails here.
+    function testCloneDeployedAddressIsPinned() external pure {
+        assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0xF06F688a947FA8DAb119048D67421Ed219D8D0Da);
+    }
+
     function testCloneImplementationIsTheCompiledAuthoriser() external pure {
         assertEq(
             LibAuthoriserClone.implementation(),
