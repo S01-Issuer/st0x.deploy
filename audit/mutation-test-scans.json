@@ -165,6 +165,29 @@
     }
   },
   {
+    "timestamp": "2026-12-02T14:54:49Z",
+    "commit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "testsAfterCommit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2639,
+    "scope": "pr:624 (issue #678), library half: LibRootConfigBinding (needsBinding, bound, RootNameBoundToOther), LibStoxMigrations.recordOnlyBundle, LibTimelockRoleRevoke.assertNotPending (RevokePending), LibZerogOrchestratorRoles (grants() for block.chainid, pairOf, GRANT_COUNT, assertGranted, assertNoneGranted). Suite: forge test over test/src/lib/{LibRootConfigBinding,LibStoxMigrations,LibStoxMigrations.declarations,LibTimelockRoleRevoke,LibZerogOrchestratorRoles}.t.sol, excluding the fork test testGovernanceTimelockExecutionOnEveryDeploymentNetwork, which reads none of the scoped code and was rate-limited by public RPCs; a failure carrying an RPC error scores NO-RUN, never a kill. 60 mutants: R01-R19 LibRootConfigBinding, S01-S05 recordOnlyBundle, T01-T09 assertNotPending, Z01-Z27 LibZerogOrchestratorRoles. No test was written before the BEFORE pass, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 60,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 59,
+      "testsAfter": 59,
+      "filed": [],
+      "killedBefore": 54,
+      "survivedBefore": 6,
+      "killedAfter": 54,
+      "survivedAfter": 6,
+      "notes": "BEFORE: 54/60 killed, 0 NO-RUN, 0 harness errors. The 6 survivors are equivalent or unreachable and are recorded in audit/known-false-positives.md: R01-R03 (needsBinding unbound test as ||, or one term alone; the config registry makes unbound, registeredAt == 0 and typeHash == 0 the same condition), Z03 (authoriser expectedGrants with Safe and timelock swapped; the orchestrator pairs grantees are constants), Z14 (pairOf NotExpected revert unreachable from grants()), Z15 (pairOf loop skipping index 0, DEFAULT_ADMIN_ROLE, never looked up). No test was added, so testsAfterCommit equals commit. Adversarial pass: no candidate; each NatSpec claim (needsBinding three arms, bound triple, record-only bundle as the record call alone, assertNotPending refusing waiting and ready only, grants() as the five pairs on block.chainid with orchestrator 0x3A73...03E2 and GRANTEE_ORCHESTRATOR the same address) checked against the code and the real ConfigRegistry / TimelockController."
+    }
+  },
+  {
     "timestamp": "2026-12-02T15:04:07Z",
     "commit": "4ff8104eb4d659390e31b9e7eb2580b209116d89",
     "testsAfterCommit": "97e12c78734a5aae51b91a89cfae6bbc6e23f568",
