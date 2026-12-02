@@ -49,11 +49,10 @@ contract ExecuteZerogOrchestratorRolesRootLineTest is ZerogRootLineFixture, Root
 
     /// @dev The landed post-state with `role` on `target` reading as not held by `holder`.
     function postStateWithoutRole(address target, bytes32 role, address holder, bytes memory refusal) internal {
-        uint256 landed = vm.snapshotState();
         vm.mockCall(target, abi.encodeCall(IAccessControl.hasRole, (role, holder)), abi.encode(false));
         vm.expectRevert(refusal);
         sScript.callAssertPostState();
-        assertTrue(vm.revertToState(landed), "landed");
+        vm.clearMockedCalls();
     }
 
     /// The post-state refuses the US authoriser missing any pair `LibIdealRoles` expects of it, not only the batch's.
