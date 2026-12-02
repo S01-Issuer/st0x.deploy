@@ -8,6 +8,7 @@ import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/Timel
 import {
     AccountStillHoldsRole,
     LibTimelockRoleRevoke,
+    NoRolesToRevoke,
     RevokeAlreadyScheduled,
     RevokePending
 } from "../../../src/lib/LibTimelockRoleRevoke.sol";
@@ -162,6 +163,7 @@ contract LibTimelockRoleRevokeTest is Test {
         external
         pure
     {
+        vm.assume(roles.length > 0);
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
             assertBatch(LibAuthoriserInvariants.authoriserForChainId(chainIds[c]), account, roles);
@@ -175,6 +177,7 @@ contract LibTimelockRoleRevokeTest is Test {
         address account,
         bytes32[] memory roles
     ) external pure {
+        vm.assume(roles.length > 0);
         assumeNotAuthoriser(target);
         assertBatch(target, account, roles);
     }
@@ -182,6 +185,7 @@ contract LibTimelockRoleRevokeTest is Test {
     /// @notice The operation id is `TimelockController`'s batch hash of the
     /// batch with no predecessor and `salt`.
     function testOperationIdHashesTheBatchWithItsSalt(address account, bytes32[] memory roles, bytes32 salt) external {
+        vm.assume(roles.length > 0);
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
             assertOperationId(
@@ -204,6 +208,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32 salt,
         uint256 chainSeed
     ) external {
+        vm.assume(roles.length > 0);
         assumeNotAuthoriser(target);
         assertOperationId(LibLocalProdState.timelock(vm, chainIdAt(chainSeed)), target, account, roles, salt);
     }
@@ -215,6 +220,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32[] memory roles,
         bytes32 salt
     ) external pure {
+        vm.assume(roles.length > 0);
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 c = 0; c < chainIds.length; c++) {
             assertScheduleCalldata(LibAuthoriserInvariants.authoriserForChainId(chainIds[c]), account, roles, salt);
@@ -230,6 +236,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32[] memory roles,
         bytes32 salt
     ) external pure {
+        vm.assume(roles.length > 0);
         assumeNotAuthoriser(target);
         assertScheduleCalldata(target, account, roles, salt);
     }
@@ -246,7 +253,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
-        vm.assume(account != timelock && other != timelock && other != account);
+        vm.assume(roles.length > 0 && account != timelock && other != timelock && other != account);
         grantAll(authoriser, account, roles);
         grantAll(authoriser, other, roles);
         bytes32 id = LibTimelockRoleRevoke.operationId(timelock, address(authoriser), account, roles, salt);
@@ -277,7 +284,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32[] memory roles,
         bytes32 otherRole
     ) external {
-        vm.assume(other != account);
+        vm.assume(roles.length > 0 && other != account);
         for (uint256 i = 0; i < roles.length; i++) {
             vm.assume(roles[i] != otherRole);
         }
@@ -310,6 +317,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32 salt,
         uint256 chainSeed
     ) external {
+        vm.assume(roles.length > 0);
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
         harness.callAssertNotScheduled(timelock, address(authoriser), account, roles, salt);
@@ -325,7 +333,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
-        vm.assume(account != timelock);
+        vm.assume(roles.length > 0 && account != timelock);
         grantAll(authoriser, account, roles);
         TimelockController controller = TimelockController(payable(timelock));
         bytes32 id = LibTimelockRoleRevoke.operationId(timelock, address(authoriser), account, roles, salt);
@@ -356,6 +364,7 @@ contract LibTimelockRoleRevokeTest is Test {
         bytes32 salt,
         uint256 chainSeed
     ) external {
+        vm.assume(roles.length > 0);
         uint256 chainId = chainIdAt(chainSeed);
         address timelock = LibLocalProdState.timelock(vm, chainId);
         address target = address(nonAuthoriserTarget());
@@ -377,8 +386,6 @@ contract LibTimelockRoleRevokeTest is Test {
 
     /// @notice The not-scheduled check is keyed to its own batch: a registered
     /// batch for another target, account, role set or salt does not refuse it.
-    /// With no role the batch names no target or account, so the role set is
-    /// non-empty.
     function testAssertNotScheduledIgnoresAnotherRegisteredBatch(
         address account,
         address otherAccount,
@@ -491,7 +498,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
-        vm.assume(account != timelock);
+        vm.assume(roles.length > 0 && account != timelock);
         assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, authoriser, account, roles, salt);
     }
 
@@ -506,7 +513,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         address timelock = LibLocalProdState.timelock(vm, chainId);
-        vm.assume(account != timelock);
+        vm.assume(roles.length > 0 && account != timelock);
         GrantableAccessControl target = nonAuthoriserTarget();
         target.grant(target.DEFAULT_ADMIN_ROLE(), timelock);
         assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, target, account, roles, salt);
@@ -568,5 +575,28 @@ contract LibTimelockRoleRevokeTest is Test {
             salt,
             otherSalt
         );
+    }
+
+    /// @notice Every entry point refuses an empty role set.
+    function testEveryEntryPointRefusesAnEmptyRoleSet(address account, bytes32 role, bytes32 salt, uint256 chainSeed)
+        external
+    {
+        address timelock = LibLocalProdState.timelock(vm, chainIdAt(chainSeed));
+        GrantableAccessControl target = nonAuthoriserTarget();
+        target.grant(role, account);
+        bytes32[] memory none = new bytes32[](0);
+
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callBatch(address(target), account, none);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callOperationId(timelock, address(target), account, none, salt);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callScheduleCalldata(address(target), account, none, salt);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callAssertNotScheduled(timelock, address(target), account, none, salt);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callAssertNotPending(timelock, address(target), account, none, salt);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callAssertRevoked(address(target), account, none);
     }
 }

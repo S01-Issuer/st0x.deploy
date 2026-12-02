@@ -17,6 +17,26 @@ contract LibTimelockRoleRevokeHarness {
         LibTimelockRoleRevoke.assertNotScheduled(timelock, target, account, roles, salt);
     }
 
+    function callBatch(address target, address account, bytes32[] memory roles) external pure {
+        LibTimelockRoleRevoke.batch(target, account, roles);
+    }
+
+    function callOperationId(address timelock, address target, address account, bytes32[] memory roles, bytes32 salt)
+        external
+        pure
+        returns (bytes32)
+    {
+        return LibTimelockRoleRevoke.operationId(timelock, target, account, roles, salt);
+    }
+
+    function callScheduleCalldata(address target, address account, bytes32[] memory roles, bytes32 salt)
+        external
+        pure
+        returns (bytes memory)
+    {
+        return LibTimelockRoleRevoke.scheduleCalldata(target, account, roles, salt);
+    }
+
     function callAssertNotPending(
         address timelock,
         address target,
