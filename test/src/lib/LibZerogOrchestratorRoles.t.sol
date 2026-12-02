@@ -229,7 +229,7 @@ contract LibZerogOrchestratorRolesTest is Test {
             for (uint256 missing = 0; missing < 5; missing++) {
                 uint256 snapshot = vm.snapshotState();
                 (address[] memory targets, RoleGrant[] memory pairs) = standIns(chainIds[chainIndex]);
-                hold(targets, pairs, ALL_HELD & ~(1 << missing));
+                hold(targets, pairs, ALL_HELD & ~(2 ** missing));
                 vm.expectRevert(
                     abi.encodeWithSelector(
                         ZerogOrchestratorRoleNotGranted.selector,
@@ -251,7 +251,7 @@ contract LibZerogOrchestratorRolesTest is Test {
             for (uint256 misplaced = 0; misplaced < 5; misplaced++) {
                 uint256 snapshot = vm.snapshotState();
                 (address[] memory targets, RoleGrant[] memory pairs) = standIns(chainIds[chainIndex]);
-                hold(targets, pairs, ALL_HELD & ~(1 << misplaced));
+                hold(targets, pairs, ALL_HELD & ~(2 ** misplaced));
                 address other = misplaced < 3 ? targets[3] : targets[0];
                 GrantableAccessControl(other).grant(pairs[misplaced].role, pairs[misplaced].grantee);
                 vm.expectRevert(
@@ -304,7 +304,7 @@ contract LibZerogOrchestratorRolesTest is Test {
             for (uint256 held = 0; held < 5; held++) {
                 uint256 snapshot = vm.snapshotState();
                 (address[] memory targets, RoleGrant[] memory pairs) = standIns(chainIds[chainIndex]);
-                hold(targets, pairs, 1 << held);
+                hold(targets, pairs, 2 ** held);
                 vm.expectRevert(
                     abi.encodeWithSelector(
                         ZerogOrchestratorRoleAlreadyGranted.selector,
