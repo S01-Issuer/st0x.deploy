@@ -25,13 +25,11 @@ interface IStoxUnderlyingV2 {
     );
 
     /// @notice The underlying ticker, e.g. "NVDA".
-    /// @return The override ticker, else the `StoxTokenConfigV1` listing ticker
-    /// the vault was initialized with, else the empty string.
+    /// @return The ticker.
     function underlyingTicker() external view returns (string memory);
 
     /// @notice The underlying asset's name, e.g. "NVIDIA Corporation".
-    /// @return The override name, else the `StoxTokenConfigV1` listing name the
-    /// vault was initialized with, else the empty string.
+    /// @return The name.
     function underlyingName() external view returns (string memory);
 
     /// @notice Sets this token's underlying ticker, name and ISIN override,
@@ -42,4 +40,20 @@ interface IStoxUnderlyingV2 {
     /// @param newName The underlying asset's name, e.g. "NVIDIA Corporation".
     /// @param newIsin The underlying asset's current ISIN.
     function setUnderlying(string calldata newTicker, string calldata newName, string calldata newIsin) external;
+
+    /// @notice Sets this token's underlying ticker override, keeping the
+    /// current `underlyingName()` and `assetId()`, as `setUnderlying` does.
+    /// @param newTicker The underlying ticker, e.g. "NVDA".
+    function setUnderlyingTicker(string calldata newTicker) external;
+
+    /// @notice Sets this token's underlying name override, keeping the
+    /// current `underlyingTicker()` and `assetId()`, as `setUnderlying` does.
+    /// @param newName The underlying asset's name, e.g. "NVIDIA Corporation".
+    function setUnderlyingName(string calldata newName) external;
+
+    /// @notice Sets this token's underlying ISIN override, keeping the
+    /// current `underlyingTicker()` and `underlyingName()`, as
+    /// `setUnderlying` does.
+    /// @param newIsin The underlying asset's current ISIN.
+    function setUnderlyingIsin(string calldata newIsin) external;
 }

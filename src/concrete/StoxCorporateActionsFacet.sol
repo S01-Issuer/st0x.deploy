@@ -20,7 +20,6 @@ import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalF
 import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
 import {OffchainAssetReceiptVault} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
 import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/access/OwnableUpgradeable.sol";
-import {ERC20Upgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/token/ERC20/ERC20Upgradeable.sol";
 import {IStoxUnderlyingV2} from "../interface/IStoxUnderlyingV2.sol";
 import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
 import {IOwnable} from "../interface/IOwnable.sol";
@@ -37,6 +36,8 @@ import {
     StoxTokenAlreadyInitialized
 } from "../error/ErrStoxTokenConfig.sol";
 import {LibStoxTokenConfig} from "../lib/LibStoxTokenConfig.sol";
+import {LibUnderlyingSnapshot} from "../lib/LibUnderlyingSnapshot.sol";
+import {UNDERLYING_SNAPSHOT_ROOT} from "../generated/LibUnderlyingSnapshotCode.sol";
 import {LibInitializableStorage} from "../lib/LibInitializableStorage.sol";
 import {
     OffchainAssetReceiptVaultConfigV3,
@@ -229,42 +230,68 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
     }
 
     /// @inheritdoc IStoxUnderlyingV2
-    function underlyingTicker() public view override onlyDelegatecalled returns (string memory) {
-        string memory ticker = LibSecurity.getStorage().ticker;
-        if (bytes(ticker).length == 0) ticker = LibStoxTokenConfig.getStorage().listingTicker;
-        return ticker;
+    function underlyingTicker() external view override onlyDelegatecalled returns (string memory) {
+        return resolveUnderlying().ticker;
     }
 
     /// @inheritdoc IStoxUnderlyingV2
-    function underlyingName() public view override onlyDelegatecalled returns (string memory) {
-        string memory name = LibSecurity.getStorage().name;
-        if (bytes(name).length == 0) name = LibStoxTokenConfig.getStorage().listingName;
-        return name;
+    function underlyingName() external view override onlyDelegatecalled returns (string memory) {
+        return resolveUnderlying().name;
     }
 
     /// @inheritdoc IStoxAssetIdV1
-    function assetId() public view override onlyDelegatecalled returns (string memory) {
-        string memory isin = LibSecurity.getStorage().isin;
-        if (bytes(isin).length == 0) isin = LibStoxTokenConfig.getStorage().assetId.id;
-        return isin;
+    function assetId() external view override onlyDelegatecalled returns (string memory) {
+        return resolveUnderlying().isin;
+    }
+
+    /// @notice The vault's ERC-20 name, read by `StoxReceiptVault.name`.
+    /// @return The name.
+    function resolvedName() external view onlyDelegatecalled returns (string memory) {
+        string memory underlying = resolveUnderlying().name;
+        if (bytes(underlying).length == 0) return LibERC20Storage.getStorage()._name;
+        return LibSecurity.vaultName(underlying);
+    }
+
+    /// @notice The vault's ERC-20 symbol, read by `StoxReceiptVault.symbol`.
+    /// @return The symbol.
+    function resolvedSymbol() external view onlyDelegatecalled returns (string memory) {
+        string memory ticker = resolveUnderlying().ticker;
+        if (bytes(ticker).length == 0) return LibERC20Storage.getStorage()._symbol;
+        return LibSecurity.vaultSymbol(ticker);
     }
 
     /// @inheritdoc IStoxUnderlyingV2
     /// @dev Gated on the vault's `owner()` rather than the authorizer: the
-    /// values set the vault's ERC-20 metadata, which is an owner surface
-    /// like `setAuthorizer`. `owner()` is a call back into the vault, which
+    /// values are the vault's ERC-20 metadata, an owner surface like
+    /// `setAuthorizer`. `owner()` is a call back into the vault, which
     /// resolves it from its own selector table without reaching this facet.
-    ///
-    /// Also writes the vault's ERC-20 `symbol()` / `name()` into OZ's own
-    /// `ERC20Storage`: "t" + ticker and name + `ST0X_NAME_SUFFIX`. The vault
-    /// keeps OZ's plain storage-reading getters, so the metadata costs the
-    /// vault no bytecode. The initialized name and symbol are overwritten;
-    /// they stay on record in the vault's initialization event.
     function setUnderlying(string calldata newTicker, string calldata newName, string calldata newIsin)
         external
         override
         onlyDelegatecalled
     {
+        _setUnderlying(newTicker, newName, newIsin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingTicker(string calldata newTicker) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(newTicker, current.name, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingName(string calldata newName) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, newName, current.isin);
+    }
+
+    /// @inheritdoc IStoxUnderlyingV2
+    function setUnderlyingIsin(string calldata newIsin) external override onlyDelegatecalled {
+        LibUnderlyingSnapshot.Lookup memory current = resolveUnderlying();
+        _setUnderlying(current.ticker, current.name, newIsin);
+    }
+
+    function _setUnderlying(string memory newTicker, string memory newName, string memory newIsin) internal {
         if (msg.sender != IOwnable(address(this)).owner()) {
             revert OwnableUpgradeable.OwnableUnauthorizedAccount(msg.sender);
         }
@@ -272,16 +299,13 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         if (!LibSecurity.nameWellFormed(bytes(newName))) revert MalformedUnderlyingName(newName);
         if (!LibSecurity.isinWellFormed(newIsin)) revert MalformedUnderlyingIsin(newIsin);
 
-        emit UnderlyingSet(msg.sender, underlyingTicker(), underlyingName(), assetId(), newTicker, newName, newIsin);
+        LibUnderlyingSnapshot.Lookup memory old = resolveUnderlying();
+        emit UnderlyingSet(msg.sender, old.ticker, old.name, old.isin, newTicker, newName, newIsin);
         LibSecurity.UnderlyingStorage storage underlyingStorage = LibSecurity.getStorage();
         underlyingStorage.ticker = newTicker;
         underlyingStorage.name = newName;
         underlyingStorage.isin = newIsin;
         underlyingStorage.timestamp = uint256(block.timestamp);
-
-        ERC20Upgradeable.ERC20Storage storage erc20Storage = LibERC20Storage.getStorage();
-        erc20Storage._symbol = LibSecurity.vaultSymbol(newTicker);
-        erc20Storage._name = LibSecurity.vaultName(newName);
     }
 
     /// @inheritdoc IStoxTokenConfigV1
@@ -317,6 +341,28 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
                 metadata: config.metadata
             })
         );
+    }
+
+    /// @dev Reverts when the snapshot root has no code. Empty for a legacy vault
+    /// with no override.
+    /// @return This vault's snapshot `asOf` and `found`, with `ticker`, `name`
+    /// and `isin` from whichever of the override, snapshot or listing wins.
+    function resolveUnderlying() internal view returns (LibUnderlyingSnapshot.Lookup memory) {
+        LibUnderlyingSnapshot.Lookup memory resolved =
+            LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, address(this));
+        LibSecurity.UnderlyingStorage storage o = LibSecurity.getStorage();
+        if (o.timestamp > resolved.asOf || (!resolved.found && o.timestamp > 0)) {
+            resolved.ticker = o.ticker;
+            resolved.name = o.name;
+            resolved.isin = o.isin;
+            return resolved;
+        }
+        if (resolved.found) return resolved;
+        LibStoxTokenConfig.StoxTokenConfigStorage storage c = LibStoxTokenConfig.getStorage();
+        resolved.ticker = c.listingTicker;
+        resolved.name = c.listingName;
+        resolved.isin = c.assetId.id;
+        return resolved;
     }
 
     /// @dev Authorize via the vault's authorizer. Since this facet is

@@ -9,9 +9,11 @@ import {LibCorporateAction, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} 
 import {LibRebase} from "../lib/LibRebase.sol";
 import {LibTotalSupply} from "../lib/LibTotalSupply.sol";
 import {LibERC20Storage} from "../lib/LibERC20Storage.sol";
+import {LibFacetForward} from "../lib/LibFacetForward.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {AuthorizerMissingCorporateActionAdmin, CorporateActionsFacetNotDeployed} from "../error/ErrCorporateAction.sol";
 import {IStoxTokenConfigV1} from "../interface/IStoxTokenConfigV1.sol";
+import {StoxCorporateActionsFacet} from "./StoxCorporateActionsFacet.sol";
 
 /// @title StoxReceiptVault
 /// @notice An OffchainAssetReceiptVault that supports corporate actions such
@@ -80,6 +82,20 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
             }
         }
         return super.initialize(abi.decode(result, (bytes)));
+    }
+
+    /// @notice The corporate actions facet's `resolvedName`, staticcalled on
+    /// this vault so it reaches the facet through `fallback`.
+    /// @return The name.
+    function name() public view virtual override returns (string memory) {
+        return StoxCorporateActionsFacet(address(this)).resolvedName();
+    }
+
+    /// @notice The corporate actions facet's `resolvedSymbol`, staticcalled on
+    /// this vault so it reaches the facet through `fallback`.
+    /// @return The symbol.
+    function symbol() public view virtual override returns (string memory) {
+        return StoxCorporateActionsFacet(address(this)).resolvedSymbol();
     }
 
     /// @notice Returns `account`'s ERC20 balance including any pending rebase
@@ -220,21 +236,7 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
     /// per-function comments for the per-method argument that the
     /// linked-list and cursor writes remain consistent under re-entry.
     fallback() external payable virtual override {
-        address facet = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
-        bytes4 notDeployed = CorporateActionsFacetNotDeployed.selector;
-        assembly ("memory-safe") {
-            if iszero(extcodesize(facet)) {
-                mstore(0, notDeployed)
-                mstore(4, facet)
-                revert(0, 0x24)
-            }
-            calldatacopy(0, 0, calldatasize())
-            let success := delegatecall(gas(), facet, 0, calldatasize(), 0, 0)
-            returndatacopy(0, 0, returndatasize())
-            switch success
-            case 0 { revert(0, returndatasize()) }
-            default { return(0, returndatasize()) }
-        }
+        LibFacetForward.forward(LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET);
     }
 
     /// @notice Reject authorizers that don't configure admin hierarchies
