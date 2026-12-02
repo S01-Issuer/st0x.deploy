@@ -48,12 +48,12 @@ library LibZerogOrchestratorRoles {
     /// @notice The number of grants in the batch.
     uint256 internal constant GRANT_COUNT = 5;
 
-    /// @notice The five grants, in batch order: the orchestrator's `MINT`, `BURN` and `EMERGENCY`, then the
-    /// authoriser's `DEPOSIT` and `WITHDRAW`.
+    /// @notice The five grants on `block.chainid`, from its Safe, timelock and US authoriser, in batch order: the
+    /// orchestrator's `MINT`, `BURN` and `EMERGENCY`, then the authoriser's `DEPOSIT` and `WITHDRAW`.
     /// @return targets The contract each grant is on.
     /// @return pairs The `(role, grantee)` pairs.
-    function grants() internal pure returns (address[] memory targets, RoleGrant[] memory pairs) {
-        uint256 chainId = LibSafeInvariants.ZEROG_CHAIN_ID;
+    function grants() internal view returns (address[] memory targets, RoleGrant[] memory pairs) {
+        uint256 chainId = block.chainid;
         address safe = LibSafeInvariants.safeForChainId(chainId);
         address timelock = LibTimelockInvariants.timelockForChainId(chainId);
         address orchestrator = LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE;
@@ -89,7 +89,7 @@ library LibZerogOrchestratorRoles {
     /// @return payloads The five `grantRole` calls.
     function batch()
         internal
-        pure
+        view
         returns (address[] memory targets, uint256[] memory values, bytes[] memory payloads)
     {
         RoleGrant[] memory pairs;
@@ -104,13 +104,13 @@ library LibZerogOrchestratorRoles {
 
     /// @param timelock The timelock.
     /// @return The batch's operation id.
-    function operationId(address timelock) internal pure returns (bytes32) {
+    function operationId(address timelock) internal view returns (bytes32) {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch();
         return TimelockController(payable(timelock)).hashOperationBatch(targets, values, payloads, bytes32(0), SALT);
     }
 
     /// @return The `scheduleBatch` calldata, at the timelock's minimum delay.
-    function scheduleCalldata() internal pure returns (bytes memory) {
+    function scheduleCalldata() internal view returns (bytes memory) {
         (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = batch();
         return abi.encodeCall(
             TimelockController.scheduleBatch,

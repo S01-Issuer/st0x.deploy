@@ -26,6 +26,7 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
+import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -66,10 +67,6 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
 
     function landOnto() internal override {
         writeRecord(bindOrchestratorConfigDeclaration());
-    }
-
-    function restampAtThisMoment() internal override {
-        bind(timelock());
     }
 
     function timelock() internal view returns (address) {
@@ -143,24 +140,42 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         sScript.callAssertPostState();
     }
 
+    function testFuzzPreflightRefusesTheNameBoundToAnother(address other) external {
+        vm.assume(other != timelock());
+        bind(other);
+        bytes memory refusal = abi.encodeWithSelector(
+            RootNameBoundToOther.selector,
+            LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+            abi.encode(other),
+            block.timestamp
+        );
+        vm.expectRevert(refusal);
+        sScript.callPreflight();
+        vm.expectRevert(refusal);
+        sScript.callAuthorBundle();
+    }
+
     function testPostStateRefusesTheBundleWithoutItsBind() external {
         executeRecordAlone();
         vm.expectRevert(abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, bytes(""), uint256(0)));
         sScript.callAssertPostState();
     }
 
-    /// The right admin bound in an earlier block is not this bundle's bind.
-    function testFuzzPostStateRefusesTheTimelockBoundInAnEarlierBlock(uint256 age) external {
-        age = bound(age, 1, type(uint32).max);
+    /// The chain's timelock bound in an earlier block is the binding the bundle would make, so it records alone, and
+    /// the Safe needs no approval to bind.
+    function testFuzzTheTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
         bind(timelock());
         uint256 boundAt = block.timestamp;
         vm.warp(boundAt + age);
-        executeRecordAlone();
+        LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        executeProvenBundle();
         assertEq(LibStoxMigrations.applied(declaredId()), block.timestamp, "record lands this block");
-        vm.expectRevert(
-            abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, abi.encode(timelock()), boundAt)
-        );
-        sScript.callAssertPostState();
+        (, uint256 registeredAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME);
+        assertEq(registeredAt, boundAt, "binding untouched");
     }
 
     function testPreflightRefusesAnUnpinnedRegistry() external {

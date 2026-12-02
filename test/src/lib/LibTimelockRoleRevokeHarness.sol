@@ -37,6 +37,16 @@ contract LibTimelockRoleRevokeHarness {
         return LibTimelockRoleRevoke.scheduleCalldata(target, account, roles, salt);
     }
 
+    function callAssertNotPending(
+        address timelock,
+        address target,
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt
+    ) external view {
+        LibTimelockRoleRevoke.assertNotPending(timelock, target, account, roles, salt);
+    }
+
     function callAssertRevoked(address target, address account, bytes32[] memory roles) external view {
         LibTimelockRoleRevoke.assertRevoked(target, account, roles);
     }

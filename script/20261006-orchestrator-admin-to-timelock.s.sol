@@ -24,6 +24,11 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 /// @param holder The address that must hold it.
 error RoleNotHeld(bytes32 role, address holder);
 
+/// @notice `holder` holds `role` on the orchestrator.
+/// @param role The role.
+/// @param holder The address that must not hold it.
+error RoleHeld(bytes32 role, address holder);
+
 /// @notice After the move, the Safe's direct grant on the orchestrator did
 /// not revert for lacking `DEFAULT_ADMIN_ROLE`.
 /// @param success Whether the grant went through.
@@ -84,13 +89,14 @@ function orchestratorAdminToTimelockDeclaration() pure returns (ScriptDeclaratio
 /// must be granted `EMERGENCY_ROLE` while it can still do so directly. On 0G
 /// (`LibStoxMigrations.withoutHistory`) the backfill writes the EMERGENCY
 /// grant's record record-only, without the grant, so there the line proves
-/// nothing about it. This bundle has the Safe hand over `DEFAULT_ADMIN_ROLE`,
-/// which on 0G the timelock already holds (the 0G orchestrator roles
-/// schedule's pre-flight requires it), so it is not the 0G path: 0G needs
-/// its own arm of this move (docs/TIMELOCK.md, "Orchestrator roles").
+/// nothing about it. Each call is included only while live state needs it:
+/// the grant unless the timelock holds `DEFAULT_ADMIN_ROLE`, the renounce
+/// unless the Safe no longer does. Where the move already holds (0G's
+/// orchestrator was created with the timelock as admin) the bundle is the
+/// record alone.
 ///
-/// **Before signing: cancel any timelock operation already scheduled against
-/// the orchestrator.** `schedule` does not run the inner call, so a
+/// **Before signing a bundle with the grant: cancel any timelock operation already scheduled
+/// against the orchestrator.** `schedule` does not run the inner call, so a
 /// `grantRole`/`revokeRole` on the orchestrator can sit pending or ready
 /// today while it would revert if executed. Once the timelock holds
 /// `DEFAULT_ADMIN_ROLE` the same operation becomes a real role change, and
@@ -108,7 +114,7 @@ function orchestratorAdminToTimelockDeclaration() pure returns (ScriptDeclaratio
 /// `cancel` reverts on anything not pending, so including a cancelled or
 /// done id reverts the whole Safe transaction.
 ///
-/// **Before signing: confirm the Safe is the only `DEFAULT_ADMIN_ROLE`
+/// **Before signing a bundle with the grant: confirm the Safe is the only `DEFAULT_ADMIN_ROLE`
 /// holder.** Membership is not enumerable on chain, so the invariants check
 /// only the Safe and the timelock. On the same tab, the orchestrator's
 /// current `DEFAULT_ADMIN_ROLE` holders must be exactly the Safe. The same
@@ -116,13 +122,18 @@ function orchestratorAdminToTimelockDeclaration() pure returns (ScriptDeclaratio
 /// `{ roleHolders(where: {role_: {contract: "<orchestrator>", role: "0x0000000000000000000000000000000000000000000000000000000000000000"}, held: true}) { account } }`.
 /// A third holder would keep immediate admin power after this move.
 ///
+/// **Before signing a record-only bundle: confirm the timelock is the only
+/// `DEFAULT_ADMIN_ROLE` holder** (same read): the bundle moves nothing, so a
+/// third holder keeps its admin power.
+///
 /// **Execute on every chain before any upgrade of the orchestrator beacon, or
 /// of the receipt-vault or receipt beacon of the 0.1.30 beacon-set deployer, is
 /// scheduled.** The pre-flight pins the 0.1.30 orchestrator implementation and
 /// the vault logic it was built against (`vaultLogicIsExpected`, which reads
 /// that beacon set, not the in-use token beacons), so after any such upgrade
-/// this script refuses there; for the per-role-admin orchestrator upgrade the
-/// Safe, still `DEFAULT_ADMIN_ROLE`, can then call `migrate(safe)` directly.
+/// this script refuses there; where the Safe still holds admin, for the per-role-admin orchestrator
+/// upgrade the Safe, still `DEFAULT_ADMIN_ROLE`, can then call `migrate(safe)`
+/// directly.
 ///
 /// `run()` and `verify()` are `SafeBundleScript`'s: `run()` executes the
 /// bundle through the Safe on the fork, requires the post-state, proves the
@@ -172,15 +183,23 @@ contract OrchestratorAdminToTimelock is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @inheritdoc SafeBundleScript
-    /// @dev The Safe, the timelock and the orchestrator are what this repo
-    /// pins, the root line is at the beacon-initial-owner bind, the Safe may
-    /// write it, and the Safe holds `EMERGENCY_ROLE`.
+    /// @dev The pinned Safe, timelock, orchestrator and line; the Safe holds `EMERGENCY_ROLE`.
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         LibTimelockInvariants.assertTimelockState(timelock(), chainSafe);
         LibOrchestratorInvariants.assertBeaconSet();
-
         LibStoxMigrations.assertNext(orchestratorAdminToTimelockDeclaration(), chainSafe);
+        assertHolds(ORCHESTRATOR.EMERGENCY_ROLE(), chainSafe);
+        LibOrchestratorInvariants.assertInstance();
+    }
+
+    /// @notice Reverts unless the timelock holds `DEFAULT_ADMIN_ROLE`, the
+    /// Safe does not, the Safe holds `EMERGENCY_ROLE`, and the instance passes
+    /// `LibOrchestratorInvariants.assertInstance`.
+    /// @param chainSafe The chain's token-owner Safe.
+    function assertMoved(address chainSafe) internal view {
+        assertHolds(bytes32(0), timelock());
+        if (ORCHESTRATOR.hasRole(bytes32(0), chainSafe)) revert RoleHeld(bytes32(0), chainSafe);
         assertHolds(ORCHESTRATOR.EMERGENCY_ROLE(), chainSafe);
         LibOrchestratorInvariants.assertInstance();
     }
@@ -195,36 +214,39 @@ contract OrchestratorAdminToTimelock is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @inheritdoc SafeBundleScript
-    /// @dev The grant, the renounce, then the record.
+    /// @dev The grant unless the timelock holds `DEFAULT_ADMIN_ROLE`, the
+    /// renounce unless the Safe no longer holds it, then the record.
     function authorBundle() internal view override returns (SafeTx[] memory) {
         address chainSafe = address(safe());
-        SafeTx[] memory txs = new SafeTx[](3);
-        txs[0] = SafeTx({
-            to: address(ORCHESTRATOR),
-            value: 0,
-            data: abi.encodeCall(IAccessControl.grantRole, (bytes32(0), timelock())),
-            operation: Enum.Operation.Call
-        });
-        txs[1] = SafeTx({
-            to: address(ORCHESTRATOR),
-            value: 0,
-            data: abi.encodeCall(IAccessControl.renounceRole, (bytes32(0), chainSafe)),
-            operation: Enum.Operation.Call
-        });
-        txs[2] = LibStoxMigrations.recordTx(orchestratorAdminToTimelockDeclaration());
+        bool grant = !ORCHESTRATOR.hasRole(bytes32(0), timelock());
+        bool renounce = ORCHESTRATOR.hasRole(bytes32(0), chainSafe);
+        SafeTx[] memory txs = new SafeTx[]((grant ? 1 : 0) + (renounce ? 1 : 0) + 1);
+        uint256 i = 0;
+        if (grant) {
+            txs[i++] = SafeTx({
+                to: address(ORCHESTRATOR),
+                value: 0,
+                data: abi.encodeCall(IAccessControl.grantRole, (bytes32(0), timelock())),
+                operation: Enum.Operation.Call
+            });
+        }
+        if (renounce) {
+            txs[i++] = SafeTx({
+                to: address(ORCHESTRATOR),
+                value: 0,
+                data: abi.encodeCall(IAccessControl.renounceRole, (bytes32(0), chainSafe)),
+                operation: Enum.Operation.Call
+            });
+        }
+        txs[i] = LibStoxMigrations.recordTx(orchestratorAdminToTimelockDeclaration());
         return txs;
     }
 
     /// @inheritdoc SafeBundleScript
-    /// @dev The record is this bundle's, the timelock holds
-    /// `DEFAULT_ADMIN_ROLE`, the Safe holds `EMERGENCY_ROLE`, and the Safe
-    /// still carries the token-owner policy.
+    /// @dev The record is this bundle's, `assertMoved`, and the Safe keeps the token-owner policy.
     function assertPostState() internal view override {
-        address chainSafe = address(safe());
         LibStoxMigrations.assertRecorded(orchestratorAdminToTimelockDeclaration());
-        assertHolds(bytes32(0), timelock());
-        assertHolds(ORCHESTRATOR.EMERGENCY_ROLE(), chainSafe);
-        LibOrchestratorInvariants.assertInstance();
+        assertMoved(address(safe()));
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
     }
 

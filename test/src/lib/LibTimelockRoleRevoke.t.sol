@@ -9,7 +9,8 @@ import {
     AccountStillHoldsRole,
     LibTimelockRoleRevoke,
     NoRolesToRevoke,
-    RevokeAlreadyScheduled
+    RevokeAlreadyScheduled,
+    RevokePending
 } from "../../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibAuthoriserInvariants} from "../../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
@@ -23,8 +24,9 @@ import {LibTimelockRoleRevokeHarness} from "./LibTimelockRoleRevokeHarness.sol";
 /// timelock, with the chain's authoriser and an AccessControl that is no
 /// chain's authoriser as the target: the batch, its operation id and
 /// `scheduleBatch` calldata against `TimelockController`'s own encoding, the
-/// scheduled batch revoking every role, the not-scheduled check against each
-/// registered state, and the post-check against each still-held role.
+/// scheduled batch revoking every role, the not-scheduled and not-pending
+/// checks against each registered state, and the post-check against each
+/// still-held role.
 contract LibTimelockRoleRevokeTest is Test {
     LibTimelockRoleRevokeHarness internal harness;
 
@@ -407,6 +409,172 @@ contract LibTimelockRoleRevokeTest is Test {
         }
         moreRoles[roles.length] = extraRole;
         harness.callAssertNotScheduled(timelock, address(authoriser), account, moreRoles, salt);
+    }
+
+    /// @notice Walks the batch from unregistered through waiting and ready to
+    /// done, the timelock administering `target`: the not-pending check passes
+    /// unregistered and done, and refuses waiting and ready naming the
+    /// operation id.
+    function assertNotPendingAcrossTheBatchLifecycle(
+        uint256 chainId,
+        address timelock,
+        GrantableAccessControl target,
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt
+    ) internal {
+        grantAll(target, account, roles);
+        TimelockController controller = TimelockController(payable(timelock));
+        bytes32 id = LibTimelockRoleRevoke.operationId(timelock, address(target), account, roles, salt);
+
+        assertFalse(controller.isOperation(id), "unregistered");
+        harness.callAssertNotPending(timelock, address(target), account, roles, salt);
+
+        schedule(chainId, timelock, address(target), account, roles, salt);
+        assertTrue(controller.isOperationPending(id) && !controller.isOperationReady(id), "waiting");
+        vm.expectRevert(abi.encodeWithSelector(RevokePending.selector, id));
+        harness.callAssertNotPending(timelock, address(target), account, roles, salt);
+
+        // forge-lint: disable-next-line(block-timestamp)
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        assertTrue(controller.isOperationReady(id), "ready");
+        vm.expectRevert(abi.encodeWithSelector(RevokePending.selector, id));
+        harness.callAssertNotPending(timelock, address(target), account, roles, salt);
+
+        execute(timelock, address(target), account, roles, salt);
+        assertTrue(controller.isOperationDone(id), "done");
+        harness.callAssertNotPending(timelock, address(target), account, roles, salt);
+    }
+
+    /// @notice With the batch on `scheduled` waiting, then ready, the
+    /// not-pending check passes the batch for `otherTarget`, another account,
+    /// role set or salt. With no role the batch names no target or account,
+    /// so the role set is non-empty.
+    function assertNotPendingIgnoresAnotherBatch(
+        uint256 chainId,
+        address timelock,
+        address scheduled,
+        address otherTarget,
+        address account,
+        address otherAccount,
+        bytes32[] memory roles,
+        bytes32 extraRole,
+        bytes32 salt,
+        bytes32 otherSalt
+    ) internal {
+        vm.assume(roles.length > 0 && otherAccount != account && otherSalt != salt);
+        TimelockController controller = TimelockController(payable(timelock));
+        bytes32 id = LibTimelockRoleRevoke.operationId(timelock, scheduled, account, roles, salt);
+        bytes32[] memory moreRoles = new bytes32[](roles.length + 1);
+        for (uint256 i = 0; i < roles.length; i++) {
+            moreRoles[i] = roles[i];
+        }
+        moreRoles[roles.length] = extraRole;
+        schedule(chainId, timelock, scheduled, account, roles, salt);
+
+        assertTrue(controller.isOperationPending(id) && !controller.isOperationReady(id), "waiting");
+        harness.callAssertNotPending(timelock, otherTarget, account, roles, salt);
+        harness.callAssertNotPending(timelock, scheduled, otherAccount, roles, salt);
+        harness.callAssertNotPending(timelock, scheduled, account, roles, otherSalt);
+        harness.callAssertNotPending(timelock, scheduled, account, moreRoles, salt);
+
+        // forge-lint: disable-next-line(block-timestamp)
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        assertTrue(controller.isOperationReady(id), "ready");
+        harness.callAssertNotPending(timelock, otherTarget, account, roles, salt);
+        harness.callAssertNotPending(timelock, scheduled, otherAccount, roles, salt);
+        harness.callAssertNotPending(timelock, scheduled, account, roles, otherSalt);
+        harness.callAssertNotPending(timelock, scheduled, account, moreRoles, salt);
+    }
+
+    /// @notice On the chain's authoriser, the not-pending check passes the
+    /// batch before it is registered and once it is done, and refuses it while
+    /// it waits out its delay and once it is ready.
+    function testAssertNotPendingRefusesOnlyAWaitingOrReadyBatchOnTheChainAuthoriser(
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt,
+        uint256 chainSeed
+    ) external {
+        uint256 chainId = chainIdAt(chainSeed);
+        (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
+        vm.assume(account != timelock);
+        assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, authoriser, account, roles, salt);
+    }
+
+    /// @notice On a target that is no chain's authoriser, the not-pending
+    /// check passes the batch before it is registered and once it is done, and
+    /// refuses it while it waits out its delay and once it is ready.
+    function testAssertNotPendingRefusesOnlyAWaitingOrReadyBatchOnANonAuthoriserTarget(
+        address account,
+        bytes32[] memory roles,
+        bytes32 salt,
+        uint256 chainSeed
+    ) external {
+        uint256 chainId = chainIdAt(chainSeed);
+        address timelock = LibLocalProdState.timelock(vm, chainId);
+        vm.assume(account != timelock);
+        GrantableAccessControl target = nonAuthoriserTarget();
+        target.grant(target.DEFAULT_ADMIN_ROLE(), timelock);
+        assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, target, account, roles, salt);
+    }
+
+    /// @notice The not-pending check is keyed to its own batch: a waiting or
+    /// ready batch on the chain's authoriser does not refuse the batch on a
+    /// target that is no chain's authoriser, or for another account, role set
+    /// or salt.
+    function testAssertNotPendingIgnoresAnotherBatchOnTheChainAuthoriser(
+        address account,
+        address otherAccount,
+        bytes32[] memory roles,
+        bytes32 extraRole,
+        bytes32 salt,
+        bytes32 otherSalt,
+        uint256 chainSeed
+    ) external {
+        uint256 chainId = chainIdAt(chainSeed);
+        (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
+        assertNotPendingIgnoresAnotherBatch(
+            chainId,
+            timelock,
+            address(authoriser),
+            address(nonAuthoriserTarget()),
+            account,
+            otherAccount,
+            roles,
+            extraRole,
+            salt,
+            otherSalt
+        );
+    }
+
+    /// @notice The not-pending check is keyed to its own batch: a waiting or
+    /// ready batch on a target that is no chain's authoriser does not refuse
+    /// the batch on the chain's authoriser, or for another account, role set
+    /// or salt.
+    function testAssertNotPendingIgnoresAnotherBatchOnANonAuthoriserTarget(
+        address account,
+        address otherAccount,
+        bytes32[] memory roles,
+        bytes32 extraRole,
+        bytes32 salt,
+        bytes32 otherSalt,
+        uint256 chainSeed
+    ) external {
+        uint256 chainId = chainIdAt(chainSeed);
+        (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
+        assertNotPendingIgnoresAnotherBatch(
+            chainId,
+            timelock,
+            address(nonAuthoriserTarget()),
+            address(authoriser),
+            account,
+            otherAccount,
+            roles,
+            extraRole,
+            salt,
+            otherSalt
+        );
     }
 
     /// @notice Every entry point refuses an empty role set.

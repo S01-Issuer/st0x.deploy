@@ -6,6 +6,7 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript.sol";
 import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
@@ -37,10 +38,6 @@ error RevokeOperationNotReady(bytes32 id, bool pending, bool done);
 /// @param id The operation id.
 error RevokeOperationNotDone(bytes32 id);
 
-/// @notice The revoke batch has not executed, so there is nothing to record.
-/// @param id The operation id.
-error RevokeNotExecuted(bytes32 id);
-
 /// @notice The root line already holds this script's record.
 /// @param id The migration id.
 error ExecuteRevokeServiceSignerRecorded(bytes32 id);
@@ -60,8 +57,10 @@ function executeRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration
 /// CI deploy key, which holds no role. The batch is reconstructed by
 /// `LibTimelockRoleRevoke` from the scheduling script's salt and roles.
 ///
-/// `run()` authors the record-only Safe bundle that writes this script's
-/// record on the root line once the batch has executed.
+/// `run()` authors the Safe bundle that writes this script's record on the
+/// root line: the batch execution first while the batch is ready, otherwise
+/// the record alone once the service signer holds neither role and no batch
+/// is pending.
 ///
 /// @dev Dispatch `execute()` via `Actions → manual-broadcast` with
 /// `script = 20261109-execute-revoke-service-signer-deposit-withdraw`,
@@ -125,36 +124,78 @@ contract ExecuteRevokeServiceSignerDepositWithdraw is StoxSafeBundleScript, ISto
         return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
     }
 
+    /// @notice Whether the revoke batch is ready on the chain's timelock.
+    /// @return True if the batch is ready.
+    function ready() internal view returns (bool) {
+        return TimelockController(payable(LibTimelockInvariants.timelockForChainId(block.chainid)))
+            .isOperationReady(
+                LibTimelockRoleRevoke.operationId(
+                    LibTimelockInvariants.timelockForChainId(block.chainid),
+                    LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                    LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                    revokeServiceSignerRoles(),
+                    REVOKE_SERVICE_SIGNER_SALT
+                )
+            );
+    }
+
     /// @inheritdoc SafeBundleScript
+    /// @dev Unless the batch is ready, the service signer holds neither role
+    /// and no batch is pending.
     function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
-        bytes32 revokeId = LibTimelockRoleRevoke.operationId(
-            timelock,
-            authoriser,
-            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
-            revokeServiceSignerRoles(),
-            REVOKE_SERVICE_SIGNER_SALT
-        );
-        if (!TimelockController(payable(timelock)).isOperationDone(revokeId)) revert RevokeNotExecuted(revokeId);
-        LibTimelockRoleRevoke.assertRevoked(
-            authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
-        );
+        if (!ready()) {
+            LibTimelockRoleRevoke.assertNotPending(
+                timelock,
+                authoriser,
+                LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                revokeServiceSignerRoles(),
+                REVOKE_SERVICE_SIGNER_SALT
+            );
+            LibTimelockRoleRevoke.assertRevoked(
+                authoriser, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
+            );
+        }
         bytes32 id = LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
         if (LibStoxMigrations.applied(id) != 0) revert ExecuteRevokeServiceSignerRecorded(id);
         LibStoxMigrations.assertNext(executeRevokeServiceSignerDeclaration(), chainSafe);
     }
 
     /// @inheritdoc SafeBundleScript
+    /// @dev The batch execution while the batch is ready, then the record.
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        SafeTx[] memory txs = new SafeTx[](1);
-        txs[0] = LibStoxMigrations.recordTx(executeRevokeServiceSignerDeclaration());
+        bool execute_ = ready();
+        SafeTx[] memory txs = new SafeTx[]((execute_ ? 1 : 0) + 1);
+        uint256 i = 0;
+        if (execute_) {
+            (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibTimelockRoleRevoke.batch(
+                LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+                LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+                revokeServiceSignerRoles()
+            );
+            txs[i++] = SafeTx({
+                to: LibTimelockInvariants.timelockForChainId(block.chainid),
+                value: 0,
+                data: abi.encodeCall(
+                    TimelockController.executeBatch, (targets, values, payloads, bytes32(0), REVOKE_SERVICE_SIGNER_SALT)
+                ),
+                operation: Enum.Operation.Call
+            });
+        }
+        txs[i] = LibStoxMigrations.recordTx(executeRevokeServiceSignerDeclaration());
         return txs;
     }
 
     /// @inheritdoc SafeBundleScript
+    /// @dev The service signer holds neither role.
     function assertPostState() internal view override {
+        LibTimelockRoleRevoke.assertRevoked(
+            LibAuthoriserInvariants.authoriserForChainId(block.chainid),
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C,
+            revokeServiceSignerRoles()
+        );
         LibStoxMigrations.assertRecorded(executeRevokeServiceSignerDeclaration());
     }
 }

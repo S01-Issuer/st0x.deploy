@@ -45,11 +45,6 @@ error OrchestratorLacksFleetRole(bytes32 role);
 /// @param authoriser The vault's authoriser.
 error QsepNotOnFleetAuthoriser(address authoriser);
 
-/// @notice The retired signer does not hold `role` on the V3 clone, so the
-/// bundle's revoke of it is not the live state the bundle was written for.
-/// @param role The role.
-error RetiredSignerLacksV3Role(bytes32 role);
-
 /// @notice The token-owner Safe does not hold `role`'s admin role on the V3
 /// clone, so its `revokeRole` of `role` would revert.
 /// @param role The role.
@@ -85,27 +80,19 @@ function qsepSetFleetAuthoriserDeclaration() pure returns (ScriptDeclaration mem
 /// is a direct Safe transaction, with no timelock delay. The vault's `owner()`
 /// stays on the Safe.
 ///
-/// The bundle depends on live state, so a dispatch authors one of two bundles:
-///
-/// - Base, vault on the V3 clone: four CALLs, value 0, in this order:
-///   `setAuthorizer(STOX_PROD_AUTHORISER)` to the vault, then
-///   `revokeRole(role, V3_RETIRED_SIGNER_1C66)` to the V3 clone for each of
-///   `retiredSignerV3Roles()`. The root line on Base is still at genesis (the
-///   V5 backfill has not executed), so the record cannot ride with the calls;
-///   it is written later by the next mode.
-/// - Anywhere else (Base after the swap, and every other chain, where tQSEP
-///   does not exist): the root-line record alone, once the line reaches this
-///   script's onto. On Base it also requires that the retired signer holds
-///   none of those roles, so the record attests both effects.
-///
-/// So after the swap executes, a re-dispatch never authors the calls again.
+/// The bundle is derived from live state, CALLs with value 0, in this order:
+/// `setAuthorizer(STOX_PROD_AUTHORISER)` to the vault if the vault has code
+/// and is still on the V3 clone; `revokeRole(role, V3_RETIRED_SIGNER_1C66)` to
+/// the V3 clone for each of `retiredSignerV3Roles()` the signer still holds;
+/// then the root-line record, which every bundle carries. Where the vault and
+/// the V3 clone have no code, or both effects already hold, the bundle is the
+/// record alone.
 ///
 /// The Safe Transaction Builder sends a batch of two or more transactions as
 /// one DELEGATECALL to `MultiSendCallOnly` v1.4.1
 /// (`LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY`, the contract every executed
 /// multi-call batch of this Safe went through), and a one-transaction batch
-/// as a direct CALL. The logged hash follows the same rule: the MultiSend
-/// hash for the four-call bundle, the direct CALL hash for the record.
+/// as a direct CALL. The logged hash follows the same rule.
 ///
 /// @dev Dispatch via `Actions → run-script` with
 /// `script = 20261111-qsep-set-fleet-authoriser`, `network = base`. A signer
@@ -120,7 +107,11 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// @notice The Safe Transaction Builder `meta.name`.
     /// @return The name.
     function bundleName() internal view returns (string memory) {
-        if (swapPending()) return "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles";
+        bool swap = swapPending();
+        bool revokes = authorBundle().length > (swap ? 2 : 1);
+        if (swap && revokes) return "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles";
+        if (swap) return "ST0x tQSEP: setAuthorizer to the fleet authoriser";
+        if (revokes) return "ST0x tQSEP: revoke 0x1c66 V3 roles";
         return "ST0x migration record: qsep-set-fleet-authoriser";
     }
 
@@ -136,12 +127,13 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
         return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
     }
 
-    /// @notice Whether this chain is Base and the tQSEP vault is still on the
-    /// V3 clone: the state in which the bundle is the `setAuthorizer` call.
-    /// @return True if the swap has not executed on Base.
+    /// @notice Whether the tQSEP vault exists on this chain and is still on
+    /// the V3 clone: the state in which the bundle carries `setAuthorizer`.
+    /// @return True if the swap has not executed.
     function swapPending() internal view returns (bool) {
-        if (block.chainid != LibSafeInvariants.BASE_CHAIN_ID) return false;
-        address authoriser = IAuthorisable(LibTokenInvariants.QSEP_RECEIPT_VAULT).authorizer();
+        address vault = LibTokenInvariants.QSEP_RECEIPT_VAULT;
+        if (vault.code.length == 0) return false;
+        address authoriser = IAuthorisable(vault).authorizer();
         if (authoriser == LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE) return true;
         if (authoriser == LibAuthoriserInvariants.STOX_PROD_AUTHORISER) return false;
         revert QsepUnexpectedAuthoriser(authoriser);
@@ -159,10 +151,12 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
         roles[2] = keccak256("CERTIFY");
     }
 
-    /// @notice Whether the retired signer holds `role` on the V3 clone.
+    /// @notice Whether the retired signer holds `role` on the V3 clone; false
+    /// where the clone has no code.
     /// @param role The role.
     /// @return True if it holds it.
     function retiredSignerHolds(bytes32 role) internal view returns (bool) {
+        if (LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE.code.length == 0) return false;
         return IAccessControl(LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE)
             .hasRole(role, LibAuthoriserInvariants.V3_RETIRED_SIGNER_1C66);
     }
@@ -202,39 +196,39 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
             if (!access.hasRole(keccak256("WITHDRAW"), orchestrator)) {
                 revert OrchestratorLacksFleetRole(keccak256("WITHDRAW"));
             }
-            IAccessControl v3 = IAccessControl(LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE);
-            bytes32[] memory roles = retiredSignerV3Roles();
-            for (uint256 i = 0; i < roles.length; i++) {
-                if (!retiredSignerHolds(roles[i])) revert RetiredSignerLacksV3Role(roles[i]);
-                if (!v3.hasRole(v3.getRoleAdmin(roles[i]), chainSafe)) revert SafeCannotRevokeV3Role(roles[i]);
-            }
-            return;
         }
-        if (block.chainid == LibSafeInvariants.BASE_CHAIN_ID) assertRetiredSignerRevoked();
+        IAccessControl v3 = IAccessControl(LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE);
+        bytes32[] memory roles = retiredSignerV3Roles();
+        for (uint256 i = 0; i < roles.length; i++) {
+            if (retiredSignerHolds(roles[i]) && !v3.hasRole(v3.getRoleAdmin(roles[i]), chainSafe)) {
+                revert SafeCannotRevokeV3Role(roles[i]);
+            }
+        }
         bytes32 id = LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
         if (LibStoxMigrations.applied(id) != 0) revert QsepSetFleetAuthoriserRecorded(id);
         LibStoxMigrations.assertNext(qsepSetFleetAuthoriserDeclaration(), chainSafe);
     }
 
-    /// @notice The bundle, derived from live state: the swap and the revokes,
-    /// or the record alone.
-    /// @return txs The transactions.
-    function authorBundle() internal view returns (SafeTx[] memory txs) {
-        if (!swapPending()) {
-            txs = new SafeTx[](1);
-            txs[0] = LibStoxMigrations.recordTx(qsepSetFleetAuthoriserDeclaration());
-            return txs;
-        }
+    /// @notice The bundle, derived from live state: `setAuthorizer` if the
+    /// swap is pending, a `revokeRole` for each role the retired signer still
+    /// holds on the V3 clone, then the record.
+    /// @return The transactions.
+    function authorBundle() internal view returns (SafeTx[] memory) {
+        bool swap = swapPending();
         bytes32[] memory roles = retiredSignerV3Roles();
-        txs = new SafeTx[](1 + roles.length);
-        txs[0] = SafeTx({
-            to: LibTokenInvariants.QSEP_RECEIPT_VAULT,
-            value: 0,
-            data: setAuthorizerCalldata(),
-            operation: Enum.Operation.Call
-        });
+        SafeTx[] memory txs = new SafeTx[](1 + roles.length + 1);
+        uint256 n = 0;
+        if (swap) {
+            txs[n++] = SafeTx({
+                to: LibTokenInvariants.QSEP_RECEIPT_VAULT,
+                value: 0,
+                data: setAuthorizerCalldata(),
+                operation: Enum.Operation.Call
+            });
+        }
         for (uint256 i = 0; i < roles.length; i++) {
-            txs[1 + i] = SafeTx({
+            if (!retiredSignerHolds(roles[i])) continue;
+            txs[n++] = SafeTx({
                 to: LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE,
                 value: 0,
                 data: abi.encodeCall(
@@ -243,6 +237,11 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
                 operation: Enum.Operation.Call
             });
         }
+        txs[n++] = LibStoxMigrations.recordTx(qsepSetFleetAuthoriserDeclaration());
+        assembly ("memory-safe") {
+            mstore(txs, n)
+        }
+        return txs;
     }
 
     /// @notice The transaction the Safe executes `txs` as, the way the Safe
@@ -274,16 +273,19 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// @notice Reverts unless the executed bundle produced its state.
     /// @param swap Whether the bundle was the `setAuthorizer` call.
     function assertPostState(bool swap) internal view {
-        if (!swap) {
-            LibStoxMigrations.assertRecorded(qsepSetFleetAuthoriserDeclaration());
-            return;
-        }
         address vault = LibTokenInvariants.QSEP_RECEIPT_VAULT;
-        address authoriser = IAuthorisable(vault).authorizer();
-        if (authoriser != LibAuthoriserInvariants.STOX_PROD_AUTHORISER) revert QsepNotOnFleetAuthoriser(authoriser);
-        address owner = IOwnable(vault).owner();
-        if (owner != address(safe())) revert QsepVaultNotOwnedBySafe(owner);
+        if (vault.code.length != 0) {
+            address authoriser = IAuthorisable(vault).authorizer();
+            if (authoriser != LibAuthoriserInvariants.STOX_PROD_AUTHORISER) {
+                revert QsepNotOnFleetAuthoriser(authoriser);
+            }
+        }
+        if (swap) {
+            address owner = IOwnable(vault).owner();
+            if (owner != address(safe())) revert QsepVaultNotOwnedBySafe(owner);
+        }
         assertRetiredSignerRevoked();
+        LibStoxMigrations.assertRecorded(qsepSetFleetAuthoriserDeclaration());
     }
 
     /// @notice Authors the bundle on the selected fork, executes it through the
@@ -292,7 +294,7 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// already at `artifactPath()` is removed first, so a refused run leaves
     /// nothing to sign.
     /// @return The executed transaction's `safeTxHash` at the nonce before
-    /// execution: the MultiSend hash for the four-call bundle.
+    /// execution.
     function run() external returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
