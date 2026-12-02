@@ -138,5 +138,28 @@
       "survivedAfter": 0,
       "notes": "BEFORE: 57/57 killed. The adversarial pass found #668: an empty role set gave a no-op batch whose operation id ignored the target and account, and an assertRevoked that passed vacuously. The fix reverts NoRolesToRevoke in batch (covering operationId, scheduleCalldata and assertNotScheduled) and in assertRevoked; testEveryEntryPointRefusesAnEmptyRoleSet kills F01 (batch guard dropped) and F02 (assertRevoked guard dropped), and the non-empty fuzz tests kill F03 (guard widened to one role). The fix mutants ran against test/src/lib/LibTimelockRoleRevoke.t.sol at testsAfterCommit. E50 scored NO-RUN once (a failure the suite could not name) and KILLED on its re-run."
     }
+  },
+  {
+    "timestamp": "2026-12-02T15:04:07Z",
+    "commit": "4ff8104eb4d659390e31b9e7eb2580b209116d89",
+    "testsAfterCommit": "97e12c78734a5aae51b91a89cfae6bbc6e23f568",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2378,
+    "scope": "pr:670 (issue #673): the sites #670 renamed (underlyingSymbol -> underlyingTicker, storage symbol -> ticker, setUnderlying/UnderlyingSet ticker params, MalformedUnderlyingTicker) in src/concrete/StoxCorporateActionsFacet.sol, and the wrapper's underlyingTicker.selector read in src/concrete/StoxWrappedTokenVault.sol. 20 mutants: F01-F16 facet, W01-W04 wrapper. Suite: forge test over test/src/concrete/{StoxReceiptVault.underlying*,StoxWrappedTokenVault}.t.sol, no forks. Two views of each mutant at commit: the suite as-is, and a pin-neutral view that counts a test failing on a pinned candidate address ('... address mismatch' in setUp or LibTestDeploy) as not run, since it never reached its assertion. No test was written before the BEFORE pass. AFTER tests target the code as it is on main, which later PRs reshaped (resolveUnderlying, single-field setters, no ERC-20 storage write).",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 20,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 74,
+      "testsAfter": 88,
+      "filed": [],
+      "killedBefore": 14,
+      "survivedBefore": 6,
+      "killedAfter": 19,
+      "survivedAfter": 1,
+      "notes": "As-is suite at commit: 20/20 killed, but every facet and wrapper mutant also fails the integration setUp and every wrapper test on the pinned Zoltu address, so those kills say nothing about behaviour. Pin-neutral at commit: 14/20; killed/survived Before counts use this view. Killers credit pre-existing tests in StoxReceiptVault.underlying.t.sol (deployCodeTo, unpinned): testSetUnderlyingStoresValues/Overwrites (F01,F03,F04,F11,F12,F13), testSetUnderlyingMalformedTickerReverts/TickerLengthBoundary/ChecksInOrder (F05,F07,F08), testSetUnderlyingMalformedIsinReverts and others (F06), testSetUnderlyingEmitsEvent/UnderlyingSetIndexesSender (F09,F10,F16), testSetUnderlyingWritesOzErc20Slots (F15). Survivors: F02 (listing fallback dropped), W01-W04 (wrapper reads underlyingName / asset symbol, drops the s, accepts an empty ticker), F14 (vaultSymbol(underlyingTicker()) instead of newTicker). F14 is equivalent at commit: the ticker is written before _symbol, so underlyingTicker() already returns newTicker; main no longer writes _symbol, so it has no counterpart. AFTER on the main-based branch (testsAfterCommit), both views: testUnsetTickerFallsBackToListingTicker kills F02 (main's resolveUnderlying listing ticker line); testSymbolIsUnderlyingTickerPlusS kills W01-W03; testSymbolEmptyOrMissingTickerFallsBack kills W01, W02, W04. The wrapper tests use a Clones clone of an implementation built from source, so no pin intercepts them. testsBefore counts the in-scope tests at commit; testsAfter those at testsAfterCommit, where main had added StoxReceiptVault.underlyingSingleField.t.sol and other tests. No NO-RUN in the scored passes; an abandoned attempt to regenerate pins per mutant with script/Build.sol failed (Build.sol reverts on its second run under a mutated facet) and its results were discarded. Adversarial pass: the interface NatSpec (ticker else listing ticker else empty; oldTicker is underlyingTicker() before the update; wrapper symbol ticker+s else w+symbol) matches the code; no released sol-v* tag exposes underlyingSymbol under IStoxUnderlyingV2; no candidate."
+    }
   }
 ]
