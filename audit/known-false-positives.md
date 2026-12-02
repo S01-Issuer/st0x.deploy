@@ -48,3 +48,14 @@ and other-bound arms.
   the map. The guard stays, so a map that dropped one of them reverts instead of
   returning a wrong pair. `testGrantsAreEachInTheChainsExpectedMaps` pins that
   each pair `grants()` returns is in the map.
+
+## `script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol`: `VaultStillOnSafe`
+
+Mutant: `assertPostState` drops its `VaultStillOnSafe` revert. The revert is
+unreachable: `vaultsOnSafe()` is a subset of `ownershipRows()`, and the line
+before it,
+`LibTokenInvariants.assertUniformOwnership(ownershipRows(), timelock())`,
+already reverts `ReceiptVaultOwnerMismatch` for any of those vaults the timelock
+does not own. Both read the same `owner()`, so no state or mock makes the first
+check pass and the second fail. `testPostStateRefusesAVaultBackOnTheSafe` pins
+the refusal through `ReceiptVaultOwnerMismatch`. The guard stays.
