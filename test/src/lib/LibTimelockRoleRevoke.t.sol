@@ -498,7 +498,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         (address timelock, GrantableAccessControl authoriser) = localChain(chainId);
-        vm.assume(account != timelock);
+        vm.assume(roles.length > 0 && account != timelock);
         assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, authoriser, account, roles, salt);
     }
 
@@ -513,7 +513,7 @@ contract LibTimelockRoleRevokeTest is Test {
     ) external {
         uint256 chainId = chainIdAt(chainSeed);
         address timelock = LibLocalProdState.timelock(vm, chainId);
-        vm.assume(account != timelock);
+        vm.assume(roles.length > 0 && account != timelock);
         GrantableAccessControl target = nonAuthoriserTarget();
         target.grant(target.DEFAULT_ADMIN_ROLE(), timelock);
         assertNotPendingAcrossTheBatchLifecycle(chainId, timelock, target, account, roles, salt);
@@ -594,6 +594,8 @@ contract LibTimelockRoleRevokeTest is Test {
         harness.callScheduleCalldata(address(target), account, none, salt);
         vm.expectRevert(NoRolesToRevoke.selector);
         harness.callAssertNotScheduled(timelock, address(target), account, none, salt);
+        vm.expectRevert(NoRolesToRevoke.selector);
+        harness.callAssertNotPending(timelock, address(target), account, none, salt);
         vm.expectRevert(NoRolesToRevoke.selector);
         harness.callAssertRevoked(address(target), account, none);
     }
