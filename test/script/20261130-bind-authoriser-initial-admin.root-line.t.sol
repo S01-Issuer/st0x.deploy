@@ -61,6 +61,7 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
         writeRecord(qsepSetFleetAuthoriserDeclaration());
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safeAddress());
     }

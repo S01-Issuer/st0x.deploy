@@ -44,6 +44,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
     }
 
     function onChain(string memory message) internal view returns (string memory) {
@@ -61,7 +62,9 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         script.callPreflight();
         advanceRootLineToQsepOnto();
         vm.expectRevert(
-            abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER)
+            abi.encodeWithSelector(
+                UnexpectedMigrationLine.selector, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            )
         );
         script.callPreflight();
         writeRecord(qsepSetFleetAuthoriserDeclaration());

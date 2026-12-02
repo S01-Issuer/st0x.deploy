@@ -101,7 +101,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         LibTestRootLine.write(
             vm,
             LibSafeInvariants.STOX_TOKEN_OWNER_SAFE,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
             MIGRATION_HEAD_GENESIS
         );
         assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
@@ -179,10 +179,10 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         return (txs, vm.parseJsonString(json, ".meta.name"));
     }
 
-    function testDeclarationIsTheScriptPathAfterTheRevokeExecution() external pure {
+    function testDeclarationIsTheScriptPathAfterTheSafeOwnedBaseVaultHandover() external pure {
         ScriptDeclaration memory declared = qsepSetFleetAuthoriserDeclaration();
         assertEq(declared.id, keccak256("script/20261111-qsep-set-fleet-authoriser.s.sol"), "id");
-        assertEq(declared.onto, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER, "onto");
+        assertEq(declared.onto, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK, "onto");
         assertFalse(declared.history, "a record");
     }
 
@@ -453,6 +453,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
         assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
     }
 

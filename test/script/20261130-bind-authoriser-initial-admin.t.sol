@@ -48,6 +48,7 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
         writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 

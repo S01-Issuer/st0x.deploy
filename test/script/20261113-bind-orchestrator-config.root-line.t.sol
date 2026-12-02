@@ -56,6 +56,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
         LibTestOrchestratorConfigBind.approveSafe(vm, safeAddress());
     }
 
