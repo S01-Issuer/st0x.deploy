@@ -251,7 +251,7 @@ contract ScheduleZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
     /// @param txn The call.
     /// @param nonce The nonce it consumes.
     /// @param safeTxHash Its hash at that nonce.
-    function logDirectCall(Safe chainSafe, SafeTx memory txn, uint256 nonce, bytes32 safeTxHash) internal pure {
+    function logDirectCall(Safe chainSafe, SafeTx memory txn, uint256 nonce, bytes32 safeTxHash) internal view {
         console2.log("Safe:", address(chainSafe));
         console2.log("Nonce:", nonce);
         console2.log("To:", txn.to);

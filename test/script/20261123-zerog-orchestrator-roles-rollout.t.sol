@@ -20,9 +20,9 @@ import {
 } from "../../script/20261123-schedule-zerog-orchestrator-roles.s.sol";
 import {
     ExecuteZerogOrchestratorRoles,
-    ZerogOrchestratorRolesExecuteOffZerog,
+    executeZerogOrchestratorRolesDeclaration,
     ZerogOrchestratorRolesExecutorHoldsRole,
-    ZerogOrchestratorRolesNotExecuted,
+    ZerogOrchestratorRolesNotDone,
     ZerogOrchestratorRolesNotReady
 } from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {MintAuthV1} from "../../src/interface/deprecated/IST0xOrchestratorV1.sol";
@@ -272,8 +272,9 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         schedule.callAssertPostState();
     }
 
-    /// @notice The batch's operation id, which signers check with `isOperationPending`.
-    function testOperationIdIsPinned() external pure {
+    /// @notice The batch's operation id on 0G, which signers check with `isOperationPending`.
+    function testOperationIdIsPinned() external view {
+        assertEq(block.chainid, LibSafeInvariants.ZEROG_CHAIN_ID, "0G's chain id");
         assertEq(
             LibZerogOrchestratorRoles.operationId(zerogTimelock()),
             0x03862515933fa4272c3fa3ad4feebfc1533c8f5347da2b962dd7449304dc4ea3,
@@ -282,9 +283,10 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
     }
 
     /// @notice The cancel recovery end to end. The signers schedule, then the Safe cancels: the line stays at the
-    /// schedule record, `run()` and the execute record refuse, and `reschedule()` authors the one direct call. Its
-    /// artifact verifies, the signers land it at the hash it printed, the same operation is pending inside the delay,
-    /// and after it a roleless key executes and the Safe records the execution.
+    /// schedule record, `run()` refuses, the execute record refuses with nothing registered and the grants missing,
+    /// and `reschedule()` authors the one direct call. Its artifact verifies, the signers land it at the hash it
+    /// printed, the same operation is pending inside the delay, and after it a roleless key executes and the Safe
+    /// records the execution.
     function testCancelledBatchRecoversByADirectReschedule() external {
         scheduleAsSigners();
         TimelockController timelock = TimelockController(payable(zerogTimelock()));
@@ -307,7 +309,14 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         );
         schedule.callPreflight();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("cancelled");
-        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotExecuted.selector, id));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ZerogOrchestratorRoleNotGranted.selector,
+                LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE,
+                keccak256("MINT"),
+                LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C
+            )
+        );
         record.callPreflight();
 
         SafeTx memory direct = schedule.callScheduleTx();
@@ -382,15 +391,6 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         schedule.callReschedulePreflight();
     }
 
-    function testExecuteRefusesOffZerog() external {
-        ExecuteZerogOrchestratorRoles executor = new ExecuteZerogOrchestratorRoles();
-        vm.chainId(LibSafeInvariants.HYPEREVM_CHAIN_ID);
-        vm.expectRevert(
-            abi.encodeWithSelector(ZerogOrchestratorRolesExecuteOffZerog.selector, LibSafeInvariants.HYPEREVM_CHAIN_ID)
-        );
-        executor.execute();
-    }
-
     function testExecuteRefusesAnUnscheduledBatch() external {
         ExecuteZerogOrchestratorRoles executor = new ExecuteZerogOrchestratorRoles();
         bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
@@ -435,14 +435,154 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         executor.execute();
     }
 
-    function testRecordPreflightRefusesBeforeTheBatchExecutes() external {
+    function assertRecordAlone(SafeTx[] memory txs) internal view {
+        assertEq(txs.length, 1, "record alone");
+        (address registry, bytes memory data) = LibStoxMigrations.recordCall(executeZerogOrchestratorRolesDeclaration());
+        assertEq(txs[0].to, registry, "record target");
+        assertEq(txs[0].data, data, "record calldata");
+    }
+
+    /// @notice The Safe cancels the scheduled batch, leaving nothing registered with the line at the schedule.
+    function cancelTheBatch() internal {
+        scheduleAsSigners();
+        bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
+        vm.prank(address(zerogSafe()));
+        TimelockController(payable(zerogTimelock())).cancel(id);
+        assertFalse(TimelockController(payable(zerogTimelock())).isOperation(id), "cancelled");
+    }
+
+    /// @notice The timelock makes every grant directly, outside the batch.
+    function grantAsTheTimelock() internal {
+        (address[] memory targets, RoleGrant[] memory grants) = LibZerogOrchestratorRoles.grants();
+        for (uint256 grantIndex = 0; grantIndex < targets.length; grantIndex++) {
+            vm.prank(zerogTimelock());
+            IAccessControl(targets[grantIndex]).grantRole(grants[grantIndex].role, grants[grantIndex].grantee);
+        }
+    }
+
+    function testRecordPreflightRefusesTheBatchInsideItsDelay() external {
         scheduleAsSigners();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("early-record");
         bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
-        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotExecuted.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotReady.selector, id, true, false));
         record.callPreflight();
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY - 1);
+        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotReady.selector, id, true, false));
+        record.callPreflight();
+    }
+
+    /// @notice A ready batch: the bundle executes it from the Safe, then records, and the post-state holds.
+    function testRecordExecutesAReadyBatchThenRecords() external {
+        scheduleAsSigners();
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
-        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotExecuted.selector, id));
+        ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("ready-record");
         record.callPreflight();
+        SafeTx[] memory txs = record.callAuthorBundle();
+        assertEq(txs.length, 2, "execute then record");
+        (address[] memory targets, uint256[] memory values, bytes[] memory payloads) = LibZerogOrchestratorRoles.batch();
+        assertEq(txs[0].to, zerogTimelock(), "execute target");
+        assertEq(txs[0].value, 0, "execute value");
+        assertEq(uint8(txs[0].operation), uint8(Enum.Operation.Call), "execute operation");
+        assertEq(
+            txs[0].data,
+            abi.encodeCall(
+                TimelockController.executeBatch,
+                (targets, values, payloads, bytes32(0), keccak256("st0x.zerog-orchestrator-roles"))
+            ),
+            "execute calldata"
+        );
+        (address registry, bytes memory data) = LibStoxMigrations.recordCall(executeZerogOrchestratorRolesDeclaration());
+        assertEq(txs[1].to, registry, "record target");
+        assertEq(txs[1].data, data, "record calldata");
+
+        LibSafeFork.executeBundle(vm, zerogSafe(), txs);
+        record.callAssertPostState();
+        bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
+        assertTrue(TimelockController(payable(zerogTimelock())).isOperationDone(id), "done");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES, "execution recorded");
+    }
+
+    /// @notice Nothing registered and every grant already held: the bundle is the record alone and the post-state
+    /// holds.
+    function testRecordAloneWithNothingRegisteredAndEveryGrantHeld() external {
+        cancelTheBatch();
+        grantAsTheTimelock();
+        ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("granted-record");
+        record.callPreflight();
+        SafeTx[] memory txs = record.callAuthorBundle();
+        assertRecordAlone(txs);
+        LibSafeFork.executeBundle(vm, zerogSafe(), txs);
+        record.callAssertPostState();
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES, "execution recorded");
+    }
+
+    /// @notice Nothing registered: the record preflight refuses each grant missing while the other four hold.
+    function testRecordPreflightRefusesEachGrantMissingWithNothingRegistered() external {
+        cancelTheBatch();
+        grantAsTheTimelock();
+        ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("missing-record");
+        (address[] memory targets, RoleGrant[] memory grants) = LibZerogOrchestratorRoles.grants();
+        for (uint256 grantIndex = 0; grantIndex < targets.length; grantIndex++) {
+            uint256 snapshot = vm.snapshotState();
+            vm.prank(zerogTimelock());
+            IAccessControl(targets[grantIndex]).revokeRole(grants[grantIndex].role, grants[grantIndex].grantee);
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    ZerogOrchestratorRoleNotGranted.selector,
+                    targets[grantIndex],
+                    grants[grantIndex].role,
+                    grants[grantIndex].grantee
+                )
+            );
+            record.callPreflight();
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @notice Every grant held outside a ready batch: the post-state refuses the record alone while the batch is
+    /// registered and not done.
+    function testRecordPostStateRefusesARegisteredBatchNotDone() external {
+        scheduleAsSigners();
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("not-done-record");
+        SafeTx[] memory txs = record.callAuthorBundle();
+        grantAsTheTimelock();
+        SafeTx[] memory recordOnly = new SafeTx[](1);
+        recordOnly[0] = txs[txs.length - 1];
+        LibSafeFork.executeBundle(vm, zerogSafe(), recordOnly);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ZerogOrchestratorRolesNotDone.selector, LibZerogOrchestratorRoles.operationId(zerogTimelock())
+            )
+        );
+        record.callAssertPostState();
+    }
+
+    /// @notice After the batch executed, each grant revoked: the record preflight refuses it, and the post-state
+    /// refuses it after the record alone lands.
+    function testRecordRefusesEachGrantRevokedAfterTheBatch() external {
+        scheduleAsSigners();
+        executeAfterTheDelay();
+        ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("revoked-record");
+        SafeTx[] memory txs = record.callAuthorBundle();
+        assertRecordAlone(txs);
+        (address[] memory targets, RoleGrant[] memory grants) = LibZerogOrchestratorRoles.grants();
+        for (uint256 grantIndex = 0; grantIndex < targets.length; grantIndex++) {
+            uint256 snapshot = vm.snapshotState();
+            vm.prank(zerogTimelock());
+            IAccessControl(targets[grantIndex]).revokeRole(grants[grantIndex].role, grants[grantIndex].grantee);
+            bytes memory refusal = abi.encodeWithSelector(
+                ZerogOrchestratorRoleNotGranted.selector,
+                targets[grantIndex],
+                grants[grantIndex].role,
+                grants[grantIndex].grantee
+            );
+            vm.expectRevert(refusal);
+            record.callPreflight();
+            LibSafeFork.executeBundle(vm, zerogSafe(), txs);
+            vm.expectRevert(refusal);
+            record.callAssertPostState();
+            vm.revertToState(snapshot);
+        }
     }
 }

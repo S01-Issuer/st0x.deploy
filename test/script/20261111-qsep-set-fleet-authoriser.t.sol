@@ -11,12 +11,11 @@ import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.43/src/lib/LibSafeTxBuilderJson.sol";
 
 import {
-    QsepSetFleetAuthoriser,
     QsepUnexpectedAuthoriser,
     QsepVaultNotOwnedBySafe,
     FleetAuthoriserCodehashMismatch,
     OrchestratorLacksFleetRole,
-    RetiredSignerLacksV3Role,
+    QsepNotOnFleetAuthoriser,
     SafeCannotRevokeV3Role,
     RetiredSignerStillHoldsV3Role,
     QsepSetFleetAuthoriserRecorded,
@@ -31,6 +30,7 @@ import {
 import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {LibTestTamperedArtifact} from "../lib/LibTestTamperedArtifact.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IOwnable} from "../../src/interface/IOwnable.sol";
@@ -42,12 +42,10 @@ import {LibStoxMigrations, UnexpectedMigrationLine} from "../../src/lib/LibStoxM
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
 
 /// @title QsepSetFleetAuthoriserTest
-/// @notice The tQSEP `setAuthorizer` and retired-signer revoke Safe bundle on
-/// Base before the swap, the refusals of its pre-flight, and the record-only
-/// bundle once the swap has executed or off Base.
-/// @dev The swap tests fork Base at `PRE_SWAP_BLOCK`, where the vault is on
-/// the V3 clone and the orchestrator holds DEPOSIT and WITHDRAW on the fleet
-/// authoriser, so they do not change once the Safe transaction executes.
+/// @notice The tQSEP bundle derived from live state, its pre-flight and its
+/// post-state.
+/// @dev `PRE_SWAP_BLOCK` is pinned so the tests hold after the Safe
+/// transaction executes; its root line is at genesis.
 contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture {
     /// The exact bytes the signers import: `setAuthorizer(STOX_PROD_AUTHORISER)`.
     bytes internal constant SET_AUTHORIZER =
@@ -78,9 +76,14 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         return [keccak256("DEPOSIT"), keccak256("WITHDRAW"), keccak256("CERTIFY")];
     }
 
+    function revokeCalldata() internal pure returns (bytes[3] memory) {
+        return [REVOKE_DEPOSIT, REVOKE_WITHDRAW, REVOKE_CERTIFY];
+    }
+
     QsepSetFleetAuthoriserHarness internal script;
 
-    function forkPreSwap(string memory stem) internal {
+    /// Base at `PRE_SWAP_BLOCK`, with the root line still at genesis.
+    function forkPreSwapBeforeOnto(string memory stem) internal {
         vm.createSelectFork(LibRainDeploy.BASE, PRE_SWAP_BLOCK);
         script = new QsepSetFleetAuthoriserHarness(stem);
         assertEq(IAuthorisable(VAULT).authorizer(), V3, "pre-swap");
@@ -88,6 +91,20 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         for (uint256 i = 0; i < roles.length; i++) {
             assertTrue(IAccessControl(V3).hasRole(roles[i], RETIRED), "retired signer holds the role pre-swap");
         }
+        assertEq(LibStoxMigrations.head(), MIGRATION_HEAD_GENESIS, "line at genesis");
+    }
+
+    /// Base at `PRE_SWAP_BLOCK`, with the root line at this script's onto.
+    function forkPreSwap(string memory stem) internal {
+        forkPreSwapBeforeOnto(stem);
+        LibTestRootLine.approve(vm, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE);
+        LibTestRootLine.write(
+            vm,
+            LibSafeInvariants.STOX_TOKEN_OWNER_SAFE,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            MIGRATION_HEAD_GENESIS
+        );
+        assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
     }
 
     function sendAsSafe() internal {
@@ -96,13 +113,16 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         assertTrue(ok, "the Safe sets the authoriser");
     }
 
+    function revokeAsSafe(bytes32 role) internal {
+        vm.prank(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE);
+        IAccessControl(V3).revokeRole(role, RETIRED);
+    }
+
     function revokeAsSafe() internal {
         bytes32[3] memory roles = retiredRoles();
-        vm.startPrank(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE);
         for (uint256 i = 0; i < roles.length; i++) {
-            IAccessControl(V3).revokeRole(roles[i], RETIRED);
+            revokeAsSafe(roles[i]);
         }
-        vm.stopPrank();
     }
 
     /// The MultiSend hash, packed here by hand rather than through
@@ -125,6 +145,40 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
             .getTransactionHash(txn.to, txn.value, txn.data, txn.operation, 0, 0, 0, address(0), address(0), nonce);
     }
 
+    function assertCall(SafeTx memory txn, address to, bytes memory data, string memory label) internal pure {
+        assertEq(txn.to, to, string.concat(label, ": to"));
+        assertEq(txn.value, 0, string.concat(label, ": value"));
+        assertEq(txn.data, data, string.concat(label, ": data"));
+        assertEq(uint8(txn.operation), uint8(Enum.Operation.Call), string.concat(label, ": CALL"));
+    }
+
+    function assertRecordCall(SafeTx memory txn) internal view {
+        SafeTx memory record = LibStoxMigrations.recordTx(qsepSetFleetAuthoriserDeclaration());
+        assertCall(txn, record.to, record.data, "record");
+    }
+
+    /// Runs the script and returns the artifact's transactions, its
+    /// `meta.name` and the logged hash, after checking the logged hash is the
+    /// MultiSend hash at the nonce before execution, the line is at this
+    /// script's record and the retired signer holds no V3 role.
+    function runMultiCall() internal returns (SafeTx[] memory, string memory) {
+        uint256 nonce = Safe(payable(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE)).nonce();
+        bytes32 logged = script.run();
+        string memory json = vm.readFile(script.path());
+        (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, json);
+        assertEq(logged, multiSendHash(txs, nonce), "MultiSend hash");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER, "recorded");
+        assertEq(
+            LibStoxMigrations.applied(LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER), block.timestamp, "recorded now"
+        );
+        assertEq(IAuthorisable(VAULT).authorizer(), LibAuthoriserInvariants.STOX_PROD_AUTHORISER, "on the fleet");
+        bytes32[3] memory roles = retiredRoles();
+        for (uint256 i = 0; i < roles.length; i++) {
+            assertFalse(IAccessControl(V3).hasRole(roles[i], RETIRED), "retired signer revoked");
+        }
+        return (txs, vm.parseJsonString(json, ".meta.name"));
+    }
+
     function testDeclarationIsTheScriptPathAfterTheRevokeExecution() external pure {
         ScriptDeclaration memory declared = qsepSetFleetAuthoriserDeclaration();
         assertEq(declared.id, keccak256("script/20261111-qsep-set-fleet-authoriser.s.sol"), "id");
@@ -132,49 +186,43 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         assertFalse(declared.history, "a record");
     }
 
-    /// The artifact is four CALLs, value 0, with the exact calldata: the swap
-    /// on the vault, then the three revokes on the V3 clone. The returned hash
-    /// is the MultiSendCallOnly DELEGATECALL's `safeTxHash` at the Safe's
-    /// nonce, which is what the Safe UI shows for a multi-transaction
-    /// Transaction Builder batch. The Safe keeps its own V3 roles.
-    function testRunAuthorsTheSwapAndTheRevokes() external {
-        forkPreSwap("testRunAuthorsTheSwapAndTheRevokes");
+    /// The artifact is five CALLs, value 0, with the exact calldata: the swap
+    /// on the vault, the three revokes on the V3 clone, then the record. The
+    /// returned hash is the MultiSendCallOnly DELEGATECALL's `safeTxHash` at
+    /// the Safe's nonce, which is what the Safe UI shows for a
+    /// multi-transaction Transaction Builder batch. The Safe keeps its own V3
+    /// roles and the vault's owner.
+    function testRunAuthorsTheSwapTheRevokesAndTheRecord() external {
+        forkPreSwap("testRunAuthorsTheSwapTheRevokesAndTheRecord");
         Safe safe = Safe(payable(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE));
         uint256 nonce = safe.nonce();
-        bytes32 logged = script.run();
+        (SafeTx[] memory txs, string memory name) = runMultiCall();
 
-        assertEq(IAuthorisable(VAULT).authorizer(), LibAuthoriserInvariants.STOX_PROD_AUTHORISER, "swapped");
         assertEq(IOwnable(VAULT).owner(), address(safe), "owner");
         assertEq(safe.nonce(), nonce + 1, "one Safe transaction");
 
-        string memory json = vm.readFile(script.path());
-        (uint256 chainId, address artifactSafe, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, json);
+        (uint256 chainId, address artifactSafe,) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(script.path()));
         assertEq(chainId, 8453, "chain");
         assertEq(artifactSafe, address(safe), "Safe");
-        assertEq(txs.length, 4, "four transactions");
-        bytes[4] memory data = [SET_AUTHORIZER, REVOKE_DEPOSIT, REVOKE_WITHDRAW, REVOKE_CERTIFY];
-        for (uint256 i = 0; i < 4; i++) {
-            assertEq(txs[i].to, i == 0 ? VAULT : V3, "to");
-            assertEq(txs[i].value, 0, "value");
-            assertEq(txs[i].data, data[i], "data");
-            assertEq(uint8(txs[i].operation), uint8(Enum.Operation.Call), "CALL");
+        assertEq(txs.length, 5, "five transactions");
+        assertCall(txs[0], VAULT, SET_AUTHORIZER, "setAuthorizer");
+        bytes[3] memory revokes = revokeCalldata();
+        for (uint256 i = 0; i < revokes.length; i++) {
+            assertCall(txs[1 + i], V3, revokes[i], "revoke");
         }
-        assertEq(
-            vm.parseJsonString(json, ".meta.name"),
-            "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles"
-        );
-        assertEq(logged, multiSendHash(txs, nonce), "MultiSend hash");
-        assertNotEq(logged, directHash(txs[0], nonce), "not the direct CALL hash");
+        assertRecordCall(txs[4]);
+        assertEq(name, "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles");
+        assertNotEq(directHash(txs[0], nonce), multiSendHash(txs, nonce), "not the direct CALL hash");
 
         bytes32[3] memory roles = retiredRoles();
         for (uint256 i = 0; i < roles.length; i++) {
-            assertFalse(IAccessControl(V3).hasRole(roles[i], RETIRED), "retired signer revoked");
             assertTrue(IAccessControl(V3).hasRole(roles[i], address(safe)), "Safe keeps its role");
         }
     }
 
     /// `verify` accepts the artifact `run` wrote, on the state before it, and
-    /// refuses one whose calldata names another authoriser.
+    /// refuses one whose calldata names another authoriser, another account or
+    /// another role.
     function testVerifyAcceptsTheArtifactAndRefusesATamper() external {
         forkPreSwap("testVerifyAcceptsTheArtifactAndRefusesATamper");
         uint256 preRun = vm.snapshotState();
@@ -201,7 +249,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         LibTestTamperedArtifact.assertVerifyRefusesTamper(vm, address(script), json, tampered, "qsep-revoke-role");
     }
 
-    /// `verify` refuses an artifact that drops a revoke.
+    /// `verify` refuses an artifact that drops a revoke and keeps the record.
     function testVerifyRefusesAnArtifactWithoutARevoke() external {
         forkPreSwap("testVerifyRefusesAnArtifactWithoutARevoke");
         uint256 preRun = vm.snapshotState();
@@ -209,10 +257,12 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         vm.revertToState(preRun);
         (uint256 chainId, address artifactSafe, SafeTx[] memory txs) =
             LibSafeTxBuilderJson.fromJson(vm, vm.readFile(script.path()));
-        SafeTx[] memory short = new SafeTx[](3);
+        assertEq(txs.length, 5, "five transactions");
+        SafeTx[] memory short = new SafeTx[](4);
         for (uint256 i = 0; i < 3; i++) {
             short[i] = txs[i];
         }
+        short[3] = txs[4];
         string memory path = "out/qsep-short-8453.json";
         vm.writeFile(path, LibSafeTxBuilderJson.toJson(vm, artifactSafe, chainId, "short", short));
         vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.ArtifactMismatch.selector, "txCount"));
@@ -260,20 +310,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         assertRefusesWithoutRole(keccak256("WITHDRAW"));
     }
 
-    /// Each revoke must be live: the pre-flight refuses if the retired signer
-    /// no longer holds the role.
-    function testRunRefusesARetiredSignerWithoutEachV3Role() external {
-        bytes32[3] memory roles = retiredRoles();
-        for (uint256 i = 0; i < roles.length; i++) {
-            forkPreSwap(string.concat("lacks-", vm.toString(roles[i])));
-            vm.prank(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE);
-            IAccessControl(V3).revokeRole(roles[i], RETIRED);
-            vm.expectRevert(abi.encodeWithSelector(RetiredSignerLacksV3Role.selector, roles[i]));
-            script.run();
-        }
-    }
-
-    /// The Safe must hold each role's admin on the V3 clone.
+    /// The Safe must hold each held role's admin on the V3 clone.
     function testRunRefusesASafeWithoutEachV3RoleAdmin() external {
         bytes32[3] memory roles = retiredRoles();
         for (uint256 i = 0; i < roles.length; i++) {
@@ -290,26 +327,123 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         }
     }
 
-    /// Once the swap has executed the call is never authored again: the bundle
-    /// is the record, which the registry refuses until the line reaches this
-    /// script's onto. On Base the line is at genesis before the backfill.
-    function testRunRefusesTheSwapOnceExecuted() external {
-        forkPreSwap("testRunRefusesTheSwapOnceExecuted");
-        sendAsSafe();
-        revokeAsSafe();
+    /// A role the retired signer no longer holds is not revoked, so the Safe
+    /// need not hold its admin.
+    function testRunIgnoresTheAdminOfARoleTheRetiredSignerNoLongerHolds() external {
+        bytes32[3] memory roles = retiredRoles();
+        for (uint256 i = 0; i < roles.length; i++) {
+            forkPreSwap(string.concat("admin-unheld-", vm.toString(roles[i])));
+            revokeAsSafe(roles[i]);
+            bytes32 admin = IAccessControl(V3).getRoleAdmin(roles[i]);
+            vm.mockCall(
+                V3,
+                abi.encodeCall(IAccessControl.hasRole, (admin, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE)),
+                abi.encode(false)
+            );
+            (SafeTx[] memory txs,) = runMultiCall();
+            assertEq(txs.length, 4, "swap, two revokes, record");
+            vm.clearMockedCalls();
+        }
+    }
+
+    /// The pre-flight refuses a line not at this script's onto, whatever the
+    /// bundle carries, and leaves no artifact.
+    function testRunRefusesTheLineBeforeItsOnto() external {
+        forkPreSwapBeforeOnto("testRunRefusesTheLineBeforeItsOnto");
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, MIGRATION_HEAD_GENESIS));
         script.run();
         assertFalse(vm.exists(script.path()), "a refused run leaves no artifact");
     }
 
-    /// If the swap executed without the revokes, the record is refused: it
-    /// attests both.
-    function testRunRefusesTheRecordWhileTheRetiredSignerHoldsAV3Role() external {
-        forkPreSwap("testRunRefusesTheRecordWhileTheRetiredSignerHoldsAV3Role");
+    /// A role the retired signer no longer holds gets no revoke: the bundle is
+    /// the swap, the revokes of the roles it still holds, in order, then the
+    /// record.
+    function testRunRevokesOnlyTheRolesTheRetiredSignerHolds() external {
+        bytes32[3] memory roles = retiredRoles();
+        bytes[3] memory revokes = revokeCalldata();
+        for (uint256 i = 0; i < roles.length; i++) {
+            forkPreSwap(string.concat("held-", vm.toString(roles[i])));
+            revokeAsSafe(roles[i]);
+            (SafeTx[] memory txs,) = runMultiCall();
+            assertEq(txs.length, 4, "swap, two revokes, record");
+            assertCall(txs[0], VAULT, SET_AUTHORIZER, "setAuthorizer");
+            uint256 n = 1;
+            for (uint256 j = 0; j < roles.length; j++) {
+                if (j == i) continue;
+                assertCall(txs[n++], V3, revokes[j], "revoke");
+            }
+            assertRecordCall(txs[3]);
+        }
+    }
+
+    /// Once the swap has executed the call is never authored again: the
+    /// bundle is the three revokes, then the record.
+    function testRunAuthorsTheRevokesAndTheRecordOnceTheSwapExecuted() external {
+        forkPreSwap("testRunAuthorsTheRevokesAndTheRecordOnceTheSwapExecuted");
         sendAsSafe();
-        vm.expectRevert(abi.encodeWithSelector(RetiredSignerStillHoldsV3Role.selector, keccak256("DEPOSIT")));
-        script.run();
-        assertFalse(vm.exists(script.path()), "a refused run leaves no artifact");
+        (SafeTx[] memory txs,) = runMultiCall();
+        assertEq(txs.length, 4, "three revokes, record");
+        bytes[3] memory revokes = revokeCalldata();
+        for (uint256 i = 0; i < revokes.length; i++) {
+            assertCall(txs[i], V3, revokes[i], "revoke");
+        }
+        assertRecordCall(txs[3]);
+    }
+
+    /// Once the revokes have executed they are never authored again: the
+    /// bundle is the swap, then the record.
+    function testRunAuthorsTheSwapAndTheRecordOnceTheRevokesExecuted() external {
+        forkPreSwap("testRunAuthorsTheSwapAndTheRecordOnceTheRevokesExecuted");
+        revokeAsSafe();
+        (SafeTx[] memory txs,) = runMultiCall();
+        assertEq(txs.length, 2, "swap, record");
+        assertCall(txs[0], VAULT, SET_AUTHORIZER, "setAuthorizer");
+        assertRecordCall(txs[1]);
+    }
+
+    /// The Safe Transaction Builder `meta.name` names only the calls the
+    /// bundle carries.
+    function testBundleNameNamesOnlyTheCallsTheBundleCarries() external {
+        forkPreSwap("testBundleNameNamesOnlyTheCallsTheBundleCarries");
+        uint256 preRun = vm.snapshotState();
+        sendAsSafe();
+        (, string memory name) = runMultiCall();
+        assertFalse(vm.contains(name, "setAuthorizer"), "revokes alone: no setAuthorizer in the name");
+
+        vm.revertToState(preRun);
+        revokeAsSafe();
+        (, name) = runMultiCall();
+        assertFalse(vm.contains(name, "revoke"), "swap alone: no revoke in the name");
+    }
+
+    /// Once the swap and the revokes have executed, the bundle is the record
+    /// alone.
+    function testRunAuthorsTheRecordAloneOnceTheSwapAndTheRevokesExecuted() external {
+        forkPreSwap("testRunAuthorsTheRecordAloneOnceTheSwapAndTheRevokesExecuted");
+        sendAsSafe();
+        revokeAsSafe();
+        assertRecordOnly();
+    }
+
+    /// The post-state refuses the vault still on the V3 clone.
+    function testPostStateRefusesTheVaultOffTheFleetAuthoriser() external {
+        forkPreSwap("testPostStateRefusesTheVaultOffTheFleetAuthoriser");
+        revokeAsSafe();
+        vm.expectRevert(abi.encodeWithSelector(QsepNotOnFleetAuthoriser.selector, V3));
+        script.callAssertPostState();
+    }
+
+    /// The post-state refuses a retired signer still holding a V3 role: the
+    /// record attests the revokes as well as the swap.
+    function testPostStateRefusesARetiredSignerStillHoldingAV3Role() external {
+        forkPreSwap("testPostStateRefusesARetiredSignerStillHoldingAV3Role");
+        sendAsSafe();
+        bytes32[3] memory roles = retiredRoles();
+        for (uint256 i = 0; i < roles.length; i++) {
+            vm.expectRevert(abi.encodeWithSelector(RetiredSignerStillHoldsV3Role.selector, roles[i]));
+            script.callAssertPostState();
+            revokeAsSafe(roles[i]);
+        }
     }
 
     /// Brings `network`'s root line to this script's onto.
@@ -325,11 +459,12 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
     function assertRecordOnly() internal {
         bytes32 logged = script.run();
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER, "recorded");
-        (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(script.path()));
+        string memory json = vm.readFile(script.path());
+        (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, json);
         assertEq(txs.length, 1, "record only");
+        assertRecordCall(txs[0]);
+        assertEq(vm.parseJsonString(json, ".meta.name"), "ST0x migration record: qsep-set-fleet-authoriser");
         SafeTx memory record = LibStoxMigrations.recordTx(qsepSetFleetAuthoriserDeclaration());
-        assertEq(txs[0].to, record.to, "registry");
-        assertEq(txs[0].data, record.data, "record calldata");
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
         assertEq(
             logged,
@@ -345,13 +480,21 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         script.run();
     }
 
-    /// Off Base there is no tQSEP vault: the bundle is the record alone.
-    function testRecordOnlyOffBase() external {
-        advanceToOnto(LibStoxDeployNetworks.ETHEREUM);
-        assertRecordOnly();
+    /// Where neither the tQSEP vault nor the V3 clone has code there is
+    /// nothing to swap or revoke: the bundle is the record alone.
+    function testRecordOnlyWhereNeitherTheVaultNorTheV3CloneHasCode() external {
+        string[] memory networks = LibStoxDeployNetworks.networksBeforeZerog();
+        for (uint256 i = 0; i < networks.length; i++) {
+            if (keccak256(bytes(networks[i])) == keccak256(bytes(LibRainDeploy.BASE))) continue;
+            advanceToOnto(networks[i]);
+            assertEq(VAULT.code.length, 0, "no tQSEP vault");
+            assertEq(V3.code.length, 0, "no V3 clone");
+            assertRecordOnly();
+        }
     }
 
-    /// On Base after the swap and the revokes: the record alone.
+    /// On Base after the swap and the revokes, walked along the root line:
+    /// the record alone.
     function testRecordOnlyOnBaseAfterTheSwap() external {
         advanceToOnto(LibRainDeploy.BASE);
         revokeAsSafe();
