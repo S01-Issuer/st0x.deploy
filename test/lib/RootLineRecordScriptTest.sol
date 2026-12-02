@@ -101,11 +101,16 @@ abstract contract RootLineRecordScriptTest is Test {
         vm.assume(record != declaredId());
     }
 
-    function testDeclarationIsItsRootLineRecord(uint256 chainId) external view {
+    function assertDeclaredOn(uint256 chainId) internal view {
         ScriptDeclaration memory declaration = IStoxScript(address(sScript)).declaration(chainId);
         assertEq(declaration.id, declaredId(), "id");
         assertEq(declaration.onto, declaredOnto(), "onto");
         assertFalse(declaration.history, "history");
+    }
+
+    function testDeclarationIsItsRootLineRecord(uint256 chainId) external view {
+        assertDeclaredOn(chainId);
+        assertDeclaredOn(LibSafeInvariants.ZEROG_CHAIN_ID);
     }
 
     function beforeOntoPreflightRefusal(bytes32 lineHead) internal view virtual returns (bytes memory) {

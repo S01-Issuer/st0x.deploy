@@ -3,9 +3,11 @@
 pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
+import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
-import {RoleNotHeld} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
+import {RoleHeld, RoleNotHeld} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
 import {LocalBaseOrchestratorFixture} from "./LocalBaseOrchestratorFixture.sol";
 import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
@@ -72,6 +74,52 @@ contract OrchestratorAdminToTimelockLocalTest is LocalBaseOrchestratorFixture, R
         assertFalse(ORCHESTRATOR.hasRole(bytes32(0), address(safe)));
     }
 
+    function assertOrchestratorCall(SafeTx memory safeTx, bytes memory data) internal pure {
+        assertEq(safeTx.to, address(ORCHESTRATOR), "orchestrator");
+        assertEq(safeTx.value, 0, "value");
+        assertEq(safeTx.data, data, "calldata");
+        assertEq(uint8(safeTx.operation), uint8(Enum.Operation.Call), "operation");
+    }
+
+    function assertMovedAndRecorded() internal {
+        executeBundle();
+        sScript.callAssertPostState();
+        assertTrue(ORCHESTRATOR.hasRole(bytes32(0), timelock), "timelock admin");
+        assertFalse(ORCHESTRATOR.hasRole(bytes32(0), address(safe)), "Safe not admin");
+        assertEq(LibStoxMigrations.head(), declaredId(), "recorded");
+    }
+
+    /// With the Safe the only admin: the grant, the renounce, then the record.
+    function testSafeAsSoleAdminIsGrantedThenRenouncedThenRecorded() external {
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 3, "the grant, the renounce, then the record");
+        assertOrchestratorCall(txs[0], abi.encodeCall(IAccessControl.grantRole, (bytes32(0), timelock)));
+        assertOrchestratorCall(txs[1], abi.encodeCall(IAccessControl.renounceRole, (bytes32(0), address(safe))));
+        assertMovedAndRecorded();
+    }
+
+    /// The timelock already holds `DEFAULT_ADMIN_ROLE`: the renounce, then the record.
+    function testTimelockAlreadyAdminIsRenouncedThenRecorded() external {
+        vm.prank(address(safe));
+        ORCHESTRATOR.grantRole(bytes32(0), timelock);
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 2, "the renounce then the record");
+        assertOrchestratorCall(txs[0], abi.encodeCall(IAccessControl.renounceRole, (bytes32(0), address(safe))));
+        assertMovedAndRecorded();
+    }
+
+    /// The Safe already handed admin to the timelock and renounced it: the record alone.
+    function testMoveAlreadyDoneIsTheRecordAlone() external {
+        vm.startPrank(address(safe));
+        ORCHESTRATOR.grantRole(bytes32(0), timelock);
+        ORCHESTRATOR.renounceRole(bytes32(0), address(safe));
+        vm.stopPrank();
+        sScript.callPreflight();
+        assertEq(sScript.callAuthorBundle().length, 1, "the record alone");
+        assertMovedAndRecorded();
+    }
+
     function testPreflightRefusesSafeWithoutEmergency() external {
         bytes32 emergency = ORCHESTRATOR.EMERGENCY_ROLE();
         sScript.callPreflight();
@@ -99,5 +147,14 @@ contract OrchestratorAdminToTimelockLocalTest is LocalBaseOrchestratorFixture, R
             vm.expectRevert(abi.encodeWithSelector(RoleNotHeld.selector, roles[i], holders[i]));
             sScript.callAssertPostState();
         }
+    }
+
+    function testPostStateRefusesTheSafeAsAdmin() external {
+        executeBundle();
+        sScript.callAssertPostState();
+        vm.prank(timelock);
+        ORCHESTRATOR.grantRole(bytes32(0), address(safe));
+        vm.expectRevert(abi.encodeWithSelector(RoleHeld.selector, bytes32(0), address(safe)));
+        sScript.callAssertPostState();
     }
 }

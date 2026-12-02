@@ -6,6 +6,7 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.43/src/abstract/SafeBundleScript.sol";
 import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
 
@@ -17,10 +18,6 @@ import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibZerogOrchestratorRoles} from "../src/lib/LibZerogOrchestratorRoles.sol";
-
-/// @notice `execute()` runs only on 0G: no other chain schedules the batch.
-/// @param chainId The active chain id.
-error ZerogOrchestratorRolesExecuteOffZerog(uint256 chainId);
 
 /// @notice The broadcasting key holds `EXECUTOR_ROLE`, so an execution would prove nothing about permissionless
 /// execution.
@@ -38,10 +35,6 @@ error ZerogOrchestratorRolesNotReady(bytes32 id, bool pending, bool done);
 /// @param id The operation id.
 error ZerogOrchestratorRolesNotDone(bytes32 id);
 
-/// @notice The batch has not executed, so there is nothing to record.
-/// @param id The operation id.
-error ZerogOrchestratorRolesNotExecuted(bytes32 id);
-
 /// @notice This script's declaration on the root line: right after the schedule.
 /// @return The declaration.
 function executeZerogOrchestratorRolesDeclaration() pure returns (ScriptDeclaration memory) {
@@ -56,23 +49,21 @@ function executeZerogOrchestratorRolesDeclaration() pure returns (ScriptDeclarat
 /// @notice `execute()` executes the 0G orchestrator roles batch from the CI deploy key, which holds no role. The
 /// batch is rebuilt by `LibZerogOrchestratorRoles`, the library the schedule script uses.
 ///
-/// `run()` authors the record-only Safe bundle that writes this script's record on the root line: on 0G once the
-/// batch has executed and every grant is held; elsewhere at once.
+/// `run()` authors the Safe bundle that writes this script's record on the root line, preceded by the batch execution
+/// while the batch is ready. A batch still waiting is refused; otherwise the bundle is record-only and is refused
+/// unless every grant already holds.
 ///
 /// @dev Dispatch `execute()` via `Actions → manual-broadcast` with
-/// `script = 20261123-execute-zerog-orchestrator-roles`, `sig = execute()`, `network = zerog`, and `run()` via
-/// `Actions → run-script` with the same `script` per chain.
+/// `script = 20261123-execute-zerog-orchestrator-roles`, `sig = execute()`, and `run()` via `Actions → run-script`
+/// with the same `script` per chain.
 contract ExecuteZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
         return executeZerogOrchestratorRolesDeclaration();
     }
 
-    /// @notice Execute the batch on 0G.
+    /// @notice Execute the batch.
     function execute() external {
-        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) {
-            revert ZerogOrchestratorRolesExecuteOffZerog(block.chainid);
-        }
         address safeAddress = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         address chainTimelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         LibTimelockInvariants.assertTimelockState(chainTimelock, safeAddress);
@@ -111,36 +102,63 @@ contract ExecuteZerogOrchestratorRoles is StoxSafeBundleScript, IStoxScript {
         return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
     }
 
-    /// @inheritdoc SafeBundleScript
-    /// @dev On 0G the batch has executed, and the orchestrator and the US authoriser hold every pair `LibIdealRoles`
-    /// expects of them.
-    function preflight() internal view override {
-        address chainSafe = address(safe());
-        LibStoxMigrations.assertNext(executeZerogOrchestratorRolesDeclaration(), chainSafe);
-        LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
-        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return;
-
+    /// @notice The chain's timelock and the batch's operation id on it.
+    /// @return The timelock.
+    /// @return The operation id.
+    function operation() internal view returns (TimelockController, bytes32) {
         address chainTimelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        bytes32 id = LibZerogOrchestratorRoles.operationId(chainTimelock);
-        if (!TimelockController(payable(chainTimelock)).isOperationDone(id)) {
-            revert ZerogOrchestratorRolesNotExecuted(id);
-        }
-        LibZerogOrchestratorRoles.assertGranted();
-        LibAuthoriserInvariants.assertExpectedGrants(
-            LibAuthoriserInvariants.activeChainAuthoriser(), chainSafe, chainTimelock
-        );
-        LibOrchestratorInvariants.assertExpectedGrants(chainSafe, chainTimelock);
+        return (TimelockController(payable(chainTimelock)), LibZerogOrchestratorRoles.operationId(chainTimelock));
     }
 
     /// @inheritdoc SafeBundleScript
+    /// @dev The batch is ready, or no batch is waiting and every grant already holds.
+    function preflight() internal view override {
+        LibStoxMigrations.assertNext(executeZerogOrchestratorRolesDeclaration(), address(safe()));
+        LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
+        (TimelockController controller, bytes32 id) = operation();
+        if (controller.isOperationReady(id)) return;
+        if (controller.isOperationPending(id)) revert ZerogOrchestratorRolesNotReady(id, true, false);
+        LibZerogOrchestratorRoles.assertGranted();
+    }
+
+    /// @inheritdoc SafeBundleScript
+    /// @dev The batch execution while the batch is ready, then the record.
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        SafeTx[] memory txs = new SafeTx[](1);
-        txs[0] = LibStoxMigrations.recordTx(executeZerogOrchestratorRolesDeclaration());
+        (TimelockController controller, bytes32 id) = operation();
+        bool execute_ = controller.isOperationReady(id);
+        SafeTx[] memory txs = new SafeTx[]((execute_ ? 1 : 0) + 1);
+        uint256 i = 0;
+        if (execute_) {
+            (address[] memory targets, uint256[] memory values, bytes[] memory payloads) =
+                LibZerogOrchestratorRoles.batch();
+            txs[i++] = SafeTx({
+                to: address(controller),
+                value: 0,
+                data: abi.encodeCall(
+                    TimelockController.executeBatch,
+                    (targets, values, payloads, bytes32(0), LibZerogOrchestratorRoles.SALT)
+                ),
+                operation: Enum.Operation.Call
+            });
+        }
+        txs[i] = LibStoxMigrations.recordTx(executeZerogOrchestratorRolesDeclaration());
         return txs;
     }
 
     /// @inheritdoc SafeBundleScript
+    /// @dev Every grant holds; a registered batch is done, and the orchestrator and the US authoriser hold every pair
+    /// `LibIdealRoles` expects of them.
     function assertPostState() internal view override {
+        LibZerogOrchestratorRoles.assertGranted();
+        (TimelockController controller, bytes32 id) = operation();
+        if (controller.isOperation(id)) {
+            if (!controller.isOperationDone(id)) revert ZerogOrchestratorRolesNotDone(id);
+            address chainSafe = address(safe());
+            LibAuthoriserInvariants.assertExpectedGrants(
+                LibAuthoriserInvariants.activeChainAuthoriser(), chainSafe, address(controller)
+            );
+            LibOrchestratorInvariants.assertExpectedGrants(chainSafe, address(controller));
+        }
         LibStoxMigrations.assertRecorded(executeZerogOrchestratorRolesDeclaration());
     }
 }

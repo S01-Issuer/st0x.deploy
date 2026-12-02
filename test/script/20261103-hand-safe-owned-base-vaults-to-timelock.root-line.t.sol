@@ -12,7 +12,7 @@ import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
 
 /// @title HandSafeOwnedBaseVaultsToTimelockBaseRootLineTest
-/// @notice On Base the six Safe-owned vaults move before the record.
+/// @notice On Base the six vaults the Safe owns move before the record.
 contract HandSafeOwnedBaseVaultsToTimelockBaseRootLineTest is HandSafeOwnedBaseVaultsToTimelockRootLineTest {
     function network() internal pure override returns (string memory) {
         return LibRainDeploy.BASE;

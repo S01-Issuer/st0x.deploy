@@ -16,6 +16,10 @@ error AccountStillHoldsRole(address account, bytes32 role);
 /// @param id The operation id.
 error RevokeAlreadyScheduled(bytes32 id);
 
+/// @notice The revoke batch is pending or ready on the timelock.
+/// @param id The operation id.
+error RevokePending(bytes32 id);
+
 /// @title LibTimelockRoleRevoke
 /// @notice The timelock batch revoking `roles` from `account` on an
 /// AccessControl `target`.
@@ -84,6 +88,21 @@ library LibTimelockRoleRevoke {
     {
         bytes32 id = operationId(timelock, target, account, roles, salt);
         if (TimelockController(payable(timelock)).isOperation(id)) revert RevokeAlreadyScheduled(id);
+    }
+
+    /// @notice Reverts if the batch is pending or ready on the timelock. An
+    /// unregistered or done batch passes.
+    /// @param timelock The timelock.
+    /// @param target The AccessControl contract.
+    /// @param account The account losing the roles.
+    /// @param roles The roles revoked, in batch order.
+    /// @param salt The batch salt.
+    function assertNotPending(address timelock, address target, address account, bytes32[] memory roles, bytes32 salt)
+        internal
+        view
+    {
+        bytes32 id = operationId(timelock, target, account, roles, salt);
+        if (TimelockController(payable(timelock)).isOperationPending(id)) revert RevokePending(id);
     }
 
     /// @notice Reverts unless `account` holds none of `roles` on `target`.
