@@ -142,7 +142,7 @@ interface IST0xOrchestratorV2 {
     ///
     /// What both buckets are charged is the value the mint weighting puts on
     /// this mint: the mint admin's expression (`setMintWeighting`) is
-    /// evaluated over the mint (`token`'s symbol and `amount` as a `Float` of
+    /// evaluated over the mint (`token` and `amount` as a `Float` of
     /// whole tokens) and `signedContext`, and its last output is the charge.
     /// The expression decides what `signedContext` must contain and reverts
     /// the mint if it does not. `MintWeightingUnset` if no expression has
@@ -200,7 +200,7 @@ interface IST0xOrchestratorV2 {
     /// converts a mint into the value both buckets are charged.
     ///
     /// The expression is evaluated by `evaluable.interpreter` over the context
-    /// grid `LibSt0xAttestContext` builds — the mint's symbol and amount, then
+    /// grid `LibSt0xAttestContext` builds — the mint's token and amount, then
     /// the signed context passed to `mint` — and must leave at least one
     /// output, the last of which is the charge. Any state it writes is
     /// persisted to `evaluable.store` under the orchestrator's namespace.
