@@ -35,7 +35,11 @@ library LibStoxBeaconPerNetwork {
         if (LibBeaconInvariants.runsBaseBeaconSet(chainId)) return LibProdBeaconsBase.beacons()[beaconIndex];
         address pinned = LibProdBeacons0_1_1.pinnedBeacons()[beaconIndex];
         if (pinned != address(0)) return pinned;
-        return LibBeaconInvariants.createAddress(LibProdBeacons0_1_1.beaconSetDeployer(), uint8(beaconIndex + 1));
+        address deployer = LibProdBeacons0_1_1.beaconSetDeployer();
+        if (beaconIndex == LibBeaconInvariants.RECEIPT_BEACON_INDEX) {
+            return LibBeaconInvariants.createAddress(deployer, 1);
+        }
+        return LibBeaconInvariants.createAddress(deployer, 2);
     }
 
     /// @notice One entry per chain in `chainIds()`: the chain's live beacon at `beaconIndex`, its pinned code hash and
