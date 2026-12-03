@@ -255,5 +255,28 @@
       "survivedAfter": 3,
       "notes": "M39-M41 (dropping onlyDelegatecalled from the three single-field setters) survive the per-mutant suite and the wider one, and are equivalent at the scanned commit: each setter reads underlyingTicker/underlyingName/assetId, which are public and onlyDelegatecalled, so a direct call still reverts FacetMustBeDelegatecalled. On main (#593 reads through the ungated internal resolveUnderlying) the same three mutations are KILLED by the existing testEveryEntryPointDirectCallReverts, so no test was added. The adversarial pass found no candidate: listing values are validated at init with the same LibSecurity functions, and no release tag carries setUnderlying, so no stored override can hold values that fail current validation."
     }
+  },
+  {
+    "timestamp": "2026-12-02T16:54:25Z",
+    "commit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "testsAfterCommit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2523,
+    "scope": "pr:593 (issue #677): StoxCorporateActionsFacet resolveUnderlying (override vs snapshot asOf, snapshot entry, older override, listing; found/timestamp conditions), underlyingTicker/underlyingName/assetId, resolvedName/resolvedSymbol and the legacy ERC-20 fallback, setUnderlying/_setUnderlying event old values and storage, the single-field setters reading through resolveUnderlying; StoxReceiptVault name/symbol self-staticcall and fallback; LibFacetForward.forward; LibUnderlyingSnapshot rootHeader/lookup; the StoxDeploySuites facet snapshot-root dependency. Suite: Build.sol plus forge fmt repeated to a fixed point so candidate pins follow each mutation, then forge test over the nine issue-named test files (112 tests); the three deploy-suite mutants ran over test/src/abstract/StoxDeploy*.t.sol (56 tests). A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 168,
+      "testsAfter": 168,
+      "filed": [],
+      "killedBefore": 71,
+      "survivedBefore": 2,
+      "killedAfter": 71,
+      "survivedAfter": 2,
+      "notes": "Both survivors are equivalent and recorded in audit/known-false-positives.md: L05 (forward buffer at memory 0; forward always ends in an assembly return or revert) and U10 (rootHeader short-root check < to <=; a 38-byte root fails the shard check with the same error). No test was added. D01-D03 (the facet snapshot-root dependency dropped, expecting TOFU code, at the TOFU address) are all killed by the deploy-suite tests."
+    }
   }
 ]
