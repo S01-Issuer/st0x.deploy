@@ -42,7 +42,8 @@ library LibProdTokenParams {
             beaconName: LibStoxConfig.VAULT_BEACON_NAME,
             beaconPerNetwork: LibStoxBeaconPerNetwork.live(
                 LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX,
-                LibStoxTokenProxy.RUNTIME_CODE,
+                LibStoxTokenProxy.RUNTIME_CODE_BASE,
+                LibStoxTokenProxy.RUNTIME_CODE_0_1_1,
                 V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
             ),
             data: tokenData(config),
@@ -95,7 +96,8 @@ library LibProdTokenParams {
             params[i].beaconName = LibStoxConfig.WRAPPER_BEACON_NAME;
             params[i].beaconPerNetwork = LibStoxBeaconPerNetwork.live(
                 LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX,
-                LibStoxWrapperProxy.RUNTIME_CODE,
+                LibStoxWrapperProxy.RUNTIME_CODE_BASE,
+                LibStoxWrapperProxy.RUNTIME_CODE_0_1_1,
                 V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
             );
             params[i].data = abi.encode(token);
@@ -114,7 +116,7 @@ library LibProdTokenParams {
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE});
+        dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE});
         return dependencies;
     }
 }

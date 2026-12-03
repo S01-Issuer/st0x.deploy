@@ -25,7 +25,8 @@ library LibProdOrchestratorParams {
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
             beaconPerNetwork: LibStoxBeaconPerNetwork.live(
                 LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX,
-                LibST0xOrchestratorProxy.RUNTIME_CODE,
+                LibST0xOrchestratorProxy.RUNTIME_CODE_BASE,
+                LibST0xOrchestratorProxy.RUNTIME_CODE_0_1_1,
                 V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
             ),
             data: "",

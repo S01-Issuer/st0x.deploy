@@ -538,7 +538,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.tokenDependencies(),
-                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
+                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE
             });
         }
         return suites;
@@ -558,7 +558,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
-                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
+                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE_BASE
             });
         }
         return suites;
@@ -582,7 +582,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             data: params.data,
             salt: params.salt,
             dependencies: dependencies,
-            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
+            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE_BASE
         });
         return suites;
     }

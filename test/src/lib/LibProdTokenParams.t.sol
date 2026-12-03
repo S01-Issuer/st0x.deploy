@@ -140,7 +140,7 @@ contract LibProdTokenParamsTest is Test {
             assertEq(
                 deployed, LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]), "address"
             );
-            assertEq(deployed.code, LibStoxTokenProxy.RUNTIME_CODE, "runtime code");
+            assertEq(deployed.code, LibStoxTokenProxy.RUNTIME_CODE_BASE, "runtime code");
 
             StoxReceiptVault token = StoxReceiptVault(payable(deployed));
             bool us = configs[i].region == Region.US;

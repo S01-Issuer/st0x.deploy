@@ -41,23 +41,26 @@ library LibStoxBeaconPerNetwork {
     /// @notice One entry per chain in `chainIds()`: the chain's live beacon at `beaconIndex`, its pinned code hash and
     /// the implementation it serves.
     /// @param beaconIndex The beacon's index (a `LibBeaconInvariants.*_BEACON_INDEX`).
-    /// @param proxyRuntimeCode The proxy's runtime code.
+    /// @param proxyRuntimeCodeBase The proxy's runtime code on Base.
+    /// @param proxyRuntimeCode0_1_1 The proxy's runtime code on a 0.1.1-set chain.
     /// @param implementationRuntimeCode The runtime code of the implementation the beacon serves on every chain.
     /// @return entries The entries.
-    function live(uint256 beaconIndex, bytes memory proxyRuntimeCode, bytes memory implementationRuntimeCode)
-        internal
-        pure
-        returns (RegistryBeaconOnNetwork[] memory entries)
-    {
+    function live(
+        uint256 beaconIndex,
+        bytes memory proxyRuntimeCodeBase,
+        bytes memory proxyRuntimeCode0_1_1,
+        bytes memory implementationRuntimeCode
+    ) internal pure returns (RegistryBeaconOnNetwork[] memory entries) {
         uint256[] memory ids = chainIds();
         entries = new RegistryBeaconOnNetwork[](ids.length);
-        bytes32 proxyCodeHash = keccak256(proxyRuntimeCode);
         for (uint256 i = 0; i < ids.length; i++) {
+            bytes memory proxyRuntimeCode =
+                LibBeaconInvariants.runsBaseBeaconSet(ids[i]) ? proxyRuntimeCodeBase : proxyRuntimeCode0_1_1;
             entries[i] = RegistryBeaconOnNetwork({
                 chainId: ids[i],
                 beacon: liveBeacon(ids[i], beaconIndex),
                 codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[beaconIndex],
-                proxyCodeHash: proxyCodeHash,
+                proxyCodeHash: keccak256(proxyRuntimeCode),
                 proxyRuntimeCode: proxyRuntimeCode,
                 implementation: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[beaconIndex],
                 implementationRuntimeCode: implementationRuntimeCode

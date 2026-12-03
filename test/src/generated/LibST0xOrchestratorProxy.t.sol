@@ -16,7 +16,7 @@ contract LibST0xOrchestratorProxyTest is Test {
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, timelock);
         address instance = LibTestOrchestratorDeploy.deployAll(vm, makeAddr("deployer"));
         assertEq(instance, LibOrchestratorInvariants.mintCapsInstance(), "instance");
-        assertEq(instance.code, LibST0xOrchestratorProxy.RUNTIME_CODE, "runtime code");
-        assertEq(instance.codehash, keccak256(LibST0xOrchestratorProxy.RUNTIME_CODE), "codehash");
+        assertEq(instance.code, LibST0xOrchestratorProxy.RUNTIME_CODE_BASE, "runtime code");
+        assertEq(instance.codehash, keccak256(LibST0xOrchestratorProxy.RUNTIME_CODE_BASE), "codehash");
     }
 }
