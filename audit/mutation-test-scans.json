@@ -263,15 +263,6 @@
     "publishedTag": "sol-v0.1.30",
     "commitsAheadOfTag": 2523,
     "scope": "pr:593 (issue #677): StoxCorporateActionsFacet resolveUnderlying (override vs snapshot asOf, snapshot entry, older override, listing; found/timestamp conditions), underlyingTicker/underlyingName/assetId, resolvedName/resolvedSymbol and the legacy ERC-20 fallback, setUnderlying/_setUnderlying event old values and storage, the single-field setters reading through resolveUnderlying; StoxReceiptVault name/symbol self-staticcall and fallback; LibFacetForward.forward; LibUnderlyingSnapshot rootHeader/lookup; the StoxDeploySuites facet snapshot-root dependency. Suite: Build.sol plus forge fmt repeated to a fixed point so candidate pins follow each mutation, then forge test over the nine issue-named test files (112 tests); the three deploy-suite mutants ran over test/src/abstract/StoxDeploy*.t.sol (56 tests). A run that hit an RPC error scores NO-RUN, never a kill.",
-    }
-  },
-  {
-    "timestamp": "2026-12-02T18:18:21Z",
-    "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
-    "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
-    "publishedTag": "sol-v0.1.30",
-    "commitsAheadOfTag": 2369,
-    "scope": "pr:603 (issue #667): StoxCorporateActionsFacet.setUnderlying (owner check, ticker/name/ISIN validation and error ids, UnderlyingSet old/new values, the stored override and timestamp, the ERC-20 _symbol/_name writes), assetId override then fallback, both onlyDelegatecalled gates, and LibSecurity (storage layout, namespace, masks, tickerWellFormed, nameWellFormed, isinWellFormed). Suite: generated pins reset, Build.sol plus forge fmt repeated to a fixed point, then forge test over the importers of the facet, IStoxUnderlyingV2 and LibSecurity (364 tests). NET errors and build failures score NO-RUN.",
     "tool": "adversarial-mutation-test",
     "skillVersion": "0.35.0",
     "summary": {
@@ -289,6 +280,18 @@
     }
   },
   {
+    "timestamp": "2026-12-02T18:18:21Z",
+    "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2369,
+    "scope": "pr:603 (issue #667): StoxCorporateActionsFacet.setUnderlying (owner check, ticker/name/ISIN validation and error ids, UnderlyingSet old/new values, the stored override and timestamp, the ERC-20 _symbol/_name writes), assetId override then fallback, both onlyDelegatecalled gates, and LibSecurity (storage layout, namespace, masks, tickerWellFormed, nameWellFormed, isinWellFormed). Suite: generated pins reset, Build.sol plus forge fmt repeated to a fixed point, then forge test over the importers of the facet, IStoxUnderlyingV2 and LibSecurity (364 tests). NET errors and build failures score NO-RUN.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
       "testsBefore": 364,
       "testsAfter": 364,
       "filed": [],
