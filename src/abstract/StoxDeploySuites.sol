@@ -566,15 +566,11 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](3);
+        DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE
-        });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
             suite: ORCHESTRATOR_PROXY,

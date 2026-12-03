@@ -160,13 +160,8 @@ contract Build is Script, StoxDeploySuites {
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        // The generated vault beacon constant is from the previous compile.
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            params,
-            LibRainDeploy.zoltuAddress(type(StoxReceiptVaultBeacon).creationCode),
-            V4.STOX_RECEIPT_VAULT_0_1_1,
-            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_1
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+            Vm(address(vm)), params, params.beaconPerNetwork[0].chainId
         );
         writeGeneratedHeader(GEN_TOKEN_PROXY_PATH);
         vm.writeLine(GEN_TOKEN_PROXY_PATH, "");
@@ -226,12 +221,8 @@ contract Build is Script, StoxDeploySuites {
     function genWrapperProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            params,
-            LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVaultBeacon).creationCode),
-            V4.STOX_WRAPPED_TOKEN_VAULT_0_1_1,
-            V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+            Vm(address(vm)), params, params.beaconPerNetwork[0].chainId
         );
         writeGeneratedHeader(GEN_WRAPPER_PROXY_PATH);
         vm.writeLine(GEN_WRAPPER_PROXY_PATH, "");
@@ -245,12 +236,8 @@ contract Build is Script, StoxDeploySuites {
 
     function genOrchestratorProxy() internal {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            params,
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
-            address(new ST0xOrchestrator()).code
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+            Vm(address(vm)), params, params.beaconPerNetwork[0].chainId
         );
         writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
         vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");

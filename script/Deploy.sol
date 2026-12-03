@@ -140,8 +140,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
 
     function checkWrapper() internal view {
         address wrapperBeacon = boundAddress(LibStoxConfig.WRAPPER_BEACON_NAME);
-        if (wrapperBeacon != LibProdTokenParams.wrapperBeacon()) {
-            revert WrapperBeaconMismatch(wrapperBeacon, LibProdTokenParams.wrapperBeacon());
+        if (wrapperBeacon != LibProdTokenParams.wrapperBeacon(block.chainid)) {
+            revert WrapperBeaconMismatch(wrapperBeacon, LibProdTokenParams.wrapperBeacon(block.chainid));
         }
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
@@ -155,8 +155,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
 
     function checkToken(Region region) internal view {
         address vaultBeacon = boundAddress(LibStoxConfig.VAULT_BEACON_NAME);
-        if (vaultBeacon != LibProdTokenParams.vaultBeacon()) {
-            revert VaultBeaconMismatch(vaultBeacon, LibProdTokenParams.vaultBeacon());
+        if (vaultBeacon != LibProdTokenParams.vaultBeacon(block.chainid)) {
+            revert VaultBeaconMismatch(vaultBeacon, LibProdTokenParams.vaultBeacon(block.chainid));
         }
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(

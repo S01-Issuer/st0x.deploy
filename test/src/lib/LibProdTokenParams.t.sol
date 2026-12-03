@@ -45,7 +45,7 @@ contract LibProdTokenParamsTest is Test {
 
     function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
         (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
+        assertEq(LibProdTokenParams.vaultBeacon(block.chainid), vaultBeacon, "vault beacon");
         assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
         assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
     }
@@ -61,7 +61,11 @@ contract LibProdTokenParamsTest is Test {
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
             assertEq(params[i].beaconPerNetwork.length, 6, configs[i].underlying);
             for (uint256 j = 0; j < params[i].beaconPerNetwork.length; j++) {
-                assertEq(params[i].beaconPerNetwork[j].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
+                assertEq(
+                    params[i].beaconPerNetwork[j].beacon,
+                    LibProdTokenParams.vaultBeacon(params[i].beaconPerNetwork[j].chainId),
+                    configs[i].underlying
+                );
             }
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }

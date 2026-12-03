@@ -12,6 +12,7 @@ import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 
 library LibProdOrchestratorParams {
     string constant ORCHESTRATOR = "stox-orchestrator";
@@ -22,12 +23,10 @@ library LibProdOrchestratorParams {
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
-            beaconPerNetwork: LibStoxBeaconPerNetwork.sameOnEveryNetwork(
-                V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
+            beaconPerNetwork: LibStoxBeaconPerNetwork.live(
+                LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX,
                 LibST0xOrchestratorProxy.RUNTIME_CODE,
-                V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE
+                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
             ),
             data: "",
             salt: keccak256(bytes(ORCHESTRATOR))

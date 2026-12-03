@@ -4,10 +4,13 @@ pragma solidity ^0.8.25;
 
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
+import {LibProdBeaconsBase} from "./LibProdBeaconsBase.sol";
+import {LibProdBeacons0_1_1} from "./LibProdBeacons0_1_1.sol";
 
 /// @title LibStoxBeaconPerNetwork
-/// @notice Builds a registry beacon proxy suite's `beaconPerNetwork` for a suite whose beacon, proxy code and
-/// implementation are the same on every chain ST0x deploys to.
+/// @notice Builds a registry beacon proxy suite's `beaconPerNetwork` from each chain's live production beacons: Base's
+/// V1 set on Base, the 0.1.1 set elsewhere.
 library LibStoxBeaconPerNetwork {
     /// @notice The chain ids of `LibStoxDeployNetworks.deploymentNetworks()`, in the same order.
     /// @return The chain ids.
@@ -22,31 +25,41 @@ library LibStoxBeaconPerNetwork {
         return ids;
     }
 
-    /// @notice One entry per chain in `chainIds()`, each declaring the same beacon, proxy code and implementation.
-    /// @param beacon The beacon the binding resolves to.
-    /// @param codeHash The beacon's code hash.
+    /// @notice The live production beacon at `beaconIndex` (a `LibBeaconInvariants.*_BEACON_INDEX`) on `chainId`.
+    /// Off Base the receipt and receipt-vault beacons are the 0.1.1 beacon set deployer's first and second CREATEs,
+    /// the addresses `LibProdBeacons0_1_1.beacons()` reads from its getters.
+    /// @param chainId The chain id.
+    /// @param beaconIndex The beacon's index.
+    /// @return The beacon.
+    function liveBeacon(uint256 chainId, uint256 beaconIndex) internal pure returns (address) {
+        if (LibBeaconInvariants.runsBaseBeaconSet(chainId)) return LibProdBeaconsBase.beacons()[beaconIndex];
+        address pinned = LibProdBeacons0_1_1.pinnedBeacons()[beaconIndex];
+        if (pinned != address(0)) return pinned;
+        return LibBeaconInvariants.createAddress(LibProdBeacons0_1_1.beaconSetDeployer(), uint8(beaconIndex + 1));
+    }
+
+    /// @notice One entry per chain in `chainIds()`: the chain's live beacon at `beaconIndex`, its pinned code hash and
+    /// the implementation it serves.
+    /// @param beaconIndex The beacon's index (a `LibBeaconInvariants.*_BEACON_INDEX`).
     /// @param proxyRuntimeCode The proxy's runtime code.
-    /// @param implementation The implementation the beacon serves.
-    /// @param implementationRuntimeCode The implementation's runtime code.
+    /// @param implementationRuntimeCode The runtime code of the implementation the beacon serves on every chain.
     /// @return entries The entries.
-    function sameOnEveryNetwork(
-        address beacon,
-        bytes32 codeHash,
-        bytes memory proxyRuntimeCode,
-        address implementation,
-        bytes memory implementationRuntimeCode
-    ) internal pure returns (RegistryBeaconOnNetwork[] memory entries) {
+    function live(uint256 beaconIndex, bytes memory proxyRuntimeCode, bytes memory implementationRuntimeCode)
+        internal
+        pure
+        returns (RegistryBeaconOnNetwork[] memory entries)
+    {
         uint256[] memory ids = chainIds();
         entries = new RegistryBeaconOnNetwork[](ids.length);
         bytes32 proxyCodeHash = keccak256(proxyRuntimeCode);
         for (uint256 i = 0; i < ids.length; i++) {
             entries[i] = RegistryBeaconOnNetwork({
                 chainId: ids[i],
-                beacon: beacon,
-                codeHash: codeHash,
+                beacon: liveBeacon(ids[i], beaconIndex),
+                codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[beaconIndex],
                 proxyCodeHash: proxyCodeHash,
                 proxyRuntimeCode: proxyRuntimeCode,
-                implementation: implementation,
+                implementation: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[beaconIndex],
                 implementationRuntimeCode: implementationRuntimeCode
             });
         }
