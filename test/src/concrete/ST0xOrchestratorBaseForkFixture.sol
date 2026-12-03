@@ -15,23 +15,23 @@ import {
 import {
     DEPLOYED_ADDRESS as RAINLANG_0_1_12,
     BYTECODE_HASH as RAINLANG_0_1_12_CODEHASH
-} from "rainlang-deploy-0.1.15/src/generated/0_1_12/Rainlang.sol";
+} from "rainlang-deploy-0.1.16/src/generated/0_1_12/Rainlang.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_COMPILER_0_1_12,
     BYTECODE_HASH as RAINLANG_COMPILER_0_1_12_CODEHASH
-} from "rainlang-deploy-0.1.15/src/generated/0_1_12/RainlangCompiler.sol";
+} from "rainlang-deploy-0.1.16/src/generated/0_1_12/RainlangCompiler.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_INTERPRETER_0_1_12,
     BYTECODE_HASH as RAINLANG_INTERPRETER_0_1_12_CODEHASH
-} from "rainlang-deploy-0.1.15/src/generated/0_1_12/RainlangInterpreter.sol";
+} from "rainlang-deploy-0.1.16/src/generated/0_1_12/RainlangInterpreter.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_STORE_0_1_12,
     BYTECODE_HASH as RAINLANG_STORE_0_1_12_CODEHASH
-} from "rainlang-deploy-0.1.15/src/generated/0_1_12/RainlangStore.sol";
+} from "rainlang-deploy-0.1.16/src/generated/0_1_12/RainlangStore.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_PARSER_0_1_12,
     BYTECODE_HASH as RAINLANG_PARSER_0_1_12_CODEHASH
-} from "rainlang-deploy-0.1.15/src/generated/0_1_12/RainlangParser.sol";
+} from "rainlang-deploy-0.1.16/src/generated/0_1_12/RainlangParser.sol";
 
 import {ST0xOrchestrator} from "src/concrete/ST0xOrchestrator.sol";
 import {LibProdDeployV4} from "src/generated/LibProdDeployV4.sol";

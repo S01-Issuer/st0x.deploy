@@ -142,7 +142,10 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
     function testPreflightRefusesTheLiveBeaconOffItsCodehash() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("beacon-codehash");
         address beacon = LibTestOrchestratorConfigBind.liveBeacon();
-        assertTrue(beacon != LibProdOrchestratorParams.orchestratorParams().beacon, "not the candidate beacon");
+        assertTrue(
+            beacon != LibProdOrchestratorParams.orchestratorParams().beaconPerNetwork[0].beacon,
+            "not the candidate beacon"
+        );
         script.callPreflight();
         vm.etch(beacon, hex"00");
         vm.expectRevert(

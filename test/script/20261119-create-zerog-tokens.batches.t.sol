@@ -12,10 +12,10 @@ import {ICloneableV2} from "rain-factory-0.2.24/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
-import {DEPOSIT} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.25/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
+import {DEPOSIT} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.27/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
 
 import {
     createZerogTokensDeclaration,

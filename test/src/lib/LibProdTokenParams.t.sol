@@ -10,12 +10,12 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.15/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
@@ -59,7 +59,10 @@ contract LibProdTokenParamsTest is Test {
             assertEq(params[i].registry, CONFIG_REGISTRY_ADDRESS, configs[i].underlying);
             assertEq(params[i].authority, LibRegistryAuthority.ROOT_AUTHORITY, configs[i].underlying);
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
-            assertEq(params[i].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
+            assertEq(params[i].beaconPerNetwork.length, 6, configs[i].underlying);
+            for (uint256 j = 0; j < params[i].beaconPerNetwork.length; j++) {
+                assertEq(params[i].beaconPerNetwork[j].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
+            }
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }
     }

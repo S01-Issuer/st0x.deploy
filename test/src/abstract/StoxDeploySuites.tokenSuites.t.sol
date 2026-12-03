@@ -9,7 +9,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.15/src/generated/0_2_5/CloneFactory.sol";
 import {ICloneableFactoryV7} from "rain-factory-0.2.24/src/interface/ICloneableFactoryV7.sol";
 import {
     LibRainDeployCloneMechanism,
@@ -19,7 +19,7 @@ import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
@@ -39,6 +39,17 @@ import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 /// suite, keyed by its symbol, deploying the params its listing facts make, and landing at its stored address with its
 /// stored runtime code on every deployment network.
 contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
+    /// Every chain's entry declares `beacon`.
+    function assertEveryBeacon(RegistryBeaconProxyParams memory params, address beacon, string memory label)
+        internal
+        pure
+    {
+        assertEq(params.beaconPerNetwork.length, 6, label);
+        for (uint256 i = 0; i < params.beaconPerNetwork.length; i++) {
+            assertEq(params.beaconPerNetwork[i].beacon, beacon, label);
+        }
+    }
+
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-suites.deployer"))));
@@ -205,8 +216,8 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         assertTrue(found, RECEIPT_VAULT_BEACON);
         DeploySuite[] memory suites = declaredSuitesWhere(declared, isTokenSuite);
         for (uint256 i = 0; i < suites.length; i++) {
-            assertEq(
-                LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beacon,
+            assertEveryBeacon(
+                LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]),
                 beacon.storedDeployedAddress,
                 suites[i].suite
             );
@@ -225,8 +236,8 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
-            assertEq(
-                LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]).beacon,
+            assertEveryBeacon(
+                LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]),
                 beacon.storedDeployedAddress,
                 wrappers[i].suite
             );

@@ -26,7 +26,7 @@ import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.15/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE,
@@ -36,13 +36,13 @@ import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.15/src/generated/0_1_15/CloneFactory.sol";
 
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.9/src/generated/0_1_0/TOFUTokenDecimals.sol";
+} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
 
 import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../lib/LibAuthoriserClone.sol";
@@ -534,7 +534,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.tokenDependencies(),
@@ -554,7 +554,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
@@ -582,7 +582,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             registry: params.registry,
             authority: params.authority,
             beaconName: params.beaconName,
-            beacon: params.beacon,
+            beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
             dependencies: dependencies,

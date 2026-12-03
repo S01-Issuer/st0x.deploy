@@ -14,11 +14,11 @@ import {ICloneableV2} from "rain-factory-0.2.24/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.25/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.25/src/interface/IReceiptV3.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.25/src/interface/IReceiptVaultV3.sol";
+} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.27/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.27/src/interface/IReceiptV3.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.27/src/interface/IReceiptVaultV3.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";

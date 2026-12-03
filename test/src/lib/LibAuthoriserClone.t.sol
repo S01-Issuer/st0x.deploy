@@ -8,7 +8,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG,
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
-} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.27/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1

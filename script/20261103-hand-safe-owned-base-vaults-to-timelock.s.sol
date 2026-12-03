@@ -8,8 +8,8 @@ import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/Timel
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.47/src/abstract/SafeBundleScript.sol";
-import {IOwnerFreezableV1} from "rain-vats-0.2.25/src/interface/IOwnerFreezableV1.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.25/src/interface/IReceiptVaultV3.sol";
+import {IOwnerFreezableV1} from "rain-vats-0.2.27/src/interface/IOwnerFreezableV1.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.27/src/interface/IReceiptVaultV3.sol";
 import {LibExtrospectRegistryBeaconProxy} from "rain-extrospection-0.1.33/src/lib/LibExtrospectRegistryBeaconProxy.sol";
 import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";

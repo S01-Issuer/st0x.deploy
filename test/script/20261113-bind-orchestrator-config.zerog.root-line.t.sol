@@ -164,7 +164,10 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
 
     /// 0G's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
     function testZerogPreflightRefusesTheLiveBeaconOffItsCodehash() external {
-        assertTrue(beacon() != LibProdOrchestratorParams.orchestratorParams().beacon, "not the candidate beacon");
+        assertTrue(
+            beacon() != LibProdOrchestratorParams.orchestratorParams().beaconPerNetwork[0].beacon,
+            "not the candidate beacon"
+        );
         assertEq(beacon().codehash, LibTestOrchestratorConfigBind.liveBeaconCodehash(), "pinned beacon");
         sScript.callPreflight();
         vm.etch(beacon(), hex"00");
