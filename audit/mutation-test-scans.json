@@ -278,5 +278,28 @@
       "survivedAfter": 2,
       "notes": "Both survivors are equivalent and recorded in audit/known-false-positives.md: L05 (forward buffer at memory 0; forward always ends in an assembly return or revert) and U10 (rootHeader short-root check < to <=; a 38-byte root fails the shard check with the same error). No test was added. D01-D03 (the facet snapshot-root dependency dropped, expecting TOFU code, at the TOFU address) are all killed by the deploy-suite tests."
     }
+  },
+  {
+    "timestamp": "2026-12-02T18:18:21Z",
+    "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2369,
+    "scope": "pr:603 (issue #667): StoxCorporateActionsFacet.setUnderlying (owner check, ticker/name/ISIN validation and error ids, UnderlyingSet old/new values, the stored override and timestamp, the ERC-20 _symbol/_name writes), assetId override then fallback, both onlyDelegatecalled gates, and LibSecurity (storage layout, namespace, masks, tickerWellFormed, nameWellFormed, isinWellFormed). Suite: generated pins reset, Build.sol plus forge fmt repeated to a fixed point, then forge test over the importers of the facet, IStoxUnderlyingV2 and LibSecurity (364 tests). NET errors and build failures score NO-RUN.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 364,
+      "testsAfter": 364,
+      "filed": [],
+      "killedBefore": 72,
+      "survivedBefore": 1,
+      "killedAfter": 72,
+      "survivedAfter": 1,
+      "notes": "M63 (isinWellFormed Luhn carry > 9 to >= 9) is equivalent: a doubled digit is even, so never 9; recorded in audit/known-false-positives.md. An earlier mutant dropping CMASK_ASCII & in nameWellFormed was found equivalent before probing and replaced. No test was added. Adversarial pass: ISIN Luhn direction, letter expansion and positional rules, ticker and name masks, and the event and fallback semantics checked against IStoxUnderlyingV2 and IStoxAssetIdV1; no candidate. Note on main, not a finding at the scanned commit: resolveUnderlying uses a strict o.timestamp > asOf, so an override set in the same block as a snapshot asOf loses to the snapshot (pinned by testOverrideAtAsOfLosesToSnapshotEntry)."
+    }
   }
 ]

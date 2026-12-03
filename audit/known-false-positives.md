@@ -75,3 +75,9 @@ is equivalent: a root of exactly the 38-byte header has either a zero shard
 count or a length short of `38 + 20 * shardCount`, so the shard check two lines
 below reverts with the same `MalformedUnderlyingSnapshot(root)`. The first check
 stays because it is what makes the 38-byte header read safe.
+
+## `src/lib/LibSecurity.sol`: Luhn carry in `isinWellFormed`
+
+Mutant: `if (digit > 9) digit -= 9;` becomes `digit >= 9`. It is equivalent: the
+check runs only on a doubled digit, and a doubled single digit is always even (0
+to 18), so it is never 9 and the two conditions agree on every input.
