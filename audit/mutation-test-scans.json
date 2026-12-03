@@ -257,6 +257,15 @@
     }
   },
   {
+    "timestamp": "2026-12-02T16:54:25Z",
+    "commit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "testsAfterCommit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2523,
+    "scope": "pr:593 (issue #677): StoxCorporateActionsFacet resolveUnderlying (override vs snapshot asOf, snapshot entry, older override, listing; found/timestamp conditions), underlyingTicker/underlyingName/assetId, resolvedName/resolvedSymbol and the legacy ERC-20 fallback, setUnderlying/_setUnderlying event old values and storage, the single-field setters reading through resolveUnderlying; StoxReceiptVault name/symbol self-staticcall and fallback; LibFacetForward.forward; LibUnderlyingSnapshot rootHeader/lookup; the StoxDeploySuites facet snapshot-root dependency. Suite: Build.sol plus forge fmt repeated to a fixed point so candidate pins follow each mutation, then forge test over the nine issue-named test files (112 tests); the three deploy-suite mutants ran over test/src/abstract/StoxDeploy*.t.sol (56 tests). A run that hit an RPC error scores NO-RUN, never a kill.",
+    }
+  },
+  {
     "timestamp": "2026-12-02T18:18:21Z",
     "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
     "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
@@ -269,6 +278,17 @@
       "behaviours": 73,
       "candidates": 0,
       "confirmed": 0,
+      "testsBefore": 168,
+      "testsAfter": 168,
+      "filed": [],
+      "killedBefore": 71,
+      "survivedBefore": 2,
+      "killedAfter": 71,
+      "survivedAfter": 2,
+      "notes": "Both survivors are equivalent and recorded in audit/known-false-positives.md: L05 (forward buffer at memory 0; forward always ends in an assembly return or revert) and U10 (rootHeader short-root check < to <=; a 38-byte root fails the shard check with the same error). No test was added. D01-D03 (the facet snapshot-root dependency dropped, expecting TOFU code, at the TOFU address) are all killed by the deploy-suite tests."
+    }
+  },
+  {
       "testsBefore": 364,
       "testsAfter": 364,
       "filed": [],
