@@ -11,7 +11,7 @@ import {
     OffchainAssetReceiptVaultConfigV3
 } from "rain-vats-0.2.25/src/interface/IOffchainAssetReceiptVaultV1.sol";
 import {CloneFactory} from "rain-factory-deploy-0.2.14/src/concrete/CloneFactory.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";

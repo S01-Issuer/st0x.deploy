@@ -3,10 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
-import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
-import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockController.sol";
 
 import {
     BeaconInitialOwnerBindingMismatch,
