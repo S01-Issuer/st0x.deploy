@@ -49,7 +49,7 @@ library LibStoxDeployNetworks {
     /// @dev A dispatch forks each network its suite is declared on and skips any
     /// that already has code at the expected address, so one dispatch ships a
     /// suite everywhere and a repeat dispatch is a no-op wherever it landed. Every
-    /// release is required on every one of these, 0G included. Of the
+    /// release is supported on every one of these, 0G included. Of the
     /// candidates, 0G runs only the EU and US authoriser clones
     /// (`StoxDeploySuites.setCandidateNetworks`).
     /// @return The `foundry.toml` rpc aliases to deploy to.

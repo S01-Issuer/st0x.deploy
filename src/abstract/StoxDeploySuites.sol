@@ -157,7 +157,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     /// authoriser on every network, and puts every other candidate on every
     /// deployment network but 0G. So no check requires a candidate on 0G but
     /// the two clones, and no other candidate dispatch reaches 0G. Every release
-    /// is required on 0G as on every other network, and 0G's tokens come from
+    /// is supported on 0G as on every other network, and 0G's tokens come from
     /// the 0G token creation, not the token suites.
     /// @param declared The declaration, mutated.
     function setCandidateNetworks(DeployDeclaration memory declared) internal pure {
