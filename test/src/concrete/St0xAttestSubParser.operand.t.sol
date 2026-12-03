@@ -9,8 +9,9 @@ import {
     UnexpectedOperandValue,
     OperandOverflow,
     UnknownWord
-} from "rainlang-0.2.40/src/error/ErrParse.sol";
-import {ContextGridOverflow} from "rainlang-0.2.40/src/error/ErrSubParse.sol";
+} from "rainlang-0.2.41/src/error/ErrParse.sol";
+import {ContextGridOverflow} from "rainlang-0.2.41/src/error/ErrSubParse.sol";
+import {ExternIntegrityInputsMismatch, ExternIntegrityOutputsMismatch} from "rainlang-0.2.41/src/error/ErrExtern.sol";
 
 import {St0xAttestSubParserTest} from "test/src/concrete/St0xAttestSubParserTest.sol";
 import {
@@ -18,7 +19,7 @@ import {
     CONTEXT_DOMAIN_SEPARATORS_COLUMN,
     CONTEXT_SIGNERS_ROW_ATTESTOR_0,
     CONTEXT_ATTESTOR_0_COLUMN,
-    CONTEXT_ATTESTATION_ROW_SYMBOL,
+    CONTEXT_ATTESTATION_ROW_TICKER,
     CONTEXT_ATTESTATION_ROW_PRICE,
     CONTEXT_ATTESTATION_ROW_TIME,
     CONTEXT_ATTESTATION_ROW_SOURCE,
@@ -43,20 +44,36 @@ contract St0xAttestSubParserOperandTest is St0xAttestSubParserTest {
     function testOperandDisallowed() external {
         checkParseReverts("lead<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("lead-domain<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
-        checkParseReverts("lead-symbol<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
+        checkParseReverts("lead-ticker<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("lead-price<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("lead-time<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("lead-source<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("lead-currency<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
-        checkParseReverts("mint-symbol<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
+        checkParseReverts("mint-token<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
         checkParseReverts("mint-amount<0>()", abi.encodeWithSelector(UnexpectedOperand.selector));
+        checkParseReverts("underlying-ticker<0>(mint-token())", abi.encodeWithSelector(UnexpectedOperand.selector));
+    }
+
+    /// `underlying-ticker` takes exactly one input, the token, and leaves
+    /// exactly one output, its ticker.
+    function testUnderlyingTickerInputsAndOutputs() external {
+        checkParseReverts("underlying-ticker()", abi.encodeWithSelector(ExternIntegrityInputsMismatch.selector, 0, 1));
+        checkParseReverts(
+            "underlying-ticker(mint-token() mint-token())",
+            abi.encodeWithSelector(ExternIntegrityInputsMismatch.selector, 2, 1)
+        );
+        checkUnhappyParse2(
+            bytes(string.concat(usingWords(), "_ _: underlying-ticker(mint-token());")),
+            abi.encodeWithSelector(ExternIntegrityOutputsMismatch.selector, 2, 1)
+        );
+        I_COMPILER.parse2(bytes(string.concat(usingWords(), "_: underlying-ticker(mint-token());")));
     }
 
     /// The words with an `N` require it: there is no default pool attestor.
     function testOperandRequired() external {
         checkParseReverts("attestor()", abi.encodeWithSelector(ExpectedOperand.selector));
         checkParseReverts("attestor-domain()", abi.encodeWithSelector(ExpectedOperand.selector));
-        checkParseReverts("attested-symbol()", abi.encodeWithSelector(ExpectedOperand.selector));
+        checkParseReverts("attested-ticker()", abi.encodeWithSelector(ExpectedOperand.selector));
         checkParseReverts("attested-price()", abi.encodeWithSelector(ExpectedOperand.selector));
         checkParseReverts("attested-time()", abi.encodeWithSelector(ExpectedOperand.selector));
         checkParseReverts("attested-source()", abi.encodeWithSelector(ExpectedOperand.selector));
@@ -67,7 +84,7 @@ contract St0xAttestSubParserOperandTest is St0xAttestSubParserTest {
     function testOperandSingle() external {
         checkParseReverts("attestor<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
         checkParseReverts("attestor-domain<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
-        checkParseReverts("attested-symbol<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
+        checkParseReverts("attested-ticker<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
         checkParseReverts("attested-price<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
         checkParseReverts("attested-time<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
         checkParseReverts("attested-source<0 1>()", abi.encodeWithSelector(UnexpectedOperandValue.selector));
@@ -101,9 +118,9 @@ contract St0xAttestSubParserOperandTest is St0xAttestSubParserTest {
         uint256 lastColumnN = type(uint8).max - CONTEXT_ATTESTOR_0_COLUMN;
         string memory operand = string.concat("<", (lastColumnN + 1).toString(), ">()");
         checkParseReverts(
-            string.concat("attested-symbol", operand),
+            string.concat("attested-ticker", operand),
             abi.encodeWithSelector(
-                ContextGridOverflow.selector, uint256(type(uint8).max) + 1, CONTEXT_ATTESTATION_ROW_SYMBOL
+                ContextGridOverflow.selector, uint256(type(uint8).max) + 1, CONTEXT_ATTESTATION_ROW_TICKER
             )
         );
         checkParseReverts(

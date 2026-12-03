@@ -3,9 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
-import {EvaluableV4, SignedContextV2} from "rainlang-0.2.40/src/interface/IInterpreterCallerV5.sol";
+import {EvaluableV4, SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
 
 import {MintAuthV1, MintCapKind} from "../../../../src/interface/IST0xOrchestratorV2.sol";
+import {IStoxUnderlyingV2} from "../../../../src/interface/IStoxUnderlyingV2.sol";
 import {OrchestratorIntegrationTest} from "./OrchestratorIntegrationTest.sol";
 
 /// @title MintChargedByWeightingTest
@@ -16,7 +17,8 @@ import {OrchestratorIntegrationTest} from "./OrchestratorIntegrationTest.sol";
 /// the vault itself) with an attestation at 150, and the recipient's bucket
 /// is charged 300 — not `2e18` — while the vault delivers the `2e18` shares.
 /// A second workflow has the weighting refuse an attestation for another
-/// symbol, so the symbol the expression compares against is the vault's own.
+/// ticker, so the ticker the expression compares against is the vault's own
+/// `underlyingTicker()`.
 contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
     using LibDecimalFloat for Float;
 
@@ -28,10 +30,10 @@ contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
         assertTrue(actual.eq(expected), string.concat(err, ": got ", vm.toString(c), "e", vm.toString(e)));
     }
 
-    /// The lead's attestation of `[attestedSymbol, price, now]`.
-    function _lead(string memory attestedSymbol, int256 price) internal view returns (SignedContextV2[] memory) {
+    /// The lead's attestation of `[attestedTicker, price, now]`.
+    function _lead(string memory attestedTicker, int256 price) internal view returns (SignedContextV2[] memory) {
         SignedContextV2[] memory attestations = new SignedContextV2[](1);
-        attestations[0] = attest(LEAD_KEY, symbol(attestedSymbol), float(price), float(int256(block.timestamp)));
+        attestations[0] = attest(LEAD_KEY, symbol(attestedTicker), float(price), float(int256(block.timestamp)));
         return attestations;
     }
 
@@ -66,7 +68,7 @@ contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
     function testMintRefusedByTheWeightingAgainstTheRealVault() external {
         (address eoa, uint256 pk) = makeAddrAndKey("refused-recipient");
         EvaluableV4 memory guarded = _weighting(
-            ":ensure(binary-equal-to(lead-symbol() mint-symbol()) \"attested another symbol\"),\n"
+            ":ensure(binary-equal-to(lead-ticker() underlying-ticker(mint-token())) \"attested another ticker\"),\n"
             "_: mul(mint-amount() lead-price());"
         );
         vm.startPrank(OWNER);
@@ -74,21 +76,25 @@ contract MintChargedByWeightingTest is OrchestratorIntegrationTest {
         orchestrator.setMintWeighting(guarded);
         vm.stopPrank();
 
+        address vaultOwner = vault.owner();
+        vm.prank(vaultOwner);
+        IStoxUnderlyingV2(address(vault)).setUnderlyingTicker("TEST");
+
         uint256 amount = 2e18;
         bytes32 nonce = keccak256("refused");
         MintAuthV1 memory auth = _signedMintAuth(address(vault), eoa, amount, nonce, pk);
-        SignedContextV2[] memory otherSymbol = _lead("tOTHER", 150);
-        vm.expectRevert("attested another symbol");
+        SignedContextV2[] memory otherTicker = _lead("OTHER", 150);
+        vm.expectRevert("attested another ticker");
         vm.prank(MM);
-        orchestrator.mint(address(vault), eoa, amount, auth, "", otherSymbol);
+        orchestrator.mint(address(vault), eoa, amount, auth, "", otherTicker);
         assertEq(vault.balanceOf(eoa), 0, "nothing was minted");
         assertFalse(orchestrator.nonceUsed(eoa, nonce), "the authorisation was not consumed");
 
         // The same authorisation with an attestation for the vault's own
-        // symbol goes through.
-        SignedContextV2[] memory ownSymbol = _lead("tTEST", 150);
+        // ticker goes through.
+        SignedContextV2[] memory ownTicker = _lead("TEST", 150);
         vm.prank(MM);
-        orchestrator.mint(address(vault), eoa, amount, auth, "", ownSymbol);
+        orchestrator.mint(address(vault), eoa, amount, auth, "", ownTicker);
         assertEq(vault.balanceOf(eoa), amount, "the vault delivered the amount");
         _assertFloatEq(orchestrator.mintHeadroom(MM, eoa), LibDecimalFloat.packLossless(700, 0), "charged 2 * 150");
     }

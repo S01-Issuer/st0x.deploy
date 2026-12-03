@@ -4,8 +4,9 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {ECDSA} from "@openzeppelin-contracts-5.7.0/utils/cryptography/ECDSA.sol";
-import {SignedContextV2} from "rainlang-0.2.40/src/interface/IInterpreterCallerV5.sol";
-import {InvalidSignature} from "rainlang-0.2.40/src/lib/caller/LibContext.sol";
+import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
+import {StackItem} from "rainlang-0.2.41/src/interface/IInterpreterV4.sol";
+import {InvalidSignature} from "rainlang-0.2.41/src/lib/caller/LibContext.sol";
 import {LibDecimalFloat, Float} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
 import {LibIntOrAString, IntOrAString} from "rain-intorastring-0.1.5/src/lib/LibIntOrAString.sol";
 
@@ -16,8 +17,8 @@ import {LibSt0xAttestContext, CONTEXT_LEAD_COLUMN, CONTEXT_ATTESTOR_0_COLUMN} fr
 address constant OBSERVATION_SIGNER = 0xC2163A2289a988ae9dF2eAd74F69a10941AA4f2b;
 /// @dev Domain separator both observations are signed under.
 bytes32 constant OBSERVATION_DOMAIN = 0x7fcea108f1d99ecebbc296ddbd0cb92b55c1f11c5124d455748e1d8a4345a5b3;
-/// @dev Row 0, the symbol "AAPL" as an IntOrAString.
-bytes32 constant OBSERVATION_SYMBOL = 0x0000000000000000000000000000000000000000000000000000004141504ce4;
+/// @dev Row 0, the ticker "AAPL" as an IntOrAString.
+bytes32 constant OBSERVATION_TICKER = 0x0000000000000000000000000000000000000000000000000000004141504ce4;
 /// @dev Row 1, the price as a Rain Float.
 bytes32 constant OBSERVATION_PRICE = 0xfffffffe0000000000000000000000000000000000000000000000000000869f;
 /// @dev Row 2, the time.
@@ -44,9 +45,15 @@ bytes constant YAHOO_SIGNATURE =
 contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTest {
     using Strings for address;
 
+    address internal aaplToken;
+
+    function setUp() external {
+        aaplToken = underlyingToken("AAPL");
+    }
+
     function observationContext(bytes32 source) internal pure returns (bytes32[] memory) {
         bytes32[] memory context = new bytes32[](OBSERVATION_ROWS);
-        context[0] = OBSERVATION_SYMBOL;
+        context[0] = OBSERVATION_TICKER;
         context[1] = OBSERVATION_PRICE;
         context[2] = OBSERVATION_TIME;
         context[3] = source;
@@ -72,11 +79,27 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
     }
 
     function buildExternal(SignedContextV2[] memory attestations) external view returns (bytes32[][] memory) {
-        return LibSt0xAttestContext.build(symbol("tAAPL"), float(1), attestations);
+        return LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), attestations);
     }
 
     function toString(bytes32 value) internal pure returns (string memory) {
         return LibIntOrAString.toStringV3(IntOrAString.wrap(uint256(value)));
+    }
+
+    function testObservationDomainIsThePriceDomain() external pure {
+        assertEq(OBSERVATION_DOMAIN, priceDomain());
+    }
+
+    function testLeadOnlyWeightingAcceptsTheAlpacaObservation() external {
+        vm.warp(LibDecimalFloat.toFixedDecimalLossless(Float.wrap(OBSERVATION_TIME), 0));
+        string memory rainlang = vm.replace(
+            vm.readFile(string.concat(DIR, "lead-only-mint-weighting.rl")),
+            vm.toString(vm.addr(LEAD_KEY)),
+            vm.toString(OBSERVATION_SIGNER)
+        );
+        (StackItem[] memory stack,) =
+            parseAndEval(bytes(rainlang), LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), observations()));
+        assertTrue(LibDecimalFloat.eq(Float.wrap(StackItem.unwrap(stack[0])), LibDecimalFloat.packLossless(34463, -2)));
     }
 
     /// Each signature recovers the signer from the EIP-712 digest under the
@@ -98,7 +121,7 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
     /// 1793318400, "alpaca" for the lead and "yahoo" for attestor 0, and
     /// "USD".
     function testObservationsVerifyAndReadThroughTheWords() external view {
-        bytes32[][] memory context = LibSt0xAttestContext.build(symbol("tAAPL"), float(1), observations());
+        bytes32[][] memory context = LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), observations());
 
         checkWord("lead()", context, signer(OBSERVATION_SIGNER));
         checkWord("attestor<0>()", context, signer(OBSERVATION_SIGNER));
@@ -123,13 +146,13 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
             assertEq(toString(currency), "USD", currencyWords[i]);
         }
 
-        string[2] memory symbolWords = [string("lead-symbol()"), "attested-symbol<0>()"];
+        string[2] memory tickerWords = [string("lead-ticker()"), "attested-ticker<0>()"];
         string[2] memory priceWords = [string("lead-price()"), "attested-price<0>()"];
         string[2] memory timeWords = [string("lead-time()"), "attested-time<0>()"];
         for (uint256 i = 0; i < 2; i++) {
-            bytes32 attestedSymbol = evalWord(symbolWords[i], context);
-            assertEq(attestedSymbol, symbol("AAPL"), symbolWords[i]);
-            assertEq(toString(attestedSymbol), "AAPL", symbolWords[i]);
+            bytes32 attestedTicker = evalWord(tickerWords[i], context);
+            assertEq(attestedTicker, symbol("AAPL"), tickerWords[i]);
+            assertEq(toString(attestedTicker), "AAPL", tickerWords[i]);
 
             Float price = Float.wrap(evalWord(priceWords[i], context));
             (int256 coefficient, int256 exponent) = LibDecimalFloat.unpack(price);
@@ -152,8 +175,8 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
                     ":ensure(binary-equal-to(attestor<0>() ",
                     OBSERVATION_SIGNER.toHexString(),
                     ") \"attestor\"),\n",
-                    ":ensure(binary-equal-to(lead-symbol() \"AAPL\") \"lead-symbol\"),\n",
-                    ":ensure(binary-equal-to(attested-symbol<0>() \"AAPL\") \"attested-symbol\"),\n",
+                    ":ensure(binary-equal-to(lead-ticker() \"AAPL\") \"lead-ticker\"),\n",
+                    ":ensure(binary-equal-to(attested-ticker<0>() \"AAPL\") \"attested-ticker\"),\n",
                     ":ensure(equal-to(lead-price() 344.63) \"lead-price\"),\n",
                     ":ensure(equal-to(attested-price<0>() 344.63) \"attested-price\"),\n",
                     ":ensure(equal-to(lead-time() 1793318400) \"lead-time\"),\n",
@@ -172,20 +195,20 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
     /// which differ only at the source, are told apart by the source words
     /// alone.
     function testObservationsDifferOnlyAtTheSource() external view {
-        bytes32[][] memory context = LibSt0xAttestContext.build(symbol("tAAPL"), float(1), observations());
+        bytes32[][] memory context = LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), observations());
 
         assertEq(context[CONTEXT_LEAD_COLUMN], observationContext(ALPACA_SOURCE));
         assertEq(context[CONTEXT_ATTESTOR_0_COLUMN], observationContext(YAHOO_SOURCE));
 
         assertTrue(evalWord("lead-source()", context) != evalWord("attested-source<0>()", context));
-        assertEq(evalWord("lead-symbol()", context), evalWord("attested-symbol<0>()", context));
+        assertEq(evalWord("lead-ticker()", context), evalWord("attested-ticker<0>()", context));
         assertEq(evalWord("lead-price()", context), evalWord("attested-price<0>()", context));
         assertEq(evalWord("lead-time()", context), evalWord("attested-time<0>()", context));
         assertEq(evalWord("lead-currency()", context), evalWord("attested-currency<0>()", context));
     }
 
     /// An observation of AAPL at 344.63 that names another source and
-    /// currency reads them back, and the symbol, price and time beside them
+    /// currency reads them back, and the ticker, price and time beside them
     /// are undisturbed.
     function testObservationSourceAndCurrencyReadBack(bytes32 source, bytes32 currency) external view {
         bytes32[] memory values = observationContext(source);
@@ -193,14 +216,14 @@ contract St0xAttestSubParserSignedPriceObservationTest is St0xAttestSubParserTes
         SignedContextV2[] memory attestations = new SignedContextV2[](2);
         attestations[0] = sign(LEAD_KEY, values);
         attestations[1] = sign(OPERATOR_KEY_0, values);
-        bytes32[][] memory context = LibSt0xAttestContext.build(symbol("tAAPL"), float(1), attestations);
+        bytes32[][] memory context = LibSt0xAttestContext.build(tokenWord(aaplToken), float(1), attestations);
 
-        checkWord("lead-symbol()", context, OBSERVATION_SYMBOL);
+        checkWord("lead-ticker()", context, OBSERVATION_TICKER);
         checkWord("lead-price()", context, OBSERVATION_PRICE);
         checkWord("lead-time()", context, OBSERVATION_TIME);
         checkWord("lead-source()", context, source);
         checkWord("lead-currency()", context, currency);
-        checkWord("attested-symbol<0>()", context, OBSERVATION_SYMBOL);
+        checkWord("attested-ticker<0>()", context, OBSERVATION_TICKER);
         checkWord("attested-price<0>()", context, OBSERVATION_PRICE);
         checkWord("attested-time<0>()", context, OBSERVATION_TIME);
         checkWord("attested-source<0>()", context, source);

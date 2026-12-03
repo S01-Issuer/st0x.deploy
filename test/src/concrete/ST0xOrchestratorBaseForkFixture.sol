@@ -4,14 +4,14 @@ pragma solidity ^0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {IRainlangV2} from "rainlang-0.2.40/src/interface/IRainlangV2.sol";
+import {IRainlangV2} from "rainlang-0.2.41/src/interface/IRainlangV2.sol";
 import {
     EvaluableV4,
     SignedContextV2,
     IParserV2,
     IInterpreterV4,
     IInterpreterStoreV3
-} from "rainlang-0.2.40/src/interface/IInterpreterCallerV5.sol";
+} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_0_1_12,
     BYTECODE_HASH as RAINLANG_0_1_12_CODEHASH
@@ -42,7 +42,7 @@ import {ST0xOrchestratorMintWeightingFixture} from "test/src/concrete/ST0xOrches
 import {
     OBSERVATION_SIGNER,
     OBSERVATION_DOMAIN,
-    OBSERVATION_SYMBOL,
+    OBSERVATION_TICKER,
     OBSERVATION_PRICE,
     OBSERVATION_TIME,
     ALPACA_SOURCE,
@@ -63,15 +63,16 @@ uint256 constant BASE_FORK_TIMESTAMP = 1793630337;
 /// orchestrator, deployed as the registry beacon proxy of its beacon, with
 /// weightings parsed and evaluated by the Rainlang deployed on base (nothing
 /// etched) using the words of the candidate `St0xAttestSubParser`. The vault
-/// side is mocked as in `ST0xOrchestratorMintWeightingFixture`, as `tAAPL`.
+/// side is mocked as in `ST0xOrchestratorMintWeightingFixture`, as `tAAPL`
+/// over the underlying ticker `AAPL`.
 /// The attestations are the price API's signed AAPL observations byte for
 /// byte, from `St0xAttestSubParser.signedPriceObservation.t.sol`.
 abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeightingFixture {
     using Strings for address;
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
-    function tokenSymbol() internal pure override returns (string memory) {
-        return "tAAPL";
+    function tokenTicker() internal pure override returns (string memory) {
+        return "AAPL";
     }
 
     function setUp() public virtual override {
@@ -92,7 +93,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
         LibTestOrchestratorDeploy.deployBeacon();
         orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
 
-        _mockToken(TOKEN, tokenSymbol());
+        _mockToken(TOKEN, tokenTicker());
 
         bytes32 mintRole = orchestrator.MINT_ROLE();
         vm.prank(OWNER);
@@ -129,7 +130,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
 
     function _observation(bytes32 source, bytes memory signature) internal pure returns (SignedContextV2 memory) {
         bytes32[] memory context = new bytes32[](OBSERVATION_ROWS);
-        context[0] = OBSERVATION_SYMBOL;
+        context[0] = OBSERVATION_TICKER;
         context[1] = OBSERVATION_PRICE;
         context[2] = OBSERVATION_TIME;
         context[3] = source;
