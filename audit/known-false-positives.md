@@ -49,8 +49,19 @@ and other-bound arms.
   returning a wrong pair. `testGrantsAreEachInTheChainsExpectedMaps` pins that
   each pair `grants()` returns is in the map.
 
+## `script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol`: `VaultStillOnSafe`
+
+Mutant: `assertPostState` drops its `VaultStillOnSafe` revert. The revert is
+unreachable: `vaultsOnSafe()` is a subset of `ownershipRows()`, and the line
+before it,
+`LibTokenInvariants.assertUniformOwnership(ownershipRows(), timelock())`,
+already reverts `ReceiptVaultOwnerMismatch` for any of those vaults the timelock
+does not own. Both read the same `owner()`, so no state or mock makes the first
+check pass and the second fail. `testPostStateRefusesAVaultBackOnTheSafe` pins
+the refusal through `ReceiptVaultOwnerMismatch`. The guard stays.
+
 ## `src/lib/LibSecurity.sol`: Luhn carry in `isinWellFormed`
 
-Mutant: `if (digit > 9) digit -= 9;` becomes `digit >= 9`. It is equivalent:
-the check runs only on a doubled digit, and a doubled single digit is always even
-(0 to 18), so it is never 9 and the two conditions agree on every input.
+Mutant: `if (digit > 9) digit -= 9;` becomes `digit >= 9`. It is equivalent: the
+check runs only on a doubled digit, and a doubled single digit is always even (0
+to 18), so it is never 9 and the two conditions agree on every input.

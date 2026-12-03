@@ -211,6 +211,29 @@
     }
   },
   {
+    "timestamp": "2026-12-02T20:12:06Z",
+    "commit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "testsAfterCommit": "2fa72404903dc467c25ed0011f57cf2eb39e97c3",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2639,
+    "scope": "pr:624 (issue #678), script half: the live-state action selection (act vs record-only vs refuse) and post-checks #624 changed in the 20261006 orchestrator-admin-to-timelock, 20261022 bind-beacon-initial-owner, 20261103 hand-safe-owned-base-vaults-to-timelock, 20261109 schedule/execute-revoke-service-signer, 20261111 qsep-set-fleet-authoriser, 20261113 bind-orchestrator-config, 20261123 execute-zerog-orchestrator-roles and 20261130 bind-authoriser-initial-admin scripts (the 20261123 schedule script only changed pure to view). Suite per script: forge test over its own test/script/<script>*.t.sol files forked from archive RPCs with a private foundry HOME (the shared hyperliquid fork cache held latest-state data). A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 107,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 448,
+      "testsAfter": 453,
+      "filed": [],
+      "killedBefore": 98,
+      "survivedBefore": 9,
+      "killedAfter": 106,
+      "survivedAfter": 1,
+      "notes": "104 authored mutants; D09, H07 and H11 had duplicate targets and were split into unique a/b mutants (107). Survivors BEFORE: F04, F05 (tQSEP bundleName arms), F19, F20 (post-swap owner check), H11b (execute accepts a batch not done), H12, H13 (0G roles post-state grants), C04 (preflight grant maps), C06. AFTER: killed by testBundleNameNamesOnlyTheCallsTheBundleCarries (strengthened in place), testPostStateAfterTheSwapRefusesAVaultTheSafeDoesNotOwn, testExecuteRefusesTheBatchNotDoneAfterExecution, testPostStateRefusesTheAuthoriserMissingAnExpectedGrant, testPostStateRefusesTheOrchestratorWithoutItsTimelockAdmin and testPreflightSkipsTheGrantMapsOnceNoVaultIsOnTheSafe. C06 (the VaultStillOnSafe revert) is unreachable and recorded in audit/known-false-positives.md. testsAfter adds the five new tests to the BEFORE per-script baselines (C 80 to 81, F 36 to 37, H 70 to 73). Group C first hit an RPC 429 and was re-run. The adversarial pass found no NatSpec-versus-code candidate."
+    }
+  },
+  {
     "timestamp": "2026-12-02T18:18:21Z",
     "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
     "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
