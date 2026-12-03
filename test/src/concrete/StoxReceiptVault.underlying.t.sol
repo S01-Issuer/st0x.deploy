@@ -16,6 +16,7 @@ import {
 import {CorporateActionsFacetNotDeployed} from "../../../src/error/ErrCorporateAction.sol";
 import {LibSecurity, UNDERLYING_STORAGE_LOCATION, ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {ERC20_STORAGE_LOCATION} from "../../../src/lib/LibERC20Storage.sol";
+import {STOX_TOKEN_CONFIG_STORAGE_LOCATION} from "../../../src/lib/LibStoxTokenConfig.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {OwnedStoxReceiptVault} from "./OwnedStoxReceiptVault.sol";
 import {UnderlyingSetForwarder} from "../../concrete/UnderlyingSetForwarder.sol";
@@ -107,6 +108,19 @@ contract StoxReceiptVaultUnderlyingTest is Test {
         assertEq(underlying().underlyingName(), "");
         assertEq(sVault.symbol(), "");
         assertEq(sVault.name(), "");
+    }
+
+    /// With no override, `underlyingTicker()` is the listing ticker the vault
+    /// was initialized with, and the symbol is built from it.
+    function testUnsetTickerFallsBackToListingTicker() external {
+        // `listingTicker` follows the two-slot `AssetId`: "NVDA" as a short string.
+        vm.store(
+            address(sVault),
+            bytes32(uint256(STOX_TOKEN_CONFIG_STORAGE_LOCATION) + 2),
+            bytes32(0x4e56444100000000000000000000000000000000000000000000000000000008)
+        );
+        assertEq(underlying().underlyingTicker(), "NVDA");
+        assertEq(sVault.symbol(), "tNVDA");
     }
 
     function testGettersUnset() external view {

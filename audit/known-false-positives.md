@@ -21,3 +21,41 @@ tell them apart. The behavior is pinned around it:
 `testEveryChainsRowsAreWellFormed` checks the production rows through
 `assertRowsWellFormed` directly, and the row loop's refusals are tested on built
 rows. The call stays: the rename pre-flight must check the rows it sets.
+
+## `src/lib/LibRootConfigBinding.sol`: unbound test in `needsBinding`
+
+Mutants: `registeredAt == 0 && typeHash == bytes32(0)` becomes `||`, or keeps
+only one of its two terms. All three are equivalent against the config registry.
+`getV5` reverts `NameNotRegistered` for an unbound name, which `currentBinding`
+maps to `("", 0, 0)`, and `registerV5` refuses an empty value type (so a bound
+type hash is a nonzero keccak) and any bind at `block.timestamp <= 0` (so a
+bound `registeredAt` is nonzero). Unbound, `registeredAt == 0` and
+`typeHash == 0` are therefore the same condition, and no state the registry can
+hold separates the mutants. `LibRootConfigBindingTest` pins the unbound, bound
+and other-bound arms.
+
+## `src/lib/LibZerogOrchestratorRoles.sol`: `grants()` and `pairOf`
+
+- `LibAuthoriserInvariants.expectedGrants(safe, timelock)` with its arguments
+  swapped is equivalent: `grants()` reads only the pairs at
+  `ORCHESTRATOR_GRANT_INDEX` and the next, whose grantee is the constant
+  `GRANTEE_ORCHESTRATOR` whatever the Safe and admin holder are.
+- `pairOf`'s loop starting at index 1 is equivalent: index 0 of
+  `LibOrchestratorInvariants.expectedGrants` is `DEFAULT_ADMIN_ROLE`, which
+  `grants()` never looks up.
+- `pairOf`'s `ZerogOrchestratorRoleNotExpected` revert is unreachable: `pairOf`
+  is private and `grants()` only asks for `MINT`, `BURN` and `EMERGENCY`, all in
+  the map. The guard stays, so a map that dropped one of them reverts instead of
+  returning a wrong pair. `testGrantsAreEachInTheChainsExpectedMaps` pins that
+  each pair `grants()` returns is in the map.
+
+## `script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol`: `VaultStillOnSafe`
+
+Mutant: `assertPostState` drops its `VaultStillOnSafe` revert. The revert is
+unreachable: `vaultsOnSafe()` is a subset of `ownershipRows()`, and the line
+before it,
+`LibTokenInvariants.assertUniformOwnership(ownershipRows(), timelock())`,
+already reverts `ReceiptVaultOwnerMismatch` for any of those vaults the timelock
+does not own. Both read the same `owner()`, so no state or mock makes the first
+check pass and the second fail. `testPostStateRefusesAVaultBackOnTheSafe` pins
+the refusal through `ReceiptVaultOwnerMismatch`. The guard stays.
