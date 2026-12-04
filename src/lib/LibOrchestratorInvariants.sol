@@ -8,7 +8,6 @@ import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
-import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibAuthoriserInvariants} from "./LibAuthoriserInvariants.sol";
@@ -160,10 +159,9 @@ library LibOrchestratorInvariants {
         }
     }
 
-    /// @param chainId The chain id.
-    /// @return The mint-caps orchestrator beacon: the chain's live orchestrator beacon.
-    function mintCapsBeacon(uint256 chainId) internal pure returns (address) {
-        return LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
+    /// @return The mint-caps orchestrator beacon.
+    function mintCapsBeacon() internal pure returns (address) {
+        return LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON;
     }
 
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
@@ -176,19 +174,15 @@ library LibOrchestratorInvariants {
     }
 
     /// @notice Assert the mint-caps orchestrator beacon on the active chain:
-    /// it has the chain's pinned orchestrator beacon codehash, points at the
+    /// it has the `ST0xOrchestratorBeacon` codehash, points at the
     /// current-release orchestrator and is owned by the chain's prod
-    /// governance timelock. The live beacon serves an orchestrator without
-    /// `ICloneableV2.initialize(bytes)` until the timelock upgrades it, so the
-    /// mint-caps instance deploys only after that upgrade.
+    /// governance timelock.
     function assertMintCapsBeaconSet() internal view {
         LibBeaconInvariants.assertBeaconInvariants(
-            mintCapsBeacon(block.chainid),
+            mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
             LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(
-                block.chainid
-            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+            LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH
         );
     }
 

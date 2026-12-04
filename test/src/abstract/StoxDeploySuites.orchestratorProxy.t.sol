@@ -34,7 +34,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
 
     function deployInstance() external returns (address) {
         LibRainDeploy.etchZoltuFactory(vm);
-        LibTestOrchestratorDeploy.deployBeacon(vm);
+        LibTestOrchestratorDeploy.deployBeacon();
         return LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
     }
 

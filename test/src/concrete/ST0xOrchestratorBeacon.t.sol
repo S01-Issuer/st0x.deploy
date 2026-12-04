@@ -12,7 +12,6 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
 import {ST0xOrchestratorBeacon} from "../../../src/concrete/ST0xOrchestratorBeacon.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
@@ -68,13 +67,12 @@ contract ST0xOrchestratorBeaconTest is Test {
     function testBeaconUpgradeRedirectsSingleton() external {
         LibTestDeploy.bindBeaconInitialOwner(vm, TIMELOCK);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, TIMELOCK);
-        LibRainDeploy.etchZoltuFactory(vm);
-        address beacon = LibTestOrchestratorDeploy.deployBeacon(vm);
-        assertEq(beacon, LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON, "beacon address");
+        address beacon = LibRainDeploy.deployZoltu(type(ST0xOrchestratorBeacon).creationCode);
+        assertEq(beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "beacon address");
         address orchestrator = LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
 
         UpgradedImpl newImpl = new UpgradedImpl();
-        vm.prank(UpgradeableBeacon(beacon).owner());
+        vm.prank(TIMELOCK);
         UpgradeableBeacon(beacon).upgradeTo(address(newImpl));
 
         assertEq(UpgradedImpl(orchestrator).TAG(), newImpl.TAG(), "delegates to upgraded impl");

@@ -262,15 +262,21 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genOrchestratorProxy() internal {
-        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        genProxyLib(
-            GEN_ORCHESTRATOR_PROXY_PATH,
-            "LibST0xOrchestratorProxy",
-            params,
-            LibStoxBeaconPerNetwork.withImplementations(
-                new DeployDependency[](0), params.beaconPerNetwork, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
-            )
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
+            Vm(address(vm)),
+            LibProdOrchestratorParams.orchestratorParams(),
+            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
+            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
+            address(new ST0xOrchestrator()).code
         );
+        writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
+        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");
+        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "library LibST0xOrchestratorProxy {");
+        vm.writeLine(
+            GEN_ORCHESTRATOR_PROXY_PATH,
+            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
+        );
+        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "}");
     }
 
     /// @notice Writes `src/generated/St0xAttestSubParserPointers.sol`. The

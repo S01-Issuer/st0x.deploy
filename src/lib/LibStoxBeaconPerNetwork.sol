@@ -70,6 +70,31 @@ library LibStoxBeaconPerNetwork {
         }
     }
 
+    /// @notice One entry per chain in `chainIds()`, each the same beacon, implementation and proxy code.
+    /// @param beacon The beacon.
+    /// @param codeHash The beacon's code hash.
+    /// @param implementation The implementation the beacon serves.
+    /// @param proxyRuntimeCode The proxy's runtime code.
+    /// @return entries The entries.
+    function everywhere(address beacon, bytes32 codeHash, address implementation, bytes memory proxyRuntimeCode)
+        internal
+        pure
+        returns (RegistryBeaconOnNetwork[] memory entries)
+    {
+        uint256[] memory ids = chainIds();
+        entries = new RegistryBeaconOnNetwork[](ids.length);
+        for (uint256 i = 0; i < ids.length; i++) {
+            entries[i] = RegistryBeaconOnNetwork({
+                chainId: ids[i],
+                beacon: beacon,
+                codeHash: codeHash,
+                proxyCodeHash: keccak256(proxyRuntimeCode),
+                proxyRuntimeCode: proxyRuntimeCode,
+                implementation: implementation
+            });
+        }
+    }
+
     /// @notice `dependencies` followed by each distinct implementation `entries` embed, with `implementationRuntimeCode`.
     /// @param dependencies The suite's other dependencies.
     /// @param entries The suite's `beaconPerNetwork`.

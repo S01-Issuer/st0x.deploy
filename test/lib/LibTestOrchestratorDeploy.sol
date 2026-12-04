@@ -17,11 +17,7 @@ import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "./LibTestDeploy.sol";
-import {LibLocalProdState} from "./LibLocalProdState.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
-import {LibStoxBeaconPerNetwork} from "../../src/lib/LibStoxBeaconPerNetwork.sol";
-import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 
 /// @title LibTestOrchestratorDeploy
 /// @notice The orchestrator as production deploys it: the candidate
@@ -33,31 +29,21 @@ import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/Upgr
 /// beacon's owner is resolved at construction and the instance's admin at
 /// `initialize`.
 library LibTestOrchestratorDeploy {
-    /// As Base: the live orchestrator beacon (built locally unless a fork already has it), upgraded by its owner to
-    /// the Zoltu-deployed candidate orchestrator so the instance runs this repo's source.
-    function deployBeacon(Vm vm) internal returns (address) {
-        uint256 chainId = LibSafeInvariants.BASE_CHAIN_ID;
-        vm.chainId(chainId);
-        address beacon = LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
-        if (beacon.code.length == 0) {
-            LibLocalProdState.timelock(vm, chainId);
-            LibLocalProdState.beacons(vm, chainId);
-        }
-        address implementation = LibProdDeployV4.ST0X_ORCHESTRATOR_CANDIDATE;
-        if (implementation.code.length == 0) {
-            require(
-                LibRainDeploy.deployZoltu(LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE) == implementation,
-                "ST0xOrchestrator address mismatch"
-            );
-        }
-        vm.prank(UpgradeableBeacon(beacon).owner());
-        UpgradeableBeacon(beacon).upgradeTo(implementation);
+    /// Zoltu-deploys the candidate orchestrator and its beacon, refusing
+    /// either off its pinned address.
+    function deployBeacon() internal returns (address) {
+        address implementation = LibRainDeploy.deployZoltu(LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE);
+        require(implementation == LibProdDeployV4.ST0X_ORCHESTRATOR_CANDIDATE, "ST0xOrchestrator address mismatch");
+        address beacon = LibRainDeploy.deployZoltu(LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE);
+        require(beacon == LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE, "ST0xOrchestratorBeacon address mismatch");
         return beacon;
     }
 
     /// The root authority binds the beacon name to the deployed beacon, then
     /// `deployer` runs the production deploy step of the orchestrator params.
     function deployInstance(Vm vm, address deployer) internal returns (address) {
+        // The deploy step reads the current chain's entry; every entry holds the one new beacon.
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
         vm.etch(params.factory, CLONE_FACTORY_RUNTIME_CODE);
         LibTestDeploy.bind(
@@ -65,7 +51,7 @@ library LibTestOrchestratorDeploy {
             LibRegistryAuthority.ROOT_AUTHORITY,
             LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
             "address",
-            abi.encode(LibStoxBeaconPerNetwork.liveBeacon(block.chainid, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX))
+            abi.encode(params.beaconPerNetwork[0].beacon)
         );
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(vm, "base", deployer, abi.encode(params));
     }
@@ -73,7 +59,7 @@ library LibTestOrchestratorDeploy {
     /// The beacon, then the instance.
     function deployAll(Vm vm, address deployer) internal returns (address) {
         LibRainDeploy.etchZoltuFactory(vm);
-        deployBeacon(vm);
+        deployBeacon();
         return deployInstance(vm, deployer);
     }
 }
