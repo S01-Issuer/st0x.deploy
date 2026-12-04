@@ -31,6 +31,9 @@ import {
 } from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 
@@ -114,16 +117,27 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryAndVaultBeaconAsDeployed() external {
-        (, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
+    function testDependenciesAreTheV8FactoryRegistryAndEveryLiveVaultImplementationAsDeployed() external {
+        LibLocalProdState.beacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
+        LibTestTokenEnvironment.deployFactoryAndRegistry();
+        DeployDependency[] memory deps =
+            LibProdTokenParams.tokenDependencies(LibProdTokenParams.tokenBeaconPerNetwork());
         assertEq(deps.length, 3, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_ADDRESS.code, "registry code");
-        assertEq(deps[2].deployedAddress, beacon, "beacon address");
-        assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 n = 0; n < chainIds.length; n++) {
+            assertEq(
+                deps[2].deployedAddress,
+                LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                    chainIds[n]
+                )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                "implementation address"
+            );
+        }
+        assertEq(deps[2].runtimeCode, deps[2].deployedAddress.code, "implementation code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
