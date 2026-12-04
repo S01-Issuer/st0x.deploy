@@ -6,8 +6,8 @@ import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/access/OwnableUpgradeable.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
 import {AuthorizerMissingCorporateActionAdmin} from "../../../../src/error/ErrCorporateAction.sol";
 
 import {IAuthorisable} from "../../../../src/interface/IAuthorisable.sol";

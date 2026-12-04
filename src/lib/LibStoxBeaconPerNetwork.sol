@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {DeployDependency} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibProdBeaconsBase} from "./LibProdBeaconsBase.sol";
@@ -48,14 +48,12 @@ library LibStoxBeaconPerNetwork {
     /// @param beaconIndex The beacon's index (a `LibBeaconInvariants.*_BEACON_INDEX`).
     /// @param proxyRuntimeCodeBase The proxy's runtime code on Base.
     /// @param proxyRuntimeCodeV011 The proxy's runtime code on a 0.1.1-set chain.
-    /// @param implementationRuntimeCode The runtime code of the implementation the beacon serves on every chain.
     /// @return entries The entries.
-    function live(
-        uint256 beaconIndex,
-        bytes memory proxyRuntimeCodeBase,
-        bytes memory proxyRuntimeCodeV011,
-        bytes memory implementationRuntimeCode
-    ) internal pure returns (RegistryBeaconOnNetwork[] memory entries) {
+    function live(uint256 beaconIndex, bytes memory proxyRuntimeCodeBase, bytes memory proxyRuntimeCodeV011)
+        internal
+        pure
+        returns (RegistryBeaconOnNetwork[] memory entries)
+    {
         uint256[] memory ids = chainIds();
         entries = new RegistryBeaconOnNetwork[](ids.length);
         for (uint256 i = 0; i < ids.length; i++) {
@@ -67,21 +65,21 @@ library LibStoxBeaconPerNetwork {
                 codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[beaconIndex],
                 proxyCodeHash: keccak256(proxyRuntimeCode),
                 proxyRuntimeCode: proxyRuntimeCode,
-                implementation: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[beaconIndex],
-                implementationRuntimeCode: implementationRuntimeCode
+                implementation: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[beaconIndex]
             });
         }
     }
 
-    /// @notice `dependencies` followed by each distinct implementation `entries` embed, with its runtime code.
+    /// @notice `dependencies` followed by each distinct implementation `entries` embed, with `implementationRuntimeCode`.
     /// @param dependencies The suite's other dependencies.
     /// @param entries The suite's `beaconPerNetwork`.
+    /// @param implementationRuntimeCode The runtime code of the implementation every entry's beacon serves.
     /// @return The dependencies.
-    function withImplementations(DeployDependency[] memory dependencies, RegistryBeaconOnNetwork[] memory entries)
-        internal
-        pure
-        returns (DeployDependency[] memory)
-    {
+    function withImplementations(
+        DeployDependency[] memory dependencies,
+        RegistryBeaconOnNetwork[] memory entries,
+        bytes memory implementationRuntimeCode
+    ) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory all = new DeployDependency[](dependencies.length + entries.length);
         uint256 count = 0;
         for (uint256 i = 0; i < dependencies.length; i++) {
@@ -98,7 +96,7 @@ library LibStoxBeaconPerNetwork {
             }
             if (!seen) {
                 all[count] = DeployDependency({
-                    deployedAddress: entries[i].implementation, runtimeCode: entries[i].implementationRuntimeCode
+                    deployedAddress: entries[i].implementation, runtimeCode: implementationRuntimeCode
                 });
                 count++;
             }

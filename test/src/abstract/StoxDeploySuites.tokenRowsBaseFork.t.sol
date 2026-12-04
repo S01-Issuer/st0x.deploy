@@ -8,13 +8,13 @@ import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.47/src/abstract/Ra
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {LibConfigRegistryRegister} from "rain-deploy-0.1.47/src/lib/LibConfigRegistryRegister.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.24/src/interface/ICloneableFactoryV7.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.25/src/interface/ICloneableFactoryV7.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.27/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.28/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";

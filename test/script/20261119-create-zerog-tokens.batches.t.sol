@@ -8,14 +8,14 @@ import {Initializable} from "@openzeppelin-contracts-upgradeable-5.7.0/proxy/uti
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
-import {ICloneableV2} from "rain-factory-0.2.24/src/interface/ICloneableV2.sol";
+import {ICloneableV2} from "rain-factory-0.2.25/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
-import {DEPOSIT} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.27/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
+} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
+import {DEPOSIT} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.28/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
 
 import {
     createZerogTokensDeclaration,

@@ -10,8 +10,8 @@ import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.47/src/lib/LibSafeTxBuilderJson.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.27/src/interface/IAuthorizeV1.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
 
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../src/interface/IAuthorisable.sol";

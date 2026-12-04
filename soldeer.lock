@@ -48,20 +48,6 @@ checksum = "e14c9c3eb840ae2afc3f2cf23cbcccfd9b7490e9b39d3fe754655b8afcb96486"
 integrity = "d73cd56717b85e9a6f5c29d6d6b4857dfa3816238cafbe85c464f9a05e90c406"
 
 [[dependencies]]
-name = "rain-factory"
-version = "0.2.24"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory/0_2_24_03-12-2026_13:06:27_rain.zip"
-checksum = "78d24d3572d29f8a1cf83867c42874efcdcc8eb160bae4e36617997873a3ec14"
-integrity = "2169d3b8d14214874e71a4aa6234da813ccdfc599cd0dd386d4f37a2f67466af"
-
-[[dependencies]]
-name = "rain-factory-deploy"
-version = "0.2.15"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory-deploy/0_2_15_03-12-2026_19:49:25_rain.factory.zip"
-checksum = "a5ffae55dc1db3d7c423e34686321a825199ef2a7221fd4ac296d01ff1eb31d4"
-integrity = "2f41709fd537e4faa366cbe4bcc0d8b326e95146e14ca74a8a06a9023d0ae353"
-
-[[dependencies]]
 name = "rain-intorastring"
 version = "0.1.5"
 url = "https://soldeer-revisions.s3.amazonaws.com/rain-intorastring/0_1_5_18-11-2026_18:59:17_rain.zip"
@@ -158,13 +144,6 @@ version = "0.1.10"
 url = "https://soldeer-revisions.s3.amazonaws.com/rain-tofu-erc20-decimals-deploy/0_1_10_02-12-2026_17:40:06_rain.tofu.erc20-decimals.zip"
 checksum = "54c4d3fc86ad8b5195778e32db3df7fa8e2559298907657e0a2c3818c41a8dad"
 integrity = "d67a0a13e7111af7f350bb98d7b66845e02cc814765cf4cf1180a5de3a8929de"
-
-[[dependencies]]
-name = "rain-vats"
-version = "0.2.27"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-vats/0_2_27_03-12-2026_19:59:01_rain.zip"
-checksum = "d4d089d2d90330f249805fb94a8d548e6db4b0f3be058f1066ba85d375590222"
-integrity = "ad7661697410a5bdf911e01fd38f5c9c1e3fc9dd11c26b0132ef698a24b35715"
 
 [[dependencies]]
 name = "rain-verify-interface"

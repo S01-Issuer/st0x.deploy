@@ -7,7 +7,7 @@ import {IERC20} from "@openzeppelin-contracts-5.7.0/token/ERC20/IERC20.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.27/src/abstract/OffchainAssetReceiptVault.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
 
 import {Digest, IST0xOrchestratorV1, MintAuthV1} from "../../src/interface/deprecated/IST0xOrchestratorV1.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";

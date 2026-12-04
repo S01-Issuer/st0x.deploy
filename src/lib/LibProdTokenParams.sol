@@ -8,11 +8,11 @@ import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.15/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
@@ -40,8 +40,7 @@ library LibProdTokenParams {
         return LibStoxBeaconPerNetwork.live(
             LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX,
             LibStoxTokenProxy.RUNTIME_CODE_BASE,
-            LibStoxTokenProxy.RUNTIME_CODE_0_1_1,
-            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
+            LibStoxTokenProxy.RUNTIME_CODE_0_1_1
         );
     }
 
@@ -104,7 +103,9 @@ library LibProdTokenParams {
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        return LibStoxBeaconPerNetwork.withImplementations(dependencies, beaconPerNetwork);
+        return LibStoxBeaconPerNetwork.withImplementations(
+            dependencies, beaconPerNetwork, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
+        );
     }
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
@@ -112,8 +113,7 @@ library LibProdTokenParams {
         RegistryBeaconOnNetwork[] memory beaconPerNetwork = LibStoxBeaconPerNetwork.live(
             LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX,
             LibStoxWrapperProxy.RUNTIME_CODE_BASE,
-            LibStoxWrapperProxy.RUNTIME_CODE_0_1_1,
-            V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
+            LibStoxWrapperProxy.RUNTIME_CODE_0_1_1
         );
         for (uint256 i = 0; i < params.length; i++) {
             address token = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]);
@@ -140,6 +140,8 @@ library LibProdTokenParams {
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
         dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE});
-        return LibStoxBeaconPerNetwork.withImplementations(dependencies, beaconPerNetwork);
+        return LibStoxBeaconPerNetwork.withImplementations(
+            dependencies, beaconPerNetwork, V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
+        );
     }
 }

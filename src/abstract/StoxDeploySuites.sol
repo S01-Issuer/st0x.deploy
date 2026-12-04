@@ -12,21 +12,21 @@ import {
 import {ExternalDeployment} from "rain-deploy-0.1.47/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.47/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.24/src/lib/LibRainDeployClone.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.25/src/lib/LibRainDeployClone.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
-import {LibCloneCandidates} from "rain-factory-0.2.24/src/lib/LibCloneCandidates.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.24/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibCloneCandidates} from "rain-factory-0.2.25/src/lib/LibCloneCandidates.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.25/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.15/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE,
@@ -36,7 +36,7 @@ import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.15/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_1_15/CloneFactory.sol";
 
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
@@ -584,7 +584,9 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: LibStoxBeaconPerNetwork.withImplementations(dependencies, params.beaconPerNetwork),
+            dependencies: LibStoxBeaconPerNetwork.withImplementations(
+                dependencies, params.beaconPerNetwork, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
+            ),
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE_BASE
         });
         return suites;

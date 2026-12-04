@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.47/src/lib/LibRainDeploySnapshot.sol";
 import {
     DeployCandidate,
@@ -14,11 +14,12 @@ import {
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {LibStoxBeaconPerNetwork} from "../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -159,21 +160,29 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genTokenProxy() internal {
+        RegistryBeaconProxyParams memory params =
+            LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
         genProxyLib(
             GEN_TOKEN_PROXY_PATH,
             "LibStoxTokenProxy",
-            LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0]
+            params,
+            LibProdTokenParams.tokenDependencies(params.beaconPerNetwork)
         );
     }
 
     /// @notice Writes a proxy's runtime code on Base and on a 0.1.1-set chain. The proxy holds the beacon its
     /// binding resolves to as an immutable, so its code differs between the two beacon sets.
-    function genProxyLib(string memory path, string memory libName, RegistryBeaconProxyParams memory params) internal {
+    function genProxyLib(
+        string memory path,
+        string memory libName,
+        RegistryBeaconProxyParams memory params,
+        DeployDependency[] memory dependencies
+    ) internal {
         bytes memory codeBase = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-            Vm(address(vm)), params, LibSafeInvariants.BASE_CHAIN_ID
+            Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
         );
         bytes memory code0_1_1 = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-            Vm(address(vm)), params, LibSafeInvariants.ETHEREUM_CHAIN_ID
+            Vm(address(vm)), params, dependencies, LibSafeInvariants.ETHEREUM_CHAIN_ID
         );
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
@@ -242,16 +251,25 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genWrapperProxy() internal {
+        RegistryBeaconProxyParams memory params =
+            LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
         genProxyLib(
             GEN_WRAPPER_PROXY_PATH,
             "LibStoxWrapperProxy",
-            LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0]
+            params,
+            LibProdTokenParams.wrapperDependencies(abi.decode(params.data, (address)), params.beaconPerNetwork)
         );
     }
 
     function genOrchestratorProxy() internal {
+        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
         genProxyLib(
-            GEN_ORCHESTRATOR_PROXY_PATH, "LibST0xOrchestratorProxy", LibProdOrchestratorParams.orchestratorParams()
+            GEN_ORCHESTRATOR_PROXY_PATH,
+            "LibST0xOrchestratorProxy",
+            params,
+            LibStoxBeaconPerNetwork.withImplementations(
+                new DeployDependency[](0), params.beaconPerNetwork, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
+            )
         );
     }
 
