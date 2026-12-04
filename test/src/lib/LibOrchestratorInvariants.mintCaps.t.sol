@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 
 import {
     ST0xOrchestrator,
@@ -16,7 +15,9 @@ import {
     ORCHESTRATOR_EMERGENCY_ROLE,
     ORCHESTRATOR_EMERGENCY_ADMIN_ROLE
 } from "../../../src/concrete/ST0xOrchestrator.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {
     BeaconNotDeployed,
@@ -65,6 +66,12 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         deployedBeacon = LibTestOrchestratorDeploy.deployBeacon(vm);
     }
 
+    function orchestratorBeaconCodehash() internal view returns (bytes32) {
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+    }
+
     function deployInstance() internal returns (IAccessControl) {
         return IAccessControl(LibTestOrchestratorDeploy.deployInstance(vm, deployKey));
     }
@@ -90,7 +97,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     /// @notice The derived beacon and instance are where the production
     /// deploy actually creates them.
     function testMintCapsAddressesMatchDeploy() external {
-        assertEq(deployedBeacon, LibOrchestratorInvariants.mintCapsBeacon(), "beacon");
+        assertEq(deployedBeacon, LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON, "beacon");
         assertEq(address(deployInstance()), LibOrchestratorInvariants.mintCapsInstance(), "instance");
     }
 
@@ -107,14 +114,11 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     function testFuzzAssertMintCapsBeaconSetRevertsOnOtherCode(bytes memory code) external {
         // Deployed code never starts 0xef (EIP-3541); vm.etch reads 0xef01 as an EIP-7702 designator.
         vm.assume(code.length > 0 && code[0] != 0xef);
-        vm.assume(keccak256(code) != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH);
+        vm.assume(keccak256(code) != orchestratorBeaconCodehash());
         vm.etch(deployedBeacon, code);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconCodehashMismatch.selector,
-                deployedBeacon,
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
-                keccak256(code)
+                BeaconCodehashMismatch.selector, deployedBeacon, orchestratorBeaconCodehash(), keccak256(code)
             )
         );
         harness.callAssertMintCapsBeaconSet();
@@ -124,7 +128,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     /// key included.
     function testFuzzAssertMintCapsBeaconSetRevertsOnOtherOwner(address owner) external {
         vm.assume(owner != timelock && owner != address(0));
-        address beacon = LibOrchestratorInvariants.mintCapsBeacon();
+        address beacon = LibOrchestratorInvariants.mintCapsBeacon(block.chainid);
         vm.prank(timelock);
         UpgradeableBeacon(beacon).transferOwnership(owner);
         vm.expectRevert(abi.encodeWithSelector(BeaconOwnerMismatch.selector, beacon, timelock, owner));
@@ -132,7 +136,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     }
 
     function testAssertMintCapsBeaconSetRevertsOnRenouncedOwner() external {
-        address beacon = LibOrchestratorInvariants.mintCapsBeacon();
+        address beacon = LibOrchestratorInvariants.mintCapsBeacon(block.chainid);
         vm.prank(timelock);
         UpgradeableBeacon(beacon).renounceOwnership();
         vm.expectRevert(abi.encodeWithSelector(BeaconOwnerMismatch.selector, beacon, timelock, address(0)));
@@ -140,7 +144,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     }
 
     function testAssertMintCapsBeaconSetRevertsOnOtherImplementation() external {
-        address beacon = LibOrchestratorInvariants.mintCapsBeacon();
+        address beacon = LibOrchestratorInvariants.mintCapsBeacon(block.chainid);
         address other = address(new ST0xOrchestrator());
         vm.prank(timelock);
         UpgradeableBeacon(beacon).upgradeTo(other);
