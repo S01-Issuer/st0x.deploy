@@ -94,13 +94,17 @@ library LibProdTokenParams {
         return LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
-    function tokenDependencies() internal pure returns (DeployDependency[] memory) {
+    function tokenDependencies(RegistryBeaconOnNetwork[] memory beaconPerNetwork)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        return dependencies;
+        return LibStoxBeaconPerNetwork.withImplementations(dependencies, beaconPerNetwork);
     }
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
@@ -125,13 +129,17 @@ library LibProdTokenParams {
         return LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
     }
 
-    function wrapperDependencies(address token) internal pure returns (DeployDependency[] memory) {
+    function wrapperDependencies(address token, RegistryBeaconOnNetwork[] memory beaconPerNetwork)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
         DeployDependency[] memory dependencies = new DeployDependency[](3);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
         dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE});
-        return dependencies;
+        return LibStoxBeaconPerNetwork.withImplementations(dependencies, beaconPerNetwork);
     }
 }

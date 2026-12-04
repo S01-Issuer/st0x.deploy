@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
+import {DeployDependency} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
@@ -70,5 +71,41 @@ library LibStoxBeaconPerNetwork {
                 implementationRuntimeCode: implementationRuntimeCode
             });
         }
+    }
+
+    /// @notice `dependencies` followed by each distinct implementation `entries` embed, with its runtime code.
+    /// @param dependencies The suite's other dependencies.
+    /// @param entries The suite's `beaconPerNetwork`.
+    /// @return The dependencies.
+    function withImplementations(DeployDependency[] memory dependencies, RegistryBeaconOnNetwork[] memory entries)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
+        DeployDependency[] memory all = new DeployDependency[](dependencies.length + entries.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            all[count] = dependencies[i];
+            count++;
+        }
+        for (uint256 i = 0; i < entries.length; i++) {
+            bool seen = false;
+            for (uint256 j = 0; j < count; j++) {
+                if (all[j].deployedAddress == entries[i].implementation) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                all[count] = DeployDependency({
+                    deployedAddress: entries[i].implementation, runtimeCode: entries[i].implementationRuntimeCode
+                });
+                count++;
+            }
+        }
+        assembly ("memory-safe") {
+            mstore(all, count)
+        }
+        return all;
     }
 }
