@@ -17,6 +17,7 @@ import {
 } from "rain-factory-0.2.25/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
@@ -257,12 +258,16 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         SupportedNetwork memory network
     ) internal returns (address) {
         DeploySuite memory suite = suiteNamed(all, key);
-        address deployed =
-            deployStep(declared, suite)(vm, network.name, DEPLOYER, deployStepData(declared, suite, network.chainId));
+        bytes memory paramsData = deployStepData(declared, suite, network.chainId);
+        address deployed = deployStep(declared, suite)(vm, network.name, DEPLOYER, paramsData);
         string memory label = string.concat(key, " on ", network.name);
+        // The proxy holds the chain's beacon as an immutable, so its code is the chain's entry's, not the stored Base code.
+        RegistryBeaconOnNetwork memory onNetwork = LibRainDeployRegistryBeaconProxy.beaconOnNetwork(
+            abi.decode(paramsData, (RegistryBeaconProxyParams)), network.chainId
+        );
         assertEq(deployed, suite.storedDeployedAddress, label);
-        assertEq(deployed.code, suite.storedRuntimeCode, label);
-        assertEq(deployed.codehash, suite.storedBytecodeHash, label);
+        assertEq(deployed.code, onNetwork.proxyRuntimeCode, label);
+        assertEq(deployed.codehash, onNetwork.proxyCodeHash, label);
         return deployed;
     }
 
@@ -299,13 +304,6 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
 
     function testEveryTokenAndWrapperSuiteLandsAtItsStoredAddressOnEveryNetwork() external {
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
-        LibTestDeploy.bind(
-            vm,
-            LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.WRAPPER_BEACON_NAME,
-            "address",
-            abi.encode(LibRainDeploy.deployZoltu(V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE))
-        );
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory all = allSuites(declared);
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
@@ -315,6 +313,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(networks[i].chainId);
+            LibTestTokenEnvironment.placeLiveBeacons(vm, networks[i].chainId);
             for (uint256 j = 0; j < configs.length; j++) {
                 IAuthorizeV1 authorizer = configs[j].region == Region.US ? usAuthorizer : euAuthorizer;
                 deployTokenAndWrapper(declared, all, networks[i], configs[j], j < productionTokenCount, authorizer);
