@@ -40,4 +40,9 @@ contract QsepSetFleetAuthoriserHarness is QsepSetFleetAuthoriser {
     function callAssertPostState() external view {
         assertPostState(false);
     }
+
+    /// @dev The post-state as `run()` checks it after a bundle carrying the swap.
+    function callAssertPostStateAfterTheSwap() external view {
+        assertPostState(true);
+    }
 }

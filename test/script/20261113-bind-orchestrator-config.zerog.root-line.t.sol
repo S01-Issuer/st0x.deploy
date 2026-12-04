@@ -14,7 +14,6 @@ import {
     SafeNotOrchestratorConfigDelegate
 } from "../../script/20261113-bind-orchestrator-config.s.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -164,10 +163,7 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
 
     /// 0G's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
     function testZerogPreflightRefusesTheLiveBeaconOffItsCodehash() external {
-        assertTrue(
-            beacon() != LibProdOrchestratorParams.orchestratorParams().beaconPerNetwork[0].beacon,
-            "not the candidate beacon"
-        );
+        assertTrue(beacon() != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "not the candidate beacon");
         assertEq(beacon().codehash, LibTestOrchestratorConfigBind.liveBeaconCodehash(), "pinned beacon");
         sScript.callPreflight();
         vm.etch(beacon(), hex"00");

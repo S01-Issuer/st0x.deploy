@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
+import {DeployDependency} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.24/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
@@ -46,20 +47,20 @@ library LibStoxBeaconPerNetwork {
     /// the implementation it serves.
     /// @param beaconIndex The beacon's index (a `LibBeaconInvariants.*_BEACON_INDEX`).
     /// @param proxyRuntimeCodeBase The proxy's runtime code on Base.
-    /// @param proxyRuntimeCode0_1_1 The proxy's runtime code on a 0.1.1-set chain.
+    /// @param proxyRuntimeCodeV011 The proxy's runtime code on a 0.1.1-set chain.
     /// @param implementationRuntimeCode The runtime code of the implementation the beacon serves on every chain.
     /// @return entries The entries.
     function live(
         uint256 beaconIndex,
         bytes memory proxyRuntimeCodeBase,
-        bytes memory proxyRuntimeCode0_1_1,
+        bytes memory proxyRuntimeCodeV011,
         bytes memory implementationRuntimeCode
     ) internal pure returns (RegistryBeaconOnNetwork[] memory entries) {
         uint256[] memory ids = chainIds();
         entries = new RegistryBeaconOnNetwork[](ids.length);
         for (uint256 i = 0; i < ids.length; i++) {
             bytes memory proxyRuntimeCode =
-                LibBeaconInvariants.runsBaseBeaconSet(ids[i]) ? proxyRuntimeCodeBase : proxyRuntimeCode0_1_1;
+                LibBeaconInvariants.runsBaseBeaconSet(ids[i]) ? proxyRuntimeCodeBase : proxyRuntimeCodeV011;
             entries[i] = RegistryBeaconOnNetwork({
                 chainId: ids[i],
                 beacon: liveBeacon(ids[i], beaconIndex),
@@ -70,5 +71,41 @@ library LibStoxBeaconPerNetwork {
                 implementationRuntimeCode: implementationRuntimeCode
             });
         }
+    }
+
+    /// @notice `dependencies` followed by each distinct implementation `entries` embed, with its runtime code.
+    /// @param dependencies The suite's other dependencies.
+    /// @param entries The suite's `beaconPerNetwork`.
+    /// @return The dependencies.
+    function withImplementations(DeployDependency[] memory dependencies, RegistryBeaconOnNetwork[] memory entries)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
+        DeployDependency[] memory all = new DeployDependency[](dependencies.length + entries.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            all[count] = dependencies[i];
+            count++;
+        }
+        for (uint256 i = 0; i < entries.length; i++) {
+            bool seen = false;
+            for (uint256 j = 0; j < count; j++) {
+                if (all[j].deployedAddress == entries[i].implementation) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                all[count] = DeployDependency({
+                    deployedAddress: entries[i].implementation, runtimeCode: entries[i].implementationRuntimeCode
+                });
+                count++;
+            }
+        }
+        assembly ("memory-safe") {
+            mstore(all, count)
+        }
+        return all;
     }
 }

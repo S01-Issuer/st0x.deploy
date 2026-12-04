@@ -52,6 +52,7 @@ import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig} from "../lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../lib/LibProdTokenParams.sol";
+import {LibStoxBeaconPerNetwork} from "../lib/LibStoxBeaconPerNetwork.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
@@ -537,7 +538,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(),
+                dependencies: LibProdTokenParams.tokenDependencies(params[i].beaconPerNetwork),
                 runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE
             });
         }
@@ -557,7 +558,9 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                dependencies: LibProdTokenParams.wrapperDependencies(
+                    abi.decode(params[i].data, (address)), params[i].beaconPerNetwork
+                ),
                 runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE_BASE
             });
         }
@@ -581,7 +584,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: dependencies,
+            dependencies: LibStoxBeaconPerNetwork.withImplementations(dependencies, params.beaconPerNetwork),
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE_BASE
         });
         return suites;

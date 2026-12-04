@@ -291,6 +291,24 @@ contract HandSafeOwnedBaseVaultsToTimelockTest is Test {
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK);
     }
 
+    /// With no vault left on the Safe nothing moves, so the authoriser grant maps are not checked: a Safe holding an
+    /// authoriser admin role does not block the record.
+    function testPreflightSkipsTheGrantMapsOnceNoVaultIsOnTheSafe() external {
+        HandSafeOwnedBaseVaultsToTimelockHarness script = forkBaseAtBackfill("no-vault-on-safe");
+        address safe = LibSafeInvariants.safeForChainId(block.chainid);
+        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
+        address[6] memory vaults = safeOwnedBaseVaults();
+        for (uint256 i = 0; i < vaults.length; i++) {
+            vm.prank(safe);
+            Ownable(vaults[i]).transferOwnership(timelock);
+        }
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(block.chainid);
+        bytes32 adminRole = LibAuthoriserInvariants.expectedGrants(safe, timelock)[0].role;
+        vm.prank(timelock);
+        IAccessControl(authoriser).grantRole(adminRole, safe);
+        script.callPreflight();
+    }
+
     function testRefusesStrangerOwner() external {
         HandSafeOwnedBaseVaultsToTimelockHarness script = forkBaseAtBackfill("stranger");
         address stranger = makeAddr("stranger");

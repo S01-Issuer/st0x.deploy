@@ -408,12 +408,12 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         uint256 preRun = vm.snapshotState();
         sendAsSafe();
         (, string memory name) = runMultiCall();
-        assertFalse(vm.contains(name, "setAuthorizer"), "revokes alone: no setAuthorizer in the name");
+        assertEq(name, "ST0x tQSEP: revoke 0x1c66 V3 roles", "revokes alone");
 
         vm.revertToState(preRun);
         revokeAsSafe();
         (, name) = runMultiCall();
-        assertFalse(vm.contains(name, "revoke"), "swap alone: no revoke in the name");
+        assertEq(name, "ST0x tQSEP: setAuthorizer to the fleet authoriser", "swap alone");
     }
 
     /// Once the swap and the revokes have executed, the bundle is the record
@@ -431,6 +431,16 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         revokeAsSafe();
         vm.expectRevert(abi.encodeWithSelector(QsepNotOnFleetAuthoriser.selector, V3));
         script.callAssertPostState();
+    }
+
+    /// After the swap the post-state refuses a vault the Safe does not own.
+    function testPostStateAfterTheSwapRefusesAVaultTheSafeDoesNotOwn() external {
+        forkPreSwap("testPostStateAfterTheSwapRefusesAVaultTheSafeDoesNotOwn");
+        sendAsSafe();
+        revokeAsSafe();
+        vm.mockCall(VAULT, abi.encodeCall(IOwnable.owner, ()), abi.encode(address(0xdead)));
+        vm.expectRevert(abi.encodeWithSelector(QsepVaultNotOwnedBySafe.selector, address(0xdead)));
+        script.callAssertPostStateAfterTheSwap();
     }
 
     /// The post-state refuses a retired signer still holding a V3 role: the

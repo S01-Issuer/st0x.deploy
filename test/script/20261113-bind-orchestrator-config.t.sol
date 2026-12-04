@@ -25,7 +25,6 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -142,10 +141,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
     function testPreflightRefusesTheLiveBeaconOffItsCodehash() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("beacon-codehash");
         address beacon = LibTestOrchestratorConfigBind.liveBeacon();
-        assertTrue(
-            beacon != LibProdOrchestratorParams.orchestratorParams().beaconPerNetwork[0].beacon,
-            "not the candidate beacon"
-        );
+        assertTrue(beacon != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "not the candidate beacon");
         script.callPreflight();
         vm.etch(beacon, hex"00");
         vm.expectRevert(

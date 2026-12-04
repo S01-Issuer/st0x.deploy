@@ -417,6 +417,16 @@ contract ZerogOrchestratorRolesRolloutTest is ZerogOrchestratorRolesFixture {
         executor.execute();
     }
 
+    function testExecuteRefusesTheBatchNotDoneAfterExecution() external {
+        scheduleAsSigners();
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        ExecuteZerogOrchestratorRoles executor = new ExecuteZerogOrchestratorRoles();
+        bytes32 id = LibZerogOrchestratorRoles.operationId(zerogTimelock());
+        vm.mockCall(zerogTimelock(), abi.encodeCall(TimelockController.isOperationDone, (id)), abi.encode(false));
+        vm.expectRevert(abi.encodeWithSelector(ZerogOrchestratorRolesNotDone.selector, id));
+        executor.execute();
+    }
+
     function testExecuteRefusesAGrantMissingAfterExecution() external {
         scheduleAsSigners();
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
