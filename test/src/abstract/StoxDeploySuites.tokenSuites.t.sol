@@ -26,6 +26,8 @@ import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxWrappedTokenVault} from "../../../src/concrete/StoxWrappedTokenVault.sol";
 import {StoxTokenConfigV1, Region} from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
+import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -39,21 +41,23 @@ import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 /// suite, keyed by its symbol, deploying the params its listing facts make, and landing at its stored address with its
 /// stored runtime code on every deployment network.
 contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
-    /// Every chain's entry declares `beacon`.
-    function assertEveryBeacon(RegistryBeaconProxyParams memory params, address beacon, string memory label)
-        internal
-        pure
-    {
+    /// One entry per ST0x chain, declaring `baseBeacon` on Base and `otherBeacon` everywhere else.
+    function assertLiveBeacons(
+        RegistryBeaconProxyParams memory params,
+        address baseBeacon,
+        address otherBeacon,
+        string memory label
+    ) internal pure {
         assertEq(params.beaconPerNetwork.length, 6, label);
         for (uint256 i = 0; i < params.beaconPerNetwork.length; i++) {
-            assertEq(params.beaconPerNetwork[i].beacon, beacon, label);
+            bool base = params.beaconPerNetwork[i].chainId == LibSafeInvariants.BASE_CHAIN_ID;
+            assertEq(params.beaconPerNetwork[i].beacon, base ? baseBeacon : otherBeacon, label);
         }
     }
 
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-suites.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-suites.timelock"))));
 
     /// Released and candidate alike, so a suite declared as a release is counted.
     function declaredSuitesWhere(
@@ -210,40 +214,32 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function testEachTokenSuiteProxiesAndDependsOnTheReceiptVaultBeaconSuite() external view {
-        DeployDeclaration memory declared = declaration();
-        (DeploySuite memory beacon, bool found) = candidateOf(declared, RECEIPT_VAULT_BEACON);
-        assertTrue(found, RECEIPT_VAULT_BEACON);
-        DeploySuite[] memory suites = declaredSuitesWhere(declared, isTokenSuite);
+    /// Base's V1 receipt-vault beacon on Base; elsewhere the 0.1.1 set deployer's second CREATE.
+    function testEachTokenSuiteProxiesEachChainsLiveReceiptVaultBeacon() external view {
+        DeploySuite[] memory suites = declaredSuitesWhere(declaration(), isTokenSuite);
+        address other = vm.computeCreateAddress(V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1, 2);
         for (uint256 i = 0; i < suites.length; i++) {
-            assertEveryBeacon(
+            assertLiveBeacons(
                 LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]),
-                beacon.storedDeployedAddress,
+                LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1,
+                other,
                 suites[i].suite
-            );
-            assertEq(
-                dependencyCodeHash(suites[i], beacon.storedDeployedAddress), beacon.storedBytecodeHash, suites[i].suite
             );
         }
     }
 
-    function testEachWrapperSuiteProxiesAndDependsOnTheWrappedTokenVaultBeaconSuiteAndItsToken() external view {
+    /// Base's V1 wrapped-token-vault beacon on Base; elsewhere the 0.1.1 wrapped-token-vault beacon.
+    function testEachWrapperSuiteProxiesEachChainsLiveWrapperBeaconAndDependsOnItsToken() external view {
         DeployDeclaration memory declared = declaration();
-        (DeploySuite memory beacon, bool found) = candidateOf(declared, WRAPPED_TOKEN_VAULT_BEACON);
-        assertTrue(found, WRAPPED_TOKEN_VAULT_BEACON);
         DeploySuite[] memory all = allSuites(declared);
         DeploySuite[] memory wrappers = declaredSuitesWhere(declared, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
-            assertEveryBeacon(
+            assertLiveBeacons(
                 LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]),
-                beacon.storedDeployedAddress,
-                wrappers[i].suite
-            );
-            assertEq(
-                dependencyCodeHash(wrappers[i], beacon.storedDeployedAddress),
-                beacon.storedBytecodeHash,
+                LibProdDeployV1.STOX_WRAPPED_TOKEN_VAULT_BEACON_V1,
+                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_0_1_1,
                 wrappers[i].suite
             );
             assertEq(
@@ -303,7 +299,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
 
     function testEveryTokenAndWrapperSuiteLandsAtItsStoredAddressOnEveryNetwork() external {
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
+            LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
         LibTestDeploy.bind(
             vm,
             LibRegistryAuthority.ROOT_AUTHORITY,

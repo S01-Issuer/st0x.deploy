@@ -31,6 +31,7 @@ import {
 } from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 
@@ -41,13 +42,12 @@ contract LibProdTokenParamsTest is Test {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
-    function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
-        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+    function testVaultBeaconIsTheLiveBeaconOwnedByTheChainTimelock() external {
+        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm);
         assertEq(LibProdTokenParams.vaultBeacon(block.chainid), vaultBeacon, "vault beacon");
         assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
-        assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
+        assertEq(Ownable(vaultBeacon).owner(), LibTimelockInvariants.timelockForChainId(block.chainid), "owner");
     }
 
     function testEachParamsIsARegistryBeaconProxyOfItsRowOverTheRootVaultBeacon() external pure {
@@ -114,21 +114,19 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryAndVaultBeaconAsDeployed() external {
-        (, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+    function testDependenciesAreTheV8FactoryAndRegistryAsDeployed() external {
+        LibTestTokenEnvironment.deployBeacons(vm);
         DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
-        assertEq(deps.length, 3, "dependencies");
+        assertEq(deps.length, 2, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_ADDRESS.code, "registry code");
-        assertEq(deps[2].deployedAddress, beacon, "beacon address");
-        assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
+            LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
