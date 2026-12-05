@@ -527,6 +527,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        // One copy of the dependency code for every token: a copy per suite ran the declaration out of memory.
+        DeployDependency[] memory dependencies = LibProdTokenParams.tokenDependencies();
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol)),
@@ -537,7 +539,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(),
+                dependencies: dependencies,
                 runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
             });
         }
@@ -547,6 +549,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     function wrapperSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.wrapperParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        DeployDependency[] memory template = LibProdTokenParams.wrapperDependencies(address(0));
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol), WRAPPER_SUFFIX),
@@ -557,7 +560,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address)), template),
                 runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
             });
         }
