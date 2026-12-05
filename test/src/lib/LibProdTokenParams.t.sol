@@ -20,6 +20,7 @@ import {
 import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
+import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxTokenProxy} from "../../../src/generated/LibStoxTokenProxy.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
@@ -123,7 +124,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
         assertEq(deps[3].deployedAddress, UpgradeableBeacon(beacon).implementation(), "implementation address");
         assertEq(deps[3].runtimeCode, UpgradeableBeacon(beacon).implementation().code, "implementation code");
-        address facet = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
+        address facet = LibRainDeploy.deployZoltu(type(StoxCorporateActionsFacet).creationCode);
         assertEq(deps[4].deployedAddress, facet, "facet address");
         assertEq(deps[4].runtimeCode, facet.code, "facet code");
         assertEq(deps[5].deployedAddress, receiptBeacon, "receipt beacon address");
