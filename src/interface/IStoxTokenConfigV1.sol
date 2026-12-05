@@ -41,6 +41,6 @@ interface IStoxTokenConfigV1 {
 
     /// @notice Reachable on every vault through its `fallback`; refuses once
     /// the vault is initialized.
-    /// @return The rain-vats V3 init data derived from `data`.
+    /// @return The rain-vats V4 init data derived from `data`, with `data` as its `domainConfig`.
     function initializeStoxToken(bytes calldata data) external returns (bytes memory);
 }

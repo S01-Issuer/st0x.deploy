@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.26/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.17/src/generated/0_2_5/CloneFactory.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
@@ -23,9 +23,9 @@ library LibProdOrchestratorParams {
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
             beaconPerNetwork: LibStoxBeaconPerNetwork.everywhere(
-                V4.ST0X_ORCHESTRATOR_BEACON_0_1_31,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_0_1_31,
-                V4.ST0X_ORCHESTRATOR_0_1_31,
+                V4.ST0X_ORCHESTRATOR_BEACON_0_1_32,
+                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_0_1_32,
+                V4.ST0X_ORCHESTRATOR_0_1_32,
                 LibST0xOrchestratorProxy.RUNTIME_CODE
             ),
             data: "",

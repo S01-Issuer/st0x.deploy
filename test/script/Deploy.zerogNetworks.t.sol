@@ -115,7 +115,7 @@ contract DeployZerogNetworksTest is Test {
     /// included.
     function testEveryReleaseRunsOnEveryNetwork() external view {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
-        assertEq(released.length, 16, "every release");
+        assertEq(released.length, 42, "every release");
         for (uint256 i = 0; i < released.length; i++) {
             assertRunsOnEveryNetwork(released[i].suite);
         }
@@ -124,7 +124,7 @@ contract DeployZerogNetworksTest is Test {
     /// @notice The releases by name, so a dropped or renamed release fails
     /// here rather than leaving the loop above vacuous.
     function testTheNamedReleasesRunOnEveryNetwork() external view {
-        string[16] memory releases = [
+        string[42] memory releases = [
             "stox-corporate-actions-facet@0_1_1",
             "stox-receipt@0_1_1",
             "stox-receipt-vault@0_1_1",
@@ -140,7 +140,33 @@ contract DeployZerogNetworksTest is Test {
             "stox-receipt-vault@0_1_30",
             "stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_30",
             "stox-orchestrator@0_1_30",
-            "stox-orchestrator-beacon-set-deployer@0_1_30"
+            "stox-orchestrator-beacon-set-deployer@0_1_30",
+            "stox-receipt@0_1_31",
+            "stox-receipt-vault@0_1_31",
+            "stox-wrapped-token-vault@0_1_31",
+            "stox-wrapped-token-vault-beacon@0_1_31",
+            "stox-offchain-asset-receipt-vault-authorizer@0_1_31",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31",
+            "stox-corporate-actions-facet@0_1_31",
+            "stox-orchestrator@0_1_31",
+            "stox-attest-sub-parser@0_1_31",
+            "stox-governance-timelock@0_1_31",
+            "stox-receipt-beacon@0_1_31",
+            "stox-receipt-vault-beacon@0_1_31",
+            "stox-orchestrator-beacon@0_1_31",
+            "stox-receipt@0_1_32",
+            "stox-receipt-vault@0_1_32",
+            "stox-wrapped-token-vault@0_1_32",
+            "stox-wrapped-token-vault-beacon@0_1_32",
+            "stox-offchain-asset-receipt-vault-authorizer@0_1_32",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32",
+            "stox-corporate-actions-facet@0_1_32",
+            "stox-orchestrator@0_1_32",
+            "stox-attest-sub-parser@0_1_32",
+            "stox-governance-timelock@0_1_32",
+            "stox-receipt-beacon@0_1_32",
+            "stox-receipt-vault-beacon@0_1_32",
+            "stox-orchestrator-beacon@0_1_32"
         ];
         for (uint256 i = 0; i < releases.length; i++) {
             assertRunsOnEveryNetwork(releases[i]);

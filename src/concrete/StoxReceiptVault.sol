@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {LibCorporateAction, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../lib/LibCorporateAction.sol";
 import {LibRebase} from "../lib/LibRebase.sol";
@@ -83,6 +83,9 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
         }
         return super.initialize(abi.decode(result, (bytes)));
     }
+
+    /// @dev `initializeStoxToken` stored `domainConfig` before `super.initialize`.
+    function initializeDomain(bytes memory) internal override {}
 
     /// @notice The corporate actions facet's `resolvedName`, staticcalled on
     /// this vault so it reaches the facet through `fallback`.

@@ -12,13 +12,13 @@ import {
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     CREATION_CODE as CLONE_FACTORY_V8_CREATION_CODE
-} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.16/src/concrete/CloneFactory.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-deploy-0.2.17/src/generated/0_2_5/CloneFactory.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.17/src/concrete/CloneFactory.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.28/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.30/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxCorporateActionsFacet} from "../../src/concrete/StoxCorporateActionsFacet.sol";
 import {

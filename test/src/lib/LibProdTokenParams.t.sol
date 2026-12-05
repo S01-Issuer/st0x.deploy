@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -11,12 +12,12 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.17/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-0.2.26/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
@@ -110,10 +111,10 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryAndVaultBeaconAsDeployed() external {
-        (, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+    function testDependenciesAreTheV8FactoryRegistryVaultBeaconAndWhatInitializeReachesAsDeployed() external {
+        (address receiptBeacon, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
         DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
-        assertEq(deps.length, 4, "dependencies");
+        assertEq(deps.length, 7, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
@@ -122,9 +123,18 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
         assertEq(deps[3].deployedAddress, UpgradeableBeacon(beacon).implementation(), "implementation address");
         assertEq(deps[3].runtimeCode, UpgradeableBeacon(beacon).implementation().code, "implementation code");
+        address facet = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
+        assertEq(deps[4].deployedAddress, facet, "facet address");
+        assertEq(deps[4].runtimeCode, facet.code, "facet code");
+        assertEq(deps[5].deployedAddress, receiptBeacon, "receipt beacon address");
+        assertEq(deps[5].runtimeCode, receiptBeacon.code, "receipt beacon code");
+        address receipt = UpgradeableBeacon(receiptBeacon).implementation();
+        assertEq(deps[6].deployedAddress, receipt, "receipt address");
+        assertEq(deps[6].runtimeCode, receipt.code, "receipt code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
             LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
 

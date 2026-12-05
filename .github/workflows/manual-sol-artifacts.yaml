@@ -166,6 +166,32 @@ on:
           - stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_30
           - stox-orchestrator@0_1_30
           - stox-orchestrator-beacon-set-deployer@0_1_30
+          - stox-receipt@0_1_31
+          - stox-receipt-vault@0_1_31
+          - stox-wrapped-token-vault@0_1_31
+          - stox-wrapped-token-vault-beacon@0_1_31
+          - stox-offchain-asset-receipt-vault-authorizer@0_1_31
+          - stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31
+          - stox-corporate-actions-facet@0_1_31
+          - stox-orchestrator@0_1_31
+          - stox-attest-sub-parser@0_1_31
+          - stox-governance-timelock@0_1_31
+          - stox-receipt-beacon@0_1_31
+          - stox-receipt-vault-beacon@0_1_31
+          - stox-orchestrator-beacon@0_1_31
+          - stox-receipt@0_1_32
+          - stox-receipt-vault@0_1_32
+          - stox-wrapped-token-vault@0_1_32
+          - stox-wrapped-token-vault-beacon@0_1_32
+          - stox-offchain-asset-receipt-vault-authorizer@0_1_32
+          - stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32
+          - stox-corporate-actions-facet@0_1_32
+          - stox-orchestrator@0_1_32
+          - stox-attest-sub-parser@0_1_32
+          - stox-governance-timelock@0_1_32
+          - stox-receipt-beacon@0_1_32
+          - stox-receipt-vault-beacon@0_1_32
+          - stox-orchestrator-beacon@0_1_32
       legacy:
         description: "Send type-0 transactions on every network this run broadcasts to. HyperEVM needs them; Robinhood Chain rejects them. A network where the suite already has code is skipped before fee estimation, so a suite new to both chains takes one dispatch each way."
         required: false

@@ -8,16 +8,16 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Base64} from "@openzeppelin-contracts-5.7.0/utils/Base64.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultPaymentMintAuthorizerV1Config
-} from "rain-vats-0.2.28/src/concrete/authorize/OffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 import {
     StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1
 } from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 import {VerifyAlwaysApproved} from "rain-verify-interface-0.1.0/src/concrete/VerifyAlwaysApproved.sol";
 import {MockERC20} from "../../concrete/MockERC20.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.16/src/concrete/CloneFactory.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.17/src/concrete/CloneFactory.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxReceipt} from "../../../src/concrete/StoxReceipt.sol";
 import {
@@ -28,9 +28,9 @@ import {
     CorporateActionsFacetNotDeployed
 } from "../../../src/error/ErrCorporateAction.sol";
 import {
-    IOffchainAssetReceiptVaultV1,
-    OffchainAssetReceiptVaultConfigV3
-} from "rain-vats-0.2.28/src/interface/IOffchainAssetReceiptVaultV1.sol";
+    IOffchainAssetReceiptVaultV2,
+    OffchainAssetReceiptVaultConfigV4
+} from "rain-vats-0.2.30/src/interface/IOffchainAssetReceiptVaultV2.sol";
 import {SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../../../src/lib/LibCorporateAction.sol";
 import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
@@ -287,35 +287,38 @@ contract StoxReceiptVaultInitializeTest is Test {
     }
 
     /// Authority, RBAC name, receipt-beacon name and metadata reach rain-vats
-    /// unchanged, beside the name and symbol derived from the listing.
-    function testInitializePassesTheV3ConfigThrough() external {
+    /// unchanged, beside the name and symbol derived from the listing, with the
+    /// st0x init data as the domain config.
+    function testInitializePassesTheV4ConfigThrough() external {
         LibTestDeploy.bindRbac(vm, AUTHORITY, RBAC_NAME, OWNER, _newCorporateActionsAuthorizer());
         StoxTokenConfigV1 memory config = _config("US0378331005", "AAPL", "Apple Inc.", Region.US);
         config.metadata = abi.encode(keccak256("st0x.test.metadata"), bytes("payload"));
         StoxReceiptVault vault = _uninitializedVault();
 
+        bytes memory data = abi.encode(STOX_TOKEN_CONFIG_V1_TAG, config);
         vm.recordLogs();
-        vault.initialize(abi.encode(STOX_TOKEN_CONFIG_V1_TAG, config));
+        vault.initialize(data);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; i++) {
             if (
                 logs[i].emitter == address(vault)
-                    && logs[i].topics[0] == IOffchainAssetReceiptVaultV1.OffchainAssetReceiptVaultInitializedV3.selector
+                    && logs[i].topics[0] == IOffchainAssetReceiptVaultV2.OffchainAssetReceiptVaultInitializedV4.selector
             ) {
-                (, OffchainAssetReceiptVaultConfigV3 memory v3,,) =
-                    abi.decode(logs[i].data, (address, OffchainAssetReceiptVaultConfigV3, address, address));
-                assertEq(v3.name, "Apple Inc. (ST0x)");
-                assertEq(v3.symbol, "tAAPL");
-                assertEq(v3.authority, AUTHORITY);
-                assertEq(v3.rbacName, RBAC_NAME);
-                assertEq(v3.receiptBeaconName, LibStoxConfig.RECEIPT_BEACON_NAME);
-                assertEq(v3.metadata, config.metadata);
+                (, OffchainAssetReceiptVaultConfigV4 memory v4,,) =
+                    abi.decode(logs[i].data, (address, OffchainAssetReceiptVaultConfigV4, address, address));
+                assertEq(v4.name, "Apple Inc. (ST0x)");
+                assertEq(v4.symbol, "tAAPL");
+                assertEq(v4.authority, AUTHORITY);
+                assertEq(v4.rbacName, RBAC_NAME);
+                assertEq(v4.receiptBeaconName, LibStoxConfig.RECEIPT_BEACON_NAME);
+                assertEq(v4.metadata, config.metadata);
+                assertEq(v4.domainConfig, data);
                 count++;
             }
         }
-        assertEq(count, 1, "one OffchainAssetReceiptVaultInitializedV3");
+        assertEq(count, 1, "one OffchainAssetReceiptVaultInitializedV4");
     }
 
     function _config(string memory assetId, string memory listingTicker, string memory listingName, Region region)
