@@ -26,6 +26,9 @@ import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTok
 import {Region, TokenConfig} from "./LibProdTokenConfig.sol";
 
 library LibProdTokenParams {
+    /// @notice The index of the wrapped token in `wrapperDependencies`.
+    uint256 internal constant WRAPPED_TOKEN_DEPENDENCY = 2;
+
     function tokenParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
         RegistryBeaconProxyParams[] memory params = new RegistryBeaconProxyParams[](configs.length);
         RegistryBeaconOnNetwork[] memory beaconPerNetwork = tokenBeaconPerNetwork();
@@ -93,10 +96,9 @@ library LibProdTokenParams {
         return V4.STOX_RECEIPT_VAULT_BEACON_0_1_32;
     }
 
-    /// @notice The V8 factory, the registry, the vault beacon and its implementation, and what `initialize` reaches:
-    /// the corporate actions facet, the receipt beacon and its implementation.
+    /// @notice The V8 factory, the registry, the vault beacon and the implementation it serves.
     function tokenDependencies() internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory dependencies = new DeployDependency[](7);
+        DeployDependency[] memory dependencies = new DeployDependency[](4);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
@@ -106,16 +108,6 @@ library LibProdTokenParams {
         });
         dependencies[3] = DeployDependency({
             deployedAddress: V4.STOX_RECEIPT_VAULT_0_1_32, runtimeCode: V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_32
-        });
-        dependencies[4] = DeployDependency({
-            deployedAddress: V4.STOX_CORPORATE_ACTIONS_FACET_0_1_32,
-            runtimeCode: V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_0_1_32
-        });
-        dependencies[5] = DeployDependency({
-            deployedAddress: V4.STOX_RECEIPT_BEACON_0_1_32, runtimeCode: V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_0_1_32
-        });
-        dependencies[6] = DeployDependency({
-            deployedAddress: V4.STOX_RECEIPT_0_1_32, runtimeCode: V4.STOX_RECEIPT_RUNTIME_CODE_0_1_32
         });
         return dependencies;
     }
@@ -149,7 +141,8 @@ library LibProdTokenParams {
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE});
+        dependencies[WRAPPED_TOKEN_DEPENDENCY] =
+            DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE});
         dependencies[3] = DeployDependency({
             deployedAddress: wrapperBeacon(), runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_0_1_32
         });
@@ -157,6 +150,22 @@ library LibProdTokenParams {
             deployedAddress: V4.STOX_WRAPPED_TOKEN_VAULT_0_1_32,
             runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_32
         });
+        return dependencies;
+    }
+
+    /// @notice `wrapperDependencies(token)`, its code shared in memory with `template`, another token's
+    /// `wrapperDependencies`. Every token's suite holding its own copy of the code ran the declaration out of memory.
+    function wrapperDependencies(address token, DeployDependency[] memory template)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
+        DeployDependency[] memory dependencies = new DeployDependency[](template.length);
+        for (uint256 i = 0; i < template.length; i++) {
+            dependencies[i] = template[i];
+        }
+        dependencies[WRAPPED_TOKEN_DEPENDENCY] =
+            DeployDependency({deployedAddress: token, runtimeCode: template[WRAPPED_TOKEN_DEPENDENCY].runtimeCode});
         return dependencies;
     }
 }

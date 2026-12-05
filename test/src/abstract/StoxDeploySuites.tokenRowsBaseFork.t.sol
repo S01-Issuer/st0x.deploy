@@ -64,7 +64,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
             }
         }
         assertEq(base.chainId, LibSafeInvariants.BASE_CHAIN_ID, "base network");
-        this.deployRelease();
+        deployRelease();
     }
 
     function isBound(bytes32 name) internal view returns (bool) {
@@ -113,38 +113,38 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         return recorded;
     }
 
-    /// Suite `name`, which has no code at the pinned block, deployed by `DEPLOYER`.
-    function dispatch(DeployDeclaration memory declared, string memory name) internal returns (address) {
+    /// Suite `name`, which has no code at the pinned block, deployed by `DEPLOYER` in its own call frame.
+    function dispatch(string memory name) external returns (address) {
+        DeployDeclaration memory declared = declaration();
         assertEq(recordedAddress(declared, suiteByName(declared, name), base.chainId).code.length, 0, name);
         return broadcast(declared, name, DEPLOYER);
     }
 
     /// The release a token deploy needs: the timelock, the underlying snapshot, the implementations and the beacons,
-    /// with the root authority's bindings. In its own call frame, because the declaration is large and memory is only
-    /// freed when a frame returns.
-    function deployRelease() external {
-        DeployDeclaration memory declared = declaration();
+    /// with the root authority's bindings. Each suite deploys in its own call frame, because the declaration is large and
+    /// memory is only freed when a frame returns.
+    function deployRelease() internal {
         bind(
             LibStoxConfig.TIMELOCK_INITIAL_PROPOSER_NAME,
             "address",
             abi.encode(LibSafeInvariants.safeForChainId(base.chainId))
         );
-        assertEq(dispatch(declared, GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
+        assertEq(this.dispatch(GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
         bind(
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
             "address",
             abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
         );
-        dispatch(declared, UNDERLYING_SNAPSHOT_ROOT);
+        this.dispatch(UNDERLYING_SNAPSHOT_ROOT);
         uint256 shardCount = underlyingSnapshotShardSuites().length;
         for (uint256 i = 0; i < shardCount; i++) {
-            dispatch(declared, underlyingSnapshotShardSuite(i));
+            this.dispatch(underlyingSnapshotShardSuite(i));
         }
-        dispatch(declared, FACET);
-        dispatch(declared, RECEIPT);
-        dispatch(declared, RECEIPT_VAULT);
-        address receiptBeacon = dispatch(declared, RECEIPT_BEACON);
-        address vaultBeacon = dispatch(declared, RECEIPT_VAULT_BEACON);
+        this.dispatch(FACET);
+        this.dispatch(RECEIPT);
+        this.dispatch(RECEIPT_VAULT);
+        address receiptBeacon = this.dispatch(RECEIPT_BEACON);
+        address vaultBeacon = this.dispatch(RECEIPT_VAULT_BEACON);
         bind(LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon));
         bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(receiptBeacon));
         bindRbac(LibStoxConfig.RBAC_US_NAME, LibAuthoriserInvariants.authoriserForChainId(base.chainId));
