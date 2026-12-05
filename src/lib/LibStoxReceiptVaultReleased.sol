@@ -23,6 +23,14 @@ import {
     DEPENDENCIES as StoxReceiptVault_0_1_30_DEPENDENCIES
 } from "../generated/0_1_30/StoxReceiptVault.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceiptVault_0_1_31_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceiptVault_0_1_31_BYTECODE_HASH,
+    CREATION_CODE as StoxReceiptVault_0_1_31_CREATION_CODE,
+    RUNTIME_CODE as StoxReceiptVault_0_1_31_RUNTIME_CODE,
+    DEPENDENCIES as StoxReceiptVault_0_1_31_DEPENDENCIES
+} from "../generated/0_1_31/StoxReceiptVault.sol";
+
 /// @title LibStoxReceiptVaultReleased
 /// @notice Every frozen release of `StoxReceiptVault`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -43,7 +51,7 @@ library LibStoxReceiptVaultReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](2);
+        DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = DeploySuite({
             suite: "stox-receipt-vault@0_1_1",
             creationCode: StoxReceiptVault_0_1_1_CREATION_CODE,
@@ -64,6 +72,18 @@ library LibStoxReceiptVaultReleased {
             storedRuntimeCode: StoxReceiptVault_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceiptVault.sol:StoxReceiptVault",
             dependencies: abi.decode(StoxReceiptVault_0_1_30_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[2] = DeploySuite({
+            suite: "stox-receipt-vault@0_1_31",
+            creationCode: StoxReceiptVault_0_1_31_CREATION_CODE,
+            storedDeployedAddress: StoxReceiptVault_0_1_31_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceiptVault_0_1_31_BYTECODE_HASH,
+            storedRuntimeCode: StoxReceiptVault_0_1_31_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxReceiptVault.sol:StoxReceiptVault",
+            dependencies: abi.decode(StoxReceiptVault_0_1_31_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

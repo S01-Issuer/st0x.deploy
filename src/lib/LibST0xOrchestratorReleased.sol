@@ -15,6 +15,14 @@ import {
     DEPENDENCIES as ST0xOrchestrator_0_1_30_DEPENDENCIES
 } from "../generated/0_1_30/ST0xOrchestrator.sol";
 
+import {
+    DEPLOYED_ADDRESS as ST0xOrchestrator_0_1_31_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ST0xOrchestrator_0_1_31_BYTECODE_HASH,
+    CREATION_CODE as ST0xOrchestrator_0_1_31_CREATION_CODE,
+    RUNTIME_CODE as ST0xOrchestrator_0_1_31_RUNTIME_CODE,
+    DEPENDENCIES as ST0xOrchestrator_0_1_31_DEPENDENCIES
+} from "../generated/0_1_31/ST0xOrchestrator.sol";
+
 /// @title LibST0xOrchestratorReleased
 /// @notice Every frozen release of `ST0xOrchestrator`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -35,7 +43,7 @@ library LibST0xOrchestratorReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "stox-orchestrator@0_1_30",
             creationCode: ST0xOrchestrator_0_1_30_CREATION_CODE,
@@ -44,6 +52,18 @@ library LibST0xOrchestratorReleased {
             storedRuntimeCode: ST0xOrchestrator_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
             dependencies: abi.decode(ST0xOrchestrator_0_1_30_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[1] = DeploySuite({
+            suite: "stox-orchestrator@0_1_31",
+            creationCode: ST0xOrchestrator_0_1_31_CREATION_CODE,
+            storedDeployedAddress: ST0xOrchestrator_0_1_31_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ST0xOrchestrator_0_1_31_BYTECODE_HASH,
+            storedRuntimeCode: ST0xOrchestrator_0_1_31_RUNTIME_CODE,
+            artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
+            dependencies: abi.decode(ST0xOrchestrator_0_1_31_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

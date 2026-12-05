@@ -572,11 +572,11 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
         dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE
+            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_0_1_31,
+            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_0_1_31
         });
         dependencies[3] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_CANDIDATE, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE
+            deployedAddress: V4.ST0X_ORCHESTRATOR_0_1_31, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_31
         });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({

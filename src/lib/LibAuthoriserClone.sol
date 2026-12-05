@@ -25,9 +25,9 @@ bytes32 constant AUTHORISER_CLONE_SALT = keccak256("st0x.authoriser.v4");
 /// the same on every chain.
 library LibAuthoriserClone {
     /// @notice The implementation the clone delegates into.
-    /// @return The candidate authoriser.
+    /// @return The 0.1.31 authoriser.
     function implementation() internal pure returns (address) {
-        return LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE;
+        return LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_0_1_31;
     }
 
     /// @notice The init data: `LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME`

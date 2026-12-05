@@ -23,9 +23,9 @@ library LibProdOrchestratorParams {
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
             beaconPerNetwork: LibStoxBeaconPerNetwork.everywhere(
-                V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_BEACON_0_1_31,
+                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_0_1_31,
+                V4.ST0X_ORCHESTRATOR_0_1_31,
                 LibST0xOrchestratorProxy.RUNTIME_CODE
             ),
             data: "",
