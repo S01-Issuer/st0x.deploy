@@ -85,6 +85,7 @@ contract StoxReceiptVault is OffchainAssetReceiptVault {
     }
 
     /// @dev `initializeStoxToken` stored `domainConfig` before `super.initialize`.
+    //slither-disable-next-line dead-code
     function initializeDomain(bytes memory) internal override {}
 
     /// @notice The corporate actions facet's `resolvedName`, staticcalled on
