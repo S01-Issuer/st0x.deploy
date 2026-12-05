@@ -3854,6 +3854,11 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
+          "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
           "codehash": "0x2a67c52129dff74d956bb7dcde1aac598c28dd29685237aca56dccb1d49bd6f8",
           "key": "stox-corporate-actions-facet@0_1_1"

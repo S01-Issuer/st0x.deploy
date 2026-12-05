@@ -8,48 +8,48 @@ import {
     DeployDependency,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {ExternalDeployment} from "rain-deploy-0.1.43/src/abstract/RainDeployDeclarationChecks.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.43/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.21/src/lib/LibRainDeployClone.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.47/src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.47/src/lib/LibRainDeployZoltuMechanism.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.25/src/lib/LibRainDeployClone.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
-import {LibCloneCandidates} from "rain-factory-0.2.21/src/lib/LibCloneCandidates.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.21/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibCloneCandidates} from "rain-factory-0.2.25/src/lib/LibCloneCandidates.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.25/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_1_15/CloneFactory.sol";
 
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.9/src/generated/0_1_0/TOFUTokenDecimals.sol";
+} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
 
 import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../lib/LibAuthoriserClone.sol";
 import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../lib/LibEuAuthoriserClone.sol";
 import {US_AUTHORISER_SALT} from "../lib/LibUsAuthoriserClone.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
-import {LibStoxReleasedNetworks} from "../lib/LibStoxReleasedNetworks.sol";
+import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig} from "../lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../lib/LibProdTokenParams.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
@@ -128,7 +128,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployCloneMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
+        LibRainDeployDeclaration.addReleased(declared, LibReleasedSuites.releasedSuites());
         LibRainDeployDeclaration.addCandidates(declared, candidateSuites());
         LibCloneCandidates.addClones(declared, candidateAuthoriserClones());
         LibRainDeployDeclaration.addCandidates(declared, underlyingSnapshotSuites());
@@ -156,8 +156,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     /// Puts the US assets authoriser on 0G alone, keeps the EU assets
     /// authoriser on every network, and puts every other candidate on every
     /// deployment network but 0G. So no check requires a candidate on 0G but
-    /// the two clones, and no other dispatch reaches 0G. 0G runs the audited
-    /// releases `LibStoxReleasedNetworks` keeps on it, and its tokens come from
+    /// the two clones, and no other candidate dispatch reaches 0G. Every release
+    /// is supported on 0G as on every other network, and 0G's tokens come from
     /// the 0G token creation, not the token suites.
     /// @param declared The declaration, mutated.
     function setCandidateNetworks(DeployDeclaration memory declared) internal pure {
@@ -534,7 +534,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.tokenDependencies(),
@@ -554,7 +554,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 registry: params[i].registry,
                 authority: params[i].authority,
                 beaconName: params[i].beaconName,
-                beacon: params[i].beacon,
+                beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
                 dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
@@ -566,14 +566,17 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](3);
+        DeployDependency[] memory dependencies = new DeployDependency[](4);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
         dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE
+            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_0_1_31,
+            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_0_1_31
+        });
+        dependencies[3] = DeployDependency({
+            deployedAddress: V4.ST0X_ORCHESTRATOR_0_1_31, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_31
         });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
@@ -582,7 +585,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             registry: params.registry,
             authority: params.authority,
             beaconName: params.beaconName,
-            beacon: params.beacon,
+            beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
             dependencies: dependencies,

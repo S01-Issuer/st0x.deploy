@@ -3,10 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
-import {SafeTx} from "rain-deploy-0.1.43/src/lib/LibSafeTx.sol";
-import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockController.sol";
 
 import {
     OrchestratorBeaconCodehashMismatch,
@@ -14,7 +14,6 @@ import {
     SafeNotOrchestratorConfigDelegate
 } from "../../script/20261113-bind-orchestrator-config.s.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -164,7 +163,7 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
 
     /// 0G's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
     function testZerogPreflightRefusesTheLiveBeaconOffItsCodehash() external {
-        assertTrue(beacon() != LibProdOrchestratorParams.orchestratorParams().beacon, "not the candidate beacon");
+        assertTrue(beacon() != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "not the candidate beacon");
         assertEq(beacon().codehash, LibTestOrchestratorConfigBind.liveBeaconCodehash(), "pinned beacon");
         sScript.callPreflight();
         vm.etch(beacon(), hex"00");

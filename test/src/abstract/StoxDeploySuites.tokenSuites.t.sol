@@ -3,23 +3,24 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.21/src/interface/ICloneableFactoryV7.sol";
+} from "rain-factory-deploy-0.2.16/src/generated/0_2_5/CloneFactory.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.25/src/interface/ICloneableFactoryV7.sol";
 import {
     LibRainDeployCloneMechanism,
     REGISTRY_BEACON_PROXY_MECHANISM
-} from "rain-factory-0.2.21/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
@@ -205,11 +206,11 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         assertTrue(found, RECEIPT_VAULT_BEACON);
         DeploySuite[] memory suites = declaredSuitesWhere(declared, isTokenSuite);
         for (uint256 i = 0; i < suites.length; i++) {
-            assertEq(
-                LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beacon,
-                beacon.storedDeployedAddress,
-                suites[i].suite
-            );
+            RegistryBeaconOnNetwork[] memory entries =
+            LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beaconPerNetwork;
+            for (uint256 j = 0; j < entries.length; j++) {
+                assertEq(entries[j].beacon, beacon.storedDeployedAddress, suites[i].suite);
+            }
             assertEq(
                 dependencyCodeHash(suites[i], beacon.storedDeployedAddress), beacon.storedBytecodeHash, suites[i].suite
             );
@@ -225,11 +226,11 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
-            assertEq(
-                LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]).beacon,
-                beacon.storedDeployedAddress,
-                wrappers[i].suite
-            );
+            RegistryBeaconOnNetwork[] memory entries =
+            LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]).beaconPerNetwork;
+            for (uint256 j = 0; j < entries.length; j++) {
+                assertEq(entries[j].beacon, beacon.storedDeployedAddress, wrappers[i].suite);
+            }
             assertEq(
                 dependencyCodeHash(wrappers[i], beacon.storedDeployedAddress),
                 beacon.storedBytecodeHash,

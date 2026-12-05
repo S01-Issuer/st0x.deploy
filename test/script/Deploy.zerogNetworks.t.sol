@@ -3,16 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
+import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
+import {DeploySuite} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 
 /// @title DeployZerogNetworksTest
-/// @notice A run reaches 0G only for the suites 0G runs: the audited 0.1.1
-/// and 0.1.30 releases but the 0.1.1 payment-mint authoriser, and the EU and
-/// US authoriser clones.
-/// Every other release and candidate runs on the other deployment networks.
+/// @notice Every release runs on every deployment network, 0G included. Of the
+/// candidates, a run reaches 0G only for the EU and US authoriser clones; every
+/// other candidate runs on the other deployment networks.
 contract DeployZerogNetworksTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
@@ -49,12 +50,6 @@ contract DeployZerogNetworksTest is Test {
         assertFalse(onZerog(networks), suite);
     }
 
-    /// @dev A release kept off 0G: the networks it was cut for.
-    function assertBeforeZerog(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertNetworks(networks, LibStoxDeployNetworks.networksBeforeZerog(), suite);
-        assertFalse(onZerog(networks), suite);
-    }
-
     function assertZerogAlone(SupportedNetwork[] memory networks, string memory suite) internal pure {
         assertEq(networks.length, 1, suite);
         assertEq(networks[0].chainId, LibSafeInvariants.ZEROG_CHAIN_ID, suite);
@@ -66,10 +61,6 @@ contract DeployZerogNetworksTest is Test {
 
     function assertRunsOffZerog(string memory suite) internal view {
         assertOffZerog(harness.deployNetworkConfigsFor(suite), suite);
-    }
-
-    function assertRunsBeforeZerog(string memory suite) internal view {
-        assertBeforeZerog(harness.deployNetworkConfigsFor(suite), suite);
     }
 
     /// @notice `declaration()` itself narrows a run to the networks of the suite
@@ -89,7 +80,7 @@ contract DeployZerogNetworksTest is Test {
         assertOffZerog(harness.deployNetworkConfigs(), "stox-receipt-vault");
 
         harness.setRequestedSuite("stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1");
-        assertBeforeZerog(harness.deployNetworkConfigs(), "payment-mint authoriser release");
+        assertEveryNetwork(harness.deployNetworkConfigs(), "payment-mint authoriser release");
 
         harness.setRequestedSuite("stox-orchestrator-beacon-set-deployer@0_1_30");
         assertEveryNetwork(harness.deployNetworkConfigs(), "orchestrator beacon-set deployer release");
@@ -120,8 +111,20 @@ contract DeployZerogNetworksTest is Test {
         assertEq(harness.deployNetworkConfigsFor("").length, LibStoxDeployNetworks.deploymentNetworks().length);
     }
 
-    function testTheZerogReleasesRunOnZerog() external view {
-        string[15] memory releases = [
+    /// @notice Every frozen release runs on every deployment network, 0G
+    /// included.
+    function testEveryReleaseRunsOnEveryNetwork() external view {
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        assertEq(released.length, 16, "every release");
+        for (uint256 i = 0; i < released.length; i++) {
+            assertRunsOnEveryNetwork(released[i].suite);
+        }
+    }
+
+    /// @notice The releases by name, so a dropped or renamed release fails
+    /// here rather than leaving the loop above vacuous.
+    function testTheNamedReleasesRunOnEveryNetwork() external view {
+        string[16] memory releases = [
             "stox-corporate-actions-facet@0_1_1",
             "stox-receipt@0_1_1",
             "stox-receipt-vault@0_1_1",
@@ -131,6 +134,7 @@ contract DeployZerogNetworksTest is Test {
             "stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_1",
             "stox-unified-deployer@0_1_1",
             "stox-offchain-asset-receipt-vault-authorizer@0_1_1",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1",
             "stox-corporate-actions-facet@0_1_30",
             "stox-receipt@0_1_30",
             "stox-receipt-vault@0_1_30",
@@ -151,12 +155,6 @@ contract DeployZerogNetworksTest is Test {
     /// US clone is the first `clone` of the 0.1.1 factory.
     function testTheUsAuthoriserCloneRunsOnZerogAlone() external view {
         assertZerogAlone(harness.deployNetworkConfigsFor("stox-us-assets-authoriser"), "stox-us-assets-authoriser");
-    }
-
-    /// @notice The 0.1.1 payment-mint authoriser never runs on 0G: no 0G token
-    /// mints through it.
-    function testTheReleasesNotOnZerogRunOffZerog() external view {
-        assertRunsBeforeZerog("stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1");
     }
 
     /// @notice The V4 candidates, the token suites and the orchestrator proxy

@@ -4,19 +4,20 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {LibRainDeploySnapshot} from "rain-deploy-0.1.43/src/lib/LibRainDeploySnapshot.sol";
+import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
+import {LibRainDeploySnapshot} from "rain-deploy-0.1.47/src/lib/LibRainDeploySnapshot.sol";
 import {
     DeployCandidate,
     DeployDeclaration,
     DeploySuite
-} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
+} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.21/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.25/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig} from "../src/lib/LibProdTokenConfig.sol";
+import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
@@ -42,14 +43,14 @@ import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.so
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.43/src/generated/0_1_29/ConfigRegistry.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.47/src/generated/0_1_29/ConfigRegistry.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
 import {TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
-import {LibGenParseMeta} from "rainlang-0.2.40/src/lib/codegen/LibGenParseMeta.sol";
+import {LibGenParseMeta} from "rainlang-0.2.42/src/lib/codegen/LibGenParseMeta.sol";
 
 contract Build is Script, StoxDeploySuites {
     /// @notice The rolling "current source" snapshot tag — always `candidate`,
@@ -160,19 +161,26 @@ contract Build is Script, StoxDeploySuites {
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        // The generated vault beacon constant is from the previous compile.
-        params.beacon = LibRainDeploy.zoltuAddress(type(StoxReceiptVaultBeacon).creationCode);
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)), params, V4.STOX_RECEIPT_VAULT_0_1_1, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_1
-        );
-        writeGeneratedHeader(GEN_TOKEN_PROXY_PATH);
-        vm.writeLine(GEN_TOKEN_PROXY_PATH, "");
-        vm.writeLine(GEN_TOKEN_PROXY_PATH, "library LibStoxTokenProxy {");
+        genProxyLib(GEN_TOKEN_PROXY_PATH, "LibStoxTokenProxy", params, LibProdTokenParams.tokenDependencies());
+    }
+
+    /// @notice Writes a proxy's runtime code. Every network's entry holds the same beacon, so one code serves all.
+    function genProxyLib(
+        string memory path,
+        string memory libName,
+        RegistryBeaconProxyParams memory params,
+        DeployDependency[] memory dependencies
+    ) internal {
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+                Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
+            );
+        writeGeneratedHeader(path);
+        vm.writeLine(path, "");
+        vm.writeLine(path, string.concat("library ", libName, " {"));
         vm.writeLine(
-            GEN_TOKEN_PROXY_PATH,
-            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
+            path, string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
         );
-        vm.writeLine(GEN_TOKEN_PROXY_PATH, "}");
+        vm.writeLine(path, "}");
     }
 
     function genUnderlyingSnapshot() internal {
@@ -223,26 +231,19 @@ contract Build is Script, StoxDeploySuites {
     function genWrapperProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        params.beacon = LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVaultBeacon).creationCode);
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)), params, V4.STOX_WRAPPED_TOKEN_VAULT_0_1_1, V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
-        );
-        writeGeneratedHeader(GEN_WRAPPER_PROXY_PATH);
-        vm.writeLine(GEN_WRAPPER_PROXY_PATH, "");
-        vm.writeLine(GEN_WRAPPER_PROXY_PATH, "library LibStoxWrapperProxy {");
-        vm.writeLine(
+        genProxyLib(
             GEN_WRAPPER_PROXY_PATH,
-            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
+            "LibStoxWrapperProxy",
+            params,
+            LibProdTokenParams.wrapperDependencies(abi.decode(params.data, (address)))
         );
-        vm.writeLine(GEN_WRAPPER_PROXY_PATH, "}");
     }
 
     function genOrchestratorProxy() internal {
-        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        params.beacon = LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode);
         bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
             Vm(address(vm)),
-            params,
+            LibProdOrchestratorParams.orchestratorParams(),
+            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
             LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
             address(new ST0xOrchestrator()).code
         );
