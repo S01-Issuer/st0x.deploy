@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {LibICloneableFactoryV5} from "rain-factory-0.2.25/src/lib/LibICloneableFactoryV5.sol";
+import {LibICloneableFactoryV5} from "rain-factory-0.2.26/src/lib/LibICloneableFactoryV5.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS
-} from "rain-factory-deploy-0.2.16/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.17/src/generated/0_1_15/CloneFactory.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
 import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG,
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
-} from "rain-vats-0.2.28/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
@@ -25,9 +25,9 @@ bytes32 constant AUTHORISER_CLONE_SALT = keccak256("st0x.authoriser.v4");
 /// the same on every chain.
 library LibAuthoriserClone {
     /// @notice The implementation the clone delegates into.
-    /// @return The 0.1.31 authoriser.
+    /// @return The 0.1.32 authoriser.
     function implementation() internal pure returns (address) {
-        return LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_0_1_31;
+        return LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_0_1_32;
     }
 
     /// @notice The init data: `LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME`

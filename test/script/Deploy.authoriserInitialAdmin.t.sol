@@ -12,7 +12,7 @@ import {LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockContr
 import {
     DEPOSIT_ADMIN,
     NonCanonicalInitialAdmin
-} from "rain-vats-0.2.28/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {AuthoriserInitialAdminMismatch} from "../../script/Deploy.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserClone} from "../../src/lib/LibAuthoriserClone.sol";

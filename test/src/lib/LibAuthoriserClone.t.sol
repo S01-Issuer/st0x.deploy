@@ -8,7 +8,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG,
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
-} from "rain-vats-0.2.28/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
@@ -29,7 +29,7 @@ contract LibAuthoriserCloneTest is Test {
 
     /// @notice A literal pin, so a change to the salt, name or init data that moves the clone fails here.
     function testCloneDeployedAddressIsPinned() external pure {
-        assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0xF06F688a947FA8DAb119048D67421Ed219D8D0Da);
+        assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0x70911ECF552C9EA03298b87c9c23EA84Bf6C98C5);
     }
 
     function testCloneImplementationIsTheCompiledAuthoriser() external pure {

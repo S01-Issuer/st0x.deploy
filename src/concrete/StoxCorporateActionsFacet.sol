@@ -17,8 +17,8 @@ import {
 } from "../lib/LibCorporateActionNode.sol";
 import {LibStockSplit} from "../lib/LibStockSplit.sol";
 import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.28/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/access/OwnableUpgradeable.sol";
 import {IStoxUnderlyingV2} from "../interface/IStoxUnderlyingV2.sol";
 import {IStoxAssetIdV1} from "../interface/IStoxAssetIdV1.sol";
@@ -40,9 +40,9 @@ import {LibUnderlyingSnapshot} from "../lib/LibUnderlyingSnapshot.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../generated/LibUnderlyingSnapshotCode.sol";
 import {LibInitializableStorage} from "../lib/LibInitializableStorage.sol";
 import {
-    OffchainAssetReceiptVaultConfigV3,
-    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG
-} from "rain-vats-0.2.28/src/interface/IOffchainAssetReceiptVaultV1.sol";
+    OffchainAssetReceiptVaultConfigV4,
+    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG
+} from "rain-vats-0.2.30/src/interface/IOffchainAssetReceiptVaultV2.sol";
 
 /// @title StoxCorporateActionsFacet
 /// @notice Diamond facet implementing the corporate action linked list, the
@@ -331,14 +331,15 @@ contract StoxCorporateActionsFacet is ICorporateActionsV1, IStoxUnderlyingV2, IS
         emit StoxTokenInitialized(msg.sender, config);
 
         return abi.encode(
-            OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-            OffchainAssetReceiptVaultConfigV3({
+            OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG,
+            OffchainAssetReceiptVaultConfigV4({
                 name: LibSecurity.vaultName(config.listingName),
                 symbol: LibSecurity.vaultSymbol(config.listingTicker),
                 authority: config.authority,
                 rbacName: config.rbacName,
                 receiptBeaconName: config.receiptBeaconName,
-                metadata: config.metadata
+                metadata: config.metadata,
+                domainConfig: data
             })
         );
     }

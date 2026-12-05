@@ -5,12 +5,12 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.28/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
 import {
-    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-    OffchainAssetReceiptVaultConfigV3
-} from "rain-vats-0.2.28/src/interface/IOffchainAssetReceiptVaultV1.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.16/src/concrete/CloneFactory.sol";
+    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG,
+    OffchainAssetReceiptVaultConfigV4
+} from "rain-vats-0.2.30/src/interface/IOffchainAssetReceiptVaultV2.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.17/src/concrete/CloneFactory.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
@@ -71,8 +71,8 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         sWrapper = LibTestDeploy.newWrapper(AUTHORITY, address(sVault));
     }
 
-    /// A vault initialized from V3 data before the beacon moved to the
-    /// current implementation.
+    /// A vault initialized without a token config before the beacon moved to
+    /// the current implementation.
     function newLegacyVault() internal returns (StoxReceiptVault) {
         address beacon = LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1;
         address owner = UpgradeableBeacon(beacon).owner();
@@ -82,14 +82,15 @@ contract StoxCorporateActionsFacetUnderlyingReadRuleTest is Test {
         LegacyInitStoxReceiptVault legacy = LegacyInitStoxReceiptVault(payable(address(new BeaconProxy(beacon, ""))));
         legacy.initializeLegacy(
             abi.encode(
-                OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-                OffchainAssetReceiptVaultConfigV3({
+                OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG,
+                OffchainAssetReceiptVaultConfigV4({
                     name: "NVIDIA Corporation ST0x",
                     symbol: "tNVDA",
                     authority: AUTHORITY,
                     rbacName: RBAC_NAME,
                     receiptBeaconName: LibStoxConfig.RECEIPT_BEACON_NAME,
-                    metadata: ""
+                    metadata: "",
+                    domainConfig: hex"01"
                 })
             )
         );

@@ -15,6 +15,14 @@ import {
     DEPENDENCIES as StoxGovernanceTimelock_0_1_31_DEPENDENCIES
 } from "../generated/0_1_31/StoxGovernanceTimelock.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxGovernanceTimelock_0_1_32_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxGovernanceTimelock_0_1_32_BYTECODE_HASH,
+    CREATION_CODE as StoxGovernanceTimelock_0_1_32_CREATION_CODE,
+    RUNTIME_CODE as StoxGovernanceTimelock_0_1_32_RUNTIME_CODE,
+    DEPENDENCIES as StoxGovernanceTimelock_0_1_32_DEPENDENCIES
+} from "../generated/0_1_32/StoxGovernanceTimelock.sol";
+
 /// @title LibStoxGovernanceTimelockReleased
 /// @notice Every frozen release of `StoxGovernanceTimelock`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -35,7 +43,7 @@ library LibStoxGovernanceTimelockReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "stox-governance-timelock@0_1_31",
             creationCode: StoxGovernanceTimelock_0_1_31_CREATION_CODE,
@@ -44,6 +52,18 @@ library LibStoxGovernanceTimelockReleased {
             storedRuntimeCode: StoxGovernanceTimelock_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock",
             dependencies: abi.decode(StoxGovernanceTimelock_0_1_31_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[1] = DeploySuite({
+            suite: "stox-governance-timelock@0_1_32",
+            creationCode: StoxGovernanceTimelock_0_1_32_CREATION_CODE,
+            storedDeployedAddress: StoxGovernanceTimelock_0_1_32_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxGovernanceTimelock_0_1_32_BYTECODE_HASH,
+            storedRuntimeCode: StoxGovernanceTimelock_0_1_32_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock",
+            dependencies: abi.decode(StoxGovernanceTimelock_0_1_32_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

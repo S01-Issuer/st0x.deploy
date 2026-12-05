@@ -15,6 +15,14 @@ import {
     DEPENDENCIES as StoxReceiptVaultBeacon_0_1_31_DEPENDENCIES
 } from "../generated/0_1_31/StoxReceiptVaultBeacon.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceiptVaultBeacon_0_1_32_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceiptVaultBeacon_0_1_32_BYTECODE_HASH,
+    CREATION_CODE as StoxReceiptVaultBeacon_0_1_32_CREATION_CODE,
+    RUNTIME_CODE as StoxReceiptVaultBeacon_0_1_32_RUNTIME_CODE,
+    DEPENDENCIES as StoxReceiptVaultBeacon_0_1_32_DEPENDENCIES
+} from "../generated/0_1_32/StoxReceiptVaultBeacon.sol";
+
 /// @title LibStoxReceiptVaultBeaconReleased
 /// @notice Every frozen release of `StoxReceiptVaultBeacon`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -35,7 +43,7 @@ library LibStoxReceiptVaultBeaconReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "stox-receipt-vault-beacon@0_1_31",
             creationCode: StoxReceiptVaultBeacon_0_1_31_CREATION_CODE,
@@ -44,6 +52,18 @@ library LibStoxReceiptVaultBeaconReleased {
             storedRuntimeCode: StoxReceiptVaultBeacon_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceiptVaultBeacon.sol:StoxReceiptVaultBeacon",
             dependencies: abi.decode(StoxReceiptVaultBeacon_0_1_31_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[1] = DeploySuite({
+            suite: "stox-receipt-vault-beacon@0_1_32",
+            creationCode: StoxReceiptVaultBeacon_0_1_32_CREATION_CODE,
+            storedDeployedAddress: StoxReceiptVaultBeacon_0_1_32_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceiptVaultBeacon_0_1_32_BYTECODE_HASH,
+            storedRuntimeCode: StoxReceiptVaultBeacon_0_1_32_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxReceiptVaultBeacon.sol:StoxReceiptVaultBeacon",
+            dependencies: abi.decode(StoxReceiptVaultBeacon_0_1_32_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

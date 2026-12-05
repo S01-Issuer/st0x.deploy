@@ -7,7 +7,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthor
 import {
     INITIAL_ADMIN_VALUE_TYPE_HASH,
     NonCanonicalInitialAdmin
-} from "rain-vats-0.2.28/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 error ZeroOrchestratorInitialAdmin();
 
