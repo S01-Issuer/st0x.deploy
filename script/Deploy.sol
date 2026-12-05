@@ -19,7 +19,6 @@ import {
 } from "rain-vats-0.2.28/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
-import {LibStoxBeaconPerNetwork} from "../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
@@ -141,40 +140,42 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
 
     function checkWrapper() internal view {
         address wrapperBeacon = boundAddress(LibStoxConfig.WRAPPER_BEACON_NAME);
-        if (wrapperBeacon != LibProdTokenParams.wrapperBeacon(block.chainid)) {
-            revert WrapperBeaconMismatch(wrapperBeacon, LibProdTokenParams.wrapperBeacon(block.chainid));
+        if (wrapperBeacon != LibProdTokenParams.wrapperBeacon()) {
+            revert WrapperBeaconMismatch(wrapperBeacon, LibProdTokenParams.wrapperBeacon());
         }
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
-        assertLiveBeacon(wrapperBeacon, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
-        checkLiveGovernanceTimelock();
-    }
-
-    /// @notice Reverts unless `beacon` is the chain's live beacon at `beaconIndex` state: owned by the chain's
-    /// timelock, serving the implementation that beacon serves in production, with that beacon's code hash.
-    function assertLiveBeacon(address beacon, uint256 beaconIndex) internal view {
         LibBeaconInvariants.assertBeaconInvariants(
-            beacon,
-            LibTimelockInvariants.timelockForChainId(block.chainid),
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[beaconIndex],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[beaconIndex]
+            wrapperBeacon,
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
+            LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH
         );
+        checkGovernanceTimelock();
     }
 
     function checkToken(Region region) internal view {
         address vaultBeacon = boundAddress(LibStoxConfig.VAULT_BEACON_NAME);
-        if (vaultBeacon != LibProdTokenParams.vaultBeacon(block.chainid)) {
-            revert VaultBeaconMismatch(vaultBeacon, LibProdTokenParams.vaultBeacon(block.chainid));
+        if (vaultBeacon != LibProdTokenParams.vaultBeacon()) {
+            revert VaultBeaconMismatch(vaultBeacon, LibProdTokenParams.vaultBeacon());
         }
         // Whoever owns the vault beacon upgrades every vault behind it.
-        assertLiveBeacon(vaultBeacon, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+        LibBeaconInvariants.assertBeaconInvariants(
+            vaultBeacon,
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibProdDeployCurrent.STOX_RECEIPT_VAULT,
+            LibProdDeployCurrent.STOX_RECEIPT_VAULT_BEACON_CODEHASH
+        );
         address receiptBeacon = boundAddress(LibStoxConfig.RECEIPT_BEACON_NAME);
-        address expectedReceiptBeacon =
-            LibStoxBeaconPerNetwork.liveBeacon(block.chainid, LibBeaconInvariants.RECEIPT_BEACON_INDEX);
-        if (receiptBeacon != expectedReceiptBeacon) {
-            revert ReceiptBeaconMismatch(receiptBeacon, expectedReceiptBeacon);
+        if (receiptBeacon != LibProdDeployCurrent.STOX_RECEIPT_BEACON) {
+            revert ReceiptBeaconMismatch(receiptBeacon, LibProdDeployCurrent.STOX_RECEIPT_BEACON);
         }
         // Whoever owns the receipt beacon upgrades every receipt behind it.
-        assertLiveBeacon(receiptBeacon, LibBeaconInvariants.RECEIPT_BEACON_INDEX);
+        LibBeaconInvariants.assertBeaconInvariants(
+            receiptBeacon,
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibProdDeployCurrent.STOX_RECEIPT,
+            LibProdDeployCurrent.STOX_RECEIPT_BEACON_CODEHASH
+        );
         bytes32 rbacName = region == Region.US ? LibStoxConfig.RBAC_US_NAME : LibStoxConfig.RBAC_EU_NAME;
         address expectedAuthorizer = region == Region.US
             ? LibAuthoriserInvariants.authoriserForChainId(block.chainid)
@@ -188,22 +189,13 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
         OffchainAssetReceiptVaultRbacV1 memory rbac =
             LibOffchainAssetReceiptVaultRbac.decodeCanonical(LibRegistryAuthority.ROOT_AUTHORITY, rbacName, value);
-        address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
-        if (rbac.owner != timelock) {
-            revert RbacOwnerMismatch(rbacName, rbac.owner, timelock);
+        if (rbac.owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
+            revert RbacOwnerMismatch(rbacName, rbac.owner, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         }
         if (address(rbac.authorizer) != expectedAuthorizer) {
             revert RbacAuthorizerMismatch(rbacName, address(rbac.authorizer), expectedAuthorizer);
         }
-        checkLiveGovernanceTimelock();
-    }
-
-    /// @notice Reverts unless the chain's live governance timelock, which owns the live beacons and token RBACs, has
-    /// its pinned code, delay and roles, with the chain's pinned Safe address as proposer.
-    function checkLiveGovernanceTimelock() internal view {
-        LibTimelockInvariants.assertTimelockState(
-            LibTimelockInvariants.timelockForChainId(block.chainid), LibSafeInvariants.safeForChainId(block.chainid)
-        );
+        checkGovernanceTimelock();
     }
 
     /// @notice Reverts unless the governance timelock that owns the beacons and token RBACs has its pinned code,

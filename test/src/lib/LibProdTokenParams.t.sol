@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
@@ -31,10 +32,6 @@ import {
 } from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
-import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
-import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
-import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
-import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 
@@ -45,12 +42,13 @@ contract LibProdTokenParamsTest is Test {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
+    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
-    function testVaultBeaconIsTheLiveBeaconOwnedByTheChainTimelock() external {
-        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm);
-        assertEq(LibProdTokenParams.vaultBeacon(block.chainid), vaultBeacon, "vault beacon");
+    function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
+        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+        assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
         assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
-        assertEq(Ownable(vaultBeacon).owner(), LibTimelockInvariants.timelockForChainId(block.chainid), "owner");
+        assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
     }
 
     function testEachParamsIsARegistryBeaconProxyOfItsRowOverTheRootVaultBeacon() external pure {
@@ -62,13 +60,8 @@ contract LibProdTokenParamsTest is Test {
             assertEq(params[i].registry, CONFIG_REGISTRY_ADDRESS, configs[i].underlying);
             assertEq(params[i].authority, LibRegistryAuthority.ROOT_AUTHORITY, configs[i].underlying);
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
-            assertEq(params[i].beaconPerNetwork.length, 6, configs[i].underlying);
             for (uint256 j = 0; j < params[i].beaconPerNetwork.length; j++) {
-                assertEq(
-                    params[i].beaconPerNetwork[j].beacon,
-                    LibProdTokenParams.vaultBeacon(params[i].beaconPerNetwork[j].chainId),
-                    configs[i].underlying
-                );
+                assertEq(params[i].beaconPerNetwork[j].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
             }
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }
@@ -117,31 +110,23 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryAndEveryLiveVaultImplementationAsDeployed() external {
-        LibLocalProdState.beacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
-        LibTestTokenEnvironment.deployFactoryAndRegistry();
-        DeployDependency[] memory deps =
-            LibProdTokenParams.tokenDependencies(LibProdTokenParams.tokenBeaconPerNetwork());
-        assertEq(deps.length, 3, "dependencies");
+    function testDependenciesAreTheV8FactoryRegistryAndVaultBeaconAsDeployed() external {
+        (, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
+        DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
+        assertEq(deps.length, 4, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_ADDRESS.code, "registry code");
-        uint256[] memory chainIds = LibLocalProdState.chainIds();
-        for (uint256 n = 0; n < chainIds.length; n++) {
-            assertEq(
-                deps[2].deployedAddress,
-                LibBeaconInvariants.prodExpectedImplementationsForChainId(
-                    chainIds[n]
-                )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
-                "implementation address"
-            );
-        }
-        assertEq(deps[2].runtimeCode, deps[2].deployedAddress.code, "implementation code");
+        assertEq(deps[2].deployedAddress, beacon, "beacon address");
+        assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
+        assertEq(deps[3].deployedAddress, UpgradeableBeacon(beacon).implementation(), "implementation address");
+        assertEq(deps[3].runtimeCode, UpgradeableBeacon(beacon).implementation().code, "implementation code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
-        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
+        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
+            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
@@ -153,7 +138,7 @@ contract LibProdTokenParamsTest is Test {
             assertEq(
                 deployed, LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]), "address"
             );
-            assertEq(deployed.code, LibStoxTokenProxy.RUNTIME_CODE_BASE, "runtime code");
+            assertEq(deployed.code, LibStoxTokenProxy.RUNTIME_CODE, "runtime code");
 
             StoxReceiptVault token = StoxReceiptVault(payable(deployed));
             bool us = configs[i].region == Region.US;

@@ -19,7 +19,6 @@ import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibStoxBeaconPerNetwork} from "../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -162,45 +161,24 @@ contract Build is Script, StoxDeploySuites {
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        genProxyLib(
-            GEN_TOKEN_PROXY_PATH,
-            "LibStoxTokenProxy",
-            params,
-            LibProdTokenParams.tokenDependencies(params.beaconPerNetwork)
-        );
+        genProxyLib(GEN_TOKEN_PROXY_PATH, "LibStoxTokenProxy", params, LibProdTokenParams.tokenDependencies());
     }
 
-    /// @notice Writes a proxy's runtime code on Base and on a 0.1.1-set chain. The proxy holds the beacon its
-    /// binding resolves to as an immutable, so its code differs between the two beacon sets.
+    /// @notice Writes a proxy's runtime code. Every network's entry holds the same beacon, so one code serves all.
     function genProxyLib(
         string memory path,
         string memory libName,
         RegistryBeaconProxyParams memory params,
         DeployDependency[] memory dependencies
     ) internal {
-        bytes memory codeBase = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-            Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
-        );
-        bytes memory code0_1_1 = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-            Vm(address(vm)), params, dependencies, LibSafeInvariants.ETHEREUM_CHAIN_ID
-        );
+        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
+                Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
+            );
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
         vm.writeLine(path, string.concat("library ", libName, " {"));
-        vm.writeLine(path, "    /// @dev On Base, behind Base's V1 beacon set.");
         vm.writeLine(
-            path,
-            string.concat(
-                '    bytes constant RUNTIME_CODE_BASE = hex"', vm.replace(vm.toString(codeBase), "0x", ""), '";'
-            )
-        );
-        vm.writeLine(path, "");
-        vm.writeLine(path, "    /// @dev On every other chain, behind the 0.1.1 beacon set.");
-        vm.writeLine(
-            path,
-            string.concat(
-                '    bytes constant RUNTIME_CODE_0_1_1 = hex"', vm.replace(vm.toString(code0_1_1), "0x", ""), '";'
-            )
+            path, string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
         );
         vm.writeLine(path, "}");
     }
@@ -257,7 +235,7 @@ contract Build is Script, StoxDeploySuites {
             GEN_WRAPPER_PROXY_PATH,
             "LibStoxWrapperProxy",
             params,
-            LibProdTokenParams.wrapperDependencies(abi.decode(params.data, (address)), params.beaconPerNetwork)
+            LibProdTokenParams.wrapperDependencies(abi.decode(params.data, (address)))
         );
     }
 

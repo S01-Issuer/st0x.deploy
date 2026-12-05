@@ -21,7 +21,6 @@ import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
-import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
 import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {Region, TokenConfig} from "./LibProdTokenConfig.sol";
@@ -37,10 +36,11 @@ library LibProdTokenParams {
     }
 
     function tokenBeaconPerNetwork() internal pure returns (RegistryBeaconOnNetwork[] memory) {
-        return LibStoxBeaconPerNetwork.live(
-            LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX,
-            LibStoxTokenProxy.RUNTIME_CODE_BASE,
-            LibStoxTokenProxy.RUNTIME_CODE_0_1_1
+        return LibStoxBeaconPerNetwork.everywhere(
+            vaultBeacon(),
+            V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_CANDIDATE,
+            LibStoxTokenProxy.RUNTIME_CODE
         );
     }
 
@@ -88,32 +88,34 @@ library LibProdTokenParams {
         );
     }
 
-    /// @notice The live receipt-vault beacon on `chainId`.
-    function vaultBeacon(uint256 chainId) internal pure returns (address) {
-        return LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+    /// @notice The receipt-vault beacon new tokens deploy behind.
+    function vaultBeacon() internal pure returns (address) {
+        return V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE;
     }
 
-    function tokenDependencies(RegistryBeaconOnNetwork[] memory beaconPerNetwork)
-        internal
-        pure
-        returns (DeployDependency[] memory)
-    {
-        DeployDependency[] memory dependencies = new DeployDependency[](2);
+    /// @notice The V8 factory, the registry, the vault beacon and the implementation it serves.
+    function tokenDependencies() internal pure returns (DeployDependency[] memory) {
+        DeployDependency[] memory dependencies = new DeployDependency[](4);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        return LibStoxBeaconPerNetwork.withImplementations(
-            dependencies, beaconPerNetwork, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
-        );
+        dependencies[2] = DeployDependency({
+            deployedAddress: vaultBeacon(), runtimeCode: V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE
+        });
+        dependencies[3] = DeployDependency({
+            deployedAddress: V4.STOX_RECEIPT_VAULT_CANDIDATE, runtimeCode: V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
+        });
+        return dependencies;
     }
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
         RegistryBeaconProxyParams[] memory params = tokenParams(configs);
-        RegistryBeaconOnNetwork[] memory beaconPerNetwork = LibStoxBeaconPerNetwork.live(
-            LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX,
-            LibStoxWrapperProxy.RUNTIME_CODE_BASE,
-            LibStoxWrapperProxy.RUNTIME_CODE_0_1_1
+        RegistryBeaconOnNetwork[] memory beaconPerNetwork = LibStoxBeaconPerNetwork.everywhere(
+            wrapperBeacon(),
+            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+            LibStoxWrapperProxy.RUNTIME_CODE
         );
         for (uint256 i = 0; i < params.length; i++) {
             address token = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]);
@@ -124,24 +126,26 @@ library LibProdTokenParams {
         return params;
     }
 
-    /// @notice The live wrapped-token-vault beacon on `chainId`.
-    function wrapperBeacon(uint256 chainId) internal pure returns (address) {
-        return LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
+    /// @notice The wrapped-token-vault beacon new wrappers deploy behind.
+    function wrapperBeacon() internal pure returns (address) {
+        return V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE;
     }
 
-    function wrapperDependencies(address token, RegistryBeaconOnNetwork[] memory beaconPerNetwork)
-        internal
-        pure
-        returns (DeployDependency[] memory)
-    {
-        DeployDependency[] memory dependencies = new DeployDependency[](3);
+    /// @notice The V8 factory, the registry, `token`, the wrapper beacon and the implementation it serves.
+    function wrapperDependencies(address token) internal pure returns (DeployDependency[] memory) {
+        DeployDependency[] memory dependencies = new DeployDependency[](5);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE});
-        return LibStoxBeaconPerNetwork.withImplementations(
-            dependencies, beaconPerNetwork, V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
-        );
+        dependencies[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE});
+        dependencies[3] = DeployDependency({
+            deployedAddress: wrapperBeacon(), runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE
+        });
+        dependencies[4] = DeployDependency({
+            deployedAddress: V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+            runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
+        });
+        return dependencies;
     }
 }

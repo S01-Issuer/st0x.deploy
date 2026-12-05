@@ -52,7 +52,6 @@ import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig} from "../lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../lib/LibProdTokenParams.sol";
-import {LibStoxBeaconPerNetwork} from "../lib/LibStoxBeaconPerNetwork.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
@@ -538,8 +537,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(params[i].beaconPerNetwork),
-                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE_BASE
+                dependencies: LibProdTokenParams.tokenDependencies(),
+                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
             });
         }
         return suites;
@@ -558,10 +557,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(
-                    abi.decode(params[i].data, (address)), params[i].beaconPerNetwork
-                ),
-                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE_BASE
+                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
             });
         }
         return suites;
@@ -569,7 +566,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](3);
+        DeployDependency[] memory dependencies = new DeployDependency[](4);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
@@ -577,6 +574,9 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         dependencies[2] = DeployDependency({
             deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
             runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE
+        });
+        dependencies[3] = DeployDependency({
+            deployedAddress: V4.ST0X_ORCHESTRATOR_CANDIDATE, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE
         });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
@@ -588,9 +588,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: LibStoxBeaconPerNetwork.withImplementations(
-                dependencies, params.beaconPerNetwork, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE
-            ),
+            dependencies: dependencies,
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
         });
         return suites;

@@ -27,12 +27,6 @@ import {
 import {LibProdDeployV4 as V4} from "../../src/generated/LibProdDeployV4.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "./LibTestDeploy.sol";
-import {LibLocalProdState} from "./LibLocalProdState.sol";
-import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
-import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
-import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
-import {LibStoxBeaconPerNetwork} from "../../src/lib/LibStoxBeaconPerNetwork.sol";
-import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 
 /// @title LibTestTokenEnvironment
 /// @notice What production tokens deploy into on the local EVM: the receipt
@@ -45,49 +39,24 @@ library LibTestTokenEnvironment {
         require(LibRainDeploy.deployZoltu(CONFIG_REGISTRY_CREATION_CODE) == CONFIG_REGISTRY_ADDRESS, "registry");
     }
 
-    /// As Base: the candidate implementations, the V8 clone factory and ConfigRegistry, then `placeLiveBeacons`.
+    /// The candidate implementations, the V8 clone factory and ConfigRegistry,
+    /// `beaconInitialOwner` bound as the beacon initial owner, then the receipt
+    /// and vault beacon suites at their Zoltu addresses.
     /// @return The receipt beacon and the vault beacon.
-    function deployBeacons(Vm vm) internal returns (address, address) {
-        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
+    function deployBeacons(Vm vm, address beaconInitialOwner) internal returns (address, address) {
         LibTestDeploy.deployImplementations(vm);
         deployFactoryAndRegistry();
-        return placeLiveBeacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
-    }
-
-    /// `chainId`'s timelock and live beacons, the receipt and vault beacons upgraded by the timelock to the candidate
-    /// implementations so the tokens run this repo's source, and the root authority's vault, receipt and wrapper
-    /// beacon names bound to them.
-    /// @return The receipt beacon and the vault beacon.
-    function placeLiveBeacons(Vm vm, uint256 chainId) internal returns (address, address) {
-        LibLocalProdState.timelock(vm, chainId);
-        LibLocalProdState.beacons(vm, chainId);
-        address receiptBeacon = LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.RECEIPT_BEACON_INDEX);
-        address vaultBeacon =
-            LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
-        address timelock = LibTimelockInvariants.timelockForChainId(chainId);
-        vm.startPrank(timelock);
-        UpgradeableBeacon(receiptBeacon).upgradeTo(V4.STOX_RECEIPT_CANDIDATE);
-        UpgradeableBeacon(vaultBeacon).upgradeTo(V4.STOX_RECEIPT_VAULT_CANDIDATE);
-        vm.stopPrank();
-        LibTestDeploy.bind(
-            vm, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon)
-        );
         LibTestDeploy.bind(
             vm,
             LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.RECEIPT_BEACON_NAME,
+            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
             "address",
-            abi.encode(receiptBeacon)
+            abi.encode(beaconInitialOwner)
         );
-        LibTestDeploy.bind(
-            vm,
-            LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.WRAPPER_BEACON_NAME,
-            "address",
-            abi.encode(
-                LibStoxBeaconPerNetwork.liveBeacon(chainId, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX)
-            )
-        );
+        address receiptBeacon = LibRainDeploy.deployZoltu(V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE);
+        require(receiptBeacon == V4.STOX_RECEIPT_BEACON_CANDIDATE, "receipt beacon");
+        address vaultBeacon = LibRainDeploy.deployZoltu(V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE);
+        require(vaultBeacon == V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE, "vault beacon");
         return (receiptBeacon, vaultBeacon);
     }
 
@@ -112,12 +81,25 @@ library LibTestTokenEnvironment {
     }
 
     /// @return The US and EU authorizers, administered by `usOwner` and `euOwner`.
-    function deploy(Vm vm, address usOwner, address euOwner) internal returns (IAuthorizeV1, IAuthorizeV1) {
-        deployBeacons(vm);
+    function deploy(Vm vm, address beaconInitialOwner, address usOwner, address euOwner)
+        internal
+        returns (IAuthorizeV1, IAuthorizeV1)
+    {
+        (address receiptBeacon, address vaultBeacon) = deployBeacons(vm, beaconInitialOwner);
         LibRainDeploy.deployZoltu(type(StoxCorporateActionsFacet).creationCode);
         LibTestDeploy.deployUnderlyingSnapshot(vm);
         IAuthorizeV1 usAuthorizer = newAuthorizer(vm, usOwner);
         IAuthorizeV1 euAuthorizer = newAuthorizer(vm, euOwner);
+        LibTestDeploy.bind(
+            vm, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon)
+        );
+        LibTestDeploy.bind(
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            "address",
+            abi.encode(receiptBeacon)
+        );
         bindRbac(vm, LibStoxConfig.RBAC_US_NAME, usOwner, usAuthorizer);
         bindRbac(vm, LibStoxConfig.RBAC_EU_NAME, euOwner, euAuthorizer);
         return (usAuthorizer, euAuthorizer);
