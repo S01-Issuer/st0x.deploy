@@ -10,6 +10,7 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
 import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockController.sol";
 import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
 import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
@@ -39,6 +40,7 @@ import {
 } from "../../src/lib/LibBeaconInvariants.sol";
 import {ClosureCodehashMismatch, ClosureNotDeployed} from "../../src/lib/LibClosureInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
@@ -47,9 +49,9 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 /// @title FillZerogTokenSlotsZerogRootLineTest
 /// @notice The fill on 0G, onto the authoriser initial admin binding of the walked line: the two probes, each copy's
 /// creation and hand-off to the timelock, then the record. The pre-flight refuses deployers off the 65th creation, an
-/// occupied slot, unpinned deployers, an empty facet and beacons off the timelock or their implementation; a front-run
-/// through any of the three deployers reverts the whole bundle; the post-state refuses each copy field off what the
-/// bundle creates, and deployers past the copies.
+/// occupied slot, the timelock off its state, unpinned deployers, an empty facet and beacons off the timelock or their
+/// implementation; a front-run through any of the three deployers reverts the whole bundle; the post-state refuses
+/// each copy field off what the bundle creates, and deployers past the copies.
 contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -131,10 +133,34 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callPreflight();
     }
 
+    function assertPreflightRefusesCodeAt(uint256 slot, address occupied) internal {
+        uint256 clean = vm.snapshotState();
+        vm.etch(occupied, hex"00");
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotOccupied.selector, slot, occupied));
+        sScript.callPreflight();
+        vm.revertToState(clean);
+    }
+
+    /// @notice Code at any of the six addresses the copies take is refused, at its slot.
     function testPreflightRefusesAnOccupiedSlot() external {
-        address wrapper = harness().callToken(66).wrappedTokenVault;
-        vm.etch(wrapper, hex"00");
-        vm.expectRevert(abi.encodeWithSelector(ZerogSlotOccupied.selector, uint256(66), wrapper));
+        for (uint256 slot = 65; slot <= 66; slot++) {
+            TokenInstance memory next = harness().callToken(slot);
+            assertPreflightRefusesCodeAt(slot, next.receipt);
+            assertPreflightRefusesCodeAt(slot, next.receiptVault);
+            assertPreflightRefusesCodeAt(slot, next.wrappedTokenVault);
+        }
+    }
+
+    function testPreflightRefusesTheTimelockOffState() external {
+        vm.mockCall(zerogTimelock(), abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMinDelayMismatch.selector,
+                zerogTimelock(),
+                LibTimelockInvariants.TIMELOCK_MIN_DELAY,
+                1
+            )
+        );
         sScript.callPreflight();
     }
 
