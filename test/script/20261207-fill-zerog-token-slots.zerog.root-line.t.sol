@@ -4,6 +4,8 @@ pragma solidity =0.8.25;
 
 import {IERC20} from "@openzeppelin-contracts-5.7.0/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
+import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
+import {Initializable} from "@openzeppelin-contracts-upgradeable-5.7.0/proxy/utils/Initializable.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
@@ -11,6 +13,11 @@ import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
 import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
+import {
+    IOffchainAssetReceiptVaultBeaconSetDeployerV1
+} from "rain-vats-0.2.30/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.30/src/interface/IReceiptV3.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.30/src/interface/IReceiptVaultV3.sol";
 
 import {
     ZerogSlotCopy,
@@ -21,7 +28,16 @@ import {
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
+import {
+    IStoxWrappedTokenVaultBeaconSetDeployerV1
+} from "../../src/interface/IStoxWrappedTokenVaultBeaconSetDeployerV1.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
+import {
+    BeaconImplementationMismatch,
+    BeaconOwnerMismatch,
+    LibBeaconInvariants
+} from "../../src/lib/LibBeaconInvariants.sol";
+import {ClosureCodehashMismatch, ClosureNotDeployed} from "../../src/lib/LibClosureInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
@@ -30,9 +46,10 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title FillZerogTokenSlotsZerogRootLineTest
 /// @notice The fill on 0G, onto the authoriser initial admin binding of the walked line: the two probes, each copy's
-/// creation and hand-off to the timelock, then the record. The pre-flight refuses deployers off the 65th creation and
-/// an occupied slot; the post-state refuses a copy off its own authoriser, off the timelock, renamed or minted, and
-/// deployers past the copies.
+/// creation and hand-off to the timelock, then the record. The pre-flight refuses deployers off the 65th creation, an
+/// occupied slot, unpinned deployers, an empty facet and beacons off the timelock or their implementation; a front-run
+/// through any of the three deployers reverts the whole bundle; the post-state refuses each copy field off what the
+/// bundle creates, and deployers past the copies.
 contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -192,5 +209,181 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
             );
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 68), uint256(1 + 68)));
         sScript.callAssertPostState();
+    }
+
+    function frontRunConfig(string memory name) internal pure returns (OffchainAssetReceiptVaultConfigV2 memory) {
+        return OffchainAssetReceiptVaultConfigV2({
+            initialAdmin: address(0xBEEF),
+            receiptVaultConfig: ReceiptVaultConfigV2({asset: address(0), name: name, symbol: "FR", receipt: address(0)})
+        });
+    }
+
+    /// @notice A receipt and vault created through the vault deployer alone take the first slot's vault address, so
+    /// the vault probe, and the whole bundle, reverts.
+    function testVaultDeployerFrontRunRevertsTheWholeBundle() external {
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        vm.prank(address(0xBEEF));
+        IOffchainAssetReceiptVaultBeaconSetDeployerV1(VAULT_DEPLOYER)
+            .newOffchainAssetReceiptVault(frontRunConfig("Vault front-run"));
+        assertEq(harness().callToken(65).wrappedTokenVault.code.length, 0, "first wrapper still empty");
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        this.callAsSafe(txs[0]);
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        this.executeAsSafe(txs);
+    }
+
+    /// @notice A wrapper created through the wrapper deployer alone takes the first slot's wrapper address and leaves
+    /// its vault address empty: the vault probe passes, the wrapper probe refuses, and the whole bundle reverts.
+    function testWrapperDeployerFrontRunRevertsTheWholeBundle() external {
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        vm.prank(address(0xBEEF));
+        IStoxWrappedTokenVaultBeaconSetDeployerV1(WRAPPER_DEPLOYER).newStoxWrappedTokenVault(vault(0));
+        assertEq(vault(65).code.length, 0, "first vault still empty");
+        this.callAsSafe(txs[0]);
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        this.callAsSafe(txs[1]);
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        this.executeAsSafe(txs);
+    }
+
+    function callAsSafe(SafeTx memory entry) external {
+        LibSafeFork.simulateCall(vm, zerogSafe(), entry.to, entry.data);
+    }
+
+    function assertPreflightRefusesForeignCodeAt(address pinned, bytes32 codehash) internal {
+        vm.etch(pinned, hex"00");
+        vm.expectRevert(abi.encodeWithSelector(ClosureCodehashMismatch.selector, pinned, codehash, keccak256(hex"00")));
+        sScript.callPreflight();
+    }
+
+    function testPreflightRefusesAnUnpinnedUnifiedDeployer() external {
+        assertPreflightRefusesForeignCodeAt(
+            LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1, LibProdDeployV4.STOX_UNIFIED_DEPLOYER_CODEHASH_0_1_1
+        );
+    }
+
+    function testPreflightRefusesAnUnpinnedVaultDeployer() external {
+        assertPreflightRefusesForeignCodeAt(
+            VAULT_DEPLOYER, LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1
+        );
+    }
+
+    function testPreflightRefusesAnUnpinnedWrapperDeployer() external {
+        assertPreflightRefusesForeignCodeAt(
+            WRAPPER_DEPLOYER, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1
+        );
+    }
+
+    /// @notice The 0.1.30 vault's `fallback()` delegatecalls the facet, so a facet with no code is refused.
+    function testPreflightRefusesAnEmptyFacet() external {
+        vm.etch(LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_0_1_30, "");
+        vm.expectRevert(
+            abi.encodeWithSelector(ClosureNotDeployed.selector, LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_0_1_30)
+        );
+        sScript.callPreflight();
+    }
+
+    function vaultBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
+    }
+
+    function testPreflightRefusesABeaconOffTheTimelock() external {
+        address beacon = vaultBeacon();
+        vm.prank(zerogTimelock());
+        Ownable(beacon).transferOwnership(address(0xBEEF));
+        vm.expectRevert(abi.encodeWithSelector(BeaconOwnerMismatch.selector, beacon, zerogTimelock(), address(0xBEEF)));
+        sScript.callPreflight();
+    }
+
+    function testPreflightRefusesAVaultBeaconOffItsImplementation() external {
+        address beacon = vaultBeacon();
+        vm.prank(zerogTimelock());
+        (bool ok,) =
+            beacon.call(abi.encodeWithSignature("upgradeTo(address)", LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_1));
+        assertTrue(ok, "beacon moved back");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationMismatch.selector,
+                beacon,
+                LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30,
+                LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_1
+            )
+        );
+        sScript.callPreflight();
+    }
+
+    function testPostStateRefusesAReceiptOffItsProxy() external {
+        executeBundle();
+        vm.etch(harness().callToken(65).receipt, hex"00");
+        assertPostStateRefuses(65, "receipt proxy");
+    }
+
+    function testPostStateRefusesAVaultOffItsProxy() external {
+        executeBundle();
+        vm.etch(vault(66), hex"00");
+        assertPostStateRefuses(66, "vault proxy");
+    }
+
+    function testPostStateRefusesAWrapperOffItsProxy() external {
+        executeBundle();
+        vm.etch(harness().callToken(65).wrappedTokenVault, hex"00");
+        assertPostStateRefuses(65, "wrapper proxy");
+    }
+
+    function testPostStateRefusesAVaultOnAnotherReceipt() external {
+        executeBundle();
+        vm.mockCall(vault(66), abi.encodeCall(IReceiptVaultV3.receipt, ()), abi.encode(address(0xBEEF)));
+        assertPostStateRefuses(66, "vault receipt");
+    }
+
+    function testPostStateRefusesAReceiptManagedByAnother() external {
+        executeBundle();
+        vm.mockCall(
+            harness().callToken(65).receipt, abi.encodeCall(IReceiptV3.manager, ()), abi.encode(address(0xBEEF))
+        );
+        assertPostStateRefuses(65, "receipt manager");
+    }
+
+    function testPostStateRefusesAWrapperOfAnotherAsset() external {
+        executeBundle();
+        vm.mockCall(
+            harness().callToken(66).wrappedTokenVault, abi.encodeCall(IERC4626.asset, ()), abi.encode(address(0xBEEF))
+        );
+        assertPostStateRefuses(66, "wrapper asset");
+    }
+
+    function testPostStateRefusesAResymbolledCopy() external {
+        executeBundle();
+        vm.mockCall(vault(65), abi.encodeCall(IERC20Metadata.symbol, ()), abi.encode("x"));
+        assertPostStateRefuses(65, "symbol");
+    }
+
+    function testPostStateRefusesARenamedWrapper() external {
+        executeBundle();
+        vm.mockCall(harness().callToken(66).wrappedTokenVault, abi.encodeCall(IERC20Metadata.name, ()), abi.encode("x"));
+        assertPostStateRefuses(66, "wrapper name");
+    }
+
+    function testPostStateRefusesAResymbolledWrapper() external {
+        executeBundle();
+        vm.mockCall(
+            harness().callToken(65).wrappedTokenVault, abi.encodeCall(IERC20Metadata.symbol, ()), abi.encode("x")
+        );
+        assertPostStateRefuses(65, "wrapper symbol");
+    }
+
+    function testPostStateRefusesAResymbolledReceipt() external {
+        executeBundle();
+        vm.mockCall(harness().callToken(66).receipt, abi.encodeCall(IReceiptV3.symbol, ()), abi.encode("x"));
+        assertPostStateRefuses(66, "receipt symbol");
+    }
+
+    function testArtifactNamesTheBundleForItsSigners() external {
+        harness().run();
+        assertEq(
+            vm.parseJsonString(vm.readFile(harness().callArtifactPath()), ".meta.name"),
+            "ST0x: create the 66th and 67th 0G tokens as zero-supply tSALT copies through the 0.1.1 unified deployer"
+        );
+        assertEq(harness().callArtifactPath(), "out/20261207-fill-zerog-token-slots-16661-zerog-root-line.json");
     }
 }

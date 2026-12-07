@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
+import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
@@ -211,14 +212,18 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         gasUsed = before - gasleft() + 21_000 + 16 * (bundle.data.length + 1024);
     }
 
-    /// @notice A deposit and a mint on `vault` by `caller`, each refused by the vault's own authoriser.
-    function assertMintRefused(address vault, address caller) internal {
+    /// @notice A deposit and a mint on `vault` by `caller`, each refused by the vault's own authoriser, and a deposit
+    /// on `wrapper`, refused by the same authoriser when it pulls the vault's shares.
+    function assertMintRefused(address vault, address wrapper, address caller) internal {
         vm.prank(caller);
         vm.expectPartialRevert(Unauthorized.selector);
         IReceiptVaultMint(vault).deposit(1e18, caller, 0, "");
         vm.prank(caller);
         vm.expectPartialRevert(Unauthorized.selector);
         IReceiptVaultMint(vault).mint(1e18, caller, 0, "");
+        vm.prank(caller);
+        vm.expectPartialRevert(Unauthorized.selector);
+        IERC4626(wrapper).deposit(0, caller);
     }
 
     function testFillLandsEthereumsTsaltTokensAtTheirAddressesOnZerog() external {
@@ -230,6 +235,7 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         forkZerogAtTheFillOnto();
         assertEq(vm.getNonce(VAULT_DEPLOYER), 3 + 2 * 65, "0G's vault deployer before");
         assertEq(vm.getNonce(WRAPPER_DEPLOYER), 1 + 65, "0G's wrapper deployer before");
+        uint256 zerogUnifiedNonce = vm.getNonce(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1);
         address[3][2] memory addresses = ethereumAddresses();
         for (uint256 i = 0; i < 2; i++) {
             for (uint256 leg = 0; leg < 3; leg++) {
@@ -262,36 +268,41 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         assertEq(zerogSafe().nonce(), safeNonce + 1, "one Safe transaction");
         script.callAssertPostState();
 
-        // (iv) 0G's deployers at Ethereum's creation count.
+        // 0G's deployers at Ethereum's creation count.
         assertEq(vm.getNonce(VAULT_DEPLOYER), vaultNonce, "0G's vault deployer at Ethereum's count");
         assertEq(vm.getNonce(WRAPPER_DEPLOYER), wrapperNonce, "0G's wrapper deployer at Ethereum's count");
-        assertEq(vm.getNonce(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1), unifiedNonce, "unified deployer unchanged");
+        assertEq(
+            vm.getNonce(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1),
+            zerogUnifiedNonce,
+            "0G's unified deployer unchanged"
+        );
+        assertEq(zerogUnifiedNonce, unifiedNonce, "0G's unified deployer at Ethereum's nonce");
 
         for (uint256 i = 0; i < 2; i++) {
             EthereumSlotToken memory eth = ethereum[i];
-            // (i) Code at Ethereum's six addresses.
+            // Code at Ethereum's six addresses.
             assertGt(eth.receipt.code.length, 0, "receipt created");
             assertGt(eth.vault.code.length, 0, "vault created");
             assertGt(eth.wrapper.code.length, 0, "wrapper created");
-            // (ii) Ethereum's names and symbols.
+            // Ethereum's names and symbols.
             assertEq(IERC20Metadata(eth.vault).name(), eth.name, "vault name");
             assertEq(IERC20Metadata(eth.vault).symbol(), eth.symbol, "vault symbol");
             assertEq(IERC20Metadata(eth.wrapper).name(), eth.wrapperName, "wrapper name");
             assertEq(IERC20Metadata(eth.wrapper).symbol(), eth.wrapperSymbol, "wrapper symbol");
             assertEq(IReceiptV3(eth.receipt).symbol(), eth.receiptSymbol, "receipt symbol");
             assertEq(IReceiptV3(eth.receipt).manager(), eth.vault, "receipt manager");
-            // (iii) Zero supply.
+            // Zero supply.
             assertEq(IERC20Metadata(eth.vault).totalSupply(), 0, "vault supply");
             assertEq(IERC20Metadata(eth.wrapper).totalSupply(), 0, "wrapper supply");
-            // (v) No authoriser but the vault itself, which refuses everyone; only the timelock can change that.
+            // No authoriser but the vault itself, which refuses everyone; only the timelock can change that.
             assertEq(Ownable(eth.vault).owner(), zerogTimelock(), "owner");
             assertEq(address(IAuthorisable(eth.vault).authorizer()), eth.vault, "vault is its own authoriser");
-            assertMintRefused(eth.vault, address(zerogSafe()));
-            assertMintRefused(eth.vault, zerogTimelock());
-            assertMintRefused(eth.vault, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C);
-            assertMintRefused(eth.vault, LibAuthoriserInvariants.GRANTEE_ORCHESTRATOR);
-            assertMintRefused(eth.vault, LibAuthoriserInvariants.GRANTEE_EU_MINTER);
-            assertMintRefused(eth.vault, address(0xBEEF));
+            assertMintRefused(eth.vault, eth.wrapper, address(zerogSafe()));
+            assertMintRefused(eth.vault, eth.wrapper, zerogTimelock());
+            assertMintRefused(eth.vault, eth.wrapper, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C);
+            assertMintRefused(eth.vault, eth.wrapper, LibAuthoriserInvariants.GRANTEE_ORCHESTRATOR);
+            assertMintRefused(eth.vault, eth.wrapper, LibAuthoriserInvariants.GRANTEE_EU_MINTER);
+            assertMintRefused(eth.vault, eth.wrapper, address(0xBEEF));
             vm.prank(address(zerogSafe()));
             vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(zerogSafe())));
             Ownable(eth.vault).transferOwnership(address(zerogSafe()));
