@@ -129,9 +129,7 @@ Builder JSON.
 
 The migration is applied on Base and recorded under
 `LibStoxMigrations.MULTISIG_THRESHOLD`, so `run()` reverts
-`MultisigThresholdAlreadyApplied()`. The script stays as the migration's record
-and is dispatchable through the `run-script` workflow like the other
-operational scripts.
+`MultisigThresholdAlreadyApplied()`. The script stays as the migration's record.
 
 Verify a Tx Builder JSON artifact against the live Safe:
 
