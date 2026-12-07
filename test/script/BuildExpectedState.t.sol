@@ -3,17 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.50/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.50/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.50/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.50/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.50/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.50/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.50/src/lib/LibConfigRegistryDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.51/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.51/src/lib/LibSafe.sol";
+import {DeploySuite} from "rain-deploy-0.1.51/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.51/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.51/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.51/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.51/src/lib/LibConfigRegistryDeploy.sol";
 import {
     BYTECODE_HASH as TIMELOCK_BYTECODE_HASH,
     RUNTIME_CODE as TIMELOCK_RUNTIME_CODE
-} from "rain-deploy-0.1.50/src/generated/0_1_18/TimelockController.sol";
+} from "rain-deploy-0.1.51/src/generated/0_1_18/TimelockController.sol";
 import {
     LibExtrospectRegistryBeaconProxy,
     REGISTRY_BEACON_PROXY_PREFIX,

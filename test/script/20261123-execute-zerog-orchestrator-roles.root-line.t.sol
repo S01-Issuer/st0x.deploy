@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {SafeTx} from "rain-deploy-0.1.50/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.51/src/lib/LibSafeTx.sol";
 
 import {ExpectedGrantMissing, LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibOrchestratorInvariants, OrchestratorRoleMissing} from "../../src/lib/LibOrchestratorInvariants.sol";

@@ -9,7 +9,7 @@ import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProx
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {ERC1967Utils} from "@openzeppelin-contracts-5.7.0/proxy/ERC1967/ERC1967Utils.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.50/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.51/src/lib/LibRainDeploy.sol";
 import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
