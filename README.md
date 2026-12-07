@@ -127,19 +127,13 @@ passes does it simulate `changeThreshold(3)` via `vm.prank`, re-run the same
 bundle against the post-state with the new threshold argument, and emit the Tx
 Builder JSON.
 
-Dry-run and produce the artifact:
+The migration is applied on Base and recorded under
+`LibStoxMigrations.MULTISIG_THRESHOLD`, so `run()` reverts
+`MultisigThresholdAlreadyApplied()`. The script stays as the migration's record
+and is dispatchable through the `run-script` workflow like the other
+operational scripts.
 
-```shell
-BASE_RPC_URL=https://base-rpc.publicnode.com \
-  forge script script/20260619-migrate-multisig-threshold.s.sol --rpc-url base
-```
-
-The artifact is written to `out/safe-threshold-migration.json` and the canonical
-`SafeTxHash` is logged between explicit `==== TX BUILDER JSON BEGIN ====` /
-`==== TX BUILDER JSON END ====` markers so it is greppable from CI logs.
-
-Verify an existing artifact against the live Safe (signers should run this
-before signing):
+Verify a Tx Builder JSON artifact against the live Safe:
 
 ```shell
 BASE_RPC_URL=https://base-rpc.publicnode.com \
@@ -152,12 +146,6 @@ BASE_RPC_URL=https://base-rpc.publicnode.com \
 A successful `verify` exits silently. Any pre-flight or artifact-mismatch
 failure surfaces a typed error (`SafeThresholdMismatch`,
 `ReceiptVaultOwnerMismatch`, `VerifyMismatch`, etc.) that pinpoints the drift.
-
-The `multisig-artifact` GitHub workflow runs the dry-run on `workflow_dispatch`
-(maintainer-triggered, for producing the bundle the signers actually use) and on
-`pull_request` events that touch the migration code or any of its direct
-dependencies, uploading `out/*.json` as a build artifact so reviewers can
-download the bundle directly from the run.
 
 ### Receipt vault V3 upgrade
 
