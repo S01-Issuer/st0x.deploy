@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {SafeTx} from "rain-deploy-0.1.51/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.53/src/lib/LibSafeTx.sol";
 
 import {QsepSetFleetAuthoriser} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 

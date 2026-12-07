@@ -5,13 +5,13 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.31/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.32/src/interface/IAuthorizeV1.sol";
 import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG,
     OffchainAssetReceiptVaultConfigV4
-} from "rain-vats-0.2.31/src/interface/IOffchainAssetReceiptVaultV2.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.18/src/concrete/CloneFactory.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.51/src/lib/LibRainDeploy.sol";
+} from "rain-vats-0.2.32/src/interface/IOffchainAssetReceiptVaultV2.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.19/src/concrete/CloneFactory.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.53/src/lib/LibRainDeploy.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";

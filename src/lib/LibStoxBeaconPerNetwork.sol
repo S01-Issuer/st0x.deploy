@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.28/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.30/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 
 /// @title LibStoxBeaconPerNetwork
