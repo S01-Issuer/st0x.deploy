@@ -68,7 +68,8 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 /// vault's initial owner, then `transferOwnership` to the chain's governance timelock, then the record; elsewhere the
 /// record alone. The copies hold nothing and are not listed anywhere, so no token table or generated report names
 /// them: they only move 0G's deployers to Ethereum's creation count, so the next token created on 0G lands at the same
-/// addresses as on Ethereum. BSC, whose deployers do not follow Ethereum's order, holds other tokens at these addresses.
+/// addresses as on Ethereum. BSC, whose deployers do not follow Ethereum's order, holds other tokens at these
+/// addresses.
 /// @dev No `setAuthorizer`: each vault keeps the authoriser it initialises with, itself, which refuses every
 /// permission, so nobody can mint, burn, certify or transfer either copy. Only the vault's owner, the timelock, can
 /// change that, through its delay. As in `20261119-create-zerog-tokens`, the bundle addresses each new vault at the
