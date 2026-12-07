@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.31/src/abstract/OffchainAssetReceiptVault.sol";
 import {StoxReceiptVault} from "../../src/concrete/StoxReceiptVault.sol";
 
 /// Initializes through rain-vats alone, skipping `initializeStoxToken`, so the
