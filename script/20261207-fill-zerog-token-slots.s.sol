@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
+pragma solidity =0.8.25;
+
+import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
+import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
+import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.47/src/abstract/SafeBundleScript.sol";
+import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
+import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
+import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
+import {IReceiptV3} from "rain-vats-0.2.30/src/interface/IReceiptV3.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.30/src/interface/IReceiptVaultV3.sol";
+
+import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
+import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
+import {IAuthorisable} from "../src/interface/IAuthorisable.sol";
+import {IStoxUnifiedDeployerV1} from "../src/interface/IStoxUnifiedDeployerV1.sol";
+import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
+import {LibClosureInvariants} from "../src/lib/LibClosureInvariants.sol";
+import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
+import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
+import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
+
+/// @notice The 0.1.1 deployers are not at the slots this script fills: before the bundle, right after the 65 0G
+/// production tokens; after it, two slots further on.
+/// @param vaultDeployerNonce The receipt-vault beacon-set deployer's nonce.
+/// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
+error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
+
+/// @notice A slot copy's address already holds code before the bundle.
+/// @param slot The deployers' creation index.
+/// @param occupied The address.
+error ZerogSlotOccupied(uint256 slot, address occupied);
+
+/// @notice A created slot copy is not wired, owned, named, empty or without an authoriser as expected.
+/// @param slot The deployers' creation index.
+/// @param field What does not match.
+error ZerogSlotMismatch(uint256 slot, string field);
+
+/// @notice One slot copy: the vault's name and symbol, as Ethereum's token at the same slot carries them.
+/// @param name The vault's name.
+/// @param symbol The vault's symbol.
+struct ZerogSlotCopy {
+    string name;
+    string symbol;
+}
+
+/// @notice This script's declaration on the root line, after the authoriser initial admin binding.
+/// @return The declaration.
+function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory) {
+    return ScriptDeclaration({
+        id: LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS,
+        onto: LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN,
+        history: false
+    });
+}
+
+/// @title FillZerogTokenSlots
+/// @notice Per-chain Safe bundle: on 0G, `StoxUnifiedDeployer@0_1_1.newTokenAndWrapperVault` for the two tokens
+/// Ethereum's 0.1.1 deployers created after the 65 production tokens (their 66th and 67th, both `tSALT`, created
+/// outside this repo; creation indexes 65 and 66), with Ethereum's names and symbols, the token-owner Safe as the
+/// vault's initial owner, then `transferOwnership` to the chain's governance timelock, then the record; elsewhere the
+/// record alone. The copies hold nothing and are not listed anywhere: they only move 0G's deployers to Ethereum's
+/// creation count, so the next token created on 0G lands at the same addresses as on Ethereum.
+/// @dev No `setAuthorizer`: each vault keeps the authoriser it initialises with, itself, which refuses every
+/// permission, so nobody can mint, burn, certify or transfer either copy. Only the vault's owner, the timelock, can
+/// change that, through its delay. As in `20261119-create-zerog-tokens`, the bundle addresses each new vault at the
+/// address its deployer's nonce predicts and opens with an `initialize` probe at the first predicted vault and
+/// wrapper: a creation that lands between authoring and execution makes the probe, and the whole bundle, revert.
+contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
+    /// @notice The deployers' creation index of the first slot: right after the 65 0G production tokens.
+    uint256 internal constant FIRST_SLOT = 65;
+
+    /// @notice Bundle entries per slot: the creation and `transferOwnership`.
+    uint256 internal constant TXS_PER_SLOT = 2;
+
+    /// @notice Bundle entries before the first slot: the vault and wrapper `initialize` probes.
+    uint256 internal constant PROBE_COUNT = 2;
+
+    /// @notice The receipt-vault beacon-set deployer's nonce before its first token: its constructor's two beacons.
+    uint256 internal constant VAULT_DEPLOYER_FIRST_NONCE = 3;
+
+    /// @notice The wrapper beacon-set deployer's nonce before its first wrapper.
+    uint256 internal constant WRAPPER_DEPLOYER_FIRST_NONCE = 1;
+
+    /// @inheritdoc IStoxScript
+    function declaration(uint256) external pure returns (ScriptDeclaration memory) {
+        return fillZerogTokenSlotsDeclaration();
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function bundleName() internal pure override returns (string memory) {
+        return "ST0x: create the 66th and 67th 0G tokens as zero-supply tSALT copies through the 0.1.1 unified deployer";
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function artifactPath() internal view virtual override returns (string memory) {
+        return string.concat("out/20261207-fill-zerog-token-slots-", vm.toString(block.chainid), ".json");
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function safe() internal view override returns (Safe) {
+        return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
+    }
+
+    /// @notice The chain's governance timelock.
+    /// @return The timelock.
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
+    }
+
+    /// @notice The copies, in creation order: on 0G, Ethereum's 0.1.1 tokens at creation indexes 65 and 66; none
+    /// elsewhere.
+    /// @return slotCopies The copies.
+    function copies() internal view returns (ZerogSlotCopy[] memory slotCopies) {
+        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogSlotCopy[](0);
+        slotCopies = new ZerogSlotCopy[](2);
+        slotCopies[0] = ZerogSlotCopy({name: "SALT Markets Alpha USD Series 1 Notes ST0x", symbol: "tSALT"});
+        slotCopies[1] = ZerogSlotCopy({name: "Tokenized SALT Credit Notes", symbol: "tSALT"});
+    }
+
+    /// @notice Slot `slot`'s token: the receipt-vault beacon-set deployer's `slot`th receipt and vault and the wrapper
+    /// beacon-set deployer's `slot`th wrapper.
+    /// @param slot The deployers' creation index.
+    /// @return The token, with no underlying.
+    function token(uint256 slot) internal pure returns (TokenInstance memory) {
+        address vaultDeployer = LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
+        return TokenInstance({
+            underlying: "",
+            receipt: vm.computeCreateAddress(vaultDeployer, VAULT_DEPLOYER_FIRST_NONCE + 2 * slot),
+            receiptVault: vm.computeCreateAddress(vaultDeployer, VAULT_DEPLOYER_FIRST_NONCE + 2 * slot + 1),
+            wrappedTokenVault: vm.computeCreateAddress(
+                LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1, WRAPPER_DEPLOYER_FIRST_NONCE + slot
+            )
+        });
+    }
+
+    /// @notice Reverts unless the deployers have created exactly `created` tokens and nothing else.
+    /// @param created The number of tokens.
+    function assertDeployersAt(uint256 created) internal view {
+        uint256 vaultNonce = vm.getNonce(LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1);
+        uint256 wrapperNonce = vm.getNonce(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1);
+        if (
+            vaultNonce != VAULT_DEPLOYER_FIRST_NONCE + 2 * created
+                || wrapperNonce != WRAPPER_DEPLOYER_FIRST_NONCE + created
+        ) {
+            revert ZerogSlotsOutOfStep(vaultNonce, wrapperNonce);
+        }
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function preflight() internal view override {
+        address chainSafe = address(safe());
+        LibStoxMigrations.assertNext(fillZerogTokenSlotsDeclaration(), chainSafe);
+        LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
+        LibTimelockInvariants.assertTimelockState(timelock(), chainSafe);
+        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return;
+
+        LibClosureInvariants.assertClosureContract(
+            LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1, LibProdDeployV4.STOX_UNIFIED_DEPLOYER_CODEHASH_0_1_1
+        );
+        LibClosureInvariants.assertClosureContract(
+            LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1,
+            LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1
+        );
+        LibClosureInvariants.assertClosureContract(
+            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1,
+            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1
+        );
+        // The 0.1.30 vault's `fallback()` delegatecalls the facet, and a facet with no code silently no-ops.
+        LibClosureInvariants.assertClosureContract(
+            LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_0_1_30,
+            LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_0_1_30
+        );
+        assertBeacons();
+        assertDeployersAt(FIRST_SLOT);
+        for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + copies().length; slot++) {
+            TokenInstance memory next = token(slot);
+            if (next.receipt.code.length != 0) revert ZerogSlotOccupied(slot, next.receipt);
+            if (next.receiptVault.code.length != 0) revert ZerogSlotOccupied(slot, next.receiptVault);
+            if (next.wrappedTokenVault.code.length != 0) revert ZerogSlotOccupied(slot, next.wrappedTokenVault);
+        }
+    }
+
+    /// @notice Reverts unless the four in-use beacons are owned by the timelock and each of the three token beacons
+    /// serves the implementation every other 0.1.1 chain serves.
+    function assertBeacons() internal view {
+        LibBeaconInvariants.assertProdBeaconsOwnedBy(block.chainid, timelock());
+        address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
+        address[4] memory impls = LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid);
+        bytes32[4] memory codehashes = LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid);
+        for (uint256 i = 0; i <= LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX; i++) {
+            LibBeaconInvariants.assertBeaconInvariants(beacons[i], timelock(), impls[i], codehashes[i]);
+        }
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function authorBundle() internal view override returns (SafeTx[] memory) {
+        ZerogSlotCopy[] memory slotCopies = copies();
+        if (slotCopies.length == 0) return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
+        SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + slotCopies.length * TXS_PER_SLOT + 1);
+        TokenInstance memory first = token(FIRST_SLOT);
+        txs[0] = callTx(first.receiptVault, abi.encodeCall(ICloneableV2.initialize, ("")));
+        txs[1] = callTx(first.wrappedTokenVault, abi.encodeCall(ICloneableV2.initialize, ("")));
+        for (uint256 i = 0; i < slotCopies.length; i++) {
+            uint256 at = PROBE_COUNT + i * TXS_PER_SLOT;
+            txs[at] = callTx(
+                LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
+                abi.encodeCall(
+                    IStoxUnifiedDeployerV1.newTokenAndWrapperVault,
+                    (OffchainAssetReceiptVaultConfigV2({
+                            initialAdmin: address(safe()),
+                            receiptVaultConfig: ReceiptVaultConfigV2({
+                                asset: address(0),
+                                name: slotCopies[i].name,
+                                symbol: slotCopies[i].symbol,
+                                receipt: address(0)
+                            })
+                        }))
+                )
+            );
+            txs[at + 1] =
+                callTx(token(FIRST_SLOT + i).receiptVault, abi.encodeCall(Ownable.transferOwnership, (timelock())));
+        }
+        txs[txs.length - 1] = LibStoxMigrations.recordTx(fillZerogTokenSlotsDeclaration());
+        return txs;
+    }
+
+    /// @notice A value-free CALL bundle entry.
+    /// @param to The target.
+    /// @param data The calldata.
+    /// @return The entry.
+    function callTx(address to, bytes memory data) internal pure returns (SafeTx memory) {
+        return SafeTx({to: to, value: 0, data: data, operation: Enum.Operation.Call});
+    }
+
+    /// @inheritdoc SafeBundleScript
+    function assertPostState() internal view override {
+        LibStoxMigrations.assertRecorded(fillZerogTokenSlotsDeclaration());
+        LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
+        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return;
+        assertBeacons();
+        ZerogSlotCopy[] memory slotCopies = copies();
+        assertDeployersAt(FIRST_SLOT + slotCopies.length);
+        bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(block.chainid);
+        for (uint256 i = 0; i < slotCopies.length; i++) {
+            assertCopy(FIRST_SLOT + i, slotCopies[i], proxyCodehashes);
+        }
+    }
+
+    /// @notice Reverts unless slot `slot` is the beacon proxy triple for `copy`, wired together, owned by the timelock,
+    /// on its own refusing authoriser, named from `copy` (the wrapper and receipt by the names they derive from the
+    /// vault) and with no supply.
+    /// @param slot The deployers' creation index.
+    /// @param copy The copy.
+    /// @param proxyCodehashes The chain's token proxy code hashes.
+    function assertCopy(uint256 slot, ZerogSlotCopy memory copy, bytes32[4] memory proxyCodehashes) internal view {
+        TokenInstance memory created = token(slot);
+        if (created.receipt.codehash != proxyCodehashes[LibBeaconInvariants.RECEIPT_BEACON_INDEX]) {
+            revert ZerogSlotMismatch(slot, "receipt proxy");
+        }
+        if (created.receiptVault.codehash != proxyCodehashes[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]) {
+            revert ZerogSlotMismatch(slot, "vault proxy");
+        }
+        if (created.wrappedTokenVault.codehash != proxyCodehashes[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX])
+        {
+            revert ZerogSlotMismatch(slot, "wrapper proxy");
+        }
+        if (address(IReceiptVaultV3(payable(created.receiptVault)).receipt()) != created.receipt) {
+            revert ZerogSlotMismatch(slot, "vault receipt");
+        }
+        if (IReceiptV3(created.receipt).manager() != created.receiptVault) {
+            revert ZerogSlotMismatch(slot, "receipt manager");
+        }
+        if (IERC4626(created.wrappedTokenVault).asset() != created.receiptVault) {
+            revert ZerogSlotMismatch(slot, "wrapper asset");
+        }
+        if (Ownable(created.receiptVault).owner() != timelock()) revert ZerogSlotMismatch(slot, "owner");
+        if (IAuthorisable(created.receiptVault).authorizer() != created.receiptVault) {
+            revert ZerogSlotMismatch(slot, "authoriser");
+        }
+        if (keccak256(bytes(IERC20Metadata(created.receiptVault).name())) != keccak256(bytes(copy.name))) {
+            revert ZerogSlotMismatch(slot, "name");
+        }
+        if (keccak256(bytes(IERC20Metadata(created.receiptVault).symbol())) != keccak256(bytes(copy.symbol))) {
+            revert ZerogSlotMismatch(slot, "symbol");
+        }
+        if (
+            keccak256(bytes(IERC20Metadata(created.wrappedTokenVault).name()))
+                != keccak256(bytes(string.concat("Wrapped ", copy.name)))
+        ) {
+            revert ZerogSlotMismatch(slot, "wrapper name");
+        }
+        if (
+            keccak256(bytes(IERC20Metadata(created.wrappedTokenVault).symbol()))
+                != keccak256(bytes(string.concat("w", copy.symbol)))
+        ) {
+            revert ZerogSlotMismatch(slot, "wrapper symbol");
+        }
+        if (
+            keccak256(bytes(IReceiptV3(created.receipt).symbol()))
+                != keccak256(bytes(string.concat(copy.symbol, " RCPT")))
+        ) {
+            revert ZerogSlotMismatch(slot, "receipt symbol");
+        }
+        if (IERC20Metadata(created.receiptVault).totalSupply() != 0) revert ZerogSlotMismatch(slot, "vault supply");
+        if (IERC20Metadata(created.wrappedTokenVault).totalSupply() != 0) {
+            revert ZerogSlotMismatch(slot, "wrapper supply");
+        }
+    }
+}

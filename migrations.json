@@ -570,6 +570,36 @@
       },
       "id": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b",
       "script": "script/20261130-bind-authoriser-initial-admin.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        }
+      },
+      "id": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1",
+      "script": "script/20261207-fill-zerog-token-slots.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
