@@ -10,7 +10,10 @@ import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum
 import {SafeBundleScript} from "rain-deploy-0.1.47/src/abstract/SafeBundleScript.sol";
 import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
-import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
+import {
+    OffchainAssetReceiptVault,
+    OffchainAssetReceiptVaultConfigV2
+} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
 import {IReceiptV3} from "rain-vats-0.2.30/src/interface/IReceiptV3.sol";
 import {IReceiptVaultV3} from "rain-vats-0.2.30/src/interface/IReceiptVaultV3.sol";
@@ -41,7 +44,8 @@ error ZerogNewTokensSlotsTaken(uint256 created);
 /// @param occupied The address.
 error ZerogNewTokenSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created token is not wired, owned, named, empty or without an authoriser as expected.
+/// @notice A created token is not wired, owned, named or empty as expected, has another authoriser than itself, or was
+/// ever minted or certified.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogNewTokenMismatch(uint256 slot, string field);
@@ -267,7 +271,7 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice Reverts unless slot `slot` holds `expected`: wired, owned by the timelock, its own authoriser, named,
-    /// empty.
+    /// empty, never minted and not certified.
     /// @param slot The deployers' creation index.
     /// @param expected The token.
     /// @param proxyCodehashes The chain's token proxy code hashes.
@@ -329,6 +333,13 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
         }
         if (IERC20Metadata(instance.wrappedTokenVault).totalSupply() != 0) {
             revert ZerogNewTokenMismatch(slot, "wrapper supply");
+        }
+        // A look-alike created by anyone else could have been minted, burnt back to zero and handed over.
+        if (OffchainAssetReceiptVault(payable(instance.receiptVault)).highwaterId() != 0) {
+            revert ZerogNewTokenMismatch(slot, "minted before");
+        }
+        if (!OffchainAssetReceiptVault(payable(instance.receiptVault)).isCertificationExpired()) {
+            revert ZerogNewTokenMismatch(slot, "certified");
         }
     }
 }

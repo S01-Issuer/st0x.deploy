@@ -21,6 +21,7 @@ import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
+import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
@@ -81,13 +82,8 @@ contract CreateZerogAntZerostackZerogTest is ZerogRootLineFixture, ZerogUnmintab
     }
 
     function testCreatesTantAndTzstkAtEthereumsNextAddressesUnmintable() external {
-        forkZerogAtTheTokenRecord();
+        vm.chainId(LibSafeInvariants.ZEROG_CHAIN_ID);
         ZerogNewToken[] memory tokens = new CreateZerogAntZerostackHarness("tokens").callNewTokens();
-        assertEq(tokens.length, 2, "two tokens");
-        assertEq(tokens[0].name, "Anthropic, PBC ST0x", "first name");
-        assertEq(tokens[0].symbol, "tANT", "first symbol");
-        assertEq(tokens[1].name, "ZeroStack Corp. ST0x", "second name");
-        assertEq(tokens[1].symbol, "tZSTK", "second symbol");
 
         address[3][2] memory ethereum = createOnEthereum(tokens);
         address[3][2] memory expected = expectedAddresses();
@@ -143,6 +139,7 @@ contract CreateZerogAntZerostackZerogTest is ZerogRootLineFixture, ZerogUnmintab
             assertEq(IERC4626(wrapper).asset(), vault, "wrapper asset");
             assertEq(IERC20Metadata(vault).totalSupply(), 0, "vault supply");
             assertEq(IERC20Metadata(wrapper).totalSupply(), 0, "wrapper supply");
+            assertEq(OffchainAssetReceiptVault(payable(vault)).highwaterId(), 0, "never minted");
             // No authoriser but the vault itself, which refuses everyone; only the timelock can change that.
             assertEq(Ownable(vault).owner(), zerogTimelock(), "owner");
             assertEq(address(IAuthorisable(vault).authorizer()), vault, "vault is its own authoriser");

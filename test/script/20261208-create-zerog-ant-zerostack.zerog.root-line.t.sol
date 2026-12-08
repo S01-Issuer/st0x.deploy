@@ -12,8 +12,12 @@ import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
 import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockController.sol";
 import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
-import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
+import {
+    OffchainAssetReceiptVault,
+    OffchainAssetReceiptVaultConfigV2
+} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
+import {ICertifiableV1} from "rain-vats-0.2.30/src/interface/ICertifiableV1.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
 } from "rain-vats-0.2.30/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
@@ -42,6 +46,7 @@ import {
 import {ClosureCodehashMismatch, ClosureNotDeployed} from "../../src/lib/LibClosureInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
@@ -481,6 +486,36 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         executeBundle();
         vm.mockCall(harness().callToken(68).receipt, abi.encodeCall(IReceiptV3.symbol, ()), abi.encode("x"));
         assertPostStateRefuses(68, "receipt symbol");
+    }
+
+    /// @notice A look-alike minted and burnt back to zero before it was handed to the timelock is refused before the
+    /// record is authored.
+    function testLandedTokensMintedBeforeAreRefused() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        vm.mockCall(vault(67), abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "minted before"));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "minted before"));
+        sScript.callAuthorBundle();
+    }
+
+    function testPostStateRefusesATokenMintedBefore() external {
+        executeBundle();
+        vm.mockCall(vault(68), abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
+        assertPostStateRefuses(68, "minted before");
+    }
+
+    function testPostStateRefusesACertifiedToken() external {
+        executeBundle();
+        vm.mockCall(vault(67), abi.encodeCall(ICertifiableV1.isCertificationExpired, ()), abi.encode(false));
+        assertPostStateRefuses(67, "certified");
+    }
+
+    /// @notice The record without the creations leaves the deployers at the fill's count, which the post-state refuses.
+    function testPostStateRefusesTheRecordWithoutTheTokens() external {
+        LibTestRootLine.write(vm, address(zerogSafe()), declaredId(), declaredOnto());
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(67)));
+        sScript.callAssertPostState();
     }
 
     /// @notice A creation after the tokens moves the deployers past Ethereum's count, which the post-state refuses.
