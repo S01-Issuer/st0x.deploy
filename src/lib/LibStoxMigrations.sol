@@ -180,8 +180,8 @@ library LibStoxMigrations {
     /// alone elsewhere.
     bytes32 internal constant FILL_ZEROG_TOKEN_SLOTS = keccak256("script/20261207-fill-zerog-token-slots.s.sol");
 
-    /// @notice `script/20261208-create-zerog-ant-zerostack.s.sol`: on 0G, tANT
-    /// and tZSTK that nobody can mint; the record alone elsewhere.
+    /// @notice `script/20261208-create-zerog-ant-zerostack.s.sol`: on 0G, tANT and tZSTK with no authoriser, so
+    /// nothing can be minted until the timelock sets one; the record alone elsewhere.
     bytes32 internal constant CREATE_ZEROG_ANT_ZEROSTACK =
         keccak256("script/20261208-create-zerog-ant-zerostack.s.sol");
 
