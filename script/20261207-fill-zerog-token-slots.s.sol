@@ -32,6 +32,10 @@ import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
 
+/// @notice The deployers have created a token in a slot this script fills: that slot's addresses are lost.
+/// @param created The number of tokens the deployers have created.
+error ZerogSlotsTaken(uint256 created);
+
 /// @notice A slot copy's address already holds code before the bundle.
 /// @param slot The deployers' creation index.
 /// @param occupied The address.

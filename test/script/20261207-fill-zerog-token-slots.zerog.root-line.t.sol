@@ -24,7 +24,8 @@ import {
     ZerogSlotCopy,
     ZerogSlotMismatch,
     ZerogSlotOccupied,
-    ZerogSlotsOutOfStep
+    ZerogSlotsOutOfStep,
+    ZerogSlotsTaken
 } from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
@@ -180,8 +181,60 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
             );
         vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
         this.executeAsSafe(txs);
-        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 66), uint256(1 + 66)));
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(66)));
         sScript.callPreflight();
+    }
+
+    function createAsOutsider(string memory name) internal {
+        vm.prank(address(0xBEEF));
+        IStoxUnifiedDeployerV1(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1)
+            .newTokenAndWrapperVault(frontRunConfig(name));
+    }
+
+    /// @notice Copies already landed, without the record, leave the record alone to author, and it passes the
+    /// post-state.
+    function testFilledSlotsAuthorTheRecordAlone() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        assertCall(txs[0], LibStoxMigrations.recordTx(declared()));
+        LibSafeFork.executeBundle(vm, zerogSafe(), txs);
+        sScript.callAssertPostState();
+    }
+
+    /// @notice An outside creation in the first slot loses its addresses, so the pre-flight and the authoring refuse.
+    function testOutsideCreationInTheFirstSlotIsRefused() external {
+        createAsOutsider("Outside");
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(66)));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(66)));
+        sScript.callAuthorBundle();
+    }
+
+    /// @notice Outside creations in both slots bring the deployers to the copies' count but are not the copies.
+    function testOutsideCreationsInBothSlotsAreRefused() external {
+        createAsOutsider("Outside one");
+        createAsOutsider("Outside two");
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(65), "owner"));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(65), "owner"));
+        sScript.callAuthorBundle();
+    }
+
+    /// @notice A creation after the copies took a slot past them, so the pre-flight refuses.
+    function testOutsideCreationAfterTheCopiesIsRefused() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        createAsOutsider("Later");
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(68)));
+        sScript.callPreflight();
+    }
+
+    function assertCall(SafeTx memory entry, SafeTx memory expected) internal pure {
+        assertEq(entry.to, expected.to, "to");
+        assertEq(entry.value, expected.value, "value");
+        assertEq(entry.data, expected.data, "data");
+        assertEq(uint8(entry.operation), uint8(expected.operation), "operation");
     }
 
     function testPostStateRefusesACopyOnAnAuthoriser() external {
