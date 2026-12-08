@@ -22,6 +22,7 @@ import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
+import {LibDataContractDependency} from "./LibDataContractDependency.sol";
 import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {Region, TokenConfig} from "./LibProdTokenConfig.sol";
 
@@ -94,9 +95,11 @@ library LibProdTokenParams {
     }
 
     /// @notice The V8 factory, the registry, the vault beacon and its implementation, and what `initialize` reaches:
-    /// the corporate actions facet, the receipt beacon and its implementation.
+    /// the corporate actions facet, the receipt beacon and its implementation, and the underlying snapshot the
+    /// receipt's `uri` reads through the facet's `symbol`.
     function tokenDependencies() internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory dependencies = new DeployDependency[](7);
+        DeployDependency[] memory snapshot = LibDataContractDependency.underlyingSnapshotDependencies();
+        DeployDependency[] memory dependencies = new DeployDependency[](7 + snapshot.length);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
@@ -117,6 +120,9 @@ library LibProdTokenParams {
         dependencies[6] = DeployDependency({
             deployedAddress: V4.STOX_RECEIPT_0_1_32, runtimeCode: V4.STOX_RECEIPT_RUNTIME_CODE_0_1_32
         });
+        for (uint256 i = 0; i < snapshot.length; i++) {
+            dependencies[7 + i] = snapshot[i];
+        }
         return dependencies;
     }
 

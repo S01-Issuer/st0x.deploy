@@ -14,8 +14,6 @@ import {LibRainDeployDeclaration} from "rain-deploy-0.1.53/src/lib/LibRainDeploy
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.53/src/lib/LibRainDeployZoltuMechanism.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.30/src/lib/LibRainDeployClone.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.53/src/lib/LibRainDeploy.sol";
-import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
-import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
 import {LibCloneCandidates} from "rain-factory-0.2.30/src/lib/LibCloneCandidates.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.30/src/lib/LibRainDeployCloneMechanism.sol";
 import {
@@ -57,6 +55,7 @@ import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
+import {LibDataContractDependency} from "../lib/LibDataContractDependency.sol";
 
 /// @title StoxDeploySuites
 /// @notice Every deterministic deployment this repo makes, declared once for
@@ -438,13 +437,13 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         string memory artifactPath,
         DeployDependency[] memory dependencies
     ) internal pure returns (DeploySuite memory) {
-        bytes memory runtimeCode = Bytes.slice(creationCode, PREFIX_BYTES_LENGTH - 1);
+        DeployDependency memory data = LibDataContractDependency.dependency(creationCode);
         return zoltu(
             suite,
             creationCode,
-            LibRainDeploy.zoltuAddress(creationCode),
-            keccak256(runtimeCode),
-            runtimeCode,
+            data.deployedAddress,
+            keccak256(data.runtimeCode),
+            data.runtimeCode,
             artifactPath,
             dependencies
         );
