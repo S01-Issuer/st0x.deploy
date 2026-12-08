@@ -9,6 +9,8 @@ version = "0.1.32"
 
 [profile.default]
 libs = ['dependencies']
+# testSnapshotInternallyConsistent checks every suite in one call; 1 GiB fits them.
+memory_limit = 1073741824
 
 # See more config options https://github.com/foundry-rs/foundry/tree/master/config
 
