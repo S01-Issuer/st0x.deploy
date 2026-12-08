@@ -65,12 +65,12 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 }
 
 /// @title FillZerogTokenSlots
-/// @notice Per-chain Safe bundle: on 0G, creates zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens
-/// through the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; elsewhere, or once
-/// 0G holds both copies, the record alone. Creation order sets token addresses, so the copies bring 0G's deployers to
-/// Ethereum's creation count and the next 0G token lands at Ethereum's addresses.
+/// @notice Per-chain Safe bundle: on 0G, creates zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens through
+/// the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; once the copies landed, it
+/// only probes and records; elsewhere the record alone. Creation order sets token addresses, so the copies bring 0G's
+/// deployers to Ethereum's creation count and the next 0G token lands at Ethereum's addresses.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
-/// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the first predicted vault and wrapper revert
+/// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the next predicted vault and wrapper revert
 /// the bundle if another creation lands first.
 /// 0G only: HyperEVM and Robinhood have the same two-slot gap and need their own fill before any new token there.
 contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
@@ -224,14 +224,14 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
         ZerogSlotCopy[] memory slotCopies = copies();
-        if (slotCopies.length == 0 || filled()) {
-            return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
-        }
-        SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + slotCopies.length * TXS_PER_SLOT + 1);
-        TokenInstance memory first = token(FIRST_SLOT);
+        if (slotCopies.length == 0) return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
+        // Once the copies landed, only the probes at the slot after them guard the record.
+        uint256 fresh = filled() ? 0 : slotCopies.length;
+        SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + fresh * TXS_PER_SLOT + 1);
+        TokenInstance memory first = token(FIRST_SLOT + slotCopies.length - fresh);
         txs[0] = callTx(first.receiptVault, abi.encodeCall(ICloneableV2.initialize, ("")));
         txs[1] = callTx(first.wrappedTokenVault, abi.encodeCall(ICloneableV2.initialize, ("")));
-        for (uint256 i = 0; i < slotCopies.length; i++) {
+        for (uint256 i = 0; i < fresh; i++) {
             uint256 at = PROBE_COUNT + i * TXS_PER_SLOT;
             txs[at] = callTx(
                 LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
