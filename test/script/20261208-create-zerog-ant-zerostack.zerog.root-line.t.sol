@@ -357,6 +357,22 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callPreflight();
     }
 
+    function testPreflightRefusesAWrapperBeaconOffItsImplementation() external {
+        uint256 index = LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
+        address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[index];
+        address expected = LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[index];
+        vm.prank(zerogTimelock());
+        (bool ok,) =
+            beacon.call(abi.encodeWithSignature("upgradeTo(address)", LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30));
+        assertTrue(ok, "beacon moved");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationMismatch.selector, beacon, expected, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30
+            )
+        );
+        sScript.callPreflight();
+    }
+
     function testPostStateRefusesABeaconOffTheTimelock() external {
         executeBundle();
         address beacon = vaultBeacon();
