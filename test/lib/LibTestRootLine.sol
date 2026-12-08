@@ -10,7 +10,7 @@ import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.47/src/lib/LibMigratio
 import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
 import {
     RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.47/src/generated/candidate/MigrationRegistry.sol";
+} from "rain-deploy-0.1.47/src/generated/0_1_29/MigrationRegistry.sol";
 
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 
