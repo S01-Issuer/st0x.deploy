@@ -192,16 +192,29 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
             .newTokenAndWrapperVault(frontRunConfig(name));
     }
 
-    /// @notice Copies already landed, without the record, leave the record alone to author, and it passes the
-    /// post-state.
-    function testFilledSlotsAuthorTheRecordAlone() external {
+    /// @notice Copies already landed, without the record, leave the probes at the slot after them and the record to
+    /// author, and it passes the post-state.
+    function testFilledSlotsAuthorTheProbesAndTheRecord() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         sScript.callPreflight();
         SafeTx[] memory txs = sScript.callAuthorBundle();
-        assertEq(txs.length, 1, "record alone");
-        assertCall(txs[0], LibStoxMigrations.recordTx(declared()));
+        assertEq(txs.length, 3, "probes and record");
+        TokenInstance memory next = harness().callToken(67);
+        bytes memory probe = abi.encodeCall(ICloneableV2.initialize, (""));
+        assertCall(txs[0], callTx(next.receiptVault, probe));
+        assertCall(txs[1], callTx(next.wrappedTokenVault, probe));
+        assertCall(txs[2], LibStoxMigrations.recordTx(declared()));
         LibSafeFork.executeBundle(vm, zerogSafe(), txs);
         sScript.callAssertPostState();
+    }
+
+    /// @notice A creation after the copies' record is authored takes the probed slot, so the record reverts.
+    function testFrontRunOnFilledSlotsRevertsTheRecord() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        createAsOutsider("Later");
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        this.executeAsSafe(txs);
     }
 
     /// @notice An outside creation in the first slot loses its addresses, so the pre-flight and the authoring refuse.
