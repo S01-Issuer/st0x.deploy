@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.47/src/lib/LibConfigRegistryDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
-import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
-import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.47/src/generated/candidate/ConfigRegistry.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.54/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.54/src/lib/LibConfigRegistryDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.54/src/lib/LibRegistryAuthority.sol";
+import {LibSafeFork} from "rain-deploy-0.1.54/src/lib/LibSafeFork.sol";
+import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.54/src/generated/candidate/ConfigRegistry.sol";
 
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";

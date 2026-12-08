@@ -7,7 +7,7 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
-import {ReceiptVault} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
+import {ReceiptVault} from "rain-vats-0.2.34/src/abstract/ReceiptVault.sol";
 import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
 import {EvaluableV4, SignedContextV2} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
 

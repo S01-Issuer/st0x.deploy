@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.54/src/lib/LibRainDeploy.sol";
 import {LibDataContract} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Arrays} from "@openzeppelin-contracts-5.7.0/utils/Arrays.sol";
 import {

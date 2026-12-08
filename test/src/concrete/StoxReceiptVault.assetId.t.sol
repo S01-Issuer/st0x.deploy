@@ -3,9 +3,9 @@
 pragma solidity =0.8.25;
 
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.17/src/concrete/CloneFactory.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.34/src/interface/IAuthorizeV1.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.20/src/concrete/CloneFactory.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.54/src/lib/LibRainDeploy.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";

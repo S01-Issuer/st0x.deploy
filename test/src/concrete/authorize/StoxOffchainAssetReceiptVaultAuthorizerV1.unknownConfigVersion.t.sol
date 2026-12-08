@@ -6,9 +6,9 @@ import {
     UnknownAuthorizerConfigVersion,
     OffchainAssetReceiptVaultAuthorizerV1Config,
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG
-} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.34/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {STOX_TOKEN_CONFIG_V1_TAG} from "../../../../src/interface/IStoxTokenConfigV1.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.54/src/lib/LibRegistryAuthority.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";

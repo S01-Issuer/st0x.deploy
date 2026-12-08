@@ -6,11 +6,11 @@ import {
     DeployCandidate,
     DeployDeclaration,
     DeploySuite
-} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.54/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.54/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.54/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.54/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.54/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {
@@ -99,13 +99,14 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     /// Base's timelock differs from the other chains', and the clone still lands at one address.
     function testAuthoriserSuiteSeatsEachChainsTimelockAtOneAddress() external {
         SupportedNetwork[] memory nets = networks();
+        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode;
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(nets[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             this.deployOnChain();
-            assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode, nets[i].name);
+            assertEq(LibAuthoriserClone.cloneDeployedAddress().code, runtimeCode, nets[i].name);
             assertAdminSeated(timelock);
             vm.revertToState(preDeploy);
         }
