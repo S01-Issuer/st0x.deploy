@@ -44,7 +44,7 @@ error ZerogNewTokensSlotsTaken(uint256 created);
 /// @param occupied The address.
 error ZerogNewTokenSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created token is not wired, owned, named, empty, uncertified or without an authoriser as expected.
+/// @notice A created token is not wired, owned, named, empty, uncertified or its own authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogNewTokenMismatch(uint256 slot, string field);
@@ -67,9 +67,10 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 
 /// @title CreateZerogAntZerostack
 /// @notice Per-chain Safe bundle: on 0G, creates tANT then tZSTK through the 0.1.1 unified deployer right after the
-/// slot fill, at Ethereum's next two creation indexes in order, hands each vault to the governance timelock, then
-/// records; elsewhere the record alone. Tokens already in the slots are refused, never recorded over: the bundle
-/// creates and records atomically, so they are not its own.
+/// slot fill, at creation indexes 67 and 68, hands each vault to the governance timelock, then records; elsewhere the
+/// record alone. The addresses match Ethereum's only if Ethereum creates tANT then tZSTK as its next two tokens, which
+/// no script on 0G can check. Tokens already in the slots are refused, never recorded over: the bundle creates and
+/// records atomically, so they are not its own.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted until the timelock points it at an authoriser. As in the fill, `initialize` probes at the next predicted
 /// vault and wrapper revert the bundle if another creation lands first.

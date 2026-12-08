@@ -140,7 +140,7 @@ contract CreateZerogAntZerostackZerogTest is ZerogRootLineFixture, ZerogUnmintab
             assertEq(IERC20Metadata(vault).totalSupply(), 0, "vault supply");
             assertEq(IERC20Metadata(wrapper).totalSupply(), 0, "wrapper supply");
             assertEq(OffchainAssetReceiptVault(payable(vault)).highwaterId(), 0, "never minted");
-            // No authoriser but the vault itself, which refuses everyone; only the timelock can change that.
+            // Each vault is its own authoriser, which refuses everyone; only the timelock can set another.
             assertEq(Ownable(vault).owner(), zerogTimelock(), "owner");
             assertEq(address(IAuthorisable(vault).authorizer()), vault, "vault is its own authoriser");
             assertMintRefused(vault, wrapper, address(zerogSafe()));
