@@ -69,7 +69,7 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 /// @notice Per-chain Safe bundle: on 0G, creates tANT then tZSTK through the 0.1.1 unified deployer right after the
 /// slot fill, so each takes the creation index Ethereum's next creation gets, hands each vault to the governance
 /// timelock, then records; elsewhere the record alone. Tokens already in the slots are refused, never recorded over:
-/// the bundle creates and records atomically, so only someone else could have put them there.
+/// the bundle creates and records atomically, so they are not its own.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted until the timelock points it at an authoriser. As in the fill, `initialize` probes at the next predicted
 /// vault and wrapper revert the bundle if another creation lands first.

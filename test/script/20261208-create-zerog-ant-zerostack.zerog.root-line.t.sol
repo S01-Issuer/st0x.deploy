@@ -256,8 +256,8 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         this.executeAsSafe(txs);
     }
 
-    /// @notice Tokens in both slots without the record could only be someone else's, so they are refused, not
-    /// recorded over.
+    /// @notice Tokens in both slots without the record are not the bundle's own, so they are refused, not recorded
+    /// over.
     function testTokensWithoutTheRecordAreRefused() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(69)));
