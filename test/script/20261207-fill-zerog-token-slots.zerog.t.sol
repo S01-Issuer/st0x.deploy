@@ -3,10 +3,9 @@
 pragma solidity =0.8.25;
 
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
-import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
 import {ICloneableV2} from "rain-factory-0.2.33/src/interface/ICloneableV2.sol";
 import {
@@ -14,7 +13,7 @@ import {
     OffchainAssetReceiptVaultConfigV2
 } from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 
 import {
@@ -43,7 +42,7 @@ import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
-import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol";
+import {ZerogUnmintableTokenFixture} from "./ZerogUnmintableTokenFixture.sol";
 
 /// @notice The addresses of one of Ethereum's tokens in the slots the fill takes on 0G, as read on chain.
 struct EthereumSlotToken {
@@ -57,7 +56,7 @@ struct EthereumSlotToken {
 /// Safe through the authoriser initial admin binding, landed as the signers will land it: two placeholder
 /// tokens at the addresses of Ethereum's 66th and 67th tokens, with their own test names and symbols, empty, owned by
 /// the timelock, each its own authoriser, and 0G's deployers at Ethereum's creation count.
-contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
+contract FillZerogTokenSlotsZerogTest is ZerogUnmintableTokenFixture {
     /// @notice A 0G block after the 0G orchestrator roles schedule, with no later record and the 65 production tokens.
     uint256 internal constant ZEROG_BLOCK = 52596000;
 
@@ -73,9 +72,6 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
     address internal constant ETHEREUM_67TH_RECEIPT = 0x53405346fc8a6235408083FE612bbc41703a32e2;
     address internal constant ETHEREUM_67TH_VAULT = 0x516d6c697C40E24De9D17811e642a07a6D70Cf07;
     address internal constant ETHEREUM_67TH_WRAPPER = 0xFF4d9a957868fAa99c8E46B16614527806BF9Df5;
-
-    /// @notice The per-transaction gas cap the token bundles stay under (EIP-7825).
-    uint256 internal constant TX_GAS_CAP = 16_777_216;
 
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -183,31 +179,6 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
             })
         );
         assertCall(txs[6], registry, record, "record");
-    }
-
-    /// @notice Lands `txs` as the signers will: three owners `approveHash` the MultiSend, one executes it.
-    /// @return gasUsed An upper bound on the executing transaction's gas: the three approvals and the execution, plus
-    /// the base cost and 16 gas per byte of the bundle's data and 1 KiB for the rest of the `execTransaction` calldata.
-    function landBundleAsSigners(SafeTx[] memory txs) internal returns (uint256 gasUsed) {
-        SafeTx memory bundle = LibSafeTx.bundleTx(txs);
-        bytes32 safeTxHash = LibSafeTx.safeTxHash(zerogSafe(), bundle, zerogSafe().nonce());
-        uint256 before = gasleft();
-        landAsSigners(bundle, safeTxHash);
-        gasUsed = before - gasleft() + 21_000 + 16 * (bundle.data.length + 1024);
-    }
-
-    /// @notice A deposit and a mint on `vault` by `caller`, each refused by the vault's own authoriser, and a deposit
-    /// on `wrapper`, refused by the same authoriser when it pulls the vault's shares.
-    function assertMintRefused(address vault, address wrapper, address caller) internal {
-        vm.prank(caller);
-        vm.expectPartialRevert(Unauthorized.selector);
-        OffchainAssetReceiptVault(payable(vault)).deposit(1e18, caller, 0, "");
-        vm.prank(caller);
-        vm.expectPartialRevert(Unauthorized.selector);
-        OffchainAssetReceiptVault(payable(vault)).mint(1e18, caller, 0, "");
-        vm.prank(caller);
-        vm.expectPartialRevert(Unauthorized.selector);
-        IERC4626(wrapper).deposit(0, caller);
     }
 
     function testFillLandsThePlaceholdersAtEthereumsAddressesOnZerog() external {
