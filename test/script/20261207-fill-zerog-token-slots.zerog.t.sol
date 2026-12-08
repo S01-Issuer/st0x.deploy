@@ -60,8 +60,8 @@ struct EthereumSlotToken {
 /// @title FillZerogTokenSlotsZerogTest
 /// @notice The fill on live 0G, after the 0G orchestrator roles schedule, with the line's later records written by the
 /// Safe through the authoriser initial admin binding, landed as the signers will land it: Ethereum's 66th and 67th
-/// tokens, both `tSALT`, at Ethereum's addresses, empty, owned by the timelock, with no authoriser, and 0G's deployers
-/// at Ethereum's creation count.
+/// tokens, both `tSALT`, at Ethereum's addresses, empty, owned by the timelock, each its own authoriser, and 0G's
+/// deployers at Ethereum's creation count.
 contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
     /// @notice A 0G block after the 0G orchestrator roles schedule, with no later record and the 65 production tokens.
     uint256 internal constant ZEROG_BLOCK = 52596000;
@@ -283,7 +283,7 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
             // Zero supply.
             assertEq(IERC20Metadata(eth.vault).totalSupply(), 0, "vault supply");
             assertEq(IERC20Metadata(eth.wrapper).totalSupply(), 0, "wrapper supply");
-            // No authoriser but the vault itself, which refuses everyone; only the timelock can change that.
+            // Each vault is its own authoriser, which refuses everyone; only the timelock can set another.
             assertEq(Ownable(eth.vault).owner(), zerogTimelock(), "owner");
             assertEq(address(IAuthorisable(eth.vault).authorizer()), eth.vault, "vault is its own authoriser");
             assertMintRefused(eth.vault, eth.wrapper, address(zerogSafe()));

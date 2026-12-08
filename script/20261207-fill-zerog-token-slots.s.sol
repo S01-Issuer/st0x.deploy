@@ -41,7 +41,7 @@ error ZerogSlotsTaken(uint256 created);
 /// @param occupied The address.
 error ZerogSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created slot copy is not wired, owned, named, empty or without an authoriser as expected.
+/// @notice A created slot copy is not wired, owned, named, empty or its own authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogSlotMismatch(uint256 slot, string field);
@@ -73,7 +73,7 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 /// minted until the timelock sets one. As in `20261119-create-zerog-tokens`, `initialize` probes at the next predicted
 /// vault and wrapper revert the bundle if another creation lands first.
 /// 0G only: HyperEVM and Robinhood have the same two-slot gap and need their own fill before any new token there.
-/// Parity holds only while both chains' deployers stay in step, so the next token-creation script checks the counts.
+/// Parity holds only while both chains create the same tokens in the same order; no script on 0G can check Ethereum's.
 contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first slot: right after the 65 0G production tokens.
     uint256 internal constant FIRST_SLOT = 65;
