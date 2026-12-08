@@ -14,8 +14,8 @@ import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelega
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
-import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
+import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
@@ -31,8 +31,8 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 /// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
 /// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner, the orchestrator
 /// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to 0G's live
-/// orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow. Every other later migration's 0G bundle is the
-/// record alone.
+/// orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow. Every other
+/// later migration's 0G bundle is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
@@ -85,8 +85,8 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     }
 
     /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them, each
-    /// bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the Safe, and any other
-    /// migration's 0G bundle as the record alone.
+    /// bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the Safe, and
+    /// any other migration's 0G bundle as the record alone.
     function landZerogMigration(bytes32 migration, bytes32 onto) internal {
         assertEq(LibStoxMigrations.head(), onto, "line at the onto");
         if (migration == LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES) {
