@@ -6,8 +6,8 @@ import {LibConfigRegistry} from "rain-deploy-0.1.54/src/lib/LibConfigRegistry.so
 import {LibRegistryAuthority} from "rain-deploy-0.1.54/src/lib/LibRegistryAuthority.sol";
 import {
     INITIAL_ADMIN_VALUE_TYPE_HASH,
-    NonCanonicalInitialAdmin
-} from "rain-vats-0.2.34/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+    LibOffchainAssetReceiptVaultInitialAdmin
+} from "rain-vats-0.2.34/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
 
 error ZeroOrchestratorInitialAdmin();
 
@@ -78,10 +78,9 @@ library LibStoxConfig {
         (bytes memory value,) = LibConfigRegistry.resolve(
             LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME, INITIAL_ADMIN_VALUE_TYPE_HASH
         );
-        if (value.length != 0x20 || abi.decode(value, (uint256)) >> 160 != 0) {
-            revert NonCanonicalInitialAdmin(LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME);
-        }
-        return abi.decode(value, (address));
+        return LibOffchainAssetReceiptVaultInitialAdmin.decodeCanonical(
+            LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME, value
+        );
     }
 
     /// @notice `abi.encode(address)`: the orchestrator's initial admin,
