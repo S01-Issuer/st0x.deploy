@@ -27,8 +27,7 @@ import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 
-/// @notice The 0.1.1 deployers are not at the slots this script fills: before the bundle, right after the 65 0G
-/// production tokens; after it, two slots further on.
+/// @notice The 0.1.1 deployers are not at the creation count this script expects.
 /// @param vaultDeployerNonce The receipt-vault beacon-set deployer's nonce.
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
@@ -43,7 +42,7 @@ error ZerogSlotOccupied(uint256 slot, address occupied);
 /// @param field What does not match.
 error ZerogSlotMismatch(uint256 slot, string field);
 
-/// @notice One slot copy: the vault's name and symbol, as Ethereum's token at the same slot carries them.
+/// @notice One slot copy: Ethereum's name and symbol for the token at the same slot.
 /// @param name The vault's name.
 /// @param symbol The vault's symbol.
 struct ZerogSlotCopy {
@@ -62,19 +61,13 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 }
 
 /// @title FillZerogTokenSlots
-/// @notice Per-chain Safe bundle: on 0G, `StoxUnifiedDeployer@0_1_1.newTokenAndWrapperVault` for the two tokens
-/// Ethereum's 0.1.1 deployers created after the 65 production tokens (their 66th and 67th, both `tSALT`, created
-/// outside this repo; creation indexes 65 and 66), with Ethereum's names and symbols, the token-owner Safe as the
-/// vault's initial owner, then `transferOwnership` to the chain's governance timelock, then the record; elsewhere the
-/// record alone. The copies hold nothing and are not listed anywhere, so no token table or generated report names
-/// them: they only move 0G's deployers to Ethereum's creation count, so the next token created on 0G lands at the same
-/// addresses as on Ethereum. BSC, whose deployers do not follow Ethereum's order, holds other tokens at these
-/// addresses.
-/// @dev No `setAuthorizer`: each vault keeps the authoriser it initialises with, itself, which refuses every
-/// permission, so nobody can mint, burn, certify or transfer either copy. Only the vault's owner, the timelock, can
-/// change that, through its delay. As in `20261119-create-zerog-tokens`, the bundle addresses each new vault at the
-/// address its deployer's nonce predicts and opens with an `initialize` probe at the first predicted vault and
-/// wrapper: a creation that lands between authoring and execution makes the probe, and the whole bundle, revert.
+/// @notice Per-chain Safe bundle: on 0G, creates zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens
+/// through the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; elsewhere the record
+/// alone. Creation order sets token addresses, so the copies bring 0G's deployers to Ethereum's creation count and
+/// the next 0G token lands at Ethereum's addresses.
+/// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
+/// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the first predicted vault and wrapper revert
+/// the bundle if another creation lands first.
 contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first slot: right after the 65 0G production tokens.
     uint256 internal constant FIRST_SLOT = 65;
@@ -117,8 +110,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
-    /// @notice The copies, in creation order: on 0G, Ethereum's 0.1.1 tokens at creation indexes 65 and 66; none
-    /// elsewhere.
+    /// @notice The copies in creation order on 0G; none elsewhere.
     /// @return slotCopies The copies.
     function copies() internal view returns (ZerogSlotCopy[] memory slotCopies) {
         if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogSlotCopy[](0);
@@ -127,8 +119,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         slotCopies[1] = ZerogSlotCopy({name: "Tokenized SALT Credit Notes", symbol: "tSALT"});
     }
 
-    /// @notice Slot `slot`'s token: the receipt-vault beacon-set deployer's `slot`th receipt and vault and the wrapper
-    /// beacon-set deployer's `slot`th wrapper.
+    /// @notice The addresses the 0.1.1 deployers give the token at creation index `slot`.
     /// @param slot The deployers' creation index.
     /// @return The token, with no underlying.
     function token(uint256 slot) internal pure returns (TokenInstance memory) {
@@ -256,9 +247,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice Reverts unless slot `slot` is the beacon proxy triple for `copy`, wired together, owned by the timelock,
-    /// on its own refusing authoriser, named from `copy` (the wrapper and receipt by the names they derive from the
-    /// vault) and with no supply.
+    /// @notice Reverts unless slot `slot` holds `copy`: wired, owned by the timelock, its own authoriser, named, empty.
     /// @param slot The deployers' creation index.
     /// @param copy The copy.
     /// @param proxyCodehashes The chain's token proxy code hashes.

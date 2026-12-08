@@ -176,10 +176,7 @@ library LibStoxMigrations {
         keccak256("script/20261130-bind-authoriser-initial-admin.s.sol");
 
     /// @notice `script/20261207-fill-zerog-token-slots.s.sol`: on 0G, two
-    /// zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens, owned by the
-    /// timelock and each its own authoriser, which refuses every permission, so
-    /// 0G's deployers reach Ethereum's creation count; the record alone
-    /// elsewhere.
+    /// zero-supply token copies that nobody can mint; the record alone elsewhere.
     bytes32 internal constant FILL_ZEROG_TOKEN_SLOTS = keccak256("script/20261207-fill-zerog-token-slots.s.sol");
 
     /// @notice Every chain with a root line: each deployment network, 0G
