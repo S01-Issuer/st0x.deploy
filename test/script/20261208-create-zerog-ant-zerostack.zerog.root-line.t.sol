@@ -354,6 +354,33 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callPreflight();
     }
 
+    /// @notice Moves the receipt beacon to the vault implementation and expects the next check to refuse it.
+    function expectReceiptBeaconRefused() internal {
+        uint256 index = LibBeaconInvariants.RECEIPT_BEACON_INDEX;
+        address beacon = LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[index];
+        address expected = LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[index];
+        vm.prank(zerogTimelock());
+        (bool ok,) =
+            beacon.call(abi.encodeWithSignature("upgradeTo(address)", LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30));
+        assertTrue(ok, "beacon moved");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationMismatch.selector, beacon, expected, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30
+            )
+        );
+    }
+
+    function testPreflightRefusesAReceiptBeaconOffItsImplementation() external {
+        expectReceiptBeaconRefused();
+        sScript.callPreflight();
+    }
+
+    function testPostStateRefusesAReceiptBeaconOffItsImplementation() external {
+        executeBundle();
+        expectReceiptBeaconRefused();
+        sScript.callAssertPostState();
+    }
+
     function testPostStateRefusesABeaconOffTheTimelock() external {
         executeBundle();
         address beacon = vaultBeacon();
