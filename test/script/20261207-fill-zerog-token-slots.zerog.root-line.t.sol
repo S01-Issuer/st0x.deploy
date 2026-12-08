@@ -242,6 +242,32 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         createAsOutsider("Later");
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(68)));
         sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(68)));
+        sScript.callAuthorBundle();
+    }
+
+    /// @notice Landed copies are checked to the last: a renamed second copy is refused before the record is authored.
+    function testFilledSlotsWithARenamedSecondCopyAreRefused() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        vm.mockCall(vault(66), abi.encodeCall(IERC20Metadata.name, ()), abi.encode("Another"));
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "name"));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "name"));
+        sScript.callAuthorBundle();
+    }
+
+    function testPreflightRefusesDeployersBelowTheProductionTokens() external {
+        vm.setNonceUnsafe(VAULT_DEPLOYER, 3 + 2 * 64);
+        vm.setNonceUnsafe(WRAPPER_DEPLOYER, 1 + 64);
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 64), uint256(1 + 64)));
+        sScript.callPreflight();
+    }
+
+    /// @notice A vault deployer half way through a token, a receipt without its vault, is refused.
+    function testPreflightRefusesAVaultDeployerMidToken() external {
+        vm.setNonceUnsafe(VAULT_DEPLOYER, 3 + 2 * 65 + 1);
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 65 + 1), uint256(1 + 65)));
+        sScript.callPreflight();
     }
 
     function assertCall(SafeTx memory entry, SafeTx memory expected) internal pure {

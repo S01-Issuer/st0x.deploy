@@ -27,12 +27,12 @@ import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 
-/// @notice The 0.1.1 deployers are out of step with each other or below the 65 production tokens.
+/// @notice The 0.1.1 deployers are out of step, short of the 65 production tokens, or off the post-state count.
 /// @param vaultDeployerNonce The receipt-vault beacon-set deployer's nonce.
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
 
-/// @notice The deployers have created a token in a slot this script fills: that slot's addresses are lost.
+/// @notice The deployers have created a token other than the copies in or past the slots this script fills.
 /// @param created The number of tokens the deployers have created.
 error ZerogSlotsTaken(uint256 created);
 
