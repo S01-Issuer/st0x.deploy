@@ -27,7 +27,7 @@ import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 
-/// @notice The 0.1.1 deployers are not at the creation count this script expects.
+/// @notice The 0.1.1 deployers are out of step with each other or below the 65 production tokens.
 /// @param vaultDeployerNonce The receipt-vault beacon-set deployer's nonce.
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
@@ -66,9 +66,9 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 
 /// @title FillZerogTokenSlots
 /// @notice Per-chain Safe bundle: on 0G, creates zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens
-/// through the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; elsewhere the record
-/// alone. Creation order sets token addresses, so the copies bring 0G's deployers to Ethereum's creation count and
-/// the next 0G token lands at Ethereum's addresses.
+/// through the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; elsewhere, or once
+/// 0G holds both copies, the record alone. Creation order sets token addresses, so the copies bring 0G's deployers to
+/// Ethereum's creation count and the next 0G token lands at Ethereum's addresses.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the first predicted vault and wrapper revert
 /// the bundle if another creation lands first.
@@ -151,6 +151,29 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         }
     }
 
+    /// @notice Whether 0G's deployers already hold exactly the copies; refuses any other creation since the 65th.
+    /// @return True at the copies' count with each copy as `assertCopy` expects, false at 65.
+    function filled() internal view returns (bool) {
+        uint256 vaultNonce = vm.getNonce(LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1);
+        uint256 wrapperNonce = vm.getNonce(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1);
+        if (
+            vaultNonce < VAULT_DEPLOYER_FIRST_NONCE + 2 * FIRST_SLOT
+                || (vaultNonce - VAULT_DEPLOYER_FIRST_NONCE) % 2 != 0
+                || wrapperNonce != WRAPPER_DEPLOYER_FIRST_NONCE + (vaultNonce - VAULT_DEPLOYER_FIRST_NONCE) / 2
+        ) {
+            revert ZerogSlotsOutOfStep(vaultNonce, wrapperNonce);
+        }
+        uint256 created = wrapperNonce - WRAPPER_DEPLOYER_FIRST_NONCE;
+        if (created == FIRST_SLOT) return false;
+        ZerogSlotCopy[] memory slotCopies = copies();
+        if (created != FIRST_SLOT + slotCopies.length) revert ZerogSlotsTaken(created);
+        bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(block.chainid);
+        for (uint256 i = 0; i < slotCopies.length; i++) {
+            assertCopy(FIRST_SLOT + i, slotCopies[i], proxyCodehashes);
+        }
+        return true;
+    }
+
     /// @inheritdoc SafeBundleScript
     function preflight() internal view override {
         address chainSafe = address(safe());
@@ -176,7 +199,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
             LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_0_1_30
         );
         assertBeacons();
-        assertDeployersAt(FIRST_SLOT);
+        if (filled()) return;
         for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + copies().length; slot++) {
             TokenInstance memory next = token(slot);
             if (next.receipt.code.length != 0) revert ZerogSlotOccupied(slot, next.receipt);
@@ -200,7 +223,9 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
         ZerogSlotCopy[] memory slotCopies = copies();
-        if (slotCopies.length == 0) return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
+        if (slotCopies.length == 0 || filled()) {
+            return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
+        }
         SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + slotCopies.length * TXS_PER_SLOT + 1);
         TokenInstance memory first = token(FIRST_SLOT);
         txs[0] = callTx(first.receiptVault, abi.encodeCall(ICloneableV2.initialize, ("")));

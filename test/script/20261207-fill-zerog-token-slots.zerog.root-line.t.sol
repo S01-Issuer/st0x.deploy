@@ -49,10 +49,11 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title FillZerogTokenSlotsZerogRootLineTest
 /// @notice The fill on 0G, onto the authoriser initial admin binding of the walked line: the two probes, each copy's
-/// creation and hand-off to the timelock, then the record. The pre-flight refuses deployers off the 65th creation, an
-/// occupied slot, the timelock off its state, unpinned deployers, an empty facet and beacons off the timelock or their
-/// implementation; a front-run through any of the three deployers reverts the whole bundle; the post-state refuses
-/// each copy field off what the bundle creates, and deployers past the copies.
+/// creation and hand-off to the timelock, then the record, or the record alone once the copies landed. The pre-flight
+/// refuses deployers out of step, an outside creation in or past the slots, an occupied slot, the timelock off its
+/// state, unpinned deployers, an empty facet and beacons off the timelock or their implementation; a front-run through
+/// any of the three deployers reverts the whole bundle; the post-state refuses each copy field off what the bundle
+/// creates, and deployers past the copies.
 contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
