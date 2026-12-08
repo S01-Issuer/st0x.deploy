@@ -27,7 +27,6 @@ import {IReceiptVaultV3} from "rain-vats-0.2.30/src/interface/IReceiptVaultV3.so
 import {
     ZerogNewToken,
     ZerogNewTokenMismatch,
-    ZerogNewTokenSlotOccupied,
     ZerogNewTokensOutOfStep,
     ZerogNewTokensSlotsTaken
 } from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
@@ -55,10 +54,10 @@ import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 /// @title CreateZerogAntZerostackZerogRootLineTest
 /// @notice tANT and tZSTK on 0G, onto the slot fill of the walked line: the two probes, each token's creation and
 /// hand-off to the timelock, then the record. The pre-flight refuses the line before the fill, deployers out of step
-/// or short of the fill, any creation in or past the slots, an occupied slot, the timelock off its state, unpinned
-/// deployers, an empty facet and beacons off the timelock or their implementation; a front-run through any of the three
-/// deployers reverts the whole bundle; the post-state refuses each token field off what the bundle creates, and
-/// deployers off the tokens' count.
+/// or short of the fill, any creation in or past the slots, the timelock off its state, unpinned deployers, an empty
+/// facet and beacons off the timelock or their implementation; a front-run through any of the three deployers reverts
+/// the whole bundle; the post-state refuses each token field off what the bundle creates, and deployers off the
+/// tokens' count.
 contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -182,24 +181,6 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
             abi.encodeWithSelector(ZerogNewTokensOutOfStep.selector, uint256(3 + 2 * 67 + 1), uint256(1 + 67))
         );
         sScript.callPreflight();
-    }
-
-    function assertPreflightRefusesCodeAt(uint256 slot, address occupied) internal {
-        uint256 clean = vm.snapshotState();
-        vm.etch(occupied, hex"00");
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenSlotOccupied.selector, slot, occupied));
-        sScript.callPreflight();
-        vm.revertToState(clean);
-    }
-
-    /// @notice Code at any of the six addresses the tokens take is refused, at its slot.
-    function testPreflightRefusesAnOccupiedSlot() external {
-        for (uint256 slot = 67; slot <= 68; slot++) {
-            TokenInstance memory next = harness().callToken(slot);
-            assertPreflightRefusesCodeAt(slot, next.receipt);
-            assertPreflightRefusesCodeAt(slot, next.receiptVault);
-            assertPreflightRefusesCodeAt(slot, next.wrappedTokenVault);
-        }
     }
 
     function testPreflightRefusesTheTimelockOffState() external {

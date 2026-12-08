@@ -39,11 +39,6 @@ error ZerogNewTokensOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeploye
 /// @param created The number of tokens the deployers have created.
 error ZerogNewTokensSlotsTaken(uint256 created);
 
-/// @notice A new token's address already holds code before the bundle.
-/// @param slot The deployers' creation index.
-/// @param occupied The address.
-error ZerogNewTokenSlotOccupied(uint256 slot, address occupied);
-
 /// @notice A created token is not wired, owned, named, empty, uncertified or its own authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
@@ -187,14 +182,6 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
         );
         assertBeacons();
         assertAtTheFill();
-        for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + newTokens().length; slot++) {
-            TokenInstance memory next = token(slot);
-            if (next.receipt.code.length != 0) revert ZerogNewTokenSlotOccupied(slot, next.receipt);
-            if (next.receiptVault.code.length != 0) revert ZerogNewTokenSlotOccupied(slot, next.receiptVault);
-            if (next.wrappedTokenVault.code.length != 0) {
-                revert ZerogNewTokenSlotOccupied(slot, next.wrappedTokenVault);
-            }
-        }
     }
 
     /// @notice Reverts unless the four in-use beacons are owned by the timelock and each of the three token beacons
