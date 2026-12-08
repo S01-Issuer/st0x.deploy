@@ -82,6 +82,6 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
                 d.candidates[i].snapshot.dependencies = new DeployDependency[](0);
             }
         }
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 }
