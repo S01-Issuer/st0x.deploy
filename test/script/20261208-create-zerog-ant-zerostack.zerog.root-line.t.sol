@@ -7,7 +7,9 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Initializable} from "@openzeppelin-contracts-upgradeable-5.7.0/proxy/utils/Initializable.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {LibSafe} from "rain-deploy-0.1.47/src/lib/LibSafe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
 import {SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.47/src/lib/LibTimelockController.sol";
@@ -43,6 +45,7 @@ import {
     LibBeaconInvariants
 } from "../../src/lib/LibBeaconInvariants.sol";
 import {ClosureCodehashMismatch, ClosureNotDeployed} from "../../src/lib/LibClosureInvariants.sol";
+import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
@@ -387,6 +390,20 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         vm.prank(zerogTimelock());
         Ownable(beacon).transferOwnership(address(0xBEEF));
         vm.expectRevert(abi.encodeWithSelector(BeaconOwnerMismatch.selector, beacon, zerogTimelock(), address(0xBEEF)));
+        sScript.callAssertPostState();
+    }
+
+    function testPostStateRefusesASafeOffPolicy() external {
+        executeBundle();
+        vm.mockCall(safeAddress(), abi.encodeCall(OwnerManager.getThreshold, ()), abi.encode(uint256(1)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeThresholdMismatch.selector,
+                safeAddress(),
+                LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD,
+                1
+            )
+        );
         sScript.callAssertPostState();
     }
 
