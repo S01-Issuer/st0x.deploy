@@ -32,7 +32,7 @@ import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
 
-/// @notice The deployers have created a token other than the copies in or past the slots this script fills.
+/// @notice The deployers are in step at a count other than the 65 production tokens or the copies' count.
 /// @param created The number of tokens the deployers have created.
 error ZerogSlotsTaken(uint256 created);
 

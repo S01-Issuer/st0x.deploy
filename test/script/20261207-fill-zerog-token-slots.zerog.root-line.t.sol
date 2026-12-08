@@ -123,7 +123,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAssertPostState();
     }
 
-    function testPreflightRefusesDeployersPastTheProductionTokens() external {
+    function testPreflightRefusesAVaultDeployerOutOfStep() external {
         vm.setNonceUnsafe(VAULT_DEPLOYER, 3 + 2 * 66);
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 66), uint256(1 + 65)));
         sScript.callPreflight();
@@ -167,19 +167,10 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     /// @notice A creation that lands after the bundle is authored takes the first slot, so the vault probe, and the
-    /// whole bundle, reverts, and the next pre-flight refuses the deployers.
+    /// whole bundle, reverts, and the next pre-flight refuses the taken slot.
     function testFrontRunAfterAuthoringRevertsTheWholeBundle() external {
         SafeTx[] memory txs = sScript.callAuthorBundle();
-        vm.prank(address(0xBEEF));
-        IStoxUnifiedDeployerV1(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1)
-            .newTokenAndWrapperVault(
-                OffchainAssetReceiptVaultConfigV2({
-                initialAdmin: address(0xBEEF),
-                receiptVaultConfig: ReceiptVaultConfigV2({
-                asset: address(0), name: "Front-run", symbol: "FR", receipt: address(0)
-            })
-            })
-            );
+        createAsOutsider("Front-run");
         vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
         this.executeAsSafe(txs);
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(66)));
@@ -201,18 +192,23 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         assertEq(txs.length, 3, "probes and record");
         TokenInstance memory next = harness().callToken(67);
         bytes memory probe = abi.encodeCall(ICloneableV2.initialize, (""));
-        assertCall(txs[0], callTx(next.receiptVault, probe));
-        assertCall(txs[1], callTx(next.wrappedTokenVault, probe));
-        assertCall(txs[2], LibStoxMigrations.recordTx(declared()));
+        SafeTx[] memory expected = new SafeTx[](3);
+        expected[0] = callTx(next.receiptVault, probe);
+        expected[1] = callTx(next.wrappedTokenVault, probe);
+        expected[2] = LibStoxMigrations.recordTx(declared());
+        assertExpectedZerogBundle(txs, expected);
         LibSafeFork.executeBundle(vm, zerogSafe(), txs);
         sScript.callAssertPostState();
     }
 
-    /// @notice A creation after the copies' record is authored takes the probed slot, so the record reverts.
+    /// @notice A creation after the copies' record is authored takes the probed slot, so the vault probe, and the
+    /// whole bundle with the record, reverts.
     function testFrontRunOnFilledSlotsRevertsTheRecord() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         SafeTx[] memory txs = sScript.callAuthorBundle();
         createAsOutsider("Later");
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        this.callAsSafe(txs[0]);
         vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
         this.executeAsSafe(txs);
     }
@@ -236,7 +232,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAuthorBundle();
     }
 
-    /// @notice A creation after the copies took a slot past them, so the pre-flight refuses.
+    /// @notice A creation after the copies took a slot past them, so the pre-flight and the authoring refuse.
     function testOutsideCreationAfterTheCopiesIsRefused() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         createAsOutsider("Later");
@@ -268,13 +264,6 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         vm.setNonceUnsafe(VAULT_DEPLOYER, 3 + 2 * 65 + 1);
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 65 + 1), uint256(1 + 65)));
         sScript.callPreflight();
-    }
-
-    function assertCall(SafeTx memory entry, SafeTx memory expected) internal pure {
-        assertEq(entry.to, expected.to, "to");
-        assertEq(entry.value, expected.value, "value");
-        assertEq(entry.data, expected.data, "data");
-        assertEq(uint8(entry.operation), uint8(expected.operation), "operation");
     }
 
     function testPostStateRefusesACopyOnAnAuthoriser() external {
@@ -316,16 +305,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     /// @notice A creation after the copies moves the deployers past Ethereum's count, which the post-state refuses.
     function testPostStateRefusesDeployersPastTheCopies() external {
         executeBundle();
-        vm.prank(address(0xBEEF));
-        IStoxUnifiedDeployerV1(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1)
-            .newTokenAndWrapperVault(
-                OffchainAssetReceiptVaultConfigV2({
-                initialAdmin: address(0xBEEF),
-                receiptVaultConfig: ReceiptVaultConfigV2({
-                asset: address(0), name: "Later", symbol: "L", receipt: address(0)
-            })
-            })
-            );
+        createAsOutsider("Later");
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 68), uint256(1 + 68)));
         sScript.callAssertPostState();
     }
