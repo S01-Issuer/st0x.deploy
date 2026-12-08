@@ -45,17 +45,6 @@ import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol";
 
-/// @notice The deposit and mint of the live 0.1.30 receipt vault, whose authoriser is asked after each.
-interface IReceiptVaultMint {
-    function deposit(uint256 assets, address receiver, uint256 depositMinShareRatio, bytes memory receiptInformation)
-        external
-        returns (uint256);
-
-    function mint(uint256 shares, address receiver, uint256 mintMinShareRatio, bytes memory receiptInformation)
-        external
-        returns (uint256);
-}
-
 /// @notice One of Ethereum's tokens the fill copies, as read on chain.
 struct EthereumSlotToken {
     address receipt;
@@ -217,10 +206,10 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
     function assertMintRefused(address vault, address wrapper, address caller) internal {
         vm.prank(caller);
         vm.expectPartialRevert(Unauthorized.selector);
-        IReceiptVaultMint(vault).deposit(1e18, caller, 0, "");
+        OffchainAssetReceiptVault(payable(vault)).deposit(1e18, caller, 0, "");
         vm.prank(caller);
         vm.expectPartialRevert(Unauthorized.selector);
-        IReceiptVaultMint(vault).mint(1e18, caller, 0, "");
+        OffchainAssetReceiptVault(payable(vault)).mint(1e18, caller, 0, "");
         vm.prank(caller);
         vm.expectPartialRevert(Unauthorized.selector);
         IERC4626(wrapper).deposit(0, caller);
