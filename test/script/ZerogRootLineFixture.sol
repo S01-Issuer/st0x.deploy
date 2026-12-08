@@ -84,9 +84,9 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
         revert("next is not on 0G's line after the token creation");
     }
 
-    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them, each
-    /// bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the Safe, and
-    /// any other migration's 0G bundle as the record alone.
+    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them,
+    /// each bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the
+    /// Safe, and any other migration's 0G bundle as the record alone.
     function landZerogMigration(bytes32 migration, bytes32 onto) internal {
         assertEq(LibStoxMigrations.head(), onto, "line at the onto");
         if (migration == LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES) {

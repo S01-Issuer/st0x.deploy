@@ -31,9 +31,9 @@ import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.s
 import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol";
 
 /// @title CreateZerogAntZerostackOffZerogRootLineTest
-/// @notice Off 0G the bundle is the record alone, right after the 0G token slot fill, and creates
-/// nothing. Live 0G stands in for HyperEVM: its Safe and timelock are at HyperEVM's pinned addresses, so under
-/// HyperEVM's chain id the script reads them through the shared pins.
+/// @notice Off 0G the bundle is the record alone, right after the 0G token slot fill, and creates nothing. Live 0G
+/// stands in for HyperEVM: its Safe and timelock are at HyperEVM's pinned addresses, so under HyperEVM's chain id the
+/// script reads them through the shared pins.
 contract CreateZerogAntZerostackOffZerogRootLineTest is ZerogOrchestratorRolesFixture, RootLineRecordScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new CreateZerogAntZerostackHarness("off-zerog-root-line")));
