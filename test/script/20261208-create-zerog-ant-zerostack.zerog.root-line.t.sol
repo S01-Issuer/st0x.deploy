@@ -46,19 +46,19 @@ import {
 import {ClosureCodehashMismatch, ClosureNotDeployed} from "../../src/lib/LibClosureInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
-import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title CreateZerogAntZerostackZerogRootLineTest
 /// @notice tANT and tZSTK on 0G, onto the slot fill of the walked line: the two probes, each token's creation and
-/// hand-off to the timelock, then the record, or the probes and the record once both landed. The pre-flight refuses
-/// the line before the fill, deployers out of step or short of the fill, an outside creation in or past the slots, an
-/// occupied slot, the timelock off its state, unpinned deployers, an empty facet and beacons off the timelock or their
-/// implementation; a front-run through any of the three deployers reverts the whole bundle; the post-state refuses
-/// each token field off what the bundle creates, and deployers past the tokens.
+/// hand-off to the timelock, then the record. The pre-flight refuses the line before the fill, deployers out of step
+/// or short of the fill, any creation in or past the slots, an occupied slot, the timelock off its state, unpinned
+/// deployers, an empty facet and beacons off the timelock or their implementation; a front-run through any of the three
+/// deployers reverts the whole bundle; the post-state refuses each token field off what the bundle creates, and
+/// deployers off the tokens' count.
 contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -256,33 +256,14 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         this.executeAsSafe(txs);
     }
 
-    /// @notice Tokens already landed, without the record, leave the probes at the slot after them and the record to
-    /// author, and it passes the post-state.
-    function testLandedTokensAuthorTheProbesAndTheRecord() external {
+    /// @notice Tokens in both slots without the record could only be someone else's, so they are refused, not
+    /// recorded over.
+    function testTokensWithoutTheRecordAreRefused() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(69)));
         sScript.callPreflight();
-        SafeTx[] memory txs = sScript.callAuthorBundle();
-        TokenInstance memory next = harness().callToken(69);
-        bytes memory probe = abi.encodeCall(ICloneableV2.initialize, (""));
-        SafeTx[] memory expected = new SafeTx[](3);
-        expected[0] = callTx(next.receiptVault, probe);
-        expected[1] = callTx(next.wrappedTokenVault, probe);
-        expected[2] = LibStoxMigrations.recordTx(declared());
-        assertExpectedZerogBundle(txs, expected);
-        LibSafeFork.executeBundle(vm, zerogSafe(), txs);
-        sScript.callAssertPostState();
-    }
-
-    /// @notice A creation after the tokens' record is authored takes the probed slot, so the vault probe, and the
-    /// whole bundle with the record, reverts.
-    function testFrontRunOnLandedTokensRevertsTheRecord() external {
-        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
-        SafeTx[] memory txs = sScript.callAuthorBundle();
-        createAsOutsider("Later");
-        vm.expectRevert(Initializable.InvalidInitialization.selector);
-        this.callAsSafe(txs[0]);
-        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
-        this.executeAsSafe(txs);
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(69)));
+        sScript.callAuthorBundle();
     }
 
     /// @notice An outside creation in tANT's slot takes its addresses, so the pre-flight and the authoring refuse.
@@ -294,13 +275,13 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAuthorBundle();
     }
 
-    /// @notice Outside creations in both slots bring the deployers to the tokens' count but are not the tokens.
+    /// @notice Outside creations in both slots bring the deployers to the tokens' count and are refused.
     function testOutsideCreationsInBothSlotsAreRefused() external {
         createAsOutsider("Outside one");
         createAsOutsider("Outside two");
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "owner"));
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(69)));
         sScript.callPreflight();
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "owner"));
+        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(69)));
         sScript.callAuthorBundle();
     }
 
@@ -311,16 +292,6 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(70)));
         sScript.callPreflight();
         vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(70)));
-        sScript.callAuthorBundle();
-    }
-
-    /// @notice Landed tokens are checked to the last: a renamed tZSTK is refused before the record is authored.
-    function testLandedTokensWithARenamedSecondAreRefused() external {
-        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
-        vm.mockCall(vault(68), abi.encodeCall(IERC20Metadata.name, ()), abi.encode("Another"));
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(68), "name"));
-        sScript.callPreflight();
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(68), "name"));
         sScript.callAuthorBundle();
     }
 
@@ -384,6 +355,15 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
             )
         );
         sScript.callPreflight();
+    }
+
+    function testPostStateRefusesABeaconOffTheTimelock() external {
+        executeBundle();
+        address beacon = vaultBeacon();
+        vm.prank(zerogTimelock());
+        Ownable(beacon).transferOwnership(address(0xBEEF));
+        vm.expectRevert(abi.encodeWithSelector(BeaconOwnerMismatch.selector, beacon, zerogTimelock(), address(0xBEEF)));
+        sScript.callAssertPostState();
     }
 
     function testPostStateRefusesATokenOnAnAuthoriser() external {
@@ -486,17 +466,6 @@ contract CreateZerogAntZerostackZerogRootLineTest is ZerogRootLineScriptTest {
         executeBundle();
         vm.mockCall(harness().callToken(68).receipt, abi.encodeCall(IReceiptV3.symbol, ()), abi.encode("x"));
         assertPostStateRefuses(68, "receipt symbol");
-    }
-
-    /// @notice A look-alike minted and burnt back to zero before it was handed to the timelock is refused before the
-    /// record is authored.
-    function testLandedTokensMintedBeforeAreRefused() external {
-        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
-        vm.mockCall(vault(67), abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "minted before"));
-        sScript.callPreflight();
-        vm.expectRevert(abi.encodeWithSelector(ZerogNewTokenMismatch.selector, uint256(67), "minted before"));
-        sScript.callAuthorBundle();
     }
 
     function testPostStateRefusesATokenMintedBefore() external {

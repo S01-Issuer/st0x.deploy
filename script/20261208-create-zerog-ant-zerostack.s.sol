@@ -35,7 +35,7 @@ import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogNewTokensOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
 
-/// @notice The deployers are in step at a count other than the slot fill's or the new tokens'.
+/// @notice The deployers are in step at another count than the slot fill's before the bundle or the new tokens' after.
 /// @param created The number of tokens the deployers have created.
 error ZerogNewTokensSlotsTaken(uint256 created);
 
@@ -44,8 +44,7 @@ error ZerogNewTokensSlotsTaken(uint256 created);
 /// @param occupied The address.
 error ZerogNewTokenSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created token is not wired, owned, named or empty as expected, has another authoriser than itself, or was
-/// ever minted or certified.
+/// @notice A created token is not wired, owned, named, empty, uncertified or without an authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogNewTokenMismatch(uint256 slot, string field);
@@ -69,7 +68,8 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 /// @title CreateZerogAntZerostack
 /// @notice Per-chain Safe bundle: on 0G, creates tANT then tZSTK through the 0.1.1 unified deployer right after the
 /// slot fill, so each lands at the addresses Ethereum's next creation gets, hands each vault to the governance
-/// timelock, then records; once both landed, it only probes and records; elsewhere the record alone.
+/// timelock, then records; elsewhere the record alone. Tokens already in the slots are refused, never recorded over:
+/// the bundle creates and records atomically, so only someone else could have put them there.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted until the timelock points it at an authoriser. As in the fill, `initialize` probes at the next predicted
 /// vault and wrapper revert the bundle if another creation lands first.
@@ -154,18 +154,10 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
         count = wrapperNonce - WRAPPER_DEPLOYER_FIRST_NONCE;
     }
 
-    /// @notice Whether 0G's deployers already hold exactly the new tokens; refuses any other creation since the fill.
-    /// @return True at the new tokens' count with each as `assertNewToken` expects, false at the fill's count.
-    function landed() internal view returns (bool) {
+    /// @notice Reverts unless 0G's deployers stand exactly at the slot fill's count.
+    function assertAtTheFill() internal view {
         uint256 count = createdCount();
-        if (count == FIRST_SLOT) return false;
-        ZerogNewToken[] memory tokens = newTokens();
-        if (count != FIRST_SLOT + tokens.length) revert ZerogNewTokensSlotsTaken(count);
-        bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(block.chainid);
-        for (uint256 i = 0; i < tokens.length; i++) {
-            assertNewToken(FIRST_SLOT + i, tokens[i], proxyCodehashes);
-        }
-        return true;
+        if (count != FIRST_SLOT) revert ZerogNewTokensSlotsTaken(count);
     }
 
     /// @inheritdoc SafeBundleScript
@@ -193,7 +185,7 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
             LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_0_1_30
         );
         assertBeacons();
-        if (landed()) return;
+        assertAtTheFill();
         for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + newTokens().length; slot++) {
             TokenInstance memory next = token(slot);
             if (next.receipt.code.length != 0) revert ZerogNewTokenSlotOccupied(slot, next.receipt);
@@ -220,13 +212,12 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     function authorBundle() internal view override returns (SafeTx[] memory) {
         ZerogNewToken[] memory tokens = newTokens();
         if (tokens.length == 0) return LibStoxMigrations.recordOnlyBundle(createZerogAntZerostackDeclaration());
-        // Once the tokens landed, only the probes at the slot after them guard the record.
-        uint256 fresh = landed() ? 0 : tokens.length;
-        SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + fresh * TXS_PER_SLOT + 1);
-        TokenInstance memory first = token(FIRST_SLOT + tokens.length - fresh);
+        assertAtTheFill();
+        SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + tokens.length * TXS_PER_SLOT + 1);
+        TokenInstance memory first = token(FIRST_SLOT);
         txs[0] = callTx(first.receiptVault, abi.encodeCall(ICloneableV2.initialize, ("")));
         txs[1] = callTx(first.wrappedTokenVault, abi.encodeCall(ICloneableV2.initialize, ("")));
-        for (uint256 i = 0; i < fresh; i++) {
+        for (uint256 i = 0; i < tokens.length; i++) {
             uint256 at = PROBE_COUNT + i * TXS_PER_SLOT;
             txs[at] = callTx(
                 LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
@@ -271,7 +262,7 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice Reverts unless slot `slot` holds `expected`: wired, owned by the timelock, its own authoriser, named,
-    /// empty, never minted and not certified.
+    /// empty, never minted, uncertified.
     /// @param slot The deployers' creation index.
     /// @param expected The token.
     /// @param proxyCodehashes The chain's token proxy code hashes.
@@ -334,7 +325,6 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
         if (IERC20Metadata(instance.wrappedTokenVault).totalSupply() != 0) {
             revert ZerogNewTokenMismatch(slot, "wrapper supply");
         }
-        // A look-alike created by anyone else could have been minted, burnt back to zero and handed over.
         if (OffchainAssetReceiptVault(payable(instance.receiptVault)).highwaterId() != 0) {
             revert ZerogNewTokenMismatch(slot, "minted before");
         }
