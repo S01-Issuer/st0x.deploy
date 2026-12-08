@@ -72,6 +72,7 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the first predicted vault and wrapper revert
 /// the bundle if another creation lands first.
+/// 0G only: HyperEVM and Robinhood have the same two-slot gap and need their own fill before any new token there.
 contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first slot: right after the 65 0G production tokens.
     uint256 internal constant FIRST_SLOT = 65;
