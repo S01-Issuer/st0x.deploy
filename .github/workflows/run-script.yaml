@@ -38,6 +38,7 @@ on:
           - 20261123-execute-zerog-orchestrator-roles
           - 20261130-bind-authoriser-initial-admin
           - 20261207-fill-zerog-token-slots
+          - 20261208-create-zerog-ant-zerostack
       network:
         description: 'Network to author against (default: base)'
         required: true
