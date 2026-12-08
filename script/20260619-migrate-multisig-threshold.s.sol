@@ -103,9 +103,7 @@ contract MigrateMultisigThreshold is Script, IStoxScript, IStoxHistoryMigration 
     string internal constant BUNDLE_NAME = "ST0x Safe threshold 1->3 (post-rotation roster)";
 
     /// @notice Output path (relative to the project root) for the Tx
-    /// Builder JSON artifact. Picked up by the multisig-artifact GH
-    /// workflow so PRs that touch the migration code expose the bundle
-    /// as an artifact for review.
+    /// Builder JSON artifact.
     string internal constant ARTIFACT_PATH = "out/safe-threshold-migration.json";
 
     /// @notice Dry-run the threshold migration: pre-flight every invariant
