@@ -175,8 +175,8 @@ library LibStoxMigrations {
     bytes32 internal constant BIND_AUTHORISER_INITIAL_ADMIN =
         keccak256("script/20261130-bind-authoriser-initial-admin.s.sol");
 
-    /// @notice `script/20261207-fill-zerog-token-slots.s.sol`: on 0G, two
-    /// zero-supply token copies that nobody can mint; the record alone elsewhere.
+    /// @notice `script/20261207-fill-zerog-token-slots.s.sol`: on 0G, two zero-supply token copies with no
+    /// authoriser, so nothing can be minted until the timelock sets one; the record alone elsewhere.
     bytes32 internal constant FILL_ZEROG_TOKEN_SLOTS = keccak256("script/20261207-fill-zerog-token-slots.s.sol");
 
     /// @notice Every chain with a root line: each deployment network, 0G

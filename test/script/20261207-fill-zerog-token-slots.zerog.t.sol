@@ -60,8 +60,8 @@ struct EthereumSlotToken {
 /// @title FillZerogTokenSlotsZerogTest
 /// @notice The fill on live 0G, after the 0G orchestrator roles schedule, with the line's later records written by the
 /// Safe through the authoriser initial admin binding, landed as the signers will land it: Ethereum's 66th and 67th
-/// tokens, both `tSALT`, at Ethereum's addresses, empty, owned by the timelock, minted by nobody, and 0G's deployers at
-/// Ethereum's creation count.
+/// tokens, both `tSALT`, at Ethereum's addresses, empty, owned by the timelock, with no authoriser, and 0G's deployers
+/// at Ethereum's creation count.
 contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
     /// @notice A 0G block after the 0G orchestrator roles schedule, with no later record and the 65 production tokens.
     uint256 internal constant ZEROG_BLOCK = 52596000;

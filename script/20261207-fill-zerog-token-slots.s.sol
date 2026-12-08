@@ -70,9 +70,10 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 /// only probes and records; elsewhere the record alone. Creation order sets token addresses, so the copies bring 0G's
 /// deployers to Ethereum's creation count and the next 0G token lands at Ethereum's addresses.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
-/// minted. As in `20261119-create-zerog-tokens`, `initialize` probes at the next predicted vault and wrapper revert
-/// the bundle if another creation lands first.
+/// minted until the timelock sets one. As in `20261119-create-zerog-tokens`, `initialize` probes at the next predicted
+/// vault and wrapper revert the bundle if another creation lands first.
 /// 0G only: HyperEVM and Robinhood have the same two-slot gap and need their own fill before any new token there.
+/// Parity holds only while both chains' deployers stay in step, so the next token-creation script checks the counts.
 contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first slot: right after the 65 0G production tokens.
     uint256 internal constant FIRST_SLOT = 65;
