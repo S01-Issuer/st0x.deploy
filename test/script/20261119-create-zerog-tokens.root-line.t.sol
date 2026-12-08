@@ -14,10 +14,11 @@ import {LibSafe} from "rain-deploy-0.1.54/src/lib/LibSafe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.54/src/lib/LibSafeFork.sol";
 import {ICloneableV2} from "rain-factory-0.2.31/src/interface/ICloneableV2.sol";
 import {
+    DEPOSIT,
     OffchainAssetReceiptVault,
-    OffchainAssetReceiptVaultConfigV2
+    OffchainAssetReceiptVaultConfigV2,
+    WITHDRAW
 } from "rain-vats-0.2.34/src/abstract/OffchainAssetReceiptVault.sol";
-import {DEPOSIT, WITHDRAW} from "rain-vats-0.2.34/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.34/src/abstract/ReceiptVault.sol";
 import {DEPOSIT_ADMIN} from "rain-vats-0.2.34/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.34/src/interface/IAuthorizeV1.sol";

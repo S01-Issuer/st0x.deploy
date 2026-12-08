@@ -7,7 +7,6 @@ import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.54/src/abstract/Ra
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.54/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.54/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.54/src/generated/0_1_29/ConfigRegistry.sol";
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.31/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
 } from "rain-factory-deploy-0.2.20/src/generated/0_2_5/CloneFactory.sol";
@@ -18,6 +17,7 @@ import {
 } from "rain-factory-0.2.31/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.31/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.34/src/interface/IAuthorizeV1.sol";
