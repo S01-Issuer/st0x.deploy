@@ -5,7 +5,11 @@ pragma solidity =0.8.25;
 import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
 
-import {ParityDeployerNonce, ParityWrongChain} from "../../script/CheckZerogEthereumDeployerParity.sol";
+import {
+    ParityDeployerNonce,
+    ParityTokenMismatch,
+    ParityWrongChain
+} from "../../script/CheckZerogEthereumDeployerParity.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -94,7 +98,8 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBeforeCreation();
     }
 
-    /// @dev A reverted check rolls back fork state the test changed before it, so each test expects one refusal, last.
+    /// @dev A refused check reverts across a fork switch, after which the forks are not reliable, so each test expects
+    /// one refusal, last.
     function landTheTokensOnZerog() internal {
         vm.selectFork(sZerogFork);
         landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK);
@@ -122,6 +127,22 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBothCreated();
         expectNonce(LibStoxDeployNetworks.ETHEREUM, VAULT_DEPLOYER, 3 + 2 * 67, 3 + 2 * 69);
         sCheck.checkZerogCreated();
+    }
+
+    /// @notice Two other tokens bring Ethereum to 69 too, with the wrong tokens in the slots, which the check refuses.
+    function testRefusesOtherTokensInEthereumsSlots() external {
+        landTheTokensOnZerog();
+        createOnEthereum("Outside one", "OUT1");
+        createOnEthereum("Outside two", "OUT2");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ParityTokenMismatch.selector,
+                LibStoxDeployNetworks.ETHEREUM,
+                uint256(67),
+                vm.computeCreateAddress(VAULT_DEPLOYER, 3 + 2 * 67 + 1)
+            )
+        );
+        sCheck.checkBothCreated();
     }
 
     function testRefusesAnAliasOnAnotherChain() external {

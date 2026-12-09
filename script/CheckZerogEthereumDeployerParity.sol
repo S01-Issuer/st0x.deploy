@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 
@@ -9,7 +10,9 @@ import {
     VAULT_DEPLOYER_0_1_1_FIRST_NONCE,
     WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE,
     ZEROG_NEW_TOKEN_COUNT,
-    ZEROG_NEW_TOKENS_FIRST_SLOT
+    ZEROG_NEW_TOKENS_FIRST_SLOT,
+    ZerogNewToken,
+    zerogNewTokens
 } from "./20261208-create-zerog-ant-zerostack.s.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
@@ -27,10 +30,16 @@ error ParityWrongChain(string network, uint256 chainId);
 /// @param actual The live nonce.
 error ParityDeployerNonce(string network, address deployer, uint256 expected, uint256 actual);
 
+/// @notice A new token's slot holds a vault with another symbol.
+/// @param network The `foundry.toml` rpc alias of the chain.
+/// @param slot The deployers' creation index.
+/// @param vault The vault at the slot.
+error ParityTokenMismatch(string network, uint256 slot, address vault);
+
 /// @title CheckZerogEthereumDeployerParity
 /// @notice Read-only: forks 0G and Ethereum at head and reverts unless both chains' 0.1.1 vault and wrapper deployers
-/// stand at the token counts a step of the tANT and tZSTK rollout expects, so the two tokens get the same addresses on
-/// both. Run `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
+/// stand at the token counts a step of the tANT and tZSTK rollout expects, and the slots already created hold tANT and
+/// tZSTK, so the two tokens get the same addresses on both. Run `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
 /// `ETHEREUM_RPC_URL` set; it broadcasts nothing.
 contract CheckZerogEthereumDeployerParity is Script {
     /// @notice Before 0G creates tANT and tZSTK: both chains at the slot fill's count.
@@ -64,7 +73,8 @@ contract CheckZerogEthereumDeployerParity is Script {
         vm.createSelectFork(network);
     }
 
-    /// @notice Reverts unless `network` forks chain `chainId` and its deployers stand at `count` tokens.
+    /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new token
+    /// slot below `count` holds the vault with that token's symbol.
     /// @param network The `foundry.toml` rpc alias.
     /// @param chainId The chain id `network` must fork.
     /// @param count The expected token count.
@@ -81,6 +91,19 @@ contract CheckZerogEthereumDeployerParity is Script {
             LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1,
             WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE + count
         );
+        ZerogNewToken[] memory tokens = zerogNewTokens();
+        for (uint256 slot = ZEROG_NEW_TOKENS_FIRST_SLOT; slot < count; slot++) {
+            address vault = vm.computeCreateAddress(
+                LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1,
+                VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * slot + 1
+            );
+            if (
+                keccak256(bytes(IERC20Metadata(vault).symbol()))
+                    != keccak256(bytes(tokens[slot - ZEROG_NEW_TOKENS_FIRST_SLOT].symbol))
+            ) {
+                revert ParityTokenMismatch(network, slot, vault);
+            }
+        }
         console2.log(network, "0.1.1 deployers at token count", count);
     }
 

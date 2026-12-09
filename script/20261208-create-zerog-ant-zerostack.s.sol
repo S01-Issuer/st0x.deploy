@@ -64,6 +64,14 @@ struct ZerogNewToken {
     string symbol;
 }
 
+/// @notice The tokens the bundle creates on 0G, in creation order.
+/// @return tokens tANT, then tZSTK.
+function zerogNewTokens() pure returns (ZerogNewToken[] memory tokens) {
+    tokens = new ZerogNewToken[](ZEROG_NEW_TOKEN_COUNT);
+    tokens[0] = ZerogNewToken({name: "Anthropic, PBC ST0x", symbol: "tANT"});
+    tokens[1] = ZerogNewToken({name: "ZeroStack Corp. ST0x", symbol: "tZSTK"});
+}
+
 /// @notice This script's declaration on the root line, after the 0G token slot fill.
 /// @return The declaration.
 function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration memory) {
@@ -128,9 +136,7 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     /// @return tokens The tokens.
     function newTokens() internal view returns (ZerogNewToken[] memory tokens) {
         if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogNewToken[](0);
-        tokens = new ZerogNewToken[](ZEROG_NEW_TOKEN_COUNT);
-        tokens[0] = ZerogNewToken({name: "Anthropic, PBC ST0x", symbol: "tANT"});
-        tokens[1] = ZerogNewToken({name: "ZeroStack Corp. ST0x", symbol: "tZSTK"});
+        return zerogNewTokens();
     }
 
     /// @notice The addresses the 0.1.1 deployers give the token at creation index `slot`.
