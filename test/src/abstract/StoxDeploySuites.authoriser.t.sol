@@ -131,7 +131,9 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         bindAuthoriserInitialAdmin(admin);
         DeploySuite memory suite = authoriserSuite();
         assertEq(
-            deployedAddress(declaration(), suite, chainId), LibAuthoriserClone.cloneDeployedAddress(), "declared address"
+            deployedAddress(declaration(), suite, chainId),
+            LibAuthoriserClone.cloneDeployedAddress(),
+            "declared address"
         );
         this.deployOnChain();
         assertEq(LibAuthoriserClone.cloneDeployedAddress().code, suite.storedRuntimeCode, "runtime code");
