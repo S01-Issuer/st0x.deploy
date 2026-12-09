@@ -134,8 +134,8 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice The new tokens in creation order on 0G; none elsewhere.
-    /// @return tokens The tokens.
-    function newTokens() internal view returns (ZerogNewToken[] memory tokens) {
+    /// @return The tokens.
+    function newTokens() internal view returns (ZerogNewToken[] memory) {
         if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogNewToken[](0);
         return zerogNewTokens();
     }
