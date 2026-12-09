@@ -5,17 +5,17 @@ pragma solidity =0.8.25;
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.47/src/lib/LibSafeTxBuilderJson.sol";
-import {ICloneableV2} from "rain-factory-0.2.26/src/interface/ICloneableV2.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
+import {ICloneableV2} from "rain-factory-0.2.33/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.30/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.30/src/interface/IReceiptV3.sol";
+} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 
 import {
     executeRevokeServiceSignerDeclaration
