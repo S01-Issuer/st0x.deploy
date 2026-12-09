@@ -5,7 +5,6 @@ pragma solidity ^0.8.25;
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
-import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
 import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
@@ -160,8 +159,8 @@ library LibOrchestratorInvariants {
     }
 
     /// @return The mint-caps orchestrator beacon.
-    function mintCapsBeacon() internal pure returns (address) {
-        return LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON;
+    function mintCapsBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
@@ -181,8 +180,8 @@ library LibOrchestratorInvariants {
         LibBeaconInvariants.assertBeaconInvariants(
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
-            LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
         );
     }
 
