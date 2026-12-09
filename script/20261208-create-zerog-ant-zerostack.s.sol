@@ -44,6 +44,18 @@ error ZerogNewTokensSlotsTaken(uint256 created);
 /// @param field What does not match.
 error ZerogNewTokenMismatch(uint256 slot, string field);
 
+/// @dev The 0.1.1 deployers' creation index of tANT, the first new token: right after the slot fill's two copies.
+uint256 constant ZEROG_NEW_TOKENS_FIRST_SLOT = 67;
+
+/// @dev How many tokens the bundle creates on 0G: tANT, then tZSTK.
+uint256 constant ZEROG_NEW_TOKEN_COUNT = 2;
+
+/// @dev The 0.1.1 receipt-vault beacon-set deployer's nonce before its first token: its constructor's two beacons.
+uint256 constant VAULT_DEPLOYER_0_1_1_FIRST_NONCE = 3;
+
+/// @dev The 0.1.1 wrapper beacon-set deployer's nonce before its first wrapper.
+uint256 constant WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE = 1;
+
 /// @notice One new token's name and symbol.
 /// @param name The vault's name.
 /// @param symbol The vault's symbol.
@@ -71,7 +83,7 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 /// vault and wrapper revert the bundle if another creation lands first.
 contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first new token: right after the slot fill's two copies.
-    uint256 internal constant FIRST_SLOT = 67;
+    uint256 internal constant FIRST_SLOT = ZEROG_NEW_TOKENS_FIRST_SLOT;
 
     /// @notice Bundle entries per token: the creation and `transferOwnership`.
     uint256 internal constant TXS_PER_SLOT = 2;
@@ -80,10 +92,10 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     uint256 internal constant PROBE_COUNT = 2;
 
     /// @notice The receipt-vault beacon-set deployer's nonce before its first token: its constructor's two beacons.
-    uint256 internal constant VAULT_DEPLOYER_FIRST_NONCE = 3;
+    uint256 internal constant VAULT_DEPLOYER_FIRST_NONCE = VAULT_DEPLOYER_0_1_1_FIRST_NONCE;
 
     /// @notice The wrapper beacon-set deployer's nonce before its first wrapper.
-    uint256 internal constant WRAPPER_DEPLOYER_FIRST_NONCE = 1;
+    uint256 internal constant WRAPPER_DEPLOYER_FIRST_NONCE = WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE;
 
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
@@ -115,7 +127,7 @@ contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     /// @return tokens The tokens.
     function newTokens() internal view returns (ZerogNewToken[] memory tokens) {
         if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogNewToken[](0);
-        tokens = new ZerogNewToken[](2);
+        tokens = new ZerogNewToken[](ZEROG_NEW_TOKEN_COUNT);
         tokens[0] = ZerogNewToken({name: "Anthropic, PBC ST0x", symbol: "tANT"});
         tokens[1] = ZerogNewToken({name: "ZeroStack Corp. ST0x", symbol: "tZSTK"});
     }
