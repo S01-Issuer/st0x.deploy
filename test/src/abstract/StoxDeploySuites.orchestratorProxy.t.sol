@@ -56,6 +56,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         for (uint256 i = 0; i < nets.length; i++) {
             assertEq(deployedAddress(declared, suite, nets[i].chainId), instance, nets[i].name);
         }
+        LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
+        LibTestDeploy.bindOrchestratorInitialAdmin(vm, BEACON_OWNER);
         address[] memory deployed = deployLocally(declared, LibRainDeployDeclaration.emptyIndex(), vm, suite);
         assertEq(deployed.length, nets.length, "deployed");
         for (uint256 i = 0; i < deployed.length; i++) {
