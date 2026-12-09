@@ -83,8 +83,13 @@ contract Build is Script, StoxDeploySuites {
     string constant RECORD_ROOT = "src/generated";
     string constant LIB_DIR = "src/lib";
 
-    function deployTag() internal pure returns (string memory) {
-        return CANDIDATE_TAG;
+    /// The newest frozen release: scripts are prod and reference no candidate.
+    function deployTag() internal view returns (string memory) {
+        string[] memory tags = deployTags();
+        for (uint256 i = tags.length; i > 0; i--) {
+            if (isTagName(tags[i - 1])) return tags[i - 1];
+        }
+        revert("Build: no frozen release");
     }
 
     /// @notice The constant-name suffix for a tag dir. Numbered tags use the tag
