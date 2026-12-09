@@ -43,9 +43,7 @@ contract DeployGovernanceTimelockSafeTest is Test {
     function otherSuite(string memory key) internal view returns (DeploySuite memory) {
         string[] memory checked = harness.checkedSuiteNames(LibTestTokenRows.allRows());
         for (uint256 i = 0; i < checked.length; i++) {
-            vm.assume(
-                keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(key))) != keccak256(bytes(checked[i]))
-            );
+            vm.assume(keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(key))) != keccak256(bytes(checked[i])));
         }
         DeploySuite memory suite = timelocks()[0];
         suite.suite = key;

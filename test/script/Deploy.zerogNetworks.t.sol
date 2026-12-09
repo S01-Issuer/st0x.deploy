@@ -126,5 +126,4 @@ contract DeployZerogNetworksTest is Test {
             assertRunsOnEveryNetwork(releases[i]);
         }
     }
-
 }

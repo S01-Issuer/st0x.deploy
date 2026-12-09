@@ -52,10 +52,11 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         build = new BuildSuitesHarness();
     }
 
-    function suitesWhere(
-        DeploySuite[] memory suites,
-        function(DeploySuite memory) internal pure returns (bool) keep
-    ) internal pure returns (DeploySuite[] memory) {
+    function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal pure returns (bool) keep)
+        internal
+        pure
+        returns (DeploySuite[] memory)
+    {
         DeploySuite[] memory found = new DeploySuite[](suites.length);
         uint256 count = 0;
         for (uint256 i = 0; i < suites.length; i++) {
