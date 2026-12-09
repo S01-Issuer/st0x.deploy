@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
+pragma solidity =0.8.25;
+
+import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
+
+contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
+    string constant GENERATED = "src/generated";
+    string constant CANDIDATE = "candidate";
+
+    /// The frozen record directories, read from disk.
+    function frozenTags() internal view returns (string[] memory) {
+        Vm.DirEntry[] memory entries = vm.readDir(GENERATED);
+        string[] memory tags = new string[](entries.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < entries.length; i++) {
+            if (!entries[i].isDir) continue;
+            string memory tag = vm.split(entries[i].path, "/")[vm.split(entries[i].path, "/").length - 1];
+            if (keccak256(bytes(tag)) == keccak256(bytes(CANDIDATE))) continue;
+            tags[count++] = tag;
+        }
+        assembly ("memory-safe") {
+            mstore(tags, count)
+        }
+        return tags;
+    }
+
+    function tagOf(string memory suite) internal pure returns (string memory) {
+        uint256 nameLength = bytes(LibRainDeployDeclaration.suiteKeyName(suite)).length;
+        bytes memory key = bytes(suite);
+        bytes memory tag = new bytes(key.length - nameLength - 1);
+        for (uint256 i = 0; i < tag.length; i++) {
+            tag[i] = key[nameLength + 1 + i];
+        }
+        return string(tag);
+    }
+
+    /// Whether a file in the `tag` record pins `deployed`.
+    function recordPins(string memory tag, address deployed) internal view returns (bool) {
+        string memory pin = string.concat("address constant DEPLOYED_ADDRESS = address(", vm.toString(deployed), ");");
+        Vm.DirEntry[] memory files = vm.readDir(string.concat(GENERATED, "/", tag));
+        for (uint256 i = 0; i < files.length; i++) {
+            if (files[i].isDir) continue;
+            if (vm.contains(vm.readFile(files[i].path), pin)) return true;
+        }
+        return false;
+    }
+
+    function testEveryDeclaredSuiteIsAFrozenRelease() external view {
+        DeployDeclaration memory declared = declaration();
+        string[] memory tags = frozenTags();
+        assertGt(tags.length, 0, "frozen records");
+        assertGt(declared.released.length, 0, "released");
+        bool[] memory tagUsed = new bool[](tags.length);
+        for (uint256 i = 0; i < declared.released.length; i++) {
+            DeploySuite memory suite = declared.released[i];
+            string memory name = LibRainDeployDeclaration.suiteKeyName(suite.suite);
+            assertLt(bytes(name).length, bytes(suite.suite).length, string.concat("untagged: ", suite.suite));
+            assertGt(bytes(name).length, 0, string.concat("unnamed: ", suite.suite));
+            string memory tag = tagOf(suite.suite);
+            assertEq(suite.suite, string.concat(name, "@", tag), "shape");
+            bool found = false;
+            for (uint256 t = 0; t < tags.length; t++) {
+                if (keccak256(bytes(tags[t])) == keccak256(bytes(tag))) {
+                    found = true;
+                    tagUsed[t] = true;
+                    break;
+                }
+            }
+            assertTrue(found, string.concat("no frozen record for: ", suite.suite));
+            assertTrue(
+                recordPins(tag, suite.storedDeployedAddress), string.concat("record does not pin: ", suite.suite)
+            );
+        }
+        for (uint256 t = 0; t < tags.length; t++) {
+            assertTrue(tagUsed[t], string.concat("frozen record not declared: ", tags[t]));
+        }
+    }
+}

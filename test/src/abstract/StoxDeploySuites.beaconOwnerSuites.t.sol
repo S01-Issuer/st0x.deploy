@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployCandidate, DeployDeclaration} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
@@ -11,6 +11,7 @@ import {DeploySuiteIndex, LibRainDeployDeclaration} from "rain-deploy-0.1.56/src
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesBeaconOwnerSuitesTest
 /// @notice `beaconOwnerSuites()` is exactly the candidates whose constructors read the beacon initial owner binding.
@@ -36,14 +37,14 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME
         );
         DeployDeclaration memory declared = declaration();
-        DeployCandidate[] memory candidates = candidateSuites();
+        DeploySuite[] memory candidates = new BuildSuitesHarness().candidateZoltuSuites();
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         uint256 reading = 0;
         for (uint256 i = 0; i < candidates.length; i++) {
             address[] memory own = new address[](1);
-            own[0] = deployedAddress(declared, candidates[i].snapshot, 0);
-            LibRainDeployDeclaration.etchDependencyClosure(declared, index, vm, candidates[i].snapshot, own);
-            bytes memory creationCode = candidates[i].snapshot.creationCode;
+            own[0] = deployedAddress(declared, candidates[i], 0);
+            LibRainDeployDeclaration.etchDependencyClosure(declared, index, vm, candidates[i], own);
+            bytes memory creationCode = candidates[i].creationCode;
             bytes memory reverted;
             bool deployed;
             assembly ("memory-safe") {
@@ -55,7 +56,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
                 mstore(0x40, add(add(reverted, 0x20), size))
             }
             bool readsOwner = !deployed && keccak256(reverted) == keccak256(unbound);
-            string memory suite = candidates[i].snapshot.suite;
+            string memory suite = candidates[i].suite;
             assertTrue(deployed || readsOwner, string.concat("reverted before reading the owner: ", suite));
             assertEq(readsOwner, isBeaconOwnerSuite(keccak256(bytes(suite))), suite);
             if (readsOwner) {

@@ -16,13 +16,13 @@ import {
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesReceiptVaultDependenciesTest
 /// @notice The receipt vault candidate depends on the facet, registry and V8 clone factory.
 contract StoxDeploySuitesReceiptVaultDependenciesTest is Test, StoxDeploySuites {
-    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external view {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), RECEIPT_VAULT);
-        assertTrue(found, RECEIPT_VAULT);
+    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external {
+        DeploySuite memory suite = new BuildSuitesHarness().candidateSuite(RECEIPT_VAULT);
         DeployDependency[] memory deps = suite.dependencies;
         assertEq(deps.length, 3, "dependencies");
         assertEq(deps[0].deployedAddress, V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE, "facet address");

@@ -2,11 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {
-    DeployCandidate,
-    DeployDeclaration,
-    DeploySuite
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
@@ -21,24 +17,21 @@ import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {StoxAuthorizerInitTest} from "../../lib/StoxAuthorizerInitTest.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySuites {
+    BuildSuitesHarness internal build;
+
+    function setUp() external {
+        build = new BuildSuitesHarness();
+    }
+
     function authoriserSuite() internal view returns (DeploySuite memory) {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), AUTHORISER);
-        assertTrue(found, AUTHORISER);
-        return suite;
+        return build.candidateSuite(AUTHORISER);
     }
 
-    function candidateNetworks() internal pure returns (string[] memory) {
-        DeployDeclaration memory probe;
-        probe.candidates = new DeployCandidate[](1);
-        probe.candidates[0].snapshot.suite = AUTHORISER;
-        setCandidateNetworks(probe);
-        return probe.candidates[0].snapshot.networks;
-    }
-
-    function networks() internal pure returns (SupportedNetwork[] memory) {
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(candidateNetworks());
+    function networks() internal view returns (SupportedNetwork[] memory) {
+        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(declaration().networks);
         assertTrue(nets.length > 0, "networks");
         return nets;
     }
@@ -67,10 +60,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         }
     }
 
-    function testAuthoriserSuiteDeclaresTheCloneOnEveryCandidateNetwork() external view {
+    function testAuthoriserSuiteDeclaresTheCloneOnEveryNetwork() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory suite = authoriserSuite();
-        assertEq(suite.networks, candidateNetworks(), "networks");
+        assertEq(suite.networks, declared.networks, "networks");
         assertEq(suite.storedDeployedAddress, LibAuthoriserClone.cloneDeployedAddress(), "stored address");
         SupportedNetwork[] memory nets = networks();
         for (uint256 i = 0; i < nets.length; i++) {
@@ -82,7 +75,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         }
     }
 
-    function testAuthoriserSuiteDeploysTheCloneOnEveryCandidateNetwork() external {
+    function testAuthoriserSuiteDeploysTheCloneOnEveryNetwork() external {
         DeploySuite memory suite = authoriserSuite();
         bindAuthoriserInitialAdmin(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
         address[] memory deployed = deployLocally(declaration(), LibRainDeployDeclaration.emptyIndex(), vm, suite);

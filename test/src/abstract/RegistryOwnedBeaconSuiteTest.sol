@@ -15,11 +15,18 @@ import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// A registry-owned beacon suite lands at its pin, owned by the bound
 /// beacon initial owner and serving the current implementation, and refuses
 /// where the initial owner is unbound or bound to zero.
 abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
+    BuildSuitesHarness internal build;
+
+    function setUp() public virtual {
+        build = new BuildSuitesHarness();
+    }
+
     function suiteKey() internal pure virtual returns (string memory);
 
     function pin() internal pure virtual returns (address);
@@ -29,9 +36,7 @@ abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
     function construct() internal virtual;
 
     function beaconSuite() internal view returns (DeploySuite memory) {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), suiteKey());
-        assertTrue(found, suiteKey());
-        return suite;
+        return build.candidateSuite(suiteKey());
     }
 
     function deploySuite() external returns (address[] memory) {

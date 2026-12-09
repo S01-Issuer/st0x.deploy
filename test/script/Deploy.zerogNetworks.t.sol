@@ -11,9 +11,7 @@ import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 
 /// @title DeployZerogNetworksTest
-/// @notice Every release runs on every deployment network, 0G included. Of the
-/// candidates, a run reaches 0G only for the EU and US authoriser clones; every
-/// other candidate runs on the other deployment networks.
+/// @notice Every release runs on every deployment network, 0G included.
 contract DeployZerogNetworksTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
@@ -44,41 +42,13 @@ contract DeployZerogNetworksTest is Test {
         assertTrue(onZerog(networks), suite);
     }
 
-    /// @dev A candidate kept off 0G: every other deployment network.
-    function assertOffZerog(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertNetworks(networks, LibStoxDeployNetworks.networksWithout(LibStoxDeployNetworks.ZEROG), suite);
-        assertFalse(onZerog(networks), suite);
-    }
-
-    function assertZerogAlone(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertEq(networks.length, 1, suite);
-        assertEq(networks[0].chainId, LibSafeInvariants.ZEROG_CHAIN_ID, suite);
-    }
-
     function assertRunsOnEveryNetwork(string memory suite) internal view {
         assertEveryNetwork(harness.deployNetworkConfigsFor(suite), suite);
     }
 
-    function assertRunsOffZerog(string memory suite) internal view {
-        assertOffZerog(harness.deployNetworkConfigsFor(suite), suite);
-    }
-
-    /// @notice `declaration()` itself narrows a run to the networks of the suite
-    /// it deploys: a 0G-only suite to 0G alone, a suite kept off 0G to the
-    /// other networks, and no suite or an unknown one to every network.
+    /// @notice `declaration()` itself narrows a run to the networks of the release
+    /// it deploys, and an unknown suite to every network.
     function testDeclarationNarrowsToTheRequestedSuite() external {
-        harness.setRequestedSuite("stox-us-assets-authoriser");
-        assertZerogAlone(harness.deployNetworkConfigs(), "stox-us-assets-authoriser");
-
-        harness.setRequestedSuite("stox-eu-assets-authoriser");
-        assertEveryNetwork(harness.deployNetworkConfigs(), "stox-eu-assets-authoriser");
-
-        harness.setRequestedSuite("stox-token-tmstr");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-token-tmstr");
-
-        harness.setRequestedSuite("stox-receipt-vault");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-receipt-vault");
-
         harness.setRequestedSuite("stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1");
         assertEveryNetwork(harness.deployNetworkConfigs(), "payment-mint authoriser release");
 
@@ -87,22 +57,6 @@ contract DeployZerogNetworksTest is Test {
 
         harness.setRequestedSuite("not-a-suite");
         assertEveryNetwork(harness.deployNetworkConfigs(), "not-a-suite");
-    }
-
-    /// @notice A run's suite is what `DEPLOYMENT_SUITE` holds, read by
-    /// `Deploy` itself. `vm.setEnv` is process-wide, so this is the only test
-    /// that sets the variable and the only harness that reads it.
-    function testDeclarationNarrowsToTheDeploymentSuiteVariable() external {
-        harness.readRequestedSuiteFromEnv();
-
-        vm.setEnv("DEPLOYMENT_SUITE", "stox-us-assets-authoriser");
-        assertZerogAlone(harness.deployNetworkConfigs(), "stox-us-assets-authoriser");
-
-        vm.setEnv("DEPLOYMENT_SUITE", "stox-token-tmstr");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-token-tmstr");
-
-        vm.setEnv("DEPLOYMENT_SUITE", "");
-        assertEveryNetwork(harness.deployNetworkConfigs(), "no suite");
     }
 
     /// @notice With no suite named, a run's networks are every deployment network.
@@ -173,31 +127,4 @@ contract DeployZerogNetworksTest is Test {
         }
     }
 
-    function testTheEuAuthoriserCloneRunsOnZerog() external view {
-        assertRunsOnEveryNetwork("stox-eu-assets-authoriser");
-    }
-
-    /// @notice The US authoriser clone runs on 0G alone: every other chain's
-    /// US clone is the first `clone` of the 0.1.1 factory.
-    function testTheUsAuthoriserCloneRunsOnZerogAlone() external view {
-        assertZerogAlone(harness.deployNetworkConfigsFor("stox-us-assets-authoriser"), "stox-us-assets-authoriser");
-    }
-
-    /// @notice The V4 candidates, the token suites and the orchestrator proxy
-    /// never run on 0G.
-    function testTheCandidatesRunOffZerog() external view {
-        string[8] memory candidates = [
-            "stox-receipt-vault",
-            "stox-governance-timelock",
-            "stox-receipt-beacon",
-            "stox-orchestrator",
-            "stox-offchain-asset-receipt-vault-payment-mint-authorizer",
-            "stox-orchestrator-proxy",
-            "stox-token-tmstr",
-            "stox-token-tmstr-wrapper"
-        ];
-        for (uint256 i = 0; i < candidates.length; i++) {
-            assertRunsOffZerog(candidates[i]);
-        }
-    }
 }

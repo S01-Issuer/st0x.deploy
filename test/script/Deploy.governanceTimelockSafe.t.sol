@@ -7,6 +7,7 @@ import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.
 import {SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
 import {TimelockInitialProposerMismatch} from "../../script/Deploy.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
@@ -42,73 +43,90 @@ contract DeployGovernanceTimelockSafeTest is Test {
     function otherSuite(string memory key) internal view returns (DeploySuite memory) {
         string[] memory checked = harness.checkedSuiteNames(LibTestTokenRows.allRows());
         for (uint256 i = 0; i < checked.length; i++) {
-            vm.assume(keccak256(bytes(key)) != keccak256(bytes(checked[i])));
+            vm.assume(
+                keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(key))) != keccak256(bytes(checked[i]))
+            );
         }
-        DeploySuite memory suite = harness.governanceTimelockSuite();
+        DeploySuite memory suite = timelocks()[0];
         suite.suite = key;
         return suite;
     }
 
+    /// Every release of the governance timelock.
+    function timelocks() internal view returns (DeploySuite[] memory) {
+        DeploySuite[] memory suites = harness.governanceTimelockSuites();
+        assertGt(suites.length, 0, "timelock releases");
+        return suites;
+    }
+
     function testGovernanceTimelockRefusesUnboundTimelockInitialProposer() external {
-        DeploySuite memory suite = harness.governanceTimelockSuite();
+        DeploySuite[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
-            vm.expectRevert(
-                abi.encodeWithSelector(
-                    IConfigRegistryV5.NameNotRegistered.selector,
-                    LibRegistryAuthority.ROOT_AUTHORITY,
-                    LibStoxConfig.TIMELOCK_INITIAL_PROPOSER_NAME
-                )
-            );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            for (uint256 j = 0; j < suites.length; j++) {
+                vm.expectRevert(
+                    abi.encodeWithSelector(
+                        IConfigRegistryV5.NameNotRegistered.selector,
+                        LibRegistryAuthority.ROOT_AUTHORITY,
+                        LibStoxConfig.TIMELOCK_INITIAL_PROPOSER_NAME
+                    )
+                );
+                harness.exposedPreDeployCheck(suites[j], networks[i]);
+            }
         }
     }
 
     function testGovernanceTimelockRefusesOtherBoundAddress(address bound) external {
-        DeploySuite memory suite = harness.governanceTimelockSuite();
+        DeploySuite[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assumeNoChainSafe(bound, networks);
         bindTimelockInitialProposer(bound);
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
-            vm.expectRevert(
-                abi.encodeWithSelector(
-                    TimelockInitialProposerMismatch.selector,
-                    bound,
-                    LibSafeInvariants.safeForChainId(networks[i].chainId)
-                )
-            );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            for (uint256 j = 0; j < suites.length; j++) {
+                vm.expectRevert(
+                    abi.encodeWithSelector(
+                        TimelockInitialProposerMismatch.selector,
+                        bound,
+                        LibSafeInvariants.safeForChainId(networks[i].chainId)
+                    )
+                );
+                harness.exposedPreDeployCheck(suites[j], networks[i]);
+            }
         }
     }
 
     function testGovernanceTimelockAcceptsChainSafe() external {
-        DeploySuite memory suite = harness.governanceTimelockSuite();
+        DeploySuite[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             bindTimelockInitialProposer(LibSafeInvariants.safeForChainId(networks[i].chainId));
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            for (uint256 j = 0; j < suites.length; j++) {
+                harness.exposedPreDeployCheck(suites[j], networks[i]);
+            }
         }
     }
 
     function testOtherSuitesIgnoreBoundAddressTheTimelockRefuses(string memory key, address bound) external {
-        DeploySuite memory timelock = harness.governanceTimelockSuite();
+        DeploySuite[] memory suites = timelocks();
         DeploySuite memory other = otherSuite(key);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assumeNoChainSafe(bound, networks);
         bindTimelockInitialProposer(bound);
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
-            vm.expectRevert(
-                abi.encodeWithSelector(
-                    TimelockInitialProposerMismatch.selector,
-                    bound,
-                    LibSafeInvariants.safeForChainId(networks[i].chainId)
-                )
-            );
-            harness.exposedPreDeployCheck(timelock, networks[i]);
+            for (uint256 j = 0; j < suites.length; j++) {
+                vm.expectRevert(
+                    abi.encodeWithSelector(
+                        TimelockInitialProposerMismatch.selector,
+                        bound,
+                        LibSafeInvariants.safeForChainId(networks[i].chainId)
+                    )
+                );
+                harness.exposedPreDeployCheck(suites[j], networks[i]);
+            }
             harness.exposedPreDeployCheck(other, networks[i]);
         }
     }

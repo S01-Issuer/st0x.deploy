@@ -34,10 +34,11 @@ import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesTokenSuitesTest
-/// @notice Every token row, production and test alike, is exactly one declared token suite and one declared wrapper
-/// suite, keyed by its symbol, deploying the params its listing facts make, and landing at its stored address with its
+/// @notice Every token row, production and test alike, is exactly one token suite and one wrapper suite that `Build`
+/// builds, keyed by its symbol, deploying the params its listing facts make, and landing at its stored address with its
 /// stored runtime code on every deployment network.
 contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.us-owner"))));
@@ -45,21 +46,21 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-suites.deployer"))));
     address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-suites.timelock"))));
 
-    /// Released and candidate alike, so a suite declared as a release is counted.
-    function declaredSuitesWhere(
-        DeployDeclaration memory declared,
+    BuildSuitesHarness internal build;
+
+    function setUp() external {
+        build = new BuildSuitesHarness();
+    }
+
+    function suitesWhere(
+        DeploySuite[] memory suites,
         function(DeploySuite memory) internal pure returns (bool) keep
     ) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory found = new DeploySuite[](declared.released.length + declared.candidates.length);
+        DeploySuite[] memory found = new DeploySuite[](suites.length);
         uint256 count = 0;
-        for (uint256 i = 0; i < declared.released.length; i++) {
-            if (keep(declared.released[i])) {
-                found[count++] = declared.released[i];
-            }
-        }
-        for (uint256 i = 0; i < declared.candidates.length; i++) {
-            if (keep(declared.candidates[i].snapshot)) {
-                found[count++] = declared.candidates[i].snapshot;
+        for (uint256 i = 0; i < suites.length; i++) {
+            if (keep(suites[i])) {
+                found[count++] = suites[i];
             }
         }
         assembly ("memory-safe") {
@@ -148,17 +149,17 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function testEveryTokenRowIsExactlyOneDeclaredTokenSuite() external view {
-        assertOneSuitePerRow(declaredSuitesWhere(declaration(), isTokenSuite));
+    function testEveryTokenRowIsExactlyOneTokenSuite() external view {
+        assertOneSuitePerRow(suitesWhere(build.candidateFactorySuites(), isTokenSuite));
     }
 
-    function testEveryTokenRowIsExactlyOneDeclaredWrapperSuite() external view {
-        assertOneSuitePerRow(declaredSuitesWhere(declaration(), isWrapperSuite));
+    function testEveryTokenRowIsExactlyOneWrapperSuite() external view {
+        assertOneSuitePerRow(suitesWhere(build.candidateFactorySuites(), isWrapperSuite));
     }
 
     /// The key is held to the symbol case-insensitively; its alphabet is the framework's key check.
     function testEachTokenSuiteIsKeyedByAndDeploysItsUnderlyingsToken() external view {
-        DeploySuite[] memory suites = declaredSuitesWhere(declaration(), isTokenSuite);
+        DeploySuite[] memory suites = suitesWhere(build.candidateFactorySuites(), isTokenSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         for (uint256 i = 0; i < suites.length; i++) {
@@ -179,9 +180,8 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEachWrapperSuiteIsKeyedByAndWrapsItsUnderlyingsToken() external view {
-        DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = allSuites(declared);
-        DeploySuite[] memory wrappers = declaredSuitesWhere(declared, isWrapperSuite);
+        DeploySuite[] memory all = build.candidateFactorySuites();
+        DeploySuite[] memory wrappers = suitesWhere(all, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
             TokenConfig memory config = configs[configIndexOf(configs, wrappers[i])];
@@ -201,10 +201,8 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEachTokenSuiteProxiesAndDependsOnTheReceiptVaultBeaconSuite() external view {
-        DeployDeclaration memory declared = declaration();
-        (DeploySuite memory beacon, bool found) = candidateOf(declared, RECEIPT_VAULT_BEACON);
-        assertTrue(found, RECEIPT_VAULT_BEACON);
-        DeploySuite[] memory suites = declaredSuitesWhere(declared, isTokenSuite);
+        DeploySuite memory beacon = build.candidateSuite(RECEIPT_VAULT_BEACON);
+        DeploySuite[] memory suites = suitesWhere(build.candidateFactorySuites(), isTokenSuite);
         for (uint256 i = 0; i < suites.length; i++) {
             RegistryBeaconOnNetwork[] memory entries =
             LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beaconPerNetwork;
@@ -218,11 +216,9 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEachWrapperSuiteProxiesAndDependsOnTheWrappedTokenVaultBeaconSuiteAndItsToken() external view {
-        DeployDeclaration memory declared = declaration();
-        (DeploySuite memory beacon, bool found) = candidateOf(declared, WRAPPED_TOKEN_VAULT_BEACON);
-        assertTrue(found, WRAPPED_TOKEN_VAULT_BEACON);
-        DeploySuite[] memory all = allSuites(declared);
-        DeploySuite[] memory wrappers = declaredSuitesWhere(declared, isWrapperSuite);
+        DeploySuite memory beacon = build.candidateSuite(WRAPPED_TOKEN_VAULT_BEACON);
+        DeploySuite[] memory all = build.candidateFactorySuites();
+        DeploySuite[] memory wrappers = suitesWhere(all, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
@@ -302,7 +298,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
             abi.encode(LibRainDeploy.deployZoltu(V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE))
         );
         DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = allSuites(declared);
+        DeploySuite[] memory all = build.candidateFactorySuites();
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
         assertTrue(networks.length > 0, "networks");
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
