@@ -183,6 +183,15 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBothCreated();
     }
 
+    /// @notice The right name under another symbol is another token.
+    function testRefusesAnotherSymbolWithTheNameOnEthereum() external {
+        landTheTokensOnZerog();
+        createOnEthereum("Anthropic, PBC ST0x", "tANTX");
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
     /// @notice tANT in the first slot does not excuse another token in the second.
     function testRefusesAnotherTokenInEthereumsSecondSlot() external {
         landTheTokensOnZerog();
