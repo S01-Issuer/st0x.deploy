@@ -2,20 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-<<<<<<< HEAD
-import {
-    DeployDeclaration,
-    DeploySuite,
-    UnknownDeploymentSuite
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
-=======
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
->>>>>>> origin/main
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -39,66 +28,6 @@ contract DeployPreDeployCheckHarness is Deploy {
         return sRequestedSuiteFromEnv ? super.requestedSuite() : sRequestedSuite;
     }
 
-<<<<<<< HEAD
-    function governanceTimelockSuite() external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), GOVERNANCE_TIMELOCK);
-    }
-
-    function orchestratorProxySuite() external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), ORCHESTRATOR_PROXY);
-    }
-
-    function authoriserSuite() external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), AUTHORISER);
-    }
-
-    function deployAuthoriserCloneOnChain() external {
-        DeployDeclaration memory declared = declaration();
-        deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, suiteByName(declared, AUTHORISER));
-    }
-
-    /// @dev Every registry beacon proxy suite's key and its deploy step data on `chainId`.
-    function registryBeaconProxyStepData(uint256 chainId) external view returns (string[] memory, bytes[] memory) {
-        DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = allSuites(declared);
-        uint256 count = 0;
-        for (uint256 i = 0; i < all.length; i++) {
-            if (mechanismIdOf(all[i]) == REGISTRY_BEACON_PROXY_MECHANISM) count++;
-        }
-        string[] memory names = new string[](count);
-        bytes[] memory data = new bytes[](count);
-        count = 0;
-        for (uint256 i = 0; i < all.length; i++) {
-            if (mechanismIdOf(all[i]) != REGISTRY_BEACON_PROXY_MECHANISM) continue;
-            names[count] = all[i].suite;
-            data[count] = deployStepData(declared, all[i], chainId);
-            count++;
-        }
-        return (names, data);
-    }
-
-    function declaredTokenSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
-        return declaredSuites(configs, "");
-    }
-
-    function declaredWrapperSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
-        return declaredSuites(configs, WRAPPER_SUFFIX);
-    }
-
-    function declaredSuites(TokenConfig[] memory configs, string memory suffix)
-        internal
-        view
-        returns (DeploySuite[] memory)
-    {
-        DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = allSuites(declared);
-        DeploySuite[] memory suites = new DeploySuite[](configs.length);
-        for (uint256 i = 0; i < configs.length; i++) {
-            string memory name = string.concat(tokenSuiteName(configs[i]), suffix);
-            uint256 index = suiteIndex(all, name);
-            if (index == all.length) {
-                revert UnknownDeploymentSuite(name, suiteNames(declared));
-=======
     /// Every released suite whose key names `name`, whatever its tag.
     function taggedSuites(string memory name) public view returns (DeploySuite[] memory) {
         DeploySuite[] memory released = declaration().released;
@@ -134,7 +63,6 @@ contract DeployPreDeployCheckHarness is Deploy {
         for (uint256 i = 0; i < names.length; i++) {
             for (uint256 j = 0; j < perName[i].length; j++) {
                 suites[cursor++] = perName[i][j];
->>>>>>> origin/main
             }
         }
         return suites;
