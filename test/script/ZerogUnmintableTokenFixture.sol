@@ -3,9 +3,9 @@
 pragma solidity =0.8.25;
 
 import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.47/src/lib/LibSafeTx.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.30/src/abstract/OffchainAssetReceiptVault.sol";
-import {Unauthorized} from "rain-vats-0.2.30/src/interface/IAuthorizeV1.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {Unauthorized} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 
 import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol";
 
