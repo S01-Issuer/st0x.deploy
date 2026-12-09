@@ -21,7 +21,7 @@ import {
 } from "../../../../src/interface/ICorporateActionsV1.sol";
 import {CompletionFilter} from "../../../../src/lib/LibCorporateActionNode.sol";
 import {LibTestDeploy} from "../../../lib/LibTestDeploy.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
 import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 import {IAuthorizableV1} from "rain-vats-0.2.36/src/interface/IAuthorizableV1.sol";
