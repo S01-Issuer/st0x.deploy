@@ -20,11 +20,7 @@ import {
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
-<<<<<<< HEAD
-import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-=======
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
->>>>>>> origin/main
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -72,13 +68,8 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         return LibTestOrchestratorConfigBind.liveBeacon();
     }
 
-<<<<<<< HEAD
-    function beacon() internal view returns (address) {
-        return LibTestOrchestratorConfigBind.liveBeacon();
-=======
     function timelock() internal view returns (address) {
         return LibTimelockInvariants.timelockForChainId(block.chainid);
->>>>>>> origin/main
     }
 
     function bind(bytes32 name, address value) internal {
