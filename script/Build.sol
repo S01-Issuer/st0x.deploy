@@ -4,15 +4,6 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-<<<<<<< HEAD
-import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
-import {
-    DeployCandidate,
-    DeployDeclaration,
-    DeploySuite
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-=======
 import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
 import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
@@ -21,14 +12,10 @@ import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codege
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
->>>>>>> origin/main
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-<<<<<<< HEAD
-} from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-=======
 } from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
@@ -51,11 +38,11 @@ import {LibStoxTokenProxy} from "../src/generated/LibStoxTokenProxy.sol";
 import {LibStoxWrapperProxy} from "../src/generated/LibStoxWrapperProxy.sol";
 import {LibST0xOrchestratorProxy} from "../src/generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotCode.sol";
->>>>>>> origin/main
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../src/concrete/StoxCorporateActionsFacet.sol";
@@ -72,8 +59,6 @@ import {StoxGovernanceTimelock} from "../src/concrete/StoxGovernanceTimelock.sol
 import {LibSt0xAttestSubParser, PARSE_META_BUILD_DEPTH} from "../src/lib/LibSt0xAttestSubParser.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
-import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
-import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
@@ -180,15 +165,9 @@ contract Build is Script, StoxDeploySuites {
                 ""
             );
         buildSubParserPointers(address(new St0xAttestSubParser()));
-<<<<<<< HEAD
-        DeployCandidate[] memory candidates = candidateSuites();
+        DeploySuite[] memory suites = zoltuSuites();
         string[9] memory names = candidateContractNames();
         bytes[9] memory codes = candidateCreationCodes();
-=======
-        DeploySuite[] memory suites = zoltuSuites();
-        string[13] memory names = candidateContractNames();
-        bytes[13] memory codes = candidateCreationCodes();
->>>>>>> origin/main
         for (uint256 i = 0; i < names.length; i++) {
             LibRainDeploySnapshot.writeSnapshot(
                 vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], suites[i].dependencies
@@ -242,25 +221,9 @@ contract Build is Script, StoxDeploySuites {
         genUnderlyingSnapshot();
     }
 
-    function liveProxyRuntimeCode(RegistryBeaconProxyParams memory params, uint256 index)
-        internal
-        returns (bytes memory)
-    {
-        params.beaconPerNetwork = beaconsOnNetworks(index);
-        return LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-            Vm(address(vm)), params, LibSafeInvariants.BASE_CHAIN_ID
-        );
-    }
-
     function genTokenProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-<<<<<<< HEAD
-        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
-        writeGeneratedHeader(GEN_TOKEN_PROXY_PATH);
-        vm.writeLine(GEN_TOKEN_PROXY_PATH, "");
-        vm.writeLine(GEN_TOKEN_PROXY_PATH, "library LibStoxTokenProxy {");
-=======
         genProxyLib(GEN_TOKEN_PROXY_PATH, "LibStoxTokenProxy", params, LibProdTokenParams.tokenDependencies());
     }
 
@@ -277,7 +240,6 @@ contract Build is Script, StoxDeploySuites {
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
         vm.writeLine(path, string.concat("library ", libName, " {"));
->>>>>>> origin/main
         vm.writeLine(
             path, string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
         );
@@ -332,15 +294,7 @@ contract Build is Script, StoxDeploySuites {
     function genWrapperProxy() internal {
         RegistryBeaconProxyParams memory params =
             LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
-<<<<<<< HEAD
-        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
-        writeGeneratedHeader(GEN_WRAPPER_PROXY_PATH);
-        vm.writeLine(GEN_WRAPPER_PROXY_PATH, "");
-        vm.writeLine(GEN_WRAPPER_PROXY_PATH, "library LibStoxWrapperProxy {");
-        vm.writeLine(
-=======
         genProxyLib(
->>>>>>> origin/main
             GEN_WRAPPER_PROXY_PATH,
             "LibStoxWrapperProxy",
             params,
@@ -349,26 +303,12 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genOrchestratorProxy() internal {
-<<<<<<< HEAD
-        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        bytes memory code = liveProxyRuntimeCode(params, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
-=======
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            LibProdOrchestratorParams.orchestratorParams(),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
-            address(new ST0xOrchestrator()).code
-        );
->>>>>>> origin/main
-        writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "library LibST0xOrchestratorProxy {");
-        vm.writeLine(
+        genProxyLib(
             GEN_ORCHESTRATOR_PROXY_PATH,
-            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
+            "LibST0xOrchestratorProxy",
+            LibProdOrchestratorParams.orchestratorParams(),
+            orchestratorProxySuites()[0].dependencies
         );
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "}");
     }
 
     /// @notice Writes `src/generated/St0xAttestSubParserPointers.sol`. The
@@ -404,43 +344,26 @@ contract Build is Script, StoxDeploySuites {
         templates[2] = suites[3];
         templates[3].suite = UNIFIED_DEPLOYER;
         templates[3].artifactPath = UNIFIED_DEPLOYER_PATH;
-<<<<<<< HEAD
         templates[4].suite = WRAPPED_TOKEN_VAULT_BEACON;
         templates[4].artifactPath = WRAPPED_TOKEN_VAULT_BEACON_PATH;
-=======
-        templates[4] = suites[4];
->>>>>>> origin/main
         templates[5].suite = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER;
         templates[5].artifactPath = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_PATH;
         templates[6].suite = RECEIPT_VAULT_BEACON_SET_DEPLOYER;
         templates[6].artifactPath = RECEIPT_VAULT_BEACON_SET_DEPLOYER_PATH;
-<<<<<<< HEAD
-        templates[7] = candidates[4].snapshot;
-        templates[8] = candidates[5].snapshot;
-        templates[9] = candidates[0].snapshot;
-        templates[10] = candidates[6].snapshot;
+        templates[7] = suites[4];
+        templates[8] = suites[5];
+        templates[9] = suites[0];
+        templates[10] = suites[6];
         templates[11].suite = ORCHESTRATOR_BEACON_SET_DEPLOYER;
         templates[11].artifactPath = ORCHESTRATOR_BEACON_SET_DEPLOYER_PATH;
-        templates[12] = candidates[7].snapshot;
-        templates[13] = candidates[8].snapshot;
+        templates[12] = suites[7];
+        templates[13] = suites[8];
         templates[14].suite = RECEIPT_BEACON;
         templates[14].artifactPath = RECEIPT_BEACON_PATH;
         templates[15].suite = RECEIPT_VAULT_BEACON;
         templates[15].artifactPath = RECEIPT_VAULT_BEACON_PATH;
         templates[16].suite = ORCHESTRATOR_BEACON;
         templates[16].artifactPath = ORCHESTRATOR_BEACON_PATH;
-=======
-        templates[7] = suites[5];
-        templates[8] = suites[6];
-        templates[9] = suites[0];
-        templates[10] = suites[7];
-        templates[11].suite = ORCHESTRATOR_BEACON_SET_DEPLOYER;
-        templates[11].artifactPath = ORCHESTRATOR_BEACON_SET_DEPLOYER_PATH;
-        templates[12] = suites[8];
-        templates[13] = suites[9];
-        templates[14] = suites[10];
-        templates[15] = suites[11];
-        templates[16] = suites[12];
         templates[17] = underlyingSnapshotRootSuite();
         for (uint256 i = 0; i < shards.length; i++) {
             templates[18 + i] = shards[i];
@@ -448,7 +371,6 @@ contract Build is Script, StoxDeploySuites {
         for (uint256 i = 0; i < factory.length; i++) {
             templates[18 + shards.length + i] = factory[i];
         }
->>>>>>> origin/main
         return templates;
     }
 
@@ -907,7 +829,7 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function zoltuSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](13);
+        DeploySuite[] memory suites = new DeploySuite[](9);
         DeploySuite memory snapshotRoot = underlyingSnapshotRootSuite();
         suites[0] = zoltu(
             FACET,
@@ -958,20 +880,6 @@ contract Build is Script, StoxDeploySuites {
             new DeployDependency[](0)
         );
         suites[4] = zoltu(
-            WRAPPED_TOKEN_VAULT_BEACON,
-            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE,
-            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
-            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-            WRAPPED_TOKEN_VAULT_BEACON_PATH,
-            two(
-                CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
-            )
-        );
-        suites[5] = zoltu(
             AUTHORIZER,
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE,
@@ -980,7 +888,7 @@ contract Build is Script, StoxDeploySuites {
             AUTHORIZER_PATH,
             one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
         );
-        suites[6] = zoltu(
+        suites[5] = zoltu(
             PAYMENT_MINT_AUTHORIZER,
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CANDIDATE,
@@ -989,7 +897,7 @@ contract Build is Script, StoxDeploySuites {
             PAYMENT_MINT_AUTHORIZER_PATH,
             new DeployDependency[](0)
         );
-        suites[7] = zoltu(
+        suites[6] = zoltu(
             ORCHESTRATOR,
             V4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE,
             V4.ST0X_ORCHESTRATOR_CANDIDATE,
@@ -1007,7 +915,7 @@ contract Build is Script, StoxDeploySuites {
                 TOFU_DECIMALS_RUNTIME_CODE
             )
         );
-        suites[8] = zoltu(
+        suites[7] = zoltu(
             ATTEST_SUB_PARSER,
             V4.ST0X_ATTEST_SUB_PARSER_CREATION_CODE_CANDIDATE,
             V4.ST0X_ATTEST_SUB_PARSER_CANDIDATE,
@@ -1016,7 +924,7 @@ contract Build is Script, StoxDeploySuites {
             ATTEST_SUB_PARSER_PATH,
             new DeployDependency[](0)
         );
-        suites[9] = zoltu(
+        suites[8] = zoltu(
             GOVERNANCE_TIMELOCK,
             V4.STOX_GOVERNANCE_TIMELOCK_CREATION_CODE_CANDIDATE,
             V4.STOX_GOVERNANCE_TIMELOCK_CANDIDATE,
@@ -1024,48 +932,6 @@ contract Build is Script, StoxDeploySuites {
             V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
             GOVERNANCE_TIMELOCK_PATH,
             one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
-        );
-        suites[10] = zoltu(
-            RECEIPT_BEACON,
-            V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE,
-            V4.STOX_RECEIPT_BEACON_CANDIDATE,
-            V4.STOX_RECEIPT_BEACON_CODEHASH_CANDIDATE,
-            V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_CANDIDATE,
-            RECEIPT_BEACON_PATH,
-            two(
-                CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
-                V4.STOX_RECEIPT_CANDIDATE,
-                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
-            )
-        );
-        suites[11] = zoltu(
-            RECEIPT_VAULT_BEACON,
-            V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-            V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE,
-            V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
-            V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-            RECEIPT_VAULT_BEACON_PATH,
-            two(
-                CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
-                V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
-            )
-        );
-        suites[12] = zoltu(
-            ORCHESTRATOR_BEACON,
-            V4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE,
-            V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-            V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
-            V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE,
-            ORCHESTRATOR_BEACON_PATH,
-            two(
-                V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
-                CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE
-            )
         );
         return suites;
     }
