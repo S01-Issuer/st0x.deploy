@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {
     OffchainAssetReceiptVaultConfigV4,
     OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG
-} from "rain-vats-0.2.30/src/interface/IOffchainAssetReceiptVaultV2.sol";
+} from "rain-vats-0.2.36/src/interface/IOffchainAssetReceiptVaultV2.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxReceiptVaultUninitializedTest} from "../../abstract/StoxReceiptVaultUninitializedTest.sol";
 import {STOX_TOKEN_CONFIG_V1_TAG} from "../../../src/interface/IStoxTokenConfigV1.sol";

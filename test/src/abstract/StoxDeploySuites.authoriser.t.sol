@@ -2,15 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {
-    DeployCandidate,
-    DeployDeclaration,
-    DeploySuite
-} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {
@@ -21,24 +17,21 @@ import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {StoxAuthorizerInitTest} from "../../lib/StoxAuthorizerInitTest.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySuites {
-    function authoriserSuite(DeployDeclaration memory declared) internal pure returns (DeploySuite memory) {
-        (DeploySuite memory suite, bool found) = candidateOf(declared, AUTHORISER);
-        assertTrue(found, AUTHORISER);
-        return suite;
+    BuildSuitesHarness internal build;
+
+    function setUp() external {
+        build = new BuildSuitesHarness();
     }
 
-    function candidateNetworks() internal pure returns (string[] memory) {
-        DeployDeclaration memory probe;
-        probe.candidates = new DeployCandidate[](1);
-        probe.candidates[0].snapshot.suite = AUTHORISER;
-        setCandidateNetworks(probe);
-        return probe.candidates[0].snapshot.networks;
+    function authoriserSuite() internal view returns (DeploySuite memory) {
+        return build.candidateSuite(AUTHORISER);
     }
 
-    function networks() internal pure returns (SupportedNetwork[] memory) {
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(candidateNetworks());
+    function networks() internal view returns (SupportedNetwork[] memory) {
+        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(declaration().networks);
         assertTrue(nets.length > 0, "networks");
         return nets;
     }
@@ -55,8 +48,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     }
 
     function deployOnChain() external {
-        DeployDeclaration memory declared = declaration();
-        deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, authoriserSuite(declared));
+        deployLocallyOnChain(declaration(), LibRainDeployDeclaration.emptyIndex(), vm, authoriserSuite());
     }
 
     function assertAdminSeated(address admin) internal view {
@@ -68,10 +60,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         }
     }
 
-    function testAuthoriserSuiteDeclaresTheCloneOnEveryCandidateNetwork() external view {
+    function testAuthoriserSuiteDeclaresTheCloneOnEveryNetwork() external view {
         DeployDeclaration memory declared = declaration();
-        DeploySuite memory suite = authoriserSuite(declared);
-        assertEq(suite.networks, candidateNetworks(), "networks");
+        DeploySuite memory suite = authoriserSuite();
+        assertEq(suite.networks, declared.networks, "networks");
         assertEq(suite.storedDeployedAddress, LibAuthoriserClone.cloneDeployedAddress(), "stored address");
         SupportedNetwork[] memory nets = networks();
         for (uint256 i = 0; i < nets.length; i++) {
@@ -83,11 +75,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         }
     }
 
-    function testAuthoriserSuiteDeploysTheCloneOnEveryCandidateNetwork() external {
-        DeployDeclaration memory declared = declaration();
-        DeploySuite memory suite = authoriserSuite(declared);
+    function testAuthoriserSuiteDeploysTheCloneOnEveryNetwork() external {
+        DeploySuite memory suite = authoriserSuite();
         bindAuthoriserInitialAdmin(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
-        address[] memory deployed = deployLocally(declared, LibRainDeployDeclaration.emptyIndex(), vm, suite);
+        address[] memory deployed = deployLocally(declaration(), LibRainDeployDeclaration.emptyIndex(), vm, suite);
         SupportedNetwork[] memory nets = networks();
         assertEq(deployed.length, nets.length, "deployed");
         for (uint256 i = 0; i < deployed.length; i++) {
@@ -100,8 +91,8 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
 
     /// Base's timelock differs from the other chains', and the clone still lands at one address.
     function testAuthoriserSuiteSeatsEachChainsTimelockAtOneAddress() external {
-        bytes memory runtimeCode = authoriserSuite(declaration()).storedRuntimeCode;
         SupportedNetwork[] memory nets = networks();
+        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode;
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
@@ -138,10 +129,9 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         vm.assume(admin != address(0));
         vm.chainId(chainId);
         bindAuthoriserInitialAdmin(admin);
-        DeployDeclaration memory declared = declaration();
-        DeploySuite memory suite = authoriserSuite(declared);
+        DeploySuite memory suite = authoriserSuite();
         assertEq(
-            deployedAddress(declared, suite, chainId), LibAuthoriserClone.cloneDeployedAddress(), "declared address"
+            deployedAddress(declaration(), suite, chainId), LibAuthoriserClone.cloneDeployedAddress(), "declared address"
         );
         this.deployOnChain();
         assertEq(LibAuthoriserClone.cloneDeployedAddress().code, suite.storedRuntimeCode, "runtime code");

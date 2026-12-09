@@ -2,13 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {
-    DeployDeclaration,
-    DeploySuite,
-    UnknownDeploymentSuite
-} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -32,54 +28,48 @@ contract DeployPreDeployCheckHarness is Deploy {
         return sRequestedSuiteFromEnv ? super.requestedSuite() : sRequestedSuite;
     }
 
-    function governanceTimelockSuite() external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), GOVERNANCE_TIMELOCK);
-    }
-
-    function authoriserSuite() external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), AUTHORISER);
-    }
-
-    function deployAuthoriserCloneOnChain() external {
-        DeployDeclaration memory declared = declaration();
-        deployLocallyOnChain(declared, LibRainDeployDeclaration.emptyIndex(), vm, suiteByName(declared, AUTHORISER));
-    }
-
-    function beaconSuites() external view returns (DeploySuite[] memory) {
-        DeployDeclaration memory declared = declaration();
-        string[] memory names = beaconOwnerSuites();
-        DeploySuite[] memory suites = new DeploySuite[](names.length);
-        for (uint256 i = 0; i < names.length; i++) {
-            suites[i] = suiteByName(declared, names[i]);
-        }
-        return suites;
-    }
-
-    function declaredTokenSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
-        return declaredSuites(configs, "");
-    }
-
-    function declaredWrapperSuites(TokenConfig[] memory configs) external view returns (DeploySuite[] memory) {
-        return declaredSuites(configs, WRAPPER_SUFFIX);
-    }
-
-    function declaredSuites(TokenConfig[] memory configs, string memory suffix)
-        internal
-        view
-        returns (DeploySuite[] memory)
-    {
-        DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = allSuites(declared);
-        DeploySuite[] memory suites = new DeploySuite[](configs.length);
-        for (uint256 i = 0; i < configs.length; i++) {
-            string memory name = string.concat(tokenSuiteName(configs[i]), suffix);
-            uint256 index = suiteIndex(all, name);
-            if (index == all.length) {
-                revert UnknownDeploymentSuite(name, suiteNames(declared));
+    /// Every released suite whose key names `name`, whatever its tag.
+    function taggedSuites(string memory name) public view returns (DeploySuite[] memory) {
+        DeploySuite[] memory released = declaration().released;
+        bytes32 hashed = keccak256(bytes(name));
+        DeploySuite[] memory tagged = new DeploySuite[](released.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < released.length; i++) {
+            if (keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(released[i].suite))) == hashed) {
+                tagged[count++] = released[i];
             }
-            suites[i] = all[index];
+        }
+        assembly ("memory-safe") {
+            mstore(tagged, count)
+        }
+        return tagged;
+    }
+
+    function governanceTimelockSuites() external view returns (DeploySuite[] memory) {
+        return taggedSuites(GOVERNANCE_TIMELOCK);
+    }
+
+    /// Every release of every beacon suite.
+    function beaconSuites() external view returns (DeploySuite[] memory) {
+        string[] memory names = beaconOwnerSuites();
+        DeploySuite[][] memory perName = new DeploySuite[][](names.length);
+        uint256 length = 0;
+        for (uint256 i = 0; i < names.length; i++) {
+            perName[i] = taggedSuites(names[i]);
+            length += perName[i].length;
+        }
+        DeploySuite[] memory suites = new DeploySuite[](length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < names.length; i++) {
+            for (uint256 j = 0; j < perName[i].length; j++) {
+                suites[cursor++] = perName[i][j];
+            }
         }
         return suites;
+    }
+
+    function deployAuthoriserCloneOnChain(DeploySuite memory suite) external {
+        deployLocallyOnChain(declaration(), LibRainDeployDeclaration.emptyIndex(), vm, suite);
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
@@ -114,6 +104,7 @@ contract DeployPreDeployCheckHarness is Deploy {
     }
 
     function exposedPreDeployCheck(DeploySuite memory suite, SupportedNetwork memory network) external view {
-        preDeployCheck(declaration(), suite, network);
+        DeployDeclaration memory unread;
+        preDeployCheck(unread, suite, network);
     }
 }

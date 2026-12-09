@@ -8,19 +8,19 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
-import {DeployDependency, DeploySuite} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.47/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.47/src/lib/LibSafe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.47/src/lib/LibSafeFork.sol";
-import {ICloneableFactoryV4} from "rain-factory-0.2.26/src/interface/deprecated/ICloneableFactoryV4.sol";
+import {DeployDependency, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {ICloneableFactoryV4} from "rain-factory-0.2.33/src/interface/deprecated/ICloneableFactoryV4.sol";
 import {
     CREATION_CODE as CLONE_FACTORY_0_1_15_CREATION_CODE,
     DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_15
-} from "rain-factory-deploy-0.2.17/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
 import {
     OffchainAssetReceiptVaultAuthorizerV1Config
-} from "rain-vats-0.2.30/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {
