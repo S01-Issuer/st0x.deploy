@@ -1869,6 +1869,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -1879,9 +1894,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -1892,6 +1937,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -1914,9 +1974,39 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
           "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
           "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -1929,14 +2019,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     },
@@ -3809,6 +4014,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -3819,9 +4039,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -3832,6 +4082,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -3854,6 +4119,41 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
+          "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
+          "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
+        },
+        {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
           "codehash": "0x2a67c52129dff74d956bb7dcde1aac598c28dd29685237aca56dccb1d49bd6f8",
           "key": "stox-corporate-actions-facet@0_1_1"
@@ -3864,14 +4164,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     },
@@ -5744,6 +6159,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -5754,9 +6184,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -5767,6 +6227,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -5789,9 +6264,39 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
           "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
           "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -5804,14 +6309,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     },
@@ -7684,6 +8304,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -7694,9 +8329,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -7707,6 +8372,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -7729,9 +8409,39 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
           "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
           "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -7744,14 +8454,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     },
@@ -9478,6 +10303,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -9488,9 +10328,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -9501,6 +10371,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -9523,9 +10408,39 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
           "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
           "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -9538,14 +10453,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     },
@@ -11418,6 +12448,21 @@
           "key": "stox-receipt@0_1_30"
         },
         {
+          "address": "0x4A29D283f6ff27ff39f7F244b653D28F0CAcC5E2",
+          "codehash": "0x535ffb8ea70fd4f807abaad6a346c03f8380d5b0113ed73f9d172656360878b4",
+          "key": "stox-receipt@0_1_31"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_32"
+        },
+        {
+          "address": "0x8cd502F7815D7b63f8b8F74Db0b458850246a18b",
+          "codehash": "0xf1c5d2f39d63388b084a70ba6900d41d85fdaf55de0315397b08f6483a7a0795",
+          "key": "stox-receipt@0_1_33"
+        },
+        {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
           "codehash": "0x11da975b8024dd98441bfdf42a68462fa5db9bd4e3af348f05928ef359924671",
           "key": "stox-receipt-vault@0_1_1"
@@ -11428,9 +12473,39 @@
           "key": "stox-receipt-vault@0_1_30"
         },
         {
+          "address": "0x819861221E1C665d5fd2d92B8771c650ea45bD7d",
+          "codehash": "0xd6bd9418080caba43edd18b26c2df1a52318136d193f42ce6fb9e86ae64f3b26",
+          "key": "stox-receipt-vault@0_1_31"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_32"
+        },
+        {
+          "address": "0x826dfD443Cd176b86c4Ed8830dd680cc742AC972",
+          "codehash": "0xd6ddbf1239658d21378821af1d85206d743d5af4a340ddb0d951d6b422aae61a",
+          "key": "stox-receipt-vault@0_1_33"
+        },
+        {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
           "codehash": "0x6de4c556c1811293da4ad2e509ee476f3eb635f019845087e1d2777a1b272034",
           "key": "stox-wrapped-token-vault@0_1_1"
+        },
+        {
+          "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
+          "codehash": "0xd3fb1de40f17ff9443de027f74b9d848f6066bea2f96e8c53fc12ca24c68fd7a",
+          "key": "stox-wrapped-token-vault@0_1_31"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_32"
+        },
+        {
+          "address": "0xAa9b0F1b8EdeBA738d2300a1d11fd088448a85Db",
+          "codehash": "0x3c776cd435fade59e2338f222dd79da38f47b9ade6bcf3343456705d6ffea8d2",
+          "key": "stox-wrapped-token-vault@0_1_33"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -11441,6 +12516,21 @@
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
           "codehash": "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630",
           "key": "stox-wrapped-token-vault-beacon@0_1_1"
+        },
+        {
+          "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-wrapped-token-vault-beacon@0_1_33"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -11463,9 +12553,39 @@
           "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_1"
         },
         {
+          "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
+          "codehash": "0x23e90c8707c7d11c90261850604828b1752274c7e5d26df3977b22c6bf8504f2",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_31"
+        },
+        {
+          "address": "0xf9B1Be401e5b93C75b1839822f79029Cf9cB7a35",
+          "codehash": "0x8fa5bb8491b367bd621838fdf6402a4499e7d335fe034525d0adb5fd43984a62",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_32"
+        },
+        {
+          "address": "0x52244E5510E0f2787Eb2238CE4992978d8170dBc",
+          "codehash": "0x10fac9c59159337ce6255b8939366111cedab40eeb4a0f834469dc17706a35cc",
+          "key": "stox-offchain-asset-receipt-vault-authorizer@0_1_33"
+        },
+        {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
           "codehash": "0x4d94318cde48f1bc20f97e00aefad84bfb7c9db15c81b882862e127b05e06e15",
           "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
+        },
+        {
+          "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
+          "codehash": "0xda026ddbcf5244d092e04c75db9596e7111cc3008d01c3d3a22af8eacc1052dd",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32"
+        },
+        {
+          "address": "0x4DAAdF22b316398a4313Ef5588D10B2a52D31977",
+          "codehash": "0xcbe4315204635e55f7b734675677106c180b0ea0b6b3bc588965f97ef3d7fb4f",
+          "key": "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -11478,14 +12598,129 @@
           "key": "stox-corporate-actions-facet@0_1_30"
         },
         {
+          "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
+          "codehash": "0x49aafdca718f6dc04b98a9f8296d3b035b304982199d212fd8ecbd5801942e97",
+          "key": "stox-corporate-actions-facet@0_1_31"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_32"
+        },
+        {
+          "address": "0x5041fD9964a6e9eb35D8662e84079BbaB6b4e764",
+          "codehash": "0xe9feba6e7add4d45bf2ddb6d58b77ca84d50dd5ffdb6cbbfb76d78e58b9153cc",
+          "key": "stox-corporate-actions-facet@0_1_33"
+        },
+        {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
           "codehash": "0xbc2cc8eba1d10bc3b91a61fca8cdca9c18487e5fd99262f07d9703959ae4747c",
           "key": "stox-orchestrator@0_1_30"
         },
         {
+          "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
+          "codehash": "0x173f4eba1e16b33ac67740029e4f40ce22b314b4ebf2e7dc3086c32a9fdecc72",
+          "key": "stox-orchestrator@0_1_31"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_32"
+        },
+        {
+          "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
+          "codehash": "0xe7c9edaf5425f05b5261d6e7c646762454dd3293504756109129abd2ab264ed0",
+          "key": "stox-orchestrator@0_1_33"
+        },
+        {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
           "codehash": "0x779b9e3b829a16736d5d29c81e925395da9ff76d7d94c3618d48bdf1bc438a60",
           "key": "stox-orchestrator-beacon-set-deployer@0_1_30"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_31"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_32"
+        },
+        {
+          "address": "0x1858013CC3fD1b20D7e1Ee3cEE1CcA61C8E8081D",
+          "codehash": "0xf3b05a658e9f618006e3b1b5c42a3818eea855f0ca7202ad502a959ac735d7b6",
+          "key": "stox-attest-sub-parser@0_1_33"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_31"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_32"
+        },
+        {
+          "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
+          "codehash": "0x882b550b0efe3239810003ba46db8289ddcb777077321ad3f4bd7fa2e5773dc8",
+          "key": "stox-governance-timelock@0_1_33"
+        },
+        {
+          "address": "0xaA05bCb905864d3D2C194f27Af0FCD03ea172d82",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_31"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_32"
+        },
+        {
+          "address": "0x75C81De12420258655c398f79Bc026038cC957ef",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-beacon@0_1_33"
+        },
+        {
+          "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_31"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_32"
+        },
+        {
+          "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-receipt-vault-beacon@0_1_33"
+        },
+        {
+          "address": "0xca9378E074973Fef33a2AebB4D8b1625D2F77280",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_31"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_32"
+        },
+        {
+          "address": "0x3c61Cf52d09e88961a7C0E257FA91812ea7926c9",
+          "codehash": "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde",
+          "key": "stox-orchestrator-beacon@0_1_33"
+        },
+        {
+          "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
+          "codehash": "0xd545884789c31b79ef9679b2918b204dcfae2c04a498647d36b226f7db706102",
+          "key": "stox-underlying-snapshot-root@0_1_33"
+        },
+        {
+          "address": "0x07eD2AA648B01C6Ee1d3C731C645dA2193286090",
+          "codehash": "0xfccf3bcac63a8b388ba6bc4a9bdb1b05e88c03211007dead6b1360b65d883545",
+          "key": "stox-underlying-snapshot-shard-a@0_1_33"
         }
       ]
     }

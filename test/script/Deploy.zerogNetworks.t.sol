@@ -3,16 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
+import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
+import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 
 /// @title DeployZerogNetworksTest
-/// @notice A run reaches 0G only for the suites 0G runs: the audited 0.1.1
-/// and 0.1.30 releases but the 0.1.1 payment-mint authoriser, and the EU and
-/// US authoriser clones.
-/// Every other release and candidate runs on the other deployment networks.
+/// @notice Every release runs on every deployment network, 0G included.
 contract DeployZerogNetworksTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
@@ -44,53 +43,15 @@ contract DeployZerogNetworksTest is Test {
         assertTrue(onZerog(networks), suite);
     }
 
-    /// @dev A candidate kept off 0G: every other deployment network.
-    function assertOffZerog(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertNetworks(networks, LibStoxDeployNetworks.networksWithout(LibStoxDeployNetworks.ZEROG), suite);
-        assertFalse(onZerog(networks), suite);
-    }
-
-    /// @dev A release kept off 0G: the networks it was cut for.
-    function assertBeforeZerog(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertNetworks(networks, LibStoxDeployNetworks.networksBeforeZerog(), suite);
-        assertFalse(onZerog(networks), suite);
-    }
-
-    function assertZerogAlone(SupportedNetwork[] memory networks, string memory suite) internal pure {
-        assertEq(networks.length, 1, suite);
-        assertEq(networks[0].chainId, LibSafeInvariants.ZEROG_CHAIN_ID, suite);
-    }
-
     function assertRunsOnEveryNetwork(string memory suite) internal view {
         assertEveryNetwork(harness.deployNetworkConfigsFor(suite), suite);
     }
 
-    function assertRunsOffZerog(string memory suite) internal view {
-        assertOffZerog(harness.deployNetworkConfigsFor(suite), suite);
-    }
-
-    function assertRunsBeforeZerog(string memory suite) internal view {
-        assertBeforeZerog(harness.deployNetworkConfigsFor(suite), suite);
-    }
-
-    /// @notice `declaration()` itself narrows a run to the networks of the suite
-    /// it deploys: a 0G-only suite to 0G alone, a suite kept off 0G to the
-    /// other networks, and no suite or an unknown one to every network.
+    /// @notice `declaration()` itself narrows a run to the networks of the release
+    /// it deploys, and an unknown suite to every network.
     function testDeclarationNarrowsToTheRequestedSuite() external {
-        harness.setRequestedSuite("stox-us-assets-authoriser");
-        assertZerogAlone(harness.deployNetworkConfigs(), "stox-us-assets-authoriser");
-
-        harness.setRequestedSuite("stox-eu-assets-authoriser");
-        assertEveryNetwork(harness.deployNetworkConfigs(), "stox-eu-assets-authoriser");
-
-        harness.setRequestedSuite("stox-token-tmstr");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-token-tmstr");
-
-        harness.setRequestedSuite("stox-receipt-vault");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-receipt-vault");
-
         harness.setRequestedSuite("stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1");
-        assertBeforeZerog(harness.deployNetworkConfigs(), "payment-mint authoriser release");
+        assertEveryNetwork(harness.deployNetworkConfigs(), "payment-mint authoriser release");
 
         harness.setRequestedSuite("stox-orchestrator-beacon-set-deployer@0_1_30");
         assertEveryNetwork(harness.deployNetworkConfigs(), "orchestrator beacon-set deployer release");
@@ -99,30 +60,26 @@ contract DeployZerogNetworksTest is Test {
         assertEveryNetwork(harness.deployNetworkConfigs(), "not-a-suite");
     }
 
-    /// @notice A run's suite is what `DEPLOYMENT_SUITE` holds, read by
-    /// `Deploy` itself. `vm.setEnv` is process-wide, so this is the only test
-    /// that sets the variable and the only harness that reads it.
-    function testDeclarationNarrowsToTheDeploymentSuiteVariable() external {
-        harness.readRequestedSuiteFromEnv();
-
-        vm.setEnv("DEPLOYMENT_SUITE", "stox-us-assets-authoriser");
-        assertZerogAlone(harness.deployNetworkConfigs(), "stox-us-assets-authoriser");
-
-        vm.setEnv("DEPLOYMENT_SUITE", "stox-token-tmstr");
-        assertOffZerog(harness.deployNetworkConfigs(), "stox-token-tmstr");
-
-        vm.setEnv("DEPLOYMENT_SUITE", "");
-        assertEveryNetwork(harness.deployNetworkConfigs(), "no suite");
-    }
-
     /// @notice With no suite named, a run's networks are every deployment network.
     function testNoSuiteRunsOnEveryDeploymentNetwork() external view {
         assertEq(harness.deployNetworkConfigs().length, LibStoxDeployNetworks.deploymentNetworks().length);
         assertEq(harness.deployNetworkConfigsFor("").length, LibStoxDeployNetworks.deploymentNetworks().length);
     }
 
-    function testTheZerogReleasesRunOnZerog() external view {
-        string[15] memory releases = [
+    /// @notice Every frozen release runs on every deployment network, 0G
+    /// included.
+    function testEveryReleaseRunsOnEveryNetwork() external view {
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        assertEq(released.length, 183, "every release");
+        for (uint256 i = 0; i < released.length; i++) {
+            assertRunsOnEveryNetwork(released[i].suite);
+        }
+    }
+
+    /// @notice The releases by name, so a dropped or renamed release fails
+    /// here rather than leaving the loop above vacuous.
+    function testTheNamedReleasesRunOnEveryNetwork() external view {
+        string[183] memory releases = [
             "stox-corporate-actions-facet@0_1_1",
             "stox-receipt@0_1_1",
             "stox-receipt-vault@0_1_1",
@@ -132,49 +89,183 @@ contract DeployZerogNetworksTest is Test {
             "stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_1",
             "stox-unified-deployer@0_1_1",
             "stox-offchain-asset-receipt-vault-authorizer@0_1_1",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1",
             "stox-corporate-actions-facet@0_1_30",
             "stox-receipt@0_1_30",
             "stox-receipt-vault@0_1_30",
             "stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_30",
             "stox-orchestrator@0_1_30",
-            "stox-orchestrator-beacon-set-deployer@0_1_30"
+            "stox-orchestrator-beacon-set-deployer@0_1_30",
+            "stox-receipt@0_1_31",
+            "stox-receipt-vault@0_1_31",
+            "stox-wrapped-token-vault@0_1_31",
+            "stox-wrapped-token-vault-beacon@0_1_31",
+            "stox-offchain-asset-receipt-vault-authorizer@0_1_31",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31",
+            "stox-corporate-actions-facet@0_1_31",
+            "stox-orchestrator@0_1_31",
+            "stox-attest-sub-parser@0_1_31",
+            "stox-governance-timelock@0_1_31",
+            "stox-receipt-beacon@0_1_31",
+            "stox-receipt-vault-beacon@0_1_31",
+            "stox-orchestrator-beacon@0_1_31",
+            "stox-receipt@0_1_32",
+            "stox-receipt-vault@0_1_32",
+            "stox-wrapped-token-vault@0_1_32",
+            "stox-wrapped-token-vault-beacon@0_1_32",
+            "stox-offchain-asset-receipt-vault-authorizer@0_1_32",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32",
+            "stox-corporate-actions-facet@0_1_32",
+            "stox-orchestrator@0_1_32",
+            "stox-attest-sub-parser@0_1_32",
+            "stox-governance-timelock@0_1_32",
+            "stox-receipt-beacon@0_1_32",
+            "stox-receipt-vault-beacon@0_1_32",
+            "stox-orchestrator-beacon@0_1_32",
+            "stox-attest-sub-parser@0_1_33",
+            "stox-authoriser@0_1_33",
+            "stox-corporate-actions-facet@0_1_33",
+            "stox-eu-assets-authoriser@0_1_33",
+            "stox-governance-timelock@0_1_33",
+            "stox-offchain-asset-receipt-vault-authorizer@0_1_33",
+            "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_33",
+            "stox-orchestrator@0_1_33",
+            "stox-orchestrator-beacon@0_1_33",
+            "stox-orchestrator-proxy@0_1_33",
+            "stox-receipt@0_1_33",
+            "stox-receipt-beacon@0_1_33",
+            "stox-receipt-vault@0_1_33",
+            "stox-receipt-vault-beacon@0_1_33",
+            "stox-token-taapl@0_1_33",
+            "stox-token-taapl-wrapper@0_1_33",
+            "stox-token-tamat@0_1_33",
+            "stox-token-tamat-wrapper@0_1_33",
+            "stox-token-tamd@0_1_33",
+            "stox-token-tamd-wrapper@0_1_33",
+            "stox-token-tamzn@0_1_33",
+            "stox-token-tamzn-wrapper@0_1_33",
+            "stox-token-tarkk@0_1_33",
+            "stox-token-tarkk-wrapper@0_1_33",
+            "stox-token-tasml@0_1_33",
+            "stox-token-tasml-wrapper@0_1_33",
+            "stox-token-tavgo@0_1_33",
+            "stox-token-tavgo-wrapper@0_1_33",
+            "stox-token-tbaba@0_1_33",
+            "stox-token-tbaba-wrapper@0_1_33",
+            "stox-token-tbird@0_1_33",
+            "stox-token-tbird-wrapper@0_1_33",
+            "stox-token-tbmnr@0_1_33",
+            "stox-token-tbmnr-wrapper@0_1_33",
+            "stox-token-tcbrs@0_1_33",
+            "stox-token-tcbrs-wrapper@0_1_33",
+            "stox-token-tceg@0_1_33",
+            "stox-token-tceg-wrapper@0_1_33",
+            "stox-token-tcoin@0_1_33",
+            "stox-token-tcoin-wrapper@0_1_33",
+            "stox-token-tcrcl@0_1_33",
+            "stox-token-tcrcl-wrapper@0_1_33",
+            "stox-token-tdis@0_1_33",
+            "stox-token-tdis-wrapper@0_1_33",
+            "stox-token-tdnut@0_1_33",
+            "stox-token-tdnut-wrapper@0_1_33",
+            "stox-token-tdram@0_1_33",
+            "stox-token-tdram-wrapper@0_1_33",
+            "stox-token-teutest@0_1_33",
+            "stox-token-teutest-wrapper@0_1_33",
+            "stox-token-tfgi@0_1_33",
+            "stox-token-tfgi-wrapper@0_1_33",
+            "stox-token-tftf@0_1_33",
+            "stox-token-tftf-wrapper@0_1_33",
+            "stox-token-tgoogl@0_1_33",
+            "stox-token-tgoogl-wrapper@0_1_33",
+            "stox-token-tgrnd@0_1_33",
+            "stox-token-tgrnd-wrapper@0_1_33",
+            "stox-token-thood@0_1_33",
+            "stox-token-thood-wrapper@0_1_33",
+            "stox-token-tiau@0_1_33",
+            "stox-token-tiau-wrapper@0_1_33",
+            "stox-token-tibhg@0_1_33",
+            "stox-token-tibhg-wrapper@0_1_33",
+            "stox-token-tifx@0_1_33",
+            "stox-token-tifx-wrapper@0_1_33",
+            "stox-token-tintc@0_1_33",
+            "stox-token-tintc-wrapper@0_1_33",
+            "stox-token-tlly@0_1_33",
+            "stox-token-tlly-wrapper@0_1_33",
+            "stox-token-tlrcx@0_1_33",
+            "stox-token-tlrcx-wrapper@0_1_33",
+            "stox-token-tmc@0_1_33",
+            "stox-token-tmcd@0_1_33",
+            "stox-token-tmcd-wrapper@0_1_33",
+            "stox-token-tmc-wrapper@0_1_33",
+            "stox-token-tmsft@0_1_33",
+            "stox-token-tmsft-wrapper@0_1_33",
+            "stox-token-tmstr@0_1_33",
+            "stox-token-tmstr-wrapper@0_1_33",
+            "stox-token-tmu@0_1_33",
+            "stox-token-tmu-wrapper@0_1_33",
+            "stox-token-tnke@0_1_33",
+            "stox-token-tnke-wrapper@0_1_33",
+            "stox-token-tnvda@0_1_33",
+            "stox-token-tnvda-wrapper@0_1_33",
+            "stox-token-torcl@0_1_33",
+            "stox-token-torcl-wrapper@0_1_33",
+            "stox-token-tplby@0_1_33",
+            "stox-token-tplby-wrapper@0_1_33",
+            "stox-token-tpplt@0_1_33",
+            "stox-token-tpplt-wrapper@0_1_33",
+            "stox-token-tpty@0_1_33",
+            "stox-token-tpty-wrapper@0_1_33",
+            "stox-token-tqqqm@0_1_33",
+            "stox-token-tqqqm-wrapper@0_1_33",
+            "stox-token-trklb@0_1_33",
+            "stox-token-trklb-wrapper@0_1_33",
+            "stox-token-tsgov@0_1_33",
+            "stox-token-tsgov-wrapper@0_1_33",
+            "stox-token-tsivr@0_1_33",
+            "stox-token-tsivr-wrapper@0_1_33",
+            "stox-token-tskhy@0_1_33",
+            "stox-token-tskhy-wrapper@0_1_33",
+            "stox-token-tsmci@0_1_33",
+            "stox-token-tsmci-wrapper@0_1_33",
+            "stox-token-tsnes@0_1_33",
+            "stox-token-tsnes-wrapper@0_1_33",
+            "stox-token-tsoi@0_1_33",
+            "stox-token-tsoi-wrapper@0_1_33",
+            "stox-token-tspcx@0_1_33",
+            "stox-token-tspcx-wrapper@0_1_33",
+            "stox-token-tspy@0_1_33",
+            "stox-token-tspym@0_1_33",
+            "stox-token-tspym-wrapper@0_1_33",
+            "stox-token-tspy-wrapper@0_1_33",
+            "stox-token-ttpro@0_1_33",
+            "stox-token-ttpro-wrapper@0_1_33",
+            "stox-token-ttqqq@0_1_33",
+            "stox-token-ttqqq-wrapper@0_1_33",
+            "stox-token-ttr@0_1_33",
+            "stox-token-ttr-wrapper@0_1_33",
+            "stox-token-ttsla@0_1_33",
+            "stox-token-ttsla-wrapper@0_1_33",
+            "stox-token-ttsm@0_1_33",
+            "stox-token-ttsm-wrapper@0_1_33",
+            "stox-token-tttwo@0_1_33",
+            "stox-token-tttwo-wrapper@0_1_33",
+            "stox-token-tustest@0_1_33",
+            "stox-token-tustest-wrapper@0_1_33",
+            "stox-token-tvwo@0_1_33",
+            "stox-token-tvwo-wrapper@0_1_33",
+            "stox-token-twen@0_1_33",
+            "stox-token-twen-wrapper@0_1_33",
+            "stox-token-twmt@0_1_33",
+            "stox-token-twmt-wrapper@0_1_33",
+            "stox-underlying-snapshot-root@0_1_33",
+            "stox-underlying-snapshot-shard-a@0_1_33",
+            "stox-us-assets-authoriser@0_1_33",
+            "stox-wrapped-token-vault@0_1_33",
+            "stox-wrapped-token-vault-beacon@0_1_33"
         ];
         for (uint256 i = 0; i < releases.length; i++) {
             assertRunsOnEveryNetwork(releases[i]);
-        }
-    }
-
-    function testTheEuAuthoriserCloneRunsOnZerog() external view {
-        assertRunsOnEveryNetwork("stox-eu-assets-authoriser");
-    }
-
-    /// @notice The US authoriser clone runs on 0G alone: every other chain's
-    /// US clone is the first `clone` of the 0.1.1 factory.
-    function testTheUsAuthoriserCloneRunsOnZerogAlone() external view {
-        assertZerogAlone(harness.deployNetworkConfigsFor("stox-us-assets-authoriser"), "stox-us-assets-authoriser");
-    }
-
-    /// @notice The 0.1.1 payment-mint authoriser never runs on 0G: no 0G token
-    /// mints through it.
-    function testTheReleasesNotOnZerogRunOffZerog() external view {
-        assertRunsBeforeZerog("stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1");
-    }
-
-    /// @notice The V4 candidates, the token suites and the orchestrator proxy
-    /// never run on 0G.
-    function testTheCandidatesRunOffZerog() external view {
-        string[8] memory candidates = [
-            "stox-receipt-vault",
-            "stox-governance-timelock",
-            "stox-receipt-beacon",
-            "stox-orchestrator",
-            "stox-offchain-asset-receipt-vault-payment-mint-authorizer",
-            "stox-orchestrator-proxy",
-            "stox-token-tmstr",
-            "stox-token-tmstr-wrapper"
-        ];
-        for (uint256 i = 0; i < candidates.length; i++) {
-            assertRunsOffZerog(candidates[i]);
         }
     }
 }

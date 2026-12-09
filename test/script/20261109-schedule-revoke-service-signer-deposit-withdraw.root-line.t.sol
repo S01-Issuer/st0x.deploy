@@ -4,9 +4,9 @@ pragma solidity =0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.45/src/lib/LibSafe.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
 import {
     ScheduleRevokeServiceSignerDepositWithdrawHarness
@@ -25,8 +25,8 @@ import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawRootLineTest
-/// @notice The revoke schedule on Base, from the line at the Safe-owned Base vault handover's
-/// onto.
+/// @notice The revoke schedule on Base, from the line at the 0G orchestrator
+/// roles' schedule.
 contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     RevokeServiceSignerDepositWithdrawFixture,
     RootLineRecordScriptTest
@@ -40,16 +40,16 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
+        return LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES;
     }
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibRainDeploy.BASE);
-        advanceRootLineToHandover();
+        advanceRootLineToTokenCreation();
     }
 
     function landOnto() internal override {
-        landHandover();
+        landZerogOrchestratorRolesSchedule();
     }
 
     /// @dev Past the delay the post-state refuses the ready operation before the record.

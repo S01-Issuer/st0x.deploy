@@ -5,9 +5,9 @@ pragma solidity ^0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IERC20} from "@openzeppelin-contracts-5.7.0/token/ERC20/IERC20.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.45/src/lib/LibSafeFork.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.25/src/abstract/OffchainAssetReceiptVault.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 
 import {Digest, IST0xOrchestratorV1, MintAuthV1} from "../../src/interface/deprecated/IST0xOrchestratorV1.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
@@ -20,7 +20,11 @@ import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
+import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
+import {
+    ScheduleRevokeServiceSignerDepositWithdrawHarness
+} from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "./ScheduleZerogOrchestratorRolesHarness.sol";
 
 /// @title ZerogOrchestratorRolesFixture
@@ -125,8 +129,29 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
         new ExecuteZerogOrchestratorRolesHarness("execute").execute();
     }
 
-    /// @notice The execution's record bundle, from the Safe.
+    /// @notice From the line at the schedule, the service-signer revoke's schedule and execution bundles, each its
+    /// record alone on 0G, from the Safe.
+    function landRevokeRecords() internal {
+        ScheduleRevokeServiceSignerDepositWithdrawHarness revokeSchedule =
+            new ScheduleRevokeServiceSignerDepositWithdrawHarness("revoke-record");
+        revokeSchedule.callPreflight();
+        SafeTx[] memory scheduleTxs = revokeSchedule.callAuthorBundle();
+        assertEq(scheduleTxs.length, 1, "revoke schedule is the record alone");
+        LibSafeFork.executeBundle(vm, zerogSafe(), scheduleTxs);
+        revokeSchedule.callAssertPostState();
+        ExecuteRevokeServiceSignerDepositWithdrawHarness revokeExecution =
+            new ExecuteRevokeServiceSignerDepositWithdrawHarness("revoke-record");
+        revokeExecution.callPreflight();
+        SafeTx[] memory executionTxs = revokeExecution.callAuthorBundle();
+        assertEq(executionTxs.length, 1, "revoke execution is the record alone");
+        LibSafeFork.executeBundle(vm, zerogSafe(), executionTxs);
+        revokeExecution.callAssertPostState();
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER, "line at the revoke");
+    }
+
+    /// @notice The service-signer revoke's records, then the execution's record bundle, from the Safe.
     function landExecutionRecord() internal {
+        landRevokeRecords();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("record");
         record.callPreflight();
         LibSafeFork.executeBundle(vm, zerogSafe(), record.callAuthorBundle());

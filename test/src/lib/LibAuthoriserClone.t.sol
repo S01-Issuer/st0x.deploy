@@ -3,16 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG,
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
-} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
-import {
-    StoxOffchainAssetReceiptVaultAuthorizerV1
-} from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserClone} from "../../../src/lib/LibAuthoriserClone.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 
@@ -27,10 +25,17 @@ contract LibAuthoriserCloneTest is Test {
         assertEq(config.initialAdminName, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME, "initial admin name");
     }
 
-    function testCloneImplementationIsTheCompiledAuthoriser() external pure {
+    /// @notice A literal pin, so a change to the salt, name or init data that moves the clone fails here.
+    function testCloneDeployedAddressIsPinned() external pure {
+        assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0x70911ECF552C9EA03298b87c9c23EA84Bf6C98C5);
+    }
+
+    function testCloneImplementationIsTheReleasedAuthoriser() external pure {
         assertEq(
             LibAuthoriserClone.implementation(),
-            LibRainDeploy.zoltuAddress(type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode)
+            LibRainDeploy.zoltuAddress(
+                LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_0_1_32
+            )
         );
     }
 }

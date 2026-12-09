@@ -4,11 +4,12 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {StoxWrappedTokenVault, ZeroAsset} from "../../../src/concrete/StoxWrappedTokenVault.sol";
-import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.23/src/interface/ICloneableV2.sol";
+import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.33/src/interface/ICloneableV2.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
+import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {ERC1967Utils} from "@openzeppelin-contracts-5.7.0/proxy/ERC1967/ERC1967Utils.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -120,12 +121,12 @@ contract StoxWrappedTokenVaultTest is Test {
 
     /// The derivation holds for any non-empty values and tracks changes on
     /// the asset without any action on the wrapper.
-    function testNameAndSymbolFromUnderlyingFuzz(string memory newSymbol, string memory newName) external {
-        vm.assume(bytes(newSymbol).length > 0 && bytes(newName).length > 0);
+    function testNameAndSymbolFromUnderlyingFuzz(string memory newTicker, string memory newName) external {
+        vm.assume(bytes(newTicker).length > 0 && bytes(newName).length > 0);
         MockUnderlyingERC20 asset = new MockUnderlyingERC20();
         StoxWrappedTokenVault vault = newWrapper(address(asset));
-        asset.setUnderlyingValues(newSymbol, newName);
-        assertEq(vault.symbol(), string.concat(newSymbol, "s"));
+        asset.setUnderlyingValues(newTicker, newName);
+        assertEq(vault.symbol(), string.concat(newTicker, "s"));
         assertEq(vault.name(), "Test Token");
     }
 
@@ -144,6 +145,32 @@ contract StoxWrappedTokenVaultTest is Test {
         asset.setUnderlyingValues("", "NVIDIA Corporation");
         assertEq(vault.symbol(), "wTT");
         assertEq(vault.name(), "Test Token");
+    }
+
+    /// A clone of an implementation built from source, so no pinned deploy
+    /// address stands between the assertion and `symbol()`.
+    function newUnpinnedWrapper(address asset) internal returns (StoxWrappedTokenVault) {
+        StoxWrappedTokenVault vault = StoxWrappedTokenVault(Clones.clone(address(new StoxWrappedTokenVault())));
+        vault.initialize(abi.encode(asset));
+        return vault;
+    }
+
+    /// symbol() is the asset's `underlyingTicker()` + "s"; the asset's
+    /// `underlyingName()` and ERC-20 `symbol()` are distinct so reading
+    /// either in its place shows.
+    function testSymbolIsUnderlyingTickerPlusS() external {
+        MockUnderlyingERC20 asset = new MockUnderlyingERC20();
+        asset.setUnderlyingValues("NVDA", "NVIDIA Corporation");
+        assertEq(newUnpinnedWrapper(address(asset)).symbol(), "NVDAs");
+    }
+
+    /// An empty `underlyingTicker()`, or none at all, is "w" + the asset's
+    /// ERC-20 symbol, never "s" alone.
+    function testSymbolEmptyOrMissingTickerFallsBack() external {
+        MockUnderlyingERC20 asset = new MockUnderlyingERC20();
+        asset.setUnderlyingValues("", "NVIDIA Corporation");
+        assertEq(newUnpinnedWrapper(address(asset)).symbol(), "wTT");
+        assertEq(newUnpinnedWrapper(address(new MockERC20())).symbol(), "wTT");
     }
 
     /// Reverting underlying getters fall back rather than reverting.

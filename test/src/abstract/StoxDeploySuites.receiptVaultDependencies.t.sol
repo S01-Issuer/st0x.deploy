@@ -3,26 +3,26 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeploySuite} from "rain-deploy-0.1.45/src/abstract/RainDeploySuitesBase.sol";
-import {DeployDependency} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDependency} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.45/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_2_5/CloneFactory.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesReceiptVaultDependenciesTest
 /// @notice The receipt vault candidate depends on the facet, registry and V8 clone factory.
 contract StoxDeploySuitesReceiptVaultDependenciesTest is Test, StoxDeploySuites {
-    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external view {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), RECEIPT_VAULT);
-        assertTrue(found, RECEIPT_VAULT);
+    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external {
+        DeploySuite memory suite = new BuildSuitesHarness().candidateSuite(RECEIPT_VAULT);
         DeployDependency[] memory deps = suite.dependencies;
         assertEq(deps.length, 3, "dependencies");
         assertEq(deps[0].deployedAddress, V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE, "facet address");

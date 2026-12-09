@@ -7,12 +7,12 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.45/src/interface/IMigrationRegistryV5.sol";
-import {IRegistryDelegatesV3} from "rain-deploy-0.1.45/src/interface/IRegistryDelegatesV3.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.45/src/lib/LibSafeFork.sol";
+import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
+import {IRegistryDelegatesV3} from "rain-deploy-0.1.56/src/interface/IRegistryDelegatesV3.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
 
 import {IStoxScript, ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -97,11 +97,16 @@ abstract contract RootLineBatchRecordScriptTest is Test {
         vm.assume(record != declaredId());
     }
 
-    function testDeclarationIsTheBatchRecord(uint256 chainId) external view {
+    function assertDeclaredOn(uint256 chainId) internal view {
         ScriptDeclaration memory declaration = IStoxScript(address(sScript)).declaration(chainId);
         assertEq(declaration.id, declaredId(), "id");
         assertEq(declaration.onto, declaredOnto(), "onto");
         assertFalse(declaration.history, "history");
+    }
+
+    function testDeclarationIsTheBatchRecord(uint256 chainId) external view {
+        assertDeclaredOn(chainId);
+        assertDeclaredOn(LibSafeInvariants.ZEROG_CHAIN_ID);
     }
 
     function testBundleIsTheScheduleAlone() external view {

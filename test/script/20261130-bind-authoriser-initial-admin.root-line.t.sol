@@ -5,14 +5,14 @@ pragma solidity =0.8.25;
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibSafe} from "rain-deploy-0.1.45/src/lib/LibSafe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.45/src/lib/LibSafeFork.sol";
-import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.45/src/lib/LibTimelockController.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
 
 import {AuthoriserInitialAdminBindingMismatch} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
@@ -26,6 +26,7 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
+import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -60,16 +61,13 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
+        advanceRootLineFromRevokeToQsepOnto();
         writeRecord(qsepSetFleetAuthoriserDeclaration());
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safeAddress());
     }
 
     function landOnto() internal override {
         writeRecord(bindOrchestratorConfigDeclaration());
-    }
-
-    function restampAtThisMoment() internal override {
-        bind(timelock());
     }
 
     function timelock() internal view returns (address) {
@@ -143,24 +141,42 @@ contract BindAuthoriserInitialAdminRootLineTest is RevokeServiceSignerDepositWit
         sScript.callAssertPostState();
     }
 
+    function testFuzzPreflightRefusesTheNameBoundToAnother(address other) external {
+        vm.assume(other != timelock());
+        bind(other);
+        bytes memory refusal = abi.encodeWithSelector(
+            RootNameBoundToOther.selector,
+            LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+            abi.encode(other),
+            block.timestamp
+        );
+        vm.expectRevert(refusal);
+        sScript.callPreflight();
+        vm.expectRevert(refusal);
+        sScript.callAuthorBundle();
+    }
+
     function testPostStateRefusesTheBundleWithoutItsBind() external {
         executeRecordAlone();
         vm.expectRevert(abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, bytes(""), uint256(0)));
         sScript.callAssertPostState();
     }
 
-    /// The right admin bound in an earlier block is not this bundle's bind.
-    function testFuzzPostStateRefusesTheTimelockBoundInAnEarlierBlock(uint256 age) external {
-        age = bound(age, 1, type(uint32).max);
+    /// The chain's timelock bound in an earlier block is the binding the bundle would make, so it records alone, and
+    /// the Safe needs no approval to bind.
+    function testFuzzTheTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
         bind(timelock());
         uint256 boundAt = block.timestamp;
         vm.warp(boundAt + age);
-        executeRecordAlone();
+        LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        executeProvenBundle();
         assertEq(LibStoxMigrations.applied(declaredId()), block.timestamp, "record lands this block");
-        vm.expectRevert(
-            abi.encodeWithSelector(AuthoriserInitialAdminBindingMismatch.selector, abi.encode(timelock()), boundAt)
-        );
-        sScript.callAssertPostState();
+        (, uint256 registeredAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME);
+        assertEq(registeredAt, boundAt, "binding untouched");
     }
 
     function testPreflightRefusesAnUnpinnedRegistry() external {

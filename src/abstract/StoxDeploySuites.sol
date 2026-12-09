@@ -2,60 +2,55 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+<<<<<<< HEAD
 import {
     DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.45/src/abstract/RainDeploySuitesBase.sol";
-import {ExternalDeployment} from "rain-deploy-0.1.45/src/abstract/RainDeployDeclarationChecks.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.45/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.45/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.23/src/lib/LibRainDeployClone.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.56/src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
-import {LibCloneCandidates} from "rain-factory-0.2.23/src/lib/LibCloneCandidates.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.23/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibCloneCandidates} from "rain-factory-0.2.33/src/lib/LibCloneCandidates.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+=======
+import {DeployDeclaration, RainDeploySuitesBase} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.56/src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
+>>>>>>> origin/main
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.45/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
-
+} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.9/src/generated/0_1_0/TOFUTokenDecimals.sol";
-
-import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
-import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../lib/LibAuthoriserClone.sol";
-import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../lib/LibEuAuthoriserClone.sol";
-import {US_AUTHORISER_SALT} from "../lib/LibUsAuthoriserClone.sol";
+} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
-import {LibStoxReleasedNetworks} from "../lib/LibStoxReleasedNetworks.sol";
-import {LibProdTokenConfig, TokenConfig} from "../lib/LibProdTokenConfig.sol";
-import {LibProdTokenParams} from "../lib/LibProdTokenParams.sol";
-import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
-import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
+import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
+<<<<<<< HEAD
 import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../generated/LibUnderlyingSnapshotCode.sol";
 import {LibBeaconInvariants} from "../lib/LibBeaconInvariants.sol";
@@ -75,11 +70,13 @@ import {
 /// @notice A live beacon serves an implementation with no pinned runtime code.
 /// @param implementation The unpinned implementation.
 error UnpinnedLiveImplementation(address implementation);
+=======
+>>>>>>> origin/main
 
 /// @title StoxDeploySuites
 /// @notice Every deterministic deployment this repo makes, declared once for
-/// the deploy script and the verification tests. Released suites alias the
-/// frozen `src/generated/<tag>/` record; candidates alias `candidate/`.
+/// the deploy script and the verification tests: the frozen
+/// `src/generated/<tag>/` releases only.
 ///
 /// Suite keys are the `manual-sol-artifacts.yaml` dispatch choices.
 abstract contract StoxDeploySuites is RainDeploySuitesBase {
@@ -157,15 +154,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployCloneMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, LibStoxReleasedNetworks.releasedSuites());
-        LibRainDeployDeclaration.addCandidates(declared, candidateSuites());
-        LibCloneCandidates.addClones(declared, candidateAuthoriserClones());
-        LibRainDeployDeclaration.addCandidates(declared, underlyingSnapshotSuites());
-        LibCloneCandidates.addClones(declared, authoriserClones());
-        addTokenSuites(declared, LibProdTokenConfig.productionTokenConfigs());
-        addTokenSuites(declared, LibProdTokenConfig.testTokenConfigs());
-        LibCloneCandidates.addRegistryBeaconProxies(declared, orchestratorProxySuites());
-        setCandidateNetworks(declared);
+        LibRainDeployDeclaration.addReleased(declared, LibReleasedSuites.releasedSuites());
         declared.externalDeployments = externalDeployments();
         return declared;
     }
@@ -182,6 +171,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return externals;
     }
 
+<<<<<<< HEAD
     /// Puts the US assets authoriser on 0G alone, keeps the EU assets
     /// authoriser on every network, and puts every other candidate on every
     /// deployment network but 0G. So no check requires a candidate on 0G but
@@ -444,6 +434,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         });
     }
 
+=======
+>>>>>>> origin/main
     /// Suite keys allow only lowercase letters and hyphens; token symbols carry uppercase.
     function lowercase(string memory s) internal pure returns (string memory) {
         bytes memory b = bytes(s);
@@ -455,6 +447,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         return string(out);
     }
 
+<<<<<<< HEAD
     function addTokenSuites(DeployDeclaration memory declared, TokenConfig[] memory configs) internal view {
         LibCloneCandidates.addRegistryBeaconProxies(declared, tokenSuites(configs));
         LibCloneCandidates.addRegistryBeaconProxies(declared, wrapperSuites(configs));
@@ -648,5 +641,28 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         deps[2] = DeployDependency({deployedAddress: c, runtimeCode: cRuntimeCode});
         deps[3] = DeployDependency({deployedAddress: d, runtimeCode: dRuntimeCode});
         return deps;
+=======
+    /// The beacon suites whose constructors take `LibStoxConfig.beaconInitialOwner()` as the owner.
+    /// @return The suite keys.
+    function beaconOwnerSuites() internal pure returns (string[] memory) {
+        string[] memory suites = new string[](4);
+        suites[0] = RECEIPT_BEACON;
+        suites[1] = RECEIPT_VAULT_BEACON;
+        suites[2] = WRAPPED_TOKEN_VAULT_BEACON;
+        suites[3] = ORCHESTRATOR_BEACON;
+        return suites;
+    }
+
+    /// Whether `suiteHash` is the key hash of one of `beaconOwnerSuites()`.
+    /// @param suiteHash The keccak256 of a suite key.
+    /// @return Whether it is a beacon owner suite.
+    function isBeaconOwnerSuite(bytes32 suiteHash) internal pure returns (bool) {
+        string[] memory suites = beaconOwnerSuites();
+        bool found = false;
+        for (uint256 i = 0; i < suites.length; i++) {
+            found = found || keccak256(bytes(suites[i])) == suiteHash;
+        }
+        return found;
+>>>>>>> origin/main
     }
 }

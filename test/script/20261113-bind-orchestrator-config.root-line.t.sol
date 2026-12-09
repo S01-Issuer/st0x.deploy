@@ -3,12 +3,12 @@
 pragma solidity =0.8.25;
 
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibSafe} from "rain-deploy-0.1.45/src/lib/LibSafe.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
 
 import {OrchestratorConfigBindingMismatch} from "../../script/20261113-bind-orchestrator-config.s.sol";
 import {
@@ -20,11 +20,17 @@ import {
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
+<<<<<<< HEAD
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
+=======
+import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
+>>>>>>> origin/main
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
@@ -54,7 +60,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         advanceRootLineToRevokeSchedule();
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
-        LibTestOrchestratorConfigBind.deployBeacon(vm);
+        advanceRootLineFromRevokeToQsepOnto();
         LibTestOrchestratorConfigBind.approveSafe(vm, safeAddress());
     }
 
@@ -62,13 +68,17 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 
-    function restampAtThisMoment() internal override {
-        bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-    }
-
     function beacon() internal view returns (address) {
         return LibTestOrchestratorConfigBind.liveBeacon();
+    }
+
+<<<<<<< HEAD
+    function beacon() internal view returns (address) {
+        return LibTestOrchestratorConfigBind.liveBeacon();
+=======
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
+>>>>>>> origin/main
     }
 
     function bind(bytes32 name, address value) internal {
@@ -105,7 +115,6 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
         address other = address(0xBEEF);
         executeProvenBundle();
         vm.warp(block.timestamp + 1);
-        bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
         bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, other);
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -136,49 +145,49 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     function testPostStateRefusesTheInitialAdminBoundAsAnotherType() external {
         executeProvenBundle();
         vm.warp(block.timestamp + 1);
-        bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        bindAs(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, "uint256", LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        bindAs(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, "uint256", timelock());
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorConfigBindingMismatch.selector,
                 LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME,
-                abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
+                abi.encode(timelock()),
                 block.timestamp
             )
         );
         sScript.callAssertPostState();
     }
 
-    function testPostStateRefusesABeaconBindingFromAnotherBlock() external {
-        executeProvenBundle();
+    /// Both names bound in an earlier block to the values the bundle would bind, so it records alone, and the Safe
+    /// needs no approval to bind.
+    function testFuzzBothNamesBoundInAnEarlierBlockAreTheRecordAlone(uint32 age) external {
+        bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
+        bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, timelock());
         uint256 boundAt = block.timestamp;
-        vm.warp(boundAt + 1);
-        bind(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                OrchestratorConfigBindingMismatch.selector,
-                LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
-                abi.encode(beacon()),
-                boundAt
-            )
-        );
-        sScript.callAssertPostState();
+        vm.warp(boundAt + age);
+        LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        executeProvenBundle();
+        (, uint256 beaconBoundAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.ORCHESTRATOR_BEACON_NAME);
+        (, uint256 adminBoundAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME);
+        assertEq(beaconBoundAt, boundAt, "beacon binding untouched");
+        assertEq(adminBoundAt, boundAt, "initial admin binding untouched");
     }
 
-    function testPostStateRefusesAnInitialAdminBindingFromAnotherBlock() external {
-        executeProvenBundle();
-        uint256 boundAt = block.timestamp;
-        vm.warp(boundAt + 1);
-        bind(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beacon());
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                OrchestratorConfigBindingMismatch.selector,
-                LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME,
-                abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
-                boundAt
-            )
-        );
-        sScript.callAssertPostState();
+    function testFuzzPreflightRefusesEitherNameBoundToAnother(bool beaconName, address other) external {
+        bytes32 name =
+            beaconName ? LibStoxConfig.ORCHESTRATOR_BEACON_NAME : LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME;
+        vm.assume(other != (beaconName ? beacon() : timelock()));
+        bind(name, other);
+        bytes memory refusal =
+            abi.encodeWithSelector(RootNameBoundToOther.selector, name, abi.encode(other), block.timestamp);
+        vm.expectRevert(refusal);
+        sScript.callPreflight();
+        vm.expectRevert(refusal);
+        sScript.callAuthorBundle();
     }
 
     function testPreflightRefusesAnUnpinnedRegistry() external {
@@ -256,7 +265,7 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
                     LibRegistryAuthority.ROOT_AUTHORITY,
                     LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME,
                     "address",
-                    abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
+                    abi.encode(timelock()),
                     ""
                 )
             ),

@@ -2,33 +2,21 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployVerifyDeclaration} from "rain-deploy-0.1.45/src/abstract/RainDeployVerifyDeclaration.sol";
-import {UndeclaredDependency} from "rain-deploy-0.1.45/src/abstract/RainDeployDeclarationChecks.sol";
+import {RainDeployVerifyDeclaration} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifyDeclaration.sol";
+import {UndeclaredDependency} from "rain-deploy-0.1.56/src/abstract/RainDeployDeclarationChecks.sol";
 import {
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.45/src/abstract/RainDeploySuitesBase.sol";
+<<<<<<< HEAD
+} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+=======
+} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+>>>>>>> origin/main
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
-import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
-import {StoxReceipt} from "../../../src/concrete/StoxReceipt.sol";
-import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
-import {StoxWrappedTokenVault} from "../../../src/concrete/StoxWrappedTokenVault.sol";
-import {StoxWrappedTokenVaultBeacon} from "../../../src/concrete/StoxWrappedTokenVaultBeacon.sol";
-import {StoxReceiptBeacon} from "../../../src/concrete/StoxReceiptBeacon.sol";
-import {StoxReceiptVaultBeacon} from "../../../src/concrete/StoxReceiptVaultBeacon.sol";
-import {
-    StoxOffchainAssetReceiptVaultAuthorizerV1
-} from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
-import {
-    StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1
-} from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
-import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
-import {ST0xOrchestratorBeacon} from "../../../src/concrete/ST0xOrchestratorBeacon.sol";
-import {St0xAttestSubParser} from "../../../src/concrete/St0xAttestSubParser.sol";
-import {StoxGovernanceTimelock} from "../../../src/concrete/StoxGovernanceTimelock.sol";
 
 /// @title StoxDeployDeclarationTest
 /// @notice The suite fields only a dispatch, a verifier or a broadcast reads.
@@ -39,11 +27,10 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         override(StoxDeploySuites, RainDeploySuitesBase)
         returns (DeployDeclaration memory)
     {
-        DeployDeclaration memory declared = super.declaration();
-        declared.sourceCreationCode = sourceCreationCode;
-        return declared;
+        return super.declaration();
     }
 
+<<<<<<< HEAD
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
@@ -65,32 +52,37 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         if (key == keccak256(bytes(AUTHORIZER))) return type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode;
         if (key == keccak256(bytes(PAYMENT_MINT_AUTHORIZER))) {
             return type(StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1).creationCode;
+=======
+    /// The first released governance timelock and its index in `released`.
+    function firstTimelockRelease() internal view returns (DeploySuite memory, uint256) {
+        DeploySuite[] memory released = declaration().released;
+        for (uint256 i = 0; i < released.length; i++) {
+            if (
+                keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(released[i].suite)))
+                    == keccak256(bytes(GOVERNANCE_TIMELOCK))
+            ) {
+                return (released[i], i);
+            }
+>>>>>>> origin/main
         }
-        if (key == keccak256(bytes(ORCHESTRATOR))) return type(ST0xOrchestrator).creationCode;
-        if (key == keccak256(bytes(ORCHESTRATOR_BEACON))) return type(ST0xOrchestratorBeacon).creationCode;
-        if (key == keccak256(bytes(ATTEST_SUB_PARSER))) return type(St0xAttestSubParser).creationCode;
-        if (key == keccak256(bytes(GOVERNANCE_TIMELOCK))) return type(StoxGovernanceTimelock).creationCode;
-        revert(string.concat("no source for suite: ", suite));
+        revert("no released governance timelock");
     }
 
-    function testCodeCandidateWithoutItsDependencyReverts() external {
-        (DeploySuite memory timelock,) = candidateOf(declaration(), GOVERNANCE_TIMELOCK);
+    function testCodeReleaseWithoutItsDependencyReverts() external {
+        (DeploySuite memory timelock,) = firstTimelockRelease();
         assertEq(timelock.dependencies.length, 1);
         vm.expectRevert(
             abi.encodeWithSelector(
-                UndeclaredDependency.selector, GOVERNANCE_TIMELOCK, timelock.dependencies[0].deployedAddress
+                UndeclaredDependency.selector, timelock.suite, timelock.dependencies[0].deployedAddress
             )
         );
-        this.checkDeclarationWithoutDependenciesOf(GOVERNANCE_TIMELOCK);
+        this.checkDeclarationWithoutTheFirstTimelockReleasesDependencies();
     }
 
-    function checkDeclarationWithoutDependenciesOf(string memory suite) external view {
+    function checkDeclarationWithoutTheFirstTimelockReleasesDependencies() external view {
         DeployDeclaration memory d = declaration();
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            if (keccak256(bytes(d.candidates[i].snapshot.suite)) == keccak256(bytes(suite))) {
-                d.candidates[i].snapshot.dependencies = new DeployDependency[](0);
-            }
-        }
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        (, uint256 index) = firstTimelockRelease();
+        d.released[index].dependencies = new DeployDependency[](0);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 }

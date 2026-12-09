@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {LibMigrationRegistry} from "rain-deploy-0.1.45/src/lib/LibMigrationRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.45/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.45/src/lib/LibSafeTxBuilderJson.sol";
+import {LibMigrationRegistry} from "rain-deploy-0.1.56/src/lib/LibMigrationRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
 
 import {scheduleZerogOrchestratorRolesDeclaration} from "../../script/20261123-schedule-zerog-orchestrator-roles.s.sol";
 import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
@@ -45,12 +45,12 @@ contract BindAuthoriserInitialAdminZerogTest is ZerogOrchestratorRolesFixture {
 
     function advanceRootLineToOrchestratorConfigOnto() internal {
         writeRecord(scheduleZerogOrchestratorRolesDeclaration());
+        writeRecord(scheduleRevokeServiceSignerDeclaration());
+        writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 

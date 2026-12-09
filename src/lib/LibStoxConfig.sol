@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {
     INITIAL_ADMIN_VALUE_TYPE_HASH,
-    NonCanonicalInitialAdmin
-} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+    LibOffchainAssetReceiptVaultInitialAdmin
+} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
 
 error ZeroOrchestratorInitialAdmin();
 
@@ -78,10 +78,9 @@ library LibStoxConfig {
         (bytes memory value,) = LibConfigRegistry.resolve(
             LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME, INITIAL_ADMIN_VALUE_TYPE_HASH
         );
-        if (value.length != 0x20 || abi.decode(value, (uint256)) >> 160 != 0) {
-            revert NonCanonicalInitialAdmin(LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME);
-        }
-        return abi.decode(value, (address));
+        return LibOffchainAssetReceiptVaultInitialAdmin.decodeCanonical(
+            LibRegistryAuthority.ROOT_AUTHORITY, AUTHORISER_INITIAL_ADMIN_NAME, value
+        );
     }
 
     /// @notice `abi.encode(address)`: the orchestrator's initial admin,

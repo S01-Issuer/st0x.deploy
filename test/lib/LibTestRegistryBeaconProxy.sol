@@ -7,10 +7,14 @@ import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {
     REGISTRY_BEACON_PROXY_PREFIX,
     REGISTRY_BEACON_PROXY_SUFFIX
-} from "rain-extrospection-0.1.31/src/lib/LibExtrospectRegistryBeaconProxy.sol";
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.23/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+<<<<<<< HEAD
+} from "rain-extrospection-0.1.33/src/lib/LibExtrospectRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
+=======
+} from "rain-extrospection-0.1.33/src/lib/LibExtrospectRegistryBeaconProxy.sol";
+>>>>>>> origin/main
 
 library LibTestRegistryBeaconProxy {
     /// Places `RegistryBeaconProxy` runtime bytecode over `beacon` at `at`.

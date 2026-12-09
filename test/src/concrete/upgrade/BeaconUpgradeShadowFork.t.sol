@@ -8,9 +8,9 @@ import {OwnableUpgradeable} from "@openzeppelin-contracts-upgradeable-5.7.0/acce
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.25/src/interface/IReceiptVaultV3.sol";
-import {IReceiptV3} from "rain-vats-0.2.25/src/interface/IReceiptV3.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
+import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 
 import {LibProdDeployV1} from "../../../../src/lib/LibProdDeployV1.sol";
 import {LibProdDeployCurrent} from "../../../../src/generated/LibProdDeployCurrent.sol";
@@ -18,6 +18,7 @@ import {LibTokenInvariants} from "../../../../src/lib/LibTokenInvariants.sol";
 import {IStoxUnderlyingV2} from "../../../../src/interface/IStoxUnderlyingV2.sol";
 import {ICorporateActionsV1} from "../../../../src/interface/ICorporateActionsV1.sol";
 import {CorporateActionsFacetNotDeployed} from "../../../../src/error/ErrCorporateAction.sol";
+import {LibTestDeploy} from "../../../lib/LibTestDeploy.sol";
 
 /// @dev A Base block before any production vault has its underlying ticker
 /// and name set, with the NVDA pair reporting its initialized metadata.
@@ -63,6 +64,7 @@ contract BeaconUpgradeShadowForkTest is Test {
         sWrapperSupplyBefore = WRAPPER.totalSupply();
         sWrapperAssetsBefore = WRAPPER.totalAssets();
 
+        LibTestDeploy.deployUnderlyingSnapshot(vm);
         deployCodeTo(
             "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
             LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET
@@ -129,7 +131,7 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertSupplyIntact();
 
         upgradeVault();
-        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingSymbol(), "");
+        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "");
         assertMetadataUnchanged();
         assertSupplyIntact();
 
@@ -157,15 +159,19 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertSupplyIntact();
     }
 
-    /// A vault upgraded before the facet exists keeps every token's metadata,
-    /// and every facet call, `setUnderlying` included, reverts rather than
-    /// succeeding as a no-op. This is why the facet deploy comes first.
+    /// A vault upgraded before the facet exists reverts its name and symbol,
+    /// which it forwards to the facet, and every facet call, `setUnderlying`
+    /// included, rather than succeeding as a no-op. This is why the facet
+    /// deploy comes first.
     function testVaultUpgradeBeforeFacetDeploy() external {
         address facet = LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET;
         vm.etch(facet, "");
         upgradeVault();
-        assertMetadataUnchanged();
         assertSupplyIntact();
+        vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
+        VAULT.name();
+        vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
+        VAULT.symbol();
         vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
         ICorporateActionsV1(address(VAULT)).completedActionCount();
         address owner = OwnableUpgradeable(address(VAULT)).owner();

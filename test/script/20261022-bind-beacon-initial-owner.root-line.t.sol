@@ -4,32 +4,33 @@ pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibSafe} from "rain-deploy-0.1.45/src/lib/LibSafe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.45/src/lib/LibSafeFork.sol";
-import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.45/src/lib/LibTimelockController.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
 
 import {BeaconInitialOwnerBindingMismatch} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
+import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
+import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 
 /// @title BindBeaconInitialOwnerRootLineTest
 /// @notice The bind on HyperEVM at its pinned pre-backfill block, with the
-/// governance timelock deployed and the root's unscoped approval of the Safe
-/// written on the fork, onto the 0G orchestrator roles' execution record
+/// root's unscoped approval of the Safe written on the fork, onto the 0G orchestrator roles' execution record
 /// after the executed V5 backfill bundle, the 0G token creation's record and
 /// the schedule's.
 contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
@@ -50,11 +51,6 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
-        assertEq(
-            LibTestBeaconInitialOwnerBind.deployTimelock(vm, safeAddress()),
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            "timelock address"
-        );
         LibTestBeaconInitialOwnerBind.approveSafe(vm, safeAddress());
     }
 
@@ -63,11 +59,11 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
             vm, Safe(payable(safeAddress())), new BackfillMigrationRegistryV5Harness("root-line").callAuthorBundle()
         );
         LibTestBeaconInitialOwnerBind.executeZerogTokensRecord(vm, safeAddress(), "bind-root-line");
-        LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesRecords(vm, safeAddress(), "bind-root-line");
+        LibTestBeaconInitialOwnerBind.executeLineToTheBindOnto(vm, safeAddress(), "bind-root-line");
     }
 
-    function restampAtThisMoment() internal override {
-        bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+    function timelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     function bindBeaconInitialOwner(address owner) internal {
@@ -97,18 +93,32 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         sScript.callAssertPostState();
     }
 
-    function testPostStateRefusesABindingFromAnotherBlock() external {
-        executeProvenBundle();
+    /// The chain's timelock bound in an earlier block is the binding the bundle would make, so it records alone, and
+    /// the Safe needs no approval to bind.
+    function testFuzzTheChainsTimelockBoundInAnEarlierBlockIsTheRecordAlone(uint32 age) external {
+        bindBeaconInitialOwner(timelock());
         uint256 boundAt = block.timestamp;
-        vm.warp(boundAt + 1);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconInitialOwnerBindingMismatch.selector,
-                abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK),
-                boundAt
-            )
+        vm.warp(boundAt + age);
+        LibTestConfigRegistryDelegates.revokeUnscoped(vm, safeAddress());
+        sScript.callPreflight();
+        SafeTx[] memory txs = sScript.callAuthorBundle();
+        assertEq(txs.length, 1, "record alone");
+        executeProvenBundle();
+        (, uint256 registeredAt,) =
+            CONFIG_REGISTRY.getV5(LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.BEACON_INITIAL_OWNER_NAME);
+        assertEq(registeredAt, boundAt, "binding untouched");
+    }
+
+    function testFuzzPreflightRefusesTheNameBoundToAnother(address other) external {
+        vm.assume(other != timelock());
+        bindBeaconInitialOwner(other);
+        bytes memory refusal = abi.encodeWithSelector(
+            RootNameBoundToOther.selector, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, abi.encode(other), block.timestamp
         );
-        sScript.callAssertPostState();
+        vm.expectRevert(refusal);
+        sScript.callPreflight();
+        vm.expectRevert(refusal);
+        sScript.callAuthorBundle();
     }
 
     function testPreflightRefusesAnUnpinnedRegistry() external {
@@ -150,13 +160,15 @@ contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
         sScript.callPreflight();
     }
 
-    function testPreflightRefusesATimelockOffState() external {
-        address timelock = LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
-        vm.mockCall(timelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
+    /// The chain's own timelock, not the candidate suite timelock, is the one checked.
+    function testPreflightRefusesTheChainsTimelockOffState() external {
+        address chainTimelock = timelock();
+        assertTrue(chainTimelock != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
+        vm.mockCall(chainTimelock, abi.encodeCall(ITimelockControllerState.getMinDelay, ()), abi.encode(uint256(1)));
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMinDelayMismatch.selector,
-                timelock,
+                chainTimelock,
                 LibTimelockInvariants.TIMELOCK_MIN_DELAY,
                 1
             )

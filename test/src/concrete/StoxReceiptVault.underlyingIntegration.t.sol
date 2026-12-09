@@ -4,11 +4,11 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.25/src/interface/IReceiptVaultV3.sol";
-import {IReceiptV3} from "rain-vats-0.2.25/src/interface/IReceiptV3.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.14/src/concrete/CloneFactory.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
+import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.22/src/concrete/CloneFactory.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
@@ -89,7 +89,7 @@ contract StoxUnderlyingIntegrationTest is Test {
             address(this), "NVDA", "NVIDIA Corporation", NVDA_ISIN, "NVDX", "NVIDIA Holdings", NEW_ISIN
         );
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDX", "NVIDIA Holdings", NEW_ISIN);
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDX");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDX");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Holdings");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN);
         assertEq(sWrapper.symbol(), "NVDXs");
@@ -102,49 +102,45 @@ contract StoxUnderlyingIntegrationTest is Test {
         IStoxUnderlyingV2(address(sVault)).setUnderlying("META", "Meta Platforms, Inc.", META_ISIN);
     }
 
-    /// Unset: the underlying getters fall back to the listing ticker and
-    /// name, so both tokens carry the names built from them.
-    function testUnsetFallsBackToTheListingTickerAndName() external view {
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA");
+    function testUnsetFallsBackToTheListingValues() external view {
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation");
+        assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NVDA_ISIN);
         assertEq(sVault.symbol(), "tNVDA");
         assertEq(sVault.name(), "NVIDIA Corporation (ST0x)");
         assertEq(sWrapper.symbol(), "NVDAs");
         assertEq(sWrapper.name(), "NVIDIA Corporation (ST0x)");
     }
 
-    function testUnsetIsinFallsBackToTheAssetId() external view {
-        assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NVDA_ISIN);
-    }
-
-    /// Set: both tokens carry the names built from the underlying ticker and
-    /// name.
     function testDerivedFromUnderlying() external {
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDX", "NVIDIA Holdings", NEW_ISIN);
         assertEq(sVault.symbol(), "tNVDX");
         assertEq(sVault.name(), "NVIDIA Holdings (ST0x)");
+        assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN);
         assertEq(sWrapper.symbol(), "NVDXs");
         assertEq(sWrapper.name(), "NVIDIA Holdings (ST0x)");
     }
 
-    /// With no facet code at the pinned address, `setUnderlying` reverts
-    /// rather than succeeding as a no-op, and the metadata is untouched.
     function testSetUnderlyingRevertsWithoutFacet() external {
         address facet = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE;
+        bytes memory facetCode = facet.code;
         vm.etch(facet, "");
         vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDX", "NVIDIA Holdings", NEW_ISIN);
+        vm.etch(facet, facetCode);
         assertEq(sVault.symbol(), "tNVDA");
         assertEq(sVault.name(), "NVIDIA Corporation (ST0x)");
     }
 
-    /// Once set, the tStock's metadata is plain ERC-20 storage: reading it
-    /// needs no facet.
-    function testSetMetadataReadsWithoutFacet() external {
+    /// Reads are live, so the metadata never outlives the facet.
+    function testMetadataReadsNeedTheFacet() external {
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDX", "NVIDIA Holdings", NEW_ISIN);
-        vm.etch(LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE, "");
-        assertEq(sVault.symbol(), "tNVDX");
-        assertEq(sVault.name(), "NVIDIA Holdings (ST0x)");
+        address facet = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE;
+        vm.etch(facet, "");
+        vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
+        sVault.symbol();
+        vm.expectRevert(abi.encodeWithSelector(CorporateActionsFacetNotDeployed.selector, facet));
+        sVault.name();
     }
 
     /// The ERC-1155 receipt builds its name and symbol from the vault's
@@ -158,10 +154,11 @@ contract StoxUnderlyingIntegrationTest is Test {
         assertEq(receipt.name(), receiptNameBefore);
     }
 
-    /// A ticker change moves both tokens' metadata with it.
     function testRenameFollowsThrough() external {
+        vm.warp(100);
         IStoxUnderlyingV2(address(sVault)).setUnderlying("FB", "Meta Platforms, Inc.", META_ISIN);
         assertEq(sWrapper.symbol(), "FBs");
+        vm.warp(200);
         IStoxUnderlyingV2(address(sVault)).setUnderlying("META", "Meta Platforms, Inc.", META_ISIN);
         assertEq(sVault.symbol(), "tMETA");
         assertEq(sWrapper.symbol(), "METAs");
@@ -174,7 +171,7 @@ contract StoxUnderlyingIntegrationTest is Test {
     }
 
     /// The underlying ticker, name and ISIN and the ERC-20 name and symbol survive a beacon upgrade to an
-    /// implementation whose fallback delegatecalls a facet at another address, with the pinned facet gone, and the
+    /// implementation that delegatecalls a facet at another address, with the pinned facet gone, and the
     /// upgrade back.
     function testUnderlyingAndMetadataSurviveABeaconUpgradeToAMovedFacet() external {
         IStoxUnderlyingV2(address(sVault)).setUnderlying("NVDA", "NVIDIA Corporation", NEW_ISIN);
@@ -184,7 +181,7 @@ contract StoxUnderlyingIntegrationTest is Test {
         upgradeVaultBeacon(moved);
         assertEq(UpgradeableBeacon(LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1).implementation(), moved, "upgraded");
         vm.etch(facet, "");
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA", "underlying symbol moved");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA", "underlying ticker moved");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation", "underlying name moved");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN, "asset id moved");
         assertEq(sVault.symbol(), "tNVDA", "symbol moved");
@@ -197,7 +194,7 @@ contract StoxUnderlyingIntegrationTest is Test {
             LibProdDeployV4.STOX_RECEIPT_VAULT_CANDIDATE,
             "upgraded back"
         );
-        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingSymbol(), "NVDA", "underlying symbol back");
+        assertEq(IStoxUnderlyingV2(address(sVault)).underlyingTicker(), "NVDA", "underlying ticker back");
         assertEq(IStoxUnderlyingV2(address(sVault)).underlyingName(), "NVIDIA Corporation", "underlying name back");
         assertEq(IStoxAssetIdV1(address(sVault)).assetId(), NEW_ISIN, "asset id back");
         assertEq(sVault.symbol(), "tNVDA", "symbol back");

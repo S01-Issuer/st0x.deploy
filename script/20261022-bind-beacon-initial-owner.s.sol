@@ -3,18 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.45/src/abstract/SafeBundleScript.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
-import {ConfigBinding} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryRegister.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibRegistryDelegates} from "rain-deploy-0.1.45/src/lib/LibRegistryDelegates.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {ConfigBinding} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryRegister.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryDelegates} from "rain-deploy-0.1.56/src/lib/LibRegistryDelegates.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
-import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
@@ -27,7 +26,7 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 error SafeNotBeaconInitialOwnerDelegate(address safe);
 
 /// @notice After the bundle, the beacon initial owner binding is not
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` bound in this block.
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)`.
 /// @param value The bound value.
 /// @param registeredAt When it was bound.
 error BeaconInitialOwnerBindingMismatch(bytes value, uint256 registeredAt);
@@ -47,8 +46,9 @@ function bindBeaconInitialOwnerDeclaration() pure returns (ScriptDeclaration mem
 /// @title BindBeaconInitialOwner
 /// @notice Authors the per-chain Safe bundle that binds
 /// `LibStoxConfig.BEACON_INITIAL_OWNER_NAME` under the root authority to
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK`, as the root's approved
-/// delegate, and records it.
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)`, as the root's approved
+/// delegate, unless it is already bound to it, and records it. Refuses a name bound to anything
+/// else.
 contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
@@ -74,9 +74,10 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
     function preflight() internal view override {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
-        LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
+        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
 
         LibStoxMigrations.assertNext(bindBeaconInitialOwnerDeclaration(), chainSafe);
+        if (!LibRootConfigBinding.needsBinding(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding())) return;
         IConfigRegistryV5 registry = IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         if (!LibRegistryDelegates.approved(
                 registry, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.BEACON_INITIAL_OWNER_NAME, chainSafe
@@ -85,13 +86,17 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
-    function timelockBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK), "");
+    /// @notice `LibTimelockInvariants.timelockForChainId(block.chainid)` as an
+    /// `address`.
+    function timelockBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
+        if (!LibRootConfigBinding.needsBinding(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding())) {
+            return LibStoxMigrations.recordOnlyBundle(bindBeaconInitialOwnerDeclaration());
+        }
         SafeTx[] memory txs = new SafeTx[](2);
         txs[0] = LibRootConfigBinding.registerTx(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding());
         txs[1] = LibStoxMigrations.recordTx(bindBeaconInitialOwnerDeclaration());
@@ -100,9 +105,9 @@ contract BindBeaconInitialOwner is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function assertPostState() internal view override {
-        (bool bound, bytes memory value, uint256 registeredAt) =
-            LibRootConfigBinding.boundThisBlock(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding());
-        if (!bound) revert BeaconInitialOwnerBindingMismatch(value, registeredAt);
+        (bool isBound, bytes memory value, uint256 registeredAt) =
+            LibRootConfigBinding.bound(LibStoxConfig.BEACON_INITIAL_OWNER_NAME, timelockBinding());
+        if (!isBound) revert BeaconInitialOwnerBindingMismatch(value, registeredAt);
         LibStoxMigrations.assertRecorded(bindBeaconInitialOwnerDeclaration());
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
     }

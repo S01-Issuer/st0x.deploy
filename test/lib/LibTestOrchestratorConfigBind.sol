@@ -3,15 +3,22 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+<<<<<<< HEAD
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+=======
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+>>>>>>> origin/main
 
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {LibTestBeaconInitialOwnerBind} from "./LibTestBeaconInitialOwnerBind.sol";
 import {LibTestConfigRegistryDelegates} from "./LibTestConfigRegistryDelegates.sol";
+<<<<<<< HEAD
 import {LibTestOrchestratorDeploy} from "./LibTestOrchestratorDeploy.sol";
+=======
+>>>>>>> origin/main
 
 /// @title LibTestOrchestratorConfigBind
 /// @notice The orchestrator config bind's ConfigRegistry state on a fork.
@@ -21,6 +28,7 @@ library LibTestOrchestratorConfigBind {
         LibTestConfigRegistryDelegates.approveUnscoped(vm, safe);
     }
 
+<<<<<<< HEAD
     /// @notice The active chain's live orchestrator beacon, built unless the
     /// chain has it.
     function deployBeacon(Vm vm) internal {
@@ -33,6 +41,22 @@ library LibTestOrchestratorConfigBind {
     function deployTargets(Vm vm, address safe) internal {
         LibTestBeaconInitialOwnerBind.deployTimelock(vm, safe);
         deployBeacon(vm);
+=======
+    /// @notice The chain's live orchestrator beacon.
+    function liveBeacon() internal view returns (address) {
+        return
+            LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+    }
+
+    /// @notice The pinned runtime codehash of the chain's live orchestrator
+    /// beacon.
+    function liveBeaconCodehash() internal view returns (bytes32) {
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+>>>>>>> origin/main
     }
 
     /// @notice The active chain's live orchestrator beacon.

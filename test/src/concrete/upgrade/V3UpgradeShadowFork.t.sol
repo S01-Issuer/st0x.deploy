@@ -20,14 +20,24 @@ import {
     VALID_ACTION_TYPES_MASK
 } from "../../../../src/interface/ICorporateActionsV1.sol";
 import {CompletionFilter} from "../../../../src/lib/LibCorporateActionNode.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.25/src/interface/IReceiptVaultV3.sol";
-import {IReceiptV3} from "rain-vats-0.2.25/src/interface/IReceiptV3.sol";
-import {IAuthorizableV1} from "rain-vats-0.2.25/src/interface/IAuthorizableV1.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
-import {ICertifiableV1} from "rain-vats-0.2.25/src/interface/ICertifiableV1.sol";
+<<<<<<< HEAD
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
+import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
+import {IAuthorizableV1} from "rain-vats-0.2.36/src/interface/IAuthorizableV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {ICertifiableV1} from "rain-vats-0.2.36/src/interface/ICertifiableV1.sol";
+=======
+import {LibTestDeploy} from "../../../lib/LibTestDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
+import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
+import {IAuthorizableV1} from "rain-vats-0.2.36/src/interface/IAuthorizableV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {ICertifiableV1} from "rain-vats-0.2.36/src/interface/ICertifiableV1.sol";
+>>>>>>> origin/main
 import {IStoxAssetIdV1} from "../../../../src/interface/IStoxAssetIdV1.sol";
-import {ERC1967_BEACON_SLOT} from "rain-extrospection-0.1.31/src/lib/LibExtrospectERC1967BeaconProxy.sol";
+import {ERC1967_BEACON_SLOT} from "rain-extrospection-0.1.33/src/lib/LibExtrospectERC1967BeaconProxy.sol";
 
 /// @dev A Base block after the governance-timelock migration, so the receipt
 /// vault beacon is owned by `PROD_BEACON_OWNER`.
@@ -96,6 +106,7 @@ contract V3UpgradeShadowForkTest is Test {
             "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
             LibProdDeployCurrent.STOX_CORPORATE_ACTIONS_FACET
         );
+        LibTestDeploy.deployUnderlyingSnapshot(vm);
 
         // 2. The beacon is owned by the governance timelock at the pinned block.
         assertEq(Ownable(BEACON).owner(), LibBeaconInvariants.PROD_BEACON_OWNER, "beacon not timelock-owned");

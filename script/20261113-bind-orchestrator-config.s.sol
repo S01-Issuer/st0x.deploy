@@ -3,18 +3,32 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.45/src/abstract/SafeBundleScript.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.45/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.45/src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryDeploy.sol";
-import {ConfigBinding} from "rain-deploy-0.1.45/src/lib/LibConfigRegistryRegister.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
-import {LibRegistryDelegates} from "rain-deploy-0.1.45/src/lib/LibRegistryDelegates.sol";
-import {SafeTx} from "rain-deploy-0.1.45/src/lib/LibSafeTx.sol";
+<<<<<<< HEAD
+import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {ConfigBinding} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryRegister.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryDelegates} from "rain-deploy-0.1.56/src/lib/LibRegistryDelegates.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
+=======
+import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.56/src/lib/LibConfigRegistry.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
+import {ConfigBinding} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryRegister.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryDelegates} from "rain-deploy-0.1.56/src/lib/LibRegistryDelegates.sol";
+import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+
+import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
+import {IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
+>>>>>>> origin/main
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibRootConfigBinding} from "../src/lib/LibRootConfigBinding.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
@@ -22,7 +36,8 @@ import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
-/// @notice The orchestrator beacon does not have its pinned runtime codehash.
+/// @notice The chain's live orchestrator beacon does not have its pinned
+/// runtime codehash.
 /// @param beacon The beacon.
 /// @param expected The pinned codehash.
 /// @param actual The codehash on chain.
@@ -35,7 +50,7 @@ error OrchestratorBeaconCodehashMismatch(address beacon, bytes32 expected, bytes
 error SafeNotOrchestratorConfigDelegate(bytes32 name, address safe);
 
 /// @notice After the bundle, an orchestrator config name is not bound to its
-/// expected value in this block.
+/// expected value.
 /// @param name The name.
 /// @param value The bound value.
 /// @param registeredAt When it was bound.
@@ -54,10 +69,11 @@ function bindOrchestratorConfigDeclaration() pure returns (ScriptDeclaration mem
 
 /// @title BindOrchestratorConfig
 /// @notice Authors the per-chain Safe bundle that binds
-/// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the orchestrator proxy's beacon
-/// and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
-/// `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` under the root authority, as
-/// the root's approved delegate, and records it.
+/// `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the chain's live orchestrator
+/// beacon, which must have its pinned codehash, and `LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME` to
+/// `LibTimelockInvariants.timelockForChainId(block.chainid)` under the root authority, as
+/// the root's approved delegate, each unless already bound to it, and records it. Refuses a name
+/// bound to anything else.
 contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
@@ -83,6 +99,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
     function preflight() internal view override {
         LibConfigRegistry.checkCodeHash();
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
+<<<<<<< HEAD
         LibTimelockInvariants.assertTimelockState(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, chainSafe);
         address beacon =
             LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
@@ -91,11 +108,24 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
         if (beacon.codehash != expectedCodehash) {
             revert OrchestratorBeaconCodehashMismatch(beacon, expectedCodehash, beacon.codehash);
+=======
+        LibTimelockInvariants.assertTimelockState(LibTimelockInvariants.timelockForChainId(block.chainid), chainSafe);
+        address beacon = liveOrchestratorBeacon();
+        bytes32 expected = LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        if (beacon.codehash != expected) {
+            revert OrchestratorBeaconCodehashMismatch(beacon, expected, beacon.codehash);
+>>>>>>> origin/main
         }
 
         LibStoxMigrations.assertNext(bindOrchestratorConfigDeclaration(), chainSafe);
-        assertDelegate(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, chainSafe);
-        assertDelegate(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, chainSafe);
+        if (LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding())) {
+            assertDelegate(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, chainSafe);
+        }
+        if (LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding())) {
+            assertDelegate(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, chainSafe);
+        }
     }
 
     function assertDelegate(bytes32 name, address chainSafe) internal view {
@@ -105,6 +135,7 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
         }
     }
 
+<<<<<<< HEAD
     /// @notice The orchestrator proxy's beacon as an `address`.
     function beaconBinding() internal view returns (ConfigBinding memory) {
         return ConfigBinding(
@@ -115,25 +146,48 @@ contract BindOrchestratorConfig is StoxSafeBundleScript, IStoxScript {
             ),
             ""
         );
+=======
+    /// @notice The chain's live orchestrator beacon.
+    function liveOrchestratorBeacon() internal view returns (address) {
+        return
+            LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+>>>>>>> origin/main
     }
 
-    /// @notice `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK` as an `address`.
-    function initialAdminBinding() internal pure returns (ConfigBinding memory) {
-        return ConfigBinding("", "address", abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK), "");
+    /// @notice `liveOrchestratorBeacon()` as an `address`.
+    function beaconBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(liveOrchestratorBeacon()), "");
+    }
+
+    /// @notice `LibTimelockInvariants.timelockForChainId(block.chainid)` as an
+    /// `address`.
+    function initialAdminBinding() internal view returns (ConfigBinding memory) {
+        return ConfigBinding("", "address", abi.encode(LibTimelockInvariants.timelockForChainId(block.chainid)), "");
     }
 
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        SafeTx[] memory txs = new SafeTx[](3);
-        txs[0] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
-        txs[1] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
-        txs[2] = LibStoxMigrations.recordTx(bindOrchestratorConfigDeclaration());
+        bool bindBeacon = LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
+        bool bindInitialAdmin =
+            LibRootConfigBinding.needsBinding(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
+        SafeTx[] memory txs = new SafeTx[]((bindBeacon ? 1 : 0) + (bindInitialAdmin ? 1 : 0) + 1);
+        uint256 i = 0;
+        if (bindBeacon) {
+            txs[i++] = LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_BEACON_NAME, beaconBinding());
+        }
+        if (bindInitialAdmin) {
+            txs[i++] =
+                LibRootConfigBinding.registerTx(LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, initialAdminBinding());
+        }
+        txs[i] = LibStoxMigrations.recordTx(bindOrchestratorConfigDeclaration());
         return txs;
     }
 
     function assertBound(bytes32 name, ConfigBinding memory binding) internal view {
-        (bool bound, bytes memory value, uint256 registeredAt) = LibRootConfigBinding.boundThisBlock(name, binding);
-        if (!bound) revert OrchestratorConfigBindingMismatch(name, value, registeredAt);
+        (bool isBound, bytes memory value, uint256 registeredAt) = LibRootConfigBinding.bound(name, binding);
+        if (!isBound) revert OrchestratorConfigBindingMismatch(name, value, registeredAt);
     }
 
     /// @inheritdoc SafeBundleScript

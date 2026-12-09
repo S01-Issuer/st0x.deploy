@@ -30,25 +30,23 @@ string constant ST0X_NAME_SUFFIX = " (ST0x)";
 string constant ST0X_SYMBOL_PREFIX = "t";
 
 /// @title LibSecurity
-/// @notice Storage for the ticker and name of the off-chain asset a
-/// `StoxReceiptVault` tokenizes. The vault's own ERC-20 `symbol()` / `name()`
-/// and the wrapping `StoxWrappedTokenVault`'s `symbol()` / `name()` are all
-/// built from these two values, so neither is ever recovered by trimming
-/// another token's string.
+/// @notice Storage for a token's underlying override: ticker, name, ISIN and
+/// the `block.timestamp` it was set at, which
+/// `StoxCorporateActionsFacet.resolveUnderlying` weighs against the snapshot.
 library LibSecurity {
     /// @custom:storage-location erc7201:rain.storage.underlying.1
     /// @dev **DO NOT REORDER — APPEND ONLY.** This struct lives at a fixed
     /// ERC-7201 namespaced slot inside an upgradeable beacon-proxy vault, so
     /// field offsets are positional. New state may only be added at the end
     /// of the struct.
-    /// @param symbol The underlying ticker, e.g. "NVDA". Empty when unset.
+    /// @param ticker The underlying ticker, e.g. "NVDA". Empty when unset.
     /// @param name The underlying asset's name, e.g. "NVIDIA Corporation".
     /// Empty when unset.
     /// @param isin The underlying asset's current ISIN. Empty when unset.
     /// @param timestamp The `block.timestamp` of the last `setUnderlying`.
     /// Zero when unset.
     struct UnderlyingStorage {
-        string symbol;
+        string ticker;
         string name;
         string isin;
         uint256 timestamp;

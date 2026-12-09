@@ -67,5 +67,239 @@
       "survivedAfter": 0,
       "notes": "No survivors, so no test was added and the AFTER numbers are the BEFORE numbers at the same tree. M02 (declaration marked history) and M22 (migration id preimage) are killed only by the migrations.json git-clean regeneration, not by any forge test. The adversarial pass derived the bound admin from LibTimelockInvariants.expectedTimelockAddress(safe) rather than the script's timelockForChainId, which the existing suite already does, and found no candidate."
     }
+  },
+  {
+    "timestamp": "2026-12-01T10:14:04Z",
+    "commit": "9317702de531f25073e38312dfb84eead7841869",
+    "testsAfterCommit": "9317702de531f25073e38312dfb84eead7841869",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2264,
+    "scope": "pr:605 (issue #664): Deploy.sol stox-authoriser pre-deploy arm and checkExistingAuthoriserClone, LibStoxConfig.authoriserInitialAdmin, LibAuthoriserInvariants.adminGrants and its copy into expectedGrants/expectedEuGrants. Two suites forked from public archive RPCs with a private fork cache, where a failure carrying an RPC error scores NO-RUN, never a kill: test/script/Deploy.{authoriserInitialAdmin,beaconInitialOwner,governanceTimelockSafe,tokenBindings,zerogNetworks} + StoxDeploySuites.tokenRowsBaseFork (M01-M12, 69 tests) and Deploy.authoriserInitialAdmin + LibStoxConfig, LibAuthoriserInvariants, LibInvariants, LibIdealRoles, LibEuAuthoriserClone (M13-M39, 66 tests); the 13 Deploy.authoriserInitialAdmin tests run in both, so 122 distinct. No test was written, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 39,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 122,
+      "testsAfter": 122,
+      "filed": [],
+      "killedBefore": 39,
+      "survivedBefore": 0,
+      "killedAfter": 39,
+      "survivedAfter": 0,
+      "notes": "No survivors, so AFTER equals BEFORE at the same tree. Scored on a full re-run after adding the RPC-error rule; every kill names its killing test. M36 (length check accepts shorter values) is killed only by the fuzz test testFuzzAuthoriserInitialAdminRefusesShortValue. Adversarial pass: the binding is only ever set by the 20261130 bind script to each chain timelock, and the clone init reads it, so an existing clone can only carry that admin; checkExistingAuthoriserClone asserts held, not exclusive, admin roles, consistent with assertHeld everywhere else. No candidate."
+    }
+  },
+  {
+    "timestamp": "2026-12-01T15:03:08Z",
+    "commit": "89733bc0a36cfe629ed61d524c13d2f29e1fdf1f",
+    "testsAfterCommit": "72b22afef2aa5159a1fa6025e81b6b8e508e3c5a",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2243,
+    "scope": "pr:604 (issue #662): the StoxDeploySuites authoriser clone declaration and external deployments, LibAuthoriserClone (implementation, cloneData, cloneDeployedAddress), LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME and BuildExpectedState.releasedSuites. Suite: forge test over test/{src/abstract/StoxDeploy*,src/lib/LibAuthoriserClone*,src/lib/LibStoxConfig*,script/BuildExpectedState*,script/Deploy.*}.t.sol forked from public archive RPCs, then forge script BuildExpectedState.sol with the expected state required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M26 with no test written; the two survivors were re-probed with the new test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 26,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 153,
+      "testsAfter": 169,
+      "filed": [],
+      "killedBefore": 24,
+      "survivedBefore": 2,
+      "killedAfter": 26,
+      "survivedAfter": 0,
+      "notes": "M17 (clone salt preimage) and M24 (initial admin binding name preimage) survived: both move the open-salt clone address, but every test derived the expected address from the same library. testCloneDeployedAddressIsPinned pins the address as a literal and kills both. M22 scored NO-RUN on the first pass and KILLED on its rerun. testsAfter counts 169 at testsAfterCommit, which sits on a newer main: one of the 16 extra tests is the pin, the rest came with main. The adversarial pass checked the clone data against the rain-vats 0.2.25 authoriser initialize and the clone address against CloneFactory open-salt derivation and found no candidate."
+    }
+  },
+  {
+    "timestamp": "2026-12-01T12:45:09Z",
+    "commit": "72e3a19f205080273dd0ba23f14a31833016c885",
+    "testsAfterCommit": "b598ee3237a2b5ddd356dd5176791cc26476d915",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2288,
+    "scope": "pr:661 (issue #666): LibTimelockRoleRevoke (batch, operationId, scheduleCalldata, assertNotScheduled, assertRevoked), the 20261109 schedule and execute revoke scripts and their constants. Suite: forge test over test/{src/lib/LibTimelockRoleRevoke*,script/20261109-*}.t.sol forked from archive RPCs with a private fork cache; failures re-run up to twice, and a failure still carrying an RPC error scores NO-RUN, never a kill. 57 mutants: M01-M21 library, M22-M25 constants, S26-S43 schedule script, E44-E57 execute script. No test was written before the BEFORE pass, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 60,
+      "candidates": 1,
+      "confirmed": 1,
+      "testsBefore": 57,
+      "testsAfter": 58,
+      "filed": [
+        "#668"
+      ],
+      "killedBefore": 57,
+      "survivedBefore": 0,
+      "killedAfter": 60,
+      "survivedAfter": 0,
+      "notes": "BEFORE: 57/57 killed. The adversarial pass found #668: an empty role set gave a no-op batch whose operation id ignored the target and account, and an assertRevoked that passed vacuously. The fix reverts NoRolesToRevoke in batch (covering operationId, scheduleCalldata and assertNotScheduled) and in assertRevoked; testEveryEntryPointRefusesAnEmptyRoleSet kills F01 (batch guard dropped) and F02 (assertRevoked guard dropped), and the non-empty fuzz tests kill F03 (guard widened to one role). The fix mutants ran against test/src/lib/LibTimelockRoleRevoke.t.sol at testsAfterCommit. E50 scored NO-RUN once (a failure the suite could not name) and KILLED on its re-run."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T15:37:53Z",
+    "commit": "805878600fb9265a769e6d1b5e6649759b6e5aa8",
+    "testsAfterCommit": "805878600fb9265a769e6d1b5e6649759b6e5aa8",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2668,
+    "scope": "pr:687 (issue #688): the three root-line onto declarations #687 moved (20261109 schedule-revoke onto SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, 20261123 execute-zerog onto EXECUTE_REVOKE_SERVICE_SIGNER, 20261111 qsep onto HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK) and migrations.json. Suite: forge build, forge script BuildMigrations.sol (a revert scores a [FAIL] regen-BuildMigrations kill, a build failure is unscorable), migrations.json required git-clean, then forge test over BuildMigrationsDeclared, ZerogRootLine and the matching script root-line contracts (106 tests) forked from archive RPCs. A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 10,
+      "candidates": 1,
+      "confirmed": 1,
+      "testsBefore": 106,
+      "testsAfter": 106,
+      "filed": [
+        "#689"
+      ],
+      "killedBefore": 10,
+      "survivedBefore": 0,
+      "killedAfter": 10,
+      "survivedAfter": 0,
+      "notes": "M01-M09 (each moved onto swapped back or elsewhere, or history set true) are killed by BuildMigrations itself reverting (ForkedLine and kin), which CI runs as the migrations.json git-clean step; M10 (manifest hand-edit) is killed by git-clean. No forge test is reached on those mutants, so the regeneration is the guard. The adversarial pass checked #687 against the CLAUDE.md root-line insertion rule and filed #689: tQSEP was declared onto EXECUTE_REVOKE_SERVICE_SIGNER from #591 to #687, which becomes the live head once the new order executes the revoke, so an old-order tQSEP artifact would then land ahead of execute-zerog and fork the line."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T14:54:49Z",
+    "commit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "testsAfterCommit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2639,
+    "scope": "pr:624 (issue #678), library half: LibRootConfigBinding (needsBinding, bound, RootNameBoundToOther), LibStoxMigrations.recordOnlyBundle, LibTimelockRoleRevoke.assertNotPending (RevokePending), LibZerogOrchestratorRoles (grants() for block.chainid, pairOf, GRANT_COUNT, assertGranted, assertNoneGranted). Suite: forge test over test/src/lib/{LibRootConfigBinding,LibStoxMigrations,LibStoxMigrations.declarations,LibTimelockRoleRevoke,LibZerogOrchestratorRoles}.t.sol, excluding the fork test testGovernanceTimelockExecutionOnEveryDeploymentNetwork, which reads none of the scoped code and was rate-limited by public RPCs; a failure carrying an RPC error scores NO-RUN, never a kill. 60 mutants: R01-R19 LibRootConfigBinding, S01-S05 recordOnlyBundle, T01-T09 assertNotPending, Z01-Z27 LibZerogOrchestratorRoles. No test was written before the BEFORE pass, so every kill credits a pre-existing test.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 60,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 59,
+      "testsAfter": 59,
+      "filed": [],
+      "killedBefore": 54,
+      "survivedBefore": 6,
+      "killedAfter": 54,
+      "survivedAfter": 6,
+      "notes": "BEFORE: 54/60 killed, 0 NO-RUN, 0 harness errors. The 6 survivors are equivalent or unreachable and are recorded in audit/known-false-positives.md: R01-R03 (needsBinding unbound test as ||, or one term alone; the config registry makes unbound, registeredAt == 0 and typeHash == 0 the same condition), Z03 (authoriser expectedGrants with Safe and timelock swapped; the orchestrator pairs grantees are constants), Z14 (pairOf NotExpected revert unreachable from grants()), Z15 (pairOf loop skipping index 0, DEFAULT_ADMIN_ROLE, never looked up). No test was added, so testsAfterCommit equals commit. Adversarial pass: no candidate; each NatSpec claim (needsBinding three arms, bound triple, record-only bundle as the record call alone, assertNotPending refusing waiting and ready only, grants() as the five pairs on block.chainid with orchestrator 0x3A73...03E2 and GRANTEE_ORCHESTRATOR the same address) checked against the code and the real ConfigRegistry / TimelockController."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T15:04:07Z",
+    "commit": "4ff8104eb4d659390e31b9e7eb2580b209116d89",
+    "testsAfterCommit": "97e12c78734a5aae51b91a89cfae6bbc6e23f568",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2378,
+    "scope": "pr:670 (issue #673): the sites #670 renamed (underlyingSymbol -> underlyingTicker, storage symbol -> ticker, setUnderlying/UnderlyingSet ticker params, MalformedUnderlyingTicker) in src/concrete/StoxCorporateActionsFacet.sol, and the wrapper's underlyingTicker.selector read in src/concrete/StoxWrappedTokenVault.sol. 20 mutants: F01-F16 facet, W01-W04 wrapper. Suite: forge test over test/src/concrete/{StoxReceiptVault.underlying*,StoxWrappedTokenVault}.t.sol, no forks. Two views of each mutant at commit: the suite as-is, and a pin-neutral view that counts a test failing on a pinned candidate address ('... address mismatch' in setUp or LibTestDeploy) as not run, since it never reached its assertion. No test was written before the BEFORE pass. AFTER tests target the code as it is on main, which later PRs reshaped (resolveUnderlying, single-field setters, no ERC-20 storage write).",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 20,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 74,
+      "testsAfter": 88,
+      "filed": [],
+      "killedBefore": 14,
+      "survivedBefore": 6,
+      "killedAfter": 19,
+      "survivedAfter": 1,
+      "notes": "As-is suite at commit: 20/20 killed, but every facet and wrapper mutant also fails the integration setUp and every wrapper test on the pinned Zoltu address, so those kills say nothing about behaviour. Pin-neutral at commit: 14/20; killed/survived Before counts use this view. Killers credit pre-existing tests in StoxReceiptVault.underlying.t.sol (deployCodeTo, unpinned): testSetUnderlyingStoresValues/Overwrites (F01,F03,F04,F11,F12,F13), testSetUnderlyingMalformedTickerReverts/TickerLengthBoundary/ChecksInOrder (F05,F07,F08), testSetUnderlyingMalformedIsinReverts and others (F06), testSetUnderlyingEmitsEvent/UnderlyingSetIndexesSender (F09,F10,F16), testSetUnderlyingWritesOzErc20Slots (F15). Survivors: F02 (listing fallback dropped), W01-W04 (wrapper reads underlyingName / asset symbol, drops the s, accepts an empty ticker), F14 (vaultSymbol(underlyingTicker()) instead of newTicker). F14 is equivalent at commit: the ticker is written before _symbol, so underlyingTicker() already returns newTicker; main no longer writes _symbol, so it has no counterpart. AFTER on the main-based branch (testsAfterCommit), both views: testUnsetTickerFallsBackToListingTicker kills F02 (main's resolveUnderlying listing ticker line); testSymbolIsUnderlyingTickerPlusS kills W01-W03; testSymbolEmptyOrMissingTickerFallsBack kills W01, W02, W04. The wrapper tests use a Clones clone of an implementation built from source, so no pin intercepts them. testsBefore counts the in-scope tests at commit; testsAfter those at testsAfterCommit, where main had added StoxReceiptVault.underlyingSingleField.t.sol and other tests. No NO-RUN in the scored passes; an abandoned attempt to regenerate pins per mutant with script/Build.sol failed (Build.sol reverts on its second run under a mutated facet) and its results were discarded. Adversarial pass: the interface NatSpec (ticker else listing ticker else empty; oldTicker is underlyingTicker() before the update; wrapper symbol ticker+s else w+symbol) matches the code; no released sol-v* tag exposes underlyingSymbol under IStoxUnderlyingV2; no candidate."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T20:12:06Z",
+    "commit": "927a92144dcf5b925646c6ba7a6e9017c51294e5",
+    "testsAfterCommit": "2fa72404903dc467c25ed0011f57cf2eb39e97c3",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2639,
+    "scope": "pr:624 (issue #678), script half: the live-state action selection (act vs record-only vs refuse) and post-checks #624 changed in the 20261006 orchestrator-admin-to-timelock, 20261022 bind-beacon-initial-owner, 20261103 hand-safe-owned-base-vaults-to-timelock, 20261109 schedule/execute-revoke-service-signer, 20261111 qsep-set-fleet-authoriser, 20261113 bind-orchestrator-config, 20261123 execute-zerog-orchestrator-roles and 20261130 bind-authoriser-initial-admin scripts (the 20261123 schedule script only changed pure to view). Suite per script: forge test over its own test/script/<script>*.t.sol files forked from archive RPCs with a private foundry HOME (the shared hyperliquid fork cache held latest-state data). A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 107,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 448,
+      "testsAfter": 453,
+      "filed": [],
+      "killedBefore": 98,
+      "survivedBefore": 9,
+      "killedAfter": 106,
+      "survivedAfter": 1,
+      "notes": "104 authored mutants; D09, H07 and H11 had duplicate targets and were split into unique a/b mutants (107). Survivors BEFORE: F04, F05 (tQSEP bundleName arms), F19, F20 (post-swap owner check), H11b (execute accepts a batch not done), H12, H13 (0G roles post-state grants), C04 (preflight grant maps), C06. AFTER: killed by testBundleNameNamesOnlyTheCallsTheBundleCarries (strengthened in place), testPostStateAfterTheSwapRefusesAVaultTheSafeDoesNotOwn, testExecuteRefusesTheBatchNotDoneAfterExecution, testPostStateRefusesTheAuthoriserMissingAnExpectedGrant, testPostStateRefusesTheOrchestratorWithoutItsTimelockAdmin and testPreflightSkipsTheGrantMapsOnceNoVaultIsOnTheSafe. C06 (the VaultStillOnSafe revert) is unreachable and recorded in audit/known-false-positives.md. testsAfter adds the five new tests to the BEFORE per-script baselines (C 80 to 81, F 36 to 37, H 70 to 73). Group C first hit an RPC 429 and was re-run. The adversarial pass found no NatSpec-versus-code candidate."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T16:20:54Z",
+    "commit": "3fb8bb6d836c88982beb6069479ddf2f29d57fea",
+    "testsAfterCommit": "3fb8bb6d836c88982beb6069479ddf2f29d57fea",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2399,
+    "scope": "pr:655 (issue #675): StoxCorporateActionsFacet setUnderlyingTicker, setUnderlyingName, setUnderlyingIsin and the shared _setUnderlying (owner check, ticker/name/ISIN validation and order, UnderlyingSet arguments, the four storage writes, the ERC-20 symbol/name writes), each setter argument choice and onlyDelegatecalled gate. Suite: Build.sol plus forge fmt repeated to a fixed point so the facet candidate pins follow the mutation, then forge test --fuzz-seed 675 over StoxReceiptVaultUnderlying(SingleField)Test (36 tests); survivors confirmed against a wider match adding StoxCorporateActionsFacetTest.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 43,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 36,
+      "testsAfter": 36,
+      "filed": [],
+      "killedBefore": 40,
+      "survivedBefore": 3,
+      "killedAfter": 40,
+      "survivedAfter": 3,
+      "notes": "M39-M41 (dropping onlyDelegatecalled from the three single-field setters) survive the per-mutant suite and the wider one, and are equivalent at the scanned commit: each setter reads underlyingTicker/underlyingName/assetId, which are public and onlyDelegatecalled, so a direct call still reverts FacetMustBeDelegatecalled. On main (#593 reads through the ungated internal resolveUnderlying) the same three mutations are KILLED by the existing testEveryEntryPointDirectCallReverts, so no test was added. The adversarial pass found no candidate: listing values are validated at init with the same LibSecurity functions, and no release tag carries setUnderlying, so no stored override can hold values that fail current validation."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T16:54:25Z",
+    "commit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "testsAfterCommit": "1049edba5761d4fd0dce4263174dfc072cd55427",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2523,
+    "scope": "pr:593 (issue #677): StoxCorporateActionsFacet resolveUnderlying (override vs snapshot asOf, snapshot entry, older override, listing; found/timestamp conditions), underlyingTicker/underlyingName/assetId, resolvedName/resolvedSymbol and the legacy ERC-20 fallback, setUnderlying/_setUnderlying event old values and storage, the single-field setters reading through resolveUnderlying; StoxReceiptVault name/symbol self-staticcall and fallback; LibFacetForward.forward; LibUnderlyingSnapshot rootHeader/lookup; the StoxDeploySuites facet snapshot-root dependency. Suite: Build.sol plus forge fmt repeated to a fixed point so candidate pins follow each mutation, then forge test over the nine issue-named test files (112 tests); the three deploy-suite mutants ran over test/src/abstract/StoxDeploy*.t.sol (56 tests). A run that hit an RPC error scores NO-RUN, never a kill.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 168,
+      "testsAfter": 168,
+      "filed": [],
+      "killedBefore": 71,
+      "survivedBefore": 2,
+      "killedAfter": 71,
+      "survivedAfter": 2,
+      "notes": "Both survivors are equivalent and recorded in audit/known-false-positives.md: L05 (forward buffer at memory 0; forward always ends in an assembly return or revert) and U10 (rootHeader short-root check < to <=; a 38-byte root fails the shard check with the same error). No test was added. D01-D03 (the facet snapshot-root dependency dropped, expecting TOFU code, at the TOFU address) are all killed by the deploy-suite tests."
+    }
+  },
+  {
+    "timestamp": "2026-12-02T18:18:21Z",
+    "commit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "testsAfterCommit": "22e9d9d978f85fdd7a1315c4e0e7d297ab4a57eb",
+    "publishedTag": "sol-v0.1.30",
+    "commitsAheadOfTag": 2369,
+    "scope": "pr:603 (issue #667): StoxCorporateActionsFacet.setUnderlying (owner check, ticker/name/ISIN validation and error ids, UnderlyingSet old/new values, the stored override and timestamp, the ERC-20 _symbol/_name writes), assetId override then fallback, both onlyDelegatecalled gates, and LibSecurity (storage layout, namespace, masks, tickerWellFormed, nameWellFormed, isinWellFormed). Suite: generated pins reset, Build.sol plus forge fmt repeated to a fixed point, then forge test over the importers of the facet, IStoxUnderlyingV2 and LibSecurity (364 tests). NET errors and build failures score NO-RUN.",
+    "tool": "adversarial-mutation-test",
+    "skillVersion": "0.35.0",
+    "summary": {
+      "behaviours": 73,
+      "candidates": 0,
+      "confirmed": 0,
+      "testsBefore": 364,
+      "testsAfter": 364,
+      "filed": [],
+      "killedBefore": 72,
+      "survivedBefore": 1,
+      "killedAfter": 72,
+      "survivedAfter": 1,
+      "notes": "M63 (isinWellFormed Luhn carry > 9 to >= 9) is equivalent: a doubled digit is even, so never 9; recorded in audit/known-false-positives.md. An earlier mutant dropping CMASK_ASCII & in nameWellFormed was found equivalent before probing and replaced. No test was added. Adversarial pass: ISIN Luhn direction, letter expansion and positional rules, ticker and name masks, and the event and fallback semantics checked against IStoxUnderlyingV2 and IStoxAssetIdV1; no candidate. Note on main, not a finding at the scanned commit: resolveUnderlying uses a strict o.timestamp > asOf, so an override set in the same block as a snapshot asOf loses to the snapshot (pinned by testOverrideAtAsOfLosesToSnapshotEntry)."
+    }
   }
 ]

@@ -3,23 +3,32 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+<<<<<<< HEAD
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.45/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.45/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     CREATION_CODE as CONFIG_REGISTRY_CREATION_CODE
-} from "rain-deploy-0.1.45/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
+=======
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {
+    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
+    CREATION_CODE as CONFIG_REGISTRY_CREATION_CODE
+} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
+>>>>>>> origin/main
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     CREATION_CODE as CLONE_FACTORY_V8_CREATION_CODE
-} from "rain-factory-deploy-0.2.14/src/generated/0_2_5/CloneFactory.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.14/src/concrete/CloneFactory.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_2_5/CloneFactory.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.22/src/concrete/CloneFactory.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.25/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxCorporateActionsFacet} from "../../src/concrete/StoxCorporateActionsFacet.sol";
 import {
@@ -94,6 +103,7 @@ library LibTestTokenEnvironment {
     function deploy(Vm vm, address usOwner, address euOwner) internal returns (IAuthorizeV1, IAuthorizeV1) {
         (address receiptBeacon, address vaultBeacon, address wrapperBeacon) = deployBeacons(vm);
         LibRainDeploy.deployZoltu(type(StoxCorporateActionsFacet).creationCode);
+        LibTestDeploy.deployUnderlyingSnapshot(vm);
         IAuthorizeV1 usAuthorizer = newAuthorizer(vm, usOwner);
         IAuthorizeV1 euAuthorizer = newAuthorizer(vm, euOwner);
         bindBeacon(vm, LibStoxConfig.VAULT_BEACON_NAME, vaultBeacon);

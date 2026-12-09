@@ -6,7 +6,7 @@ import {HandSafeOwnedBaseVaultsToTimelockRootLineTest} from "./HandSafeOwnedBase
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 
 /// @title HandSafeOwnedBaseVaultsToTimelockOffBaseRootLineTest
-/// @notice Off Base, on Ethereum, the bundle is the record alone.
+/// @notice On Ethereum every production vault is already on the timelock, so the bundle is the record alone.
 contract HandSafeOwnedBaseVaultsToTimelockOffBaseRootLineTest is HandSafeOwnedBaseVaultsToTimelockRootLineTest {
     function network() internal pure override returns (string memory) {
         return LibStoxDeployNetworks.ETHEREUM;

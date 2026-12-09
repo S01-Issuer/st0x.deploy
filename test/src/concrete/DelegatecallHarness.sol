@@ -3,7 +3,8 @@
 pragma solidity =0.8.25;
 
 import {LibCorporateAction} from "../../../src/lib/LibCorporateAction.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+import {LibFacetForward} from "../../../src/lib/LibFacetForward.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 
 /// @dev Minimal harness that delegates calls to a facet. Also exposes an
 /// `authorizer()` function so the facet's `OffchainAssetReceiptVault(address
@@ -36,15 +37,7 @@ contract DelegatecallHarness {
     }
 
     fallback() external payable {
-        address target = FACET;
-        assembly {
-            calldatacopy(0, 0, calldatasize())
-            let success := delegatecall(gas(), target, 0, calldatasize(), 0, 0)
-            returndatacopy(0, 0, returndatasize())
-            switch success
-            case 0 { revert(0, returndatasize()) }
-            default { return(0, returndatasize()) }
-        }
+        LibFacetForward.forward(FACET);
     }
 
     receive() external payable {}
