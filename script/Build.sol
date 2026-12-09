@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.57/src/lib/LibRainDeploySnapshot.sol";
 import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
@@ -239,15 +239,15 @@ contract Build is Script, StoxDeploySuites {
         genProxyLib(GEN_TOKEN_PROXY_PATH, "LibStoxTokenProxy", params, LibProdTokenParams.tokenDependencies());
     }
 
-    /// @notice Writes a proxy's runtime code. Every network's entry holds the same beacon, so one code serves all.
+    /// @notice Writes a proxy's runtime code on Base.
     function genProxyLib(
         string memory path,
         string memory libName,
         RegistryBeaconProxyParams memory params,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal {
         bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-                Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
+                Vm(address(vm)), params, LibRainDeploy.BASE, LibSafeInvariants.BASE_CHAIN_ID, dependencies
             );
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
