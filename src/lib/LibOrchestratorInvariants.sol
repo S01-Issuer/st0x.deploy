@@ -5,6 +5,7 @@ pragma solidity ^0.8.25;
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
+import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
 import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
@@ -158,34 +159,30 @@ library LibOrchestratorInvariants {
         }
     }
 
-    /// @return The mint-caps orchestrator beacon: the active chain's live orchestrator beacon.
-    function mintCapsBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+    /// @return The mint-caps orchestrator beacon.
+    function mintCapsBeacon() internal pure returns (address) {
+        return LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON;
     }
 
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
     /// `LibProdOrchestratorParams.orchestratorParams()` deploys.
     /// @return The mint-caps orchestrator instance.
-    function mintCapsInstance() internal view returns (address) {
+    function mintCapsInstance() internal pure returns (address) {
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(
             LibProdOrchestratorParams.orchestratorParams()
         );
     }
 
     /// @notice Assert the mint-caps orchestrator beacon on the active chain:
-    /// it has the chain's live orchestrator beacon codehash, points at the
-    /// orchestrator that beacon serves and is owned by the chain's prod
+    /// it has the `ST0xOrchestratorBeacon` codehash, points at the
+    /// current-release orchestrator and is owned by the chain's prod
     /// governance timelock.
     function assertMintCapsBeaconSet() internal view {
         LibBeaconInvariants.assertBeaconInvariants(
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(
-                block.chainid
-            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(
-                block.chainid
-            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+            LibProdDeployCurrent.ST0X_ORCHESTRATOR,
+            LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH
         );
     }
 

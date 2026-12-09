@@ -73,11 +73,14 @@ contract DeployPreDeployCheckHarness is Deploy {
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
-        uint256 head = 3;
+        string[] memory beacons = beaconOwnerSuites();
+        uint256 head = 2 + beacons.length;
         string[] memory names = new string[](head + 2 * configs.length);
         names[0] = GOVERNANCE_TIMELOCK;
-        names[1] = ORCHESTRATOR_PROXY;
-        names[2] = AUTHORISER;
+        for (uint256 i = 0; i < beacons.length; i++) {
+            names[1 + i] = beacons[i];
+        }
+        names[1 + beacons.length] = AUTHORISER;
         for (uint256 i = 0; i < configs.length; i++) {
             names[head + 2 * i] = tokenSuiteName(configs[i]);
             names[head + 1 + 2 * i] = string.concat(tokenSuiteName(configs[i]), WRAPPER_SUFFIX);

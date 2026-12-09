@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {
@@ -25,16 +24,14 @@ import {StoxCorporateActionsFacet} from "../../src/concrete/StoxCorporateActions
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
-import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
+import {LibProdDeployV4 as V4} from "../../src/generated/LibProdDeployV4.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {LibLocalProdState} from "./LibLocalProdState.sol";
 import {LibTestDeploy} from "./LibTestDeploy.sol";
 
 /// @title LibTestTokenEnvironment
-/// @notice What production tokens deploy into on the local EVM: the active
-/// chain's live receipt, vault and wrapper beacons, upgraded by their owner to
-/// the candidate implementations, the V8 clone factory and ConfigRegistry, and
+/// @notice What production tokens deploy into on the local EVM: the receipt
+/// and vault beacon suites serving the candidate implementations and owned by
+/// the bound beacon initial owner, the V8 clone factory and ConfigRegistry, and
 /// the root authority's beacon and RBAC bindings.
 library LibTestTokenEnvironment {
     function deployFactoryAndRegistry() internal {
@@ -43,31 +40,24 @@ library LibTestTokenEnvironment {
     }
 
     /// The candidate implementations, the V8 clone factory and ConfigRegistry,
-    /// then the active chain's live beacons, the receipt, vault and wrapper
-    /// beacons upgraded by their owner to the candidate implementations.
-    /// @return The receipt, vault and wrapper beacons.
-    function deployBeacons(Vm vm) internal returns (address, address, address) {
+    /// `beaconInitialOwner` bound as the beacon initial owner, then the receipt
+    /// and vault beacon suites at their Zoltu addresses.
+    /// @return The receipt beacon and the vault beacon.
+    function deployBeacons(Vm vm, address beaconInitialOwner) internal returns (address, address) {
         LibTestDeploy.deployImplementations(vm);
         deployFactoryAndRegistry();
-        LibLocalProdState.beacons(vm, block.chainid);
-        address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
-        address receiptBeacon = beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX];
-        address vaultBeacon = beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
-        address wrapperBeacon = beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
-        upgrade(vm, receiptBeacon, LibProdDeployCurrent.STOX_RECEIPT);
-        upgrade(vm, vaultBeacon, LibProdDeployCurrent.STOX_RECEIPT_VAULT);
-        upgrade(vm, wrapperBeacon, LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT);
-        return (receiptBeacon, vaultBeacon, wrapperBeacon);
-    }
-
-    /// `beacon`'s owner points it at `implementation`.
-    function upgrade(Vm vm, address beacon, address implementation) internal {
-        vm.prank(UpgradeableBeacon(beacon).owner());
-        UpgradeableBeacon(beacon).upgradeTo(implementation);
-    }
-
-    function bindBeacon(Vm vm, bytes32 name, address beacon) internal {
-        LibTestDeploy.bind(vm, LibRegistryAuthority.ROOT_AUTHORITY, name, "address", abi.encode(beacon));
+        LibTestDeploy.bind(
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
+            "address",
+            abi.encode(beaconInitialOwner)
+        );
+        address receiptBeacon = LibRainDeploy.deployZoltu(V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE);
+        require(receiptBeacon == V4.STOX_RECEIPT_BEACON_CANDIDATE, "receipt beacon");
+        address vaultBeacon = LibRainDeploy.deployZoltu(V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE);
+        require(vaultBeacon == V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE, "vault beacon");
+        return (receiptBeacon, vaultBeacon);
     }
 
     function newAuthorizer(Vm vm, address admin) internal returns (IAuthorizeV1) {
@@ -91,15 +81,25 @@ library LibTestTokenEnvironment {
     }
 
     /// @return The US and EU authorizers, administered by `usOwner` and `euOwner`.
-    function deploy(Vm vm, address usOwner, address euOwner) internal returns (IAuthorizeV1, IAuthorizeV1) {
-        (address receiptBeacon, address vaultBeacon, address wrapperBeacon) = deployBeacons(vm);
+    function deploy(Vm vm, address beaconInitialOwner, address usOwner, address euOwner)
+        internal
+        returns (IAuthorizeV1, IAuthorizeV1)
+    {
+        (address receiptBeacon, address vaultBeacon) = deployBeacons(vm, beaconInitialOwner);
         LibRainDeploy.deployZoltu(type(StoxCorporateActionsFacet).creationCode);
         LibTestDeploy.deployUnderlyingSnapshot(vm);
         IAuthorizeV1 usAuthorizer = newAuthorizer(vm, usOwner);
         IAuthorizeV1 euAuthorizer = newAuthorizer(vm, euOwner);
-        bindBeacon(vm, LibStoxConfig.VAULT_BEACON_NAME, vaultBeacon);
-        bindBeacon(vm, LibStoxConfig.RECEIPT_BEACON_NAME, receiptBeacon);
-        bindBeacon(vm, LibStoxConfig.WRAPPER_BEACON_NAME, wrapperBeacon);
+        LibTestDeploy.bind(
+            vm, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon)
+        );
+        LibTestDeploy.bind(
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            "address",
+            abi.encode(receiptBeacon)
+        );
         bindRbac(vm, LibStoxConfig.RBAC_US_NAME, usOwner, usAuthorizer);
         bindRbac(vm, LibStoxConfig.RBAC_EU_NAME, euOwner, euAuthorizer);
         return (usAuthorizer, euAuthorizer);

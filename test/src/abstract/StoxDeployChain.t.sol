@@ -3,11 +3,6 @@
 pragma solidity =0.8.25;
 
 import {RainDeployVerifyChain} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifyChain.sol";
-import {
-    DeployDeclaration,
-    DeploySuite,
-    RainDeploySuitesBase
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
@@ -36,14 +31,5 @@ contract StoxDeployChainTest is StoxDeploySuites, RainDeployVerifyChain {
             abi.encode(address(1))
         );
         vm.etch(CONFIG_REGISTRY_ADDRESS, hex"");
-    }
-
-    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
-        internal
-        view
-        override(RainDeploySuitesBase, StoxDeploySuites)
-        returns (bytes32)
-    {
-        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
     }
 }

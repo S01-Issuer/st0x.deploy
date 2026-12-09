@@ -102,7 +102,7 @@ contract LibIdealRolesTest is Test {
         }
     }
 
-    function testMintCapsGranteesAreTheChainsProdTimelockNotTheCandidate() external view {
+    function testMintCapsGranteesAreTheChainsProdTimelockNotTheCandidate() external pure {
         SupportedNetwork[] memory nets = networks();
         for (uint256 c = 0; c < nets.length; c++) {
             (, address timelock) = principals(nets[c].chainId);
@@ -134,7 +134,7 @@ contract LibIdealRolesTest is Test {
 
     /// @notice 0G lists the same five contracts as every other chain: it runs
     /// the orchestrator, so both orchestrators are expected to hold roles there.
-    function testZerogListsTheOrchestrator() external view {
+    function testZerogListsTheOrchestrator() external pure {
         uint256 id = LibSafeInvariants.ZEROG_CHAIN_ID;
         ContractRoles[] memory roles = LibIdealRoles.contractRoles(id);
         assertEq(roles.length, 5);

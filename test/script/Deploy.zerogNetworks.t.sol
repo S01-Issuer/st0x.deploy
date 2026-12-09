@@ -16,7 +16,6 @@ contract DeployZerogNetworksTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
     function setUp() public {
-        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         harness = new DeployPreDeployCheckHarness();
     }
 
