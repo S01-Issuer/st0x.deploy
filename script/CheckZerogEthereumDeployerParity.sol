@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
+import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 
@@ -17,6 +18,7 @@ import {
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
+import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
 /// @notice The fork behind a network alias is another chain.
 /// @param network The `foundry.toml` rpc alias.
@@ -30,7 +32,8 @@ error ParityWrongChain(string network, uint256 chainId);
 /// @param actual The live nonce.
 error ParityDeployerNonce(string network, address deployer, uint256 expected, uint256 actual);
 
-/// @notice A new token's slot holds a vault with another symbol.
+/// @notice A new token's slot holds a vault with another name or symbol, or one neither the chain's governance timelock
+/// nor its token-owner Safe owns.
 /// @param network The `foundry.toml` rpc alias of the chain.
 /// @param slot The deployers' creation index.
 /// @param vault The vault at the slot.
@@ -39,7 +42,7 @@ error ParityTokenMismatch(string network, uint256 slot, address vault);
 /// @title CheckZerogEthereumDeployerParity
 /// @notice Read-only: forks 0G and Ethereum at head and reverts unless both chains' 0.1.1 vault and wrapper deployers
 /// stand at the token counts a step of the tANT and tZSTK rollout expects, and the slots already created hold tANT and
-/// tZSTK, so the two tokens get the same addresses on both. Run
+/// tZSTK owned by the chain's timelock or token-owner Safe, so the two tokens get the same addresses on both. Run
 /// `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
 /// `ETHEREUM_RPC_URL` set; it broadcasts nothing.
 contract CheckZerogEthereumDeployerParity is Script {
@@ -75,7 +78,7 @@ contract CheckZerogEthereumDeployerParity is Script {
     }
 
     /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new
-    /// token's slot below `count` holds a vault with that token's symbol.
+    /// token's slot below `count` holds that token.
     /// @param network The `foundry.toml` rpc alias.
     /// @param chainId The chain id `network` must fork.
     /// @param count The expected token count.
@@ -98,14 +101,24 @@ contract CheckZerogEthereumDeployerParity is Script {
                 LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1,
                 VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * slot + 1
             );
-            if (
-                keccak256(bytes(IERC20Metadata(vault).symbol()))
-                    != keccak256(bytes(tokens[slot - ZEROG_NEW_TOKENS_FIRST_SLOT].symbol))
-            ) {
+            if (!isTeamToken(vault, tokens[slot - ZEROG_NEW_TOKENS_FIRST_SLOT])) {
                 revert ParityTokenMismatch(network, slot, vault);
             }
         }
         console2.log(network, "0.1.1 deployers at token count", count);
+    }
+
+    /// @notice Whether `vault` has `expected`'s name and symbol and the active chain's timelock or token-owner Safe owns
+    /// it. The deployer is open to anyone, so a name and symbol alone do not make a vault the team's.
+    /// @param vault The vault at the slot.
+    /// @param expected The token the slot must hold.
+    /// @return Whether the vault is the team's `expected`.
+    function isTeamToken(address vault, ZerogNewToken memory expected) internal view returns (bool) {
+        address owner = Ownable(vault).owner();
+        return keccak256(bytes(IERC20Metadata(vault).symbol())) == keccak256(bytes(expected.symbol))
+            && keccak256(bytes(IERC20Metadata(vault).name())) == keccak256(bytes(expected.name))
+            && (owner == LibTimelockInvariants.timelockForChainId(block.chainid)
+                || owner == LibSafeInvariants.safeForChainId(block.chainid));
     }
 
     /// @notice Reverts unless `deployer` on `network` is at nonce `expected`.
