@@ -108,8 +108,8 @@ contract CheckZerogEthereumDeployerParity is Script {
         console2.log(network, "0.1.1 deployers at token count", count);
     }
 
-    /// @notice Whether `vault` has `expected`'s name and symbol and the active chain's timelock or token-owner Safe owns
-    /// it. The deployer is open to anyone, so a name and symbol alone do not make a vault the team's.
+    /// @notice Whether `vault` has `expected`'s name and symbol and the active chain's timelock or token-owner Safe
+    /// owns it. The deployer is open to anyone, so a name and symbol alone do not make a vault the team's.
     /// @param vault The vault at the slot.
     /// @param expected The token the slot must hold.
     /// @return Whether the vault is the team's `expected`.
