@@ -42,6 +42,8 @@ import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {LibStoxBeaconPerNetwork} from "../src/lib/LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -1152,18 +1154,14 @@ contract Build is Script, StoxDeploySuites {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](4);
-        dependencies[0] =
+        DeployDependency[] memory invariant = new DeployDependency[](2);
+        invariant[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
-        dependencies[1] =
+        invariant[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_0_1_32,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_0_1_32
-        });
-        dependencies[3] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_0_1_32, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_32
-        });
+        NetworkDependency[] memory dependencies = LibStoxBeaconPerNetwork.dependencies(
+            invariant, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
+        );
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
             suite: ORCHESTRATOR_PROXY,
