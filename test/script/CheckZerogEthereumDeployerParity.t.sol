@@ -2,8 +2,17 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {IERC20} from "@openzeppelin-contracts-5.7.0/token/ERC20/IERC20.sol";
+import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
+import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {
+    OFFCHAIN_ASSET_RECEIPT_VAULT_STORAGE_LOCATION,
+    OffchainAssetReceiptVault,
+    OffchainAssetReceiptVaultConfigV2
+} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 
 import {
     ParityDeployerNonce,
@@ -11,11 +20,14 @@ import {
     ParityWrongChain
 } from "../../script/CheckZerogEthereumDeployerParity.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
+import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
+import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {PermissiveAuthorizer} from "../src/concrete/PermissiveAuthorizer.sol";
 import {CheckZerogEthereumDeployerParityHarness} from "./CheckZerogEthereumDeployerParityHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
@@ -60,6 +72,11 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
     /// @notice The unified deployer is open: an outsider creates, naming any `admin` as the vault's owner.
     function createOnEthereumFor(address admin, string memory name, string memory symbol) internal {
         vm.selectFork(sEthereumFork);
+        createFor(admin, name, symbol);
+    }
+
+    /// @notice An outsider creates on the selected fork, naming `admin` as the vault's owner.
+    function createFor(address admin, string memory name, string memory symbol) internal {
         vm.prank(address(0xBEEF));
         IStoxUnifiedDeployerV1(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1)
             .newTokenAndWrapperVault(
@@ -77,14 +94,47 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
     }
 
     function expectTokenMismatch(uint256 slot) internal {
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                ParityTokenMismatch.selector,
-                LibStoxDeployNetworks.ETHEREUM,
-                slot,
-                vm.computeCreateAddress(VAULT_DEPLOYER, 3 + 2 * slot + 1)
-            )
+        expectTokenMismatchOn(LibStoxDeployNetworks.ETHEREUM, slot);
+    }
+
+    function expectTokenMismatchOn(string memory network, uint256 slot) internal {
+        vm.expectRevert(abi.encodeWithSelector(ParityTokenMismatch.selector, network, slot, vaultAt(slot)));
+    }
+
+    /// @notice The vault at creation index `slot`, at the same address on both chains.
+    function vaultAt(uint256 slot) internal pure returns (address) {
+        return vm.computeCreateAddress(VAULT_DEPLOYER, 3 + 2 * slot + 1);
+    }
+
+    /// @notice An outsider creates `name` and `symbol` at creation index `slot` on Ethereum as its own admin and points
+    /// the vault at an authoriser that permits everything.
+    function createOnOutsidersAuthoriser(uint256 slot, string memory name, string memory symbol)
+        internal
+        returns (OffchainAssetReceiptVault vault)
+    {
+        createOnEthereumFor(address(0xBEEF), name, symbol);
+        vault = OffchainAssetReceiptVault(payable(vaultAt(slot)));
+        PermissiveAuthorizer authoriser = new PermissiveAuthorizer();
+        vm.mockCall(
+            address(authoriser),
+            abi.encodeCall(IERC165.supportsInterface, (type(IAuthorizeV1).interfaceId)),
+            abi.encode(true)
         );
+        // The vault takes only an authoriser with an admin over its corporate-action roles.
+        vm.mockCall(
+            address(authoriser),
+            abi.encodeWithSelector(IAccessControl.getRoleAdmin.selector),
+            abi.encode(keccak256("admin"))
+        );
+        vm.prank(address(0xBEEF));
+        vault.setAuthorizer(authoriser);
+    }
+
+    /// @notice The outsider gives its vault to Ethereum's governance timelock.
+    function giveToTheTimelock(OffchainAssetReceiptVault vault) internal {
+        vm.prank(address(0xBEEF));
+        Ownable(address(vault))
+            .transferOwnership(LibTimelockInvariants.timelockForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID));
     }
 
     function testInStepBeforeTheCreation() external {
@@ -208,6 +258,66 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         createOnEthereum("Anthropic, PBC ST0x", "tANT");
         expectTokenMismatch(67);
         sCheck.checkBothCreated();
+    }
+
+    /// @notice An outsider's tANT, on the outsider's own authoriser, is not the team's once given to the timelock: the
+    /// outsider can still mint through its authoriser.
+    function testRefusesAnOutsidersTokenOnItsOwnAuthoriserGivenToTheTimelock() external {
+        landTheTokensOnZerog();
+        OffchainAssetReceiptVault vault = createOnOutsidersAuthoriser(67, "Anthropic, PBC ST0x", "tANT");
+        giveToTheTimelock(vault);
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice An outsider's tANT minted through its own authoriser, then back on itself and given to the timelock,
+    /// has the team's owner and authoriser but a supply nobody on the team minted. The vault takes only an authoriser
+    /// with corporate-action admins, which it is not, so the test writes the slot: the check refuses the state anyway.
+    function testRefusesAnOutsidersMintedTokenGivenToTheTimelockAsItsOwnAuthoriser() external {
+        landTheTokensOnZerog();
+        OffchainAssetReceiptVault vault = createOnOutsidersAuthoriser(67, "Anthropic, PBC ST0x", "tANT");
+        vm.startPrank(address(0xBEEF));
+        vault.certify(block.timestamp + 1 days, false, "");
+        vault.mint(1e18, address(0xBEEF), 0, "");
+        vm.stopPrank();
+        vm.store(
+            address(vault), OFFCHAIN_ASSET_RECEIPT_VAULT_STORAGE_LOCATION, bytes32(uint256(uint160(address(vault))))
+        );
+        assertEq(vault.totalSupply(), 1e18, "outsider minted");
+        assertEq(address(vault.authorizer()), address(vault), "back on itself");
+        giveToTheTimelock(vault);
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice Once governance points a token at the chain's authoriser and mints, the token is still the team's.
+    function testInStepWithEthereumsTokenMintedOnTheChainsAuthoriser() external {
+        landTheTokensOnZerog();
+        address timelock = LibTimelockInvariants.timelockForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
+        createOnEthereumFor(timelock, "Anthropic, PBC ST0x", "tANT");
+        createOnEthereumFor(timelock, "ZeroStack Corp. ST0x", "tZSTK");
+        address vault = vaultAt(67);
+        vm.mockCall(
+            vault,
+            abi.encodeCall(IAuthorisable.authorizer, ()),
+            abi.encode(LibAuthoriserInvariants.authoriserForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID))
+        );
+        vm.mockCall(vault, abi.encodeCall(IERC20.totalSupply, ()), abi.encode(uint256(1e18)));
+        vm.mockCall(vault, abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice tANT and tZSTK created on 0G by anyone but the bundle, which records with the creation, are not the
+    /// team's, even unminted, each its own authoriser and owned by the timelock.
+    function testRefusesZerogTokensCreatedWithoutTheRecord() external {
+        vm.selectFork(sZerogFork);
+        address timelock = LibTimelockInvariants.timelockForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        createFor(timelock, "Anthropic, PBC ST0x", "tANT");
+        createFor(timelock, "ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatchOn(LibStoxDeployNetworks.ZEROG, 67);
+        sCheck.checkZerogCreated();
     }
 
     function testRefusesAnAliasOnAnotherChain() external {
