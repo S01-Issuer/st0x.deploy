@@ -15,6 +15,7 @@ import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {CheckZerogEthereumDeployerParityHarness} from "./CheckZerogEthereumDeployerParityHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
@@ -51,13 +52,19 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         return check;
     }
 
+    /// @notice Creates on Ethereum as an outsider, for Ethereum's token-owner Safe.
     function createOnEthereum(string memory name, string memory symbol) internal {
+        createOnEthereumFor(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ETHEREUM, name, symbol);
+    }
+
+    /// @notice The unified deployer is open: an outsider creates, naming any `admin` as the vault's owner.
+    function createOnEthereumFor(address admin, string memory name, string memory symbol) internal {
         vm.selectFork(sEthereumFork);
         vm.prank(address(0xBEEF));
         IStoxUnifiedDeployerV1(LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1)
             .newTokenAndWrapperVault(
                 OffchainAssetReceiptVaultConfigV2({
-                initialAdmin: address(0xBEEF),
+                initialAdmin: admin,
                 receiptVaultConfig: ReceiptVaultConfigV2({
                 asset: address(0), name: name, symbol: symbol, receipt: address(0)
             })
@@ -145,6 +152,33 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         landTheTokensOnZerog();
         createOnEthereum("Outside one", "OUT1");
         createOnEthereum("Outside two", "OUT2");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice The governance timelock owning Ethereum's tokens is the team's too.
+    function testInStepWithEthereumsTokensOwnedByTheTimelock() external {
+        landTheTokensOnZerog();
+        address timelock = LibTimelockInvariants.timelockForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
+        createOnEthereumFor(timelock, "Anthropic, PBC ST0x", "tANT");
+        createOnEthereumFor(timelock, "ZeroStack Corp. ST0x", "tZSTK");
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice Anyone can create the right tokens in Ethereum's slots; one the team does not own is refused.
+    function testRefusesEthereumsTokensOwnedByAnOutsider() external {
+        landTheTokensOnZerog();
+        createOnEthereumFor(address(0xBEEF), "Anthropic, PBC ST0x", "tANT");
+        createOnEthereumFor(address(0xBEEF), "ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice The right symbol under another name is another token.
+    function testRefusesAnotherNameWithTheSymbolOnEthereum() external {
+        landTheTokensOnZerog();
+        createOnEthereum("Outside one", "tANT");
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
         expectTokenMismatch(67);
         sCheck.checkBothCreated();
     }
