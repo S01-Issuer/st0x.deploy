@@ -10,9 +10,7 @@ import {
     OffchainAssetReceiptVaultAuthorizerV1ConfigV2
 } from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
-import {
-    StoxOffchainAssetReceiptVaultAuthorizerV1
-} from "../../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserClone} from "../../../src/lib/LibAuthoriserClone.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 
@@ -32,10 +30,12 @@ contract LibAuthoriserCloneTest is Test {
         assertEq(LibAuthoriserClone.cloneDeployedAddress(), 0x70911ECF552C9EA03298b87c9c23EA84Bf6C98C5);
     }
 
-    function testCloneImplementationIsTheCompiledAuthoriser() external pure {
+    function testCloneImplementationIsTheReleasedAuthoriser() external pure {
         assertEq(
             LibAuthoriserClone.implementation(),
-            LibRainDeploy.zoltuAddress(type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode)
+            LibRainDeploy.zoltuAddress(
+                LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_0_1_32
+            )
         );
     }
 }
