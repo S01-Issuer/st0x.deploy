@@ -2,15 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-<<<<<<< HEAD
-import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
-=======
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
->>>>>>> origin/main
 
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
