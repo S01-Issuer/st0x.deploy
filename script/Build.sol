@@ -6,10 +6,7 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
-import {
-    DeployDeclaration,
-    DeploySuite
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
@@ -721,162 +718,162 @@ contract Build is Script, StoxDeploySuites {
         DeploySuite[] memory suites = new DeploySuite[](13);
         DeploySuite memory snapshotRoot = underlyingSnapshotRootSuite();
         suites[0] = zoltu(
-                FACET,
-                V4.STOX_CORPORATE_ACTIONS_FACET_CREATION_CODE_CANDIDATE,
-                V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
-                V4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_CANDIDATE,
-                V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
-                FACET_PATH,
-                two(
-                    TOFU_DECIMALS_ADDRESS,
-                    TOFU_DECIMALS_RUNTIME_CODE,
-                    snapshotRoot.storedDeployedAddress,
-                    snapshotRoot.storedRuntimeCode
-                )
+            FACET,
+            V4.STOX_CORPORATE_ACTIONS_FACET_CREATION_CODE_CANDIDATE,
+            V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
+            V4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_CANDIDATE,
+            V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
+            FACET_PATH,
+            two(
+                TOFU_DECIMALS_ADDRESS,
+                TOFU_DECIMALS_RUNTIME_CODE,
+                snapshotRoot.storedDeployedAddress,
+                snapshotRoot.storedRuntimeCode
+            )
         );
         suites[1] = zoltu(
-                RECEIPT,
-                V4.STOX_RECEIPT_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_CANDIDATE,
-                V4.STOX_RECEIPT_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_PATH,
-                new DeployDependency[](0)
+            RECEIPT,
+            V4.STOX_RECEIPT_CREATION_CODE_CANDIDATE,
+            V4.STOX_RECEIPT_CANDIDATE,
+            V4.STOX_RECEIPT_CODEHASH_CANDIDATE,
+            V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
+            RECEIPT_PATH,
+            new DeployDependency[](0)
         );
         suites[2] = zoltu(
-                RECEIPT_VAULT,
-                V4.STOX_RECEIPT_VAULT_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_VAULT_PATH,
-                three(
-                    V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
-                    V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    CLONE_FACTORY_V8_ADDRESS,
-                    CLONE_FACTORY_V8_RUNTIME_CODE
-                )
+            RECEIPT_VAULT,
+            V4.STOX_RECEIPT_VAULT_CREATION_CODE_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_CODEHASH_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
+            RECEIPT_VAULT_PATH,
+            three(
+                V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
+                V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE,
+                CLONE_FACTORY_V8_ADDRESS,
+                CLONE_FACTORY_V8_RUNTIME_CODE
+            )
         );
         suites[3] = zoltu(
-                WRAPPED_TOKEN_VAULT,
-                V4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE,
-                WRAPPED_TOKEN_VAULT_PATH,
-                new DeployDependency[](0)
+            WRAPPED_TOKEN_VAULT,
+            V4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE,
+            WRAPPED_TOKEN_VAULT_PATH,
+            new DeployDependency[](0)
         );
         suites[4] = zoltu(
-                WRAPPED_TOKEN_VAULT_BEACON,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-                WRAPPED_TOKEN_VAULT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
-                    V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
-                )
+            WRAPPED_TOKEN_VAULT_BEACON,
+            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
+            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
+            WRAPPED_TOKEN_VAULT_BEACON_PATH,
+            two(
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
+            )
         );
         suites[5] = zoltu(
-                AUTHORIZER,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
-                AUTHORIZER_PATH,
-                one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+            AUTHORIZER,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
+            AUTHORIZER_PATH,
+            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
         );
         suites[6] = zoltu(
-                PAYMENT_MINT_AUTHORIZER,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
-                PAYMENT_MINT_AUTHORIZER_PATH,
-                new DeployDependency[](0)
+            PAYMENT_MINT_AUTHORIZER,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
+            V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
+            PAYMENT_MINT_AUTHORIZER_PATH,
+            new DeployDependency[](0)
         );
         suites[7] = zoltu(
-                ORCHESTRATOR,
-                V4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_CODEHASH_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
-                ORCHESTRATOR_PATH,
-                four(
-                    V4.STOX_RECEIPT_CANDIDATE,
-                    V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
-                    V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                    V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    TOFU_DECIMALS_ADDRESS,
-                    TOFU_DECIMALS_RUNTIME_CODE
-                )
+            ORCHESTRATOR,
+            V4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_CODEHASH_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
+            ORCHESTRATOR_PATH,
+            four(
+                V4.STOX_RECEIPT_CANDIDATE,
+                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE,
+                TOFU_DECIMALS_ADDRESS,
+                TOFU_DECIMALS_RUNTIME_CODE
+            )
         );
         suites[8] = zoltu(
-                ATTEST_SUB_PARSER,
-                V4.ST0X_ATTEST_SUB_PARSER_CREATION_CODE_CANDIDATE,
-                V4.ST0X_ATTEST_SUB_PARSER_CANDIDATE,
-                V4.ST0X_ATTEST_SUB_PARSER_CODEHASH_CANDIDATE,
-                V4.ST0X_ATTEST_SUB_PARSER_RUNTIME_CODE_CANDIDATE,
-                ATTEST_SUB_PARSER_PATH,
-                new DeployDependency[](0)
+            ATTEST_SUB_PARSER,
+            V4.ST0X_ATTEST_SUB_PARSER_CREATION_CODE_CANDIDATE,
+            V4.ST0X_ATTEST_SUB_PARSER_CANDIDATE,
+            V4.ST0X_ATTEST_SUB_PARSER_CODEHASH_CANDIDATE,
+            V4.ST0X_ATTEST_SUB_PARSER_RUNTIME_CODE_CANDIDATE,
+            ATTEST_SUB_PARSER_PATH,
+            new DeployDependency[](0)
         );
         suites[9] = zoltu(
-                GOVERNANCE_TIMELOCK,
-                V4.STOX_GOVERNANCE_TIMELOCK_CREATION_CODE_CANDIDATE,
-                V4.STOX_GOVERNANCE_TIMELOCK_CANDIDATE,
-                V4.STOX_GOVERNANCE_TIMELOCK_CODEHASH_CANDIDATE,
-                V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
-                GOVERNANCE_TIMELOCK_PATH,
-                one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+            GOVERNANCE_TIMELOCK,
+            V4.STOX_GOVERNANCE_TIMELOCK_CREATION_CODE_CANDIDATE,
+            V4.STOX_GOVERNANCE_TIMELOCK_CANDIDATE,
+            V4.STOX_GOVERNANCE_TIMELOCK_CODEHASH_CANDIDATE,
+            V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
+            GOVERNANCE_TIMELOCK_PATH,
+            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
         );
         suites[10] = zoltu(
-                RECEIPT_BEACON,
-                V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_RECEIPT_CANDIDATE,
-                    V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
-                )
+            RECEIPT_BEACON,
+            V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE,
+            V4.STOX_RECEIPT_BEACON_CANDIDATE,
+            V4.STOX_RECEIPT_BEACON_CODEHASH_CANDIDATE,
+            V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_CANDIDATE,
+            RECEIPT_BEACON_PATH,
+            two(
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE,
+                V4.STOX_RECEIPT_CANDIDATE,
+                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
+            )
         );
         suites[11] = zoltu(
-                RECEIPT_VAULT_BEACON,
-                V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
-                RECEIPT_VAULT_BEACON_PATH,
-                two(
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE,
-                    V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                    V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
-                )
+            RECEIPT_VAULT_BEACON,
+            V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
+            V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
+            RECEIPT_VAULT_BEACON_PATH,
+            two(
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE,
+                V4.STOX_RECEIPT_VAULT_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
+            )
         );
         suites[12] = zoltu(
-                ORCHESTRATOR_BEACON,
-                V4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE,
-                ORCHESTRATOR_BEACON_PATH,
-                two(
-                    V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                    V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
-                    CONFIG_REGISTRY_ADDRESS,
-                    CONFIG_REGISTRY_RUNTIME_CODE
-                )
+            ORCHESTRATOR_BEACON,
+            V4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
+            V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE,
+            ORCHESTRATOR_BEACON_PATH,
+            two(
+                V4.ST0X_ORCHESTRATOR_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
+                CONFIG_REGISTRY_ADDRESS,
+                CONFIG_REGISTRY_RUNTIME_CODE
+            )
         );
         return suites;
     }
