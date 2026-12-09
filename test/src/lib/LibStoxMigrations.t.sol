@@ -14,7 +14,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthor
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {
     RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.56/src/generated/candidate/MigrationRegistry.sol";
+} from "rain-deploy-0.1.56/src/generated/0_1_56/MigrationRegistry.sol";
 
 import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";

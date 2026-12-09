@@ -6,7 +6,7 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistr
 import {LibConfigRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibConfigRegistryDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
-import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.56/src/generated/candidate/ConfigRegistry.sol";
+import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.56/src/generated/0_1_56/ConfigRegistry.sol";
 
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
