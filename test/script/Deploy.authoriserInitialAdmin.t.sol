@@ -3,18 +3,6 @@
 pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-<<<<<<< HEAD
-import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {BYTECODE_HASH as TIMELOCK_BYTECODE_HASH} from "rain-deploy-0.1.56/src/generated/0_1_18/TimelockController.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
-import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
-import {
-    DEPOSIT_ADMIN,
-    NonCanonicalInitialAdmin
-} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
-=======
 import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {BYTECODE_HASH as TIMELOCK_BYTECODE_HASH} from "rain-deploy-0.1.56/src/generated/0_1_18/TimelockController.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
@@ -23,7 +11,6 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthor
 import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
 import {DEPOSIT_ADMIN} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {NonCanonicalInitialAdmin} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
->>>>>>> origin/main
 import {AuthoriserInitialAdminMismatch} from "../../script/Deploy.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserClone} from "../../src/lib/LibAuthoriserClone.sol";
