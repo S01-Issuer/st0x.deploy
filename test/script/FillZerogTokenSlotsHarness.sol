@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
-import {FillZerogTokenSlots, ZerogSlotCopy} from "../../script/20261207-fill-zerog-token-slots.s.sol";
+import {FillZerogTokenSlots, ZerogSlotPlaceholder} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 
 /// @dev Exposes the script's hooks; tags the artifact path because `run()` rewrites it and tests run in parallel.
@@ -36,8 +36,8 @@ contract FillZerogTokenSlotsHarness is FillZerogTokenSlots {
         return artifactPath();
     }
 
-    function callCopies() external view returns (ZerogSlotCopy[] memory) {
-        return copies();
+    function callPlaceholders() external view returns (ZerogSlotPlaceholder[] memory) {
+        return placeholders();
     }
 
     function callToken(uint256 slot) external pure returns (TokenInstance memory) {

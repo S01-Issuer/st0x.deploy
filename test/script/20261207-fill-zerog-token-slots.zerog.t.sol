@@ -32,7 +32,7 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
 import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
-import {ZerogSlotCopy} from "../../script/20261207-fill-zerog-token-slots.s.sol";
+import {ZerogSlotPlaceholder} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
@@ -45,41 +45,34 @@ import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol";
 
-/// @notice One of Ethereum's tokens the fill copies, as read on chain.
+/// @notice The addresses of one of Ethereum's tokens in the slots the fill takes on 0G, as read on chain.
 struct EthereumSlotToken {
     address receipt;
     address vault;
     address wrapper;
-    string name;
-    string symbol;
-    string wrapperName;
-    string wrapperSymbol;
-    string receiptSymbol;
 }
 
 /// @title FillZerogTokenSlotsZerogTest
 /// @notice The fill on live 0G, after the 0G orchestrator roles schedule, with the line's later records written by the
-/// Safe through the authoriser initial admin binding, landed as the signers will land it: Ethereum's 66th and 67th
-/// tokens, both `tSALT`, at Ethereum's addresses, empty, owned by the timelock, each its own authoriser, and 0G's
-/// deployers at Ethereum's creation count.
+/// Safe through the authoriser initial admin binding, landed as the signers will land it: two placeholder
+/// tokens at the addresses of Ethereum's 66th and 67th tokens, with their own test names and symbols, empty, owned by
+/// the timelock, each its own authoriser, and 0G's deployers at Ethereum's creation count.
 contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
     /// @notice A 0G block after the 0G orchestrator roles schedule, with no later record and the 65 production tokens.
     uint256 internal constant ZEROG_BLOCK = 52596000;
 
-    /// @notice An Ethereum block after the two `tSALT` creations.
+    /// @notice An Ethereum block after its 66th and 67th token creations.
     uint256 internal constant ETHEREUM_BLOCK = 26580000;
 
-    /// @notice Ethereum's 66th token: SALT Markets Alpha USD Series 1 Notes, created in
-    /// 0x606866dc3a9d244795994f44a92f793ed52b7c9b22fd519d3315bd2d614255e8.
-    address internal constant SALT_ALPHA_RECEIPT = 0x25A8D39070510B41889000b2Cc35c4f7DBD72134;
-    address internal constant SALT_ALPHA_VAULT = 0xaAb11f0141C2AA6B9A3845EFdB1a6D16DC40924a;
-    address internal constant SALT_ALPHA_WRAPPER = 0xF4a7b2f0D02C488099e80874Bb035A5490fBB063;
+    /// @notice Ethereum's 66th token, created in 0x606866dc3a9d244795994f44a92f793ed52b7c9b22fd519d3315bd2d614255e8.
+    address internal constant ETHEREUM_66TH_RECEIPT = 0x25A8D39070510B41889000b2Cc35c4f7DBD72134;
+    address internal constant ETHEREUM_66TH_VAULT = 0xaAb11f0141C2AA6B9A3845EFdB1a6D16DC40924a;
+    address internal constant ETHEREUM_66TH_WRAPPER = 0xF4a7b2f0D02C488099e80874Bb035A5490fBB063;
 
-    /// @notice Ethereum's 67th token: Tokenized SALT Credit Notes, created in
-    /// 0x96ccacb2f606725f78c948bd0fe8e4ae85ca7cfbeb0f167741cc7482581778eb.
-    address internal constant SALT_CREDIT_RECEIPT = 0x53405346fc8a6235408083FE612bbc41703a32e2;
-    address internal constant SALT_CREDIT_VAULT = 0x516d6c697C40E24De9D17811e642a07a6D70Cf07;
-    address internal constant SALT_CREDIT_WRAPPER = 0xFF4d9a957868fAa99c8E46B16614527806BF9Df5;
+    /// @notice Ethereum's 67th token, created in 0x96ccacb2f606725f78c948bd0fe8e4ae85ca7cfbeb0f167741cc7482581778eb.
+    address internal constant ETHEREUM_67TH_RECEIPT = 0x53405346fc8a6235408083FE612bbc41703a32e2;
+    address internal constant ETHEREUM_67TH_VAULT = 0x516d6c697C40E24De9D17811e642a07a6D70Cf07;
+    address internal constant ETHEREUM_67TH_WRAPPER = 0xFF4d9a957868fAa99c8E46B16614527806BF9Df5;
 
     /// @notice The per-transaction gas cap the token bundles stay under (EIP-7825).
     uint256 internal constant TX_GAS_CAP = 16_777_216;
@@ -88,14 +81,24 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
     address internal constant WRAPPER_DEPLOYER = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1;
 
+    /// @notice The placeholders' names, in creation order.
+    function placeholderNames() internal pure returns (string[2] memory) {
+        return ["ST0x Placeholder 66", "ST0x Placeholder 67"];
+    }
+
+    /// @notice The placeholders' symbols, in creation order.
+    function placeholderSymbols() internal pure returns (string[2] memory) {
+        return ["PLACEHOLDER66", "PLACEHOLDER67"];
+    }
+
     function ethereumAddresses() internal pure returns (address[3][2] memory) {
         return [
-            [SALT_ALPHA_RECEIPT, SALT_ALPHA_VAULT, SALT_ALPHA_WRAPPER],
-            [SALT_CREDIT_RECEIPT, SALT_CREDIT_VAULT, SALT_CREDIT_WRAPPER]
+            [ETHEREUM_66TH_RECEIPT, ETHEREUM_66TH_VAULT, ETHEREUM_66TH_WRAPPER],
+            [ETHEREUM_67TH_RECEIPT, ETHEREUM_67TH_VAULT, ETHEREUM_67TH_WRAPPER]
         ];
     }
 
-    /// @notice Ethereum's two `tSALT` tokens and its deployers' nonces, read on an Ethereum fork.
+    /// @notice Ethereum's 66th and 67th token addresses and its deployers' nonces, read on an Ethereum fork.
     function readEthereum()
         internal
         returns (EthereumSlotToken[2] memory tokens, uint256 vaultNonce, uint256 wrapperNonce, uint256 unifiedNonce)
@@ -105,16 +108,8 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         for (uint256 i = 0; i < 2; i++) {
             (address receipt, address vault, address wrapper) = (addresses[i][0], addresses[i][1], addresses[i][2]);
             assertEq(IReceiptV3(receipt).manager(), vault, "Ethereum receipt manager");
-            tokens[i] = EthereumSlotToken({
-                receipt: receipt,
-                vault: vault,
-                wrapper: wrapper,
-                name: IERC20Metadata(vault).name(),
-                symbol: IERC20Metadata(vault).symbol(),
-                wrapperName: IERC20Metadata(wrapper).name(),
-                wrapperSymbol: IERC20Metadata(wrapper).symbol(),
-                receiptSymbol: IReceiptV3(receipt).symbol()
-            });
+            assertGt(wrapper.code.length, 0, "Ethereum wrapper");
+            tokens[i] = EthereumSlotToken({receipt: receipt, vault: vault, wrapper: wrapper});
         }
         vaultNonce = vm.getNonce(VAULT_DEPLOYER);
         wrapperNonce = vm.getNonce(WRAPPER_DEPLOYER);
@@ -148,16 +143,16 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         assertEq(uint8(entry.operation), uint8(0), label);
     }
 
-    /// @notice The bundle is the two probes, each copy's creation and hand-off to the timelock, then the record:
+    /// @notice The bundle is the two probes, each placeholder's creation and hand-off to the timelock, then the record:
     /// nothing else.
     function assertBundleShape(FillZerogTokenSlotsHarness script, SafeTx[] memory txs) internal view {
-        ZerogSlotCopy[] memory slotCopies = script.callCopies();
-        assertEq(slotCopies.length, 2, "two copies");
+        ZerogSlotPlaceholder[] memory slotPlaceholders = script.callPlaceholders();
+        assertEq(slotPlaceholders.length, 2, "two placeholders");
         assertEq(txs.length, 7, "bundle length");
         bytes memory probe = abi.encodeCall(ICloneableV2.initialize, (""));
-        assertCall(txs[0], SALT_ALPHA_VAULT, probe, "vault probe");
-        assertCall(txs[1], SALT_ALPHA_WRAPPER, probe, "wrapper probe");
-        address[2] memory vaults = [SALT_ALPHA_VAULT, SALT_CREDIT_VAULT];
+        assertCall(txs[0], ETHEREUM_66TH_VAULT, probe, "vault probe");
+        assertCall(txs[1], ETHEREUM_66TH_WRAPPER, probe, "wrapper probe");
+        address[2] memory vaults = [ETHEREUM_66TH_VAULT, ETHEREUM_67TH_VAULT];
         for (uint256 i = 0; i < 2; i++) {
             assertCall(
                 txs[2 + 2 * i],
@@ -168,8 +163,8 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
                             initialAdmin: address(zerogSafe()),
                             receiptVaultConfig: ReceiptVaultConfigV2({
                                 asset: address(0),
-                                name: slotCopies[i].name,
-                                symbol: slotCopies[i].symbol,
+                                name: slotPlaceholders[i].name,
+                                symbol: slotPlaceholders[i].symbol,
                                 receipt: address(0)
                             })
                         }))
@@ -215,7 +210,7 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
         IERC4626(wrapper).deposit(0, caller);
     }
 
-    function testFillLandsEthereumsTsaltTokensAtTheirAddressesOnZerog() external {
+    function testFillLandsThePlaceholdersAtEthereumsAddressesOnZerog() external {
         (EthereumSlotToken[2] memory ethereum, uint256 vaultNonce, uint256 wrapperNonce, uint256 unifiedNonce) =
             readEthereum();
         assertEq(vaultNonce, 3 + 2 * 67, "Ethereum's vault deployer created 67 tokens");
@@ -238,8 +233,8 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
             assertEq(derived.receipt, ethereum[i].receipt, "derived receipt is Ethereum's");
             assertEq(derived.receiptVault, ethereum[i].vault, "derived vault is Ethereum's");
             assertEq(derived.wrappedTokenVault, ethereum[i].wrapper, "derived wrapper is Ethereum's");
-            assertEq(script.callCopies()[i].name, ethereum[i].name, "copy name is Ethereum's");
-            assertEq(script.callCopies()[i].symbol, ethereum[i].symbol, "copy symbol is Ethereum's");
+            assertEq(script.callPlaceholders()[i].name, placeholderNames()[i], "placeholder name");
+            assertEq(script.callPlaceholders()[i].symbol, placeholderSymbols()[i], "placeholder symbol");
         }
 
         uint256 preRun = vm.snapshotState();
@@ -273,12 +268,18 @@ contract FillZerogTokenSlotsZerogTest is ZerogOrchestratorRolesFixture {
             assertGt(eth.receipt.code.length, 0, "receipt created");
             assertGt(eth.vault.code.length, 0, "vault created");
             assertGt(eth.wrapper.code.length, 0, "wrapper created");
-            // Ethereum's names and symbols.
-            assertEq(IERC20Metadata(eth.vault).name(), eth.name, "vault name");
-            assertEq(IERC20Metadata(eth.vault).symbol(), eth.symbol, "vault symbol");
-            assertEq(IERC20Metadata(eth.wrapper).name(), eth.wrapperName, "wrapper name");
-            assertEq(IERC20Metadata(eth.wrapper).symbol(), eth.wrapperSymbol, "wrapper symbol");
-            assertEq(IReceiptV3(eth.receipt).symbol(), eth.receiptSymbol, "receipt symbol");
+            // The placeholders' own names and symbols.
+            assertEq(IERC20Metadata(eth.vault).name(), placeholderNames()[i], "vault name");
+            assertEq(IERC20Metadata(eth.vault).symbol(), placeholderSymbols()[i], "vault symbol");
+            assertEq(
+                IERC20Metadata(eth.wrapper).name(), string.concat("Wrapped ", placeholderNames()[i]), "wrapper name"
+            );
+            assertEq(
+                IERC20Metadata(eth.wrapper).symbol(), string.concat("w", placeholderSymbols()[i]), "wrapper symbol"
+            );
+            assertEq(
+                IReceiptV3(eth.receipt).symbol(), string.concat(placeholderSymbols()[i], " RCPT"), "receipt symbol"
+            );
             assertEq(IReceiptV3(eth.receipt).manager(), eth.vault, "receipt manager");
             // Zero supply.
             assertEq(IERC20Metadata(eth.vault).totalSupply(), 0, "vault supply");

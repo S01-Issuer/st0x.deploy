@@ -21,7 +21,7 @@ import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
 
 import {
-    ZerogSlotCopy,
+    ZerogSlotPlaceholder,
     ZerogSlotMismatch,
     ZerogSlotOccupied,
     ZerogSlotsOutOfStep,
@@ -48,12 +48,12 @@ import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title FillZerogTokenSlotsZerogRootLineTest
-/// @notice The fill on 0G, onto the authoriser initial admin binding of the walked line: the two probes, each copy's
-/// creation and hand-off to the timelock, then the record, or the probes and the record once the copies landed. The
-/// pre-flight refuses deployers out of step, an outside creation in or past the slots, an occupied slot, the timelock
-/// off its state, unpinned deployers, an empty facet and beacons off the timelock or their implementation; a front-run
-/// through any of the three deployers reverts the whole bundle; the post-state refuses each copy field off what the
-/// bundle creates, and deployers past the copies.
+/// @notice The fill on 0G, onto the authoriser initial admin binding of the walked line: the two probes, each
+/// placeholder's creation and hand-off to the timelock, then the record, or the probes and the record once the
+/// placeholders landed. The pre-flight refuses deployers out of step, an outside creation in or past the slots, an
+/// occupied slot, the timelock off its state, unpinned deployers, an empty facet and beacons off the timelock or their
+/// implementation; a front-run through any of the three deployers reverts the whole bundle; the post-state refuses each
+/// placeholder field off what the bundle creates, and deployers past the placeholders.
 contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     address internal constant VAULT_DEPLOYER =
         LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
@@ -79,7 +79,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         return SafeTx({to: to, value: 0, data: data, operation: Enum.Operation.Call});
     }
 
-    function createTx(ZerogSlotCopy memory copy) internal pure returns (SafeTx memory) {
+    function createTx(ZerogSlotPlaceholder memory placeholder) internal pure returns (SafeTx memory) {
         return callTx(
             LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
             abi.encodeCall(
@@ -87,7 +87,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
                 (OffchainAssetReceiptVaultConfigV2({
                         initialAdmin: address(zerogSafe()),
                         receiptVaultConfig: ReceiptVaultConfigV2({
-                            asset: address(0), name: copy.name, symbol: copy.symbol, receipt: address(0)
+                            asset: address(0), name: placeholder.name, symbol: placeholder.symbol, receipt: address(0)
                         })
                     }))
             )
@@ -95,7 +95,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     function expectedZerogBundle() internal view override returns (SafeTx[] memory txs) {
-        ZerogSlotCopy[] memory slotCopies = harness().callCopies();
+        ZerogSlotPlaceholder[] memory slotPlaceholders = harness().callPlaceholders();
         TokenInstance memory first = harness().callToken(65);
         TokenInstance memory second = harness().callToken(66);
         bytes memory probe = abi.encodeCall(ICloneableV2.initialize, (""));
@@ -103,9 +103,9 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         txs = new SafeTx[](7);
         txs[0] = callTx(first.receiptVault, probe);
         txs[1] = callTx(first.wrappedTokenVault, probe);
-        txs[2] = createTx(slotCopies[0]);
+        txs[2] = createTx(slotPlaceholders[0]);
         txs[3] = callTx(first.receiptVault, handOff);
-        txs[4] = createTx(slotCopies[1]);
+        txs[4] = createTx(slotPlaceholders[1]);
         txs[5] = callTx(second.receiptVault, handOff);
         txs[6] = LibStoxMigrations.recordTx(declared());
     }
@@ -143,7 +143,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         vm.revertToState(clean);
     }
 
-    /// @notice Code at any of the six addresses the copies take is refused, at its slot.
+    /// @notice Code at any of the six addresses the placeholders take is refused, at its slot.
     function testPreflightRefusesAnOccupiedSlot() external {
         for (uint256 slot = 65; slot <= 66; slot++) {
             TokenInstance memory next = harness().callToken(slot);
@@ -183,8 +183,8 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
             .newTokenAndWrapperVault(frontRunConfig(name));
     }
 
-    /// @notice Copies already landed, without the record, leave the probes at the slot after them and the record to
-    /// author, and it passes the post-state.
+    /// @notice Placeholders already landed, without the record, leave the probes at the slot after them and the
+    /// record to author, and it passes the post-state.
     function testFilledSlotsAuthorTheProbesAndTheRecord() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         sScript.callPreflight();
@@ -201,7 +201,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAssertPostState();
     }
 
-    /// @notice A creation after the copies' record is authored takes the probed slot, so the vault probe, and the
+    /// @notice A creation after the placeholders' record is authored takes the probed slot, so the vault probe, and the
     /// whole bundle with the record, reverts.
     function testFrontRunOnFilledSlotsRevertsTheRecord() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
@@ -222,7 +222,8 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAuthorBundle();
     }
 
-    /// @notice Outside creations in both slots bring the deployers to the copies' count but are not the copies.
+    /// @notice Outside creations in both slots bring the deployers to the placeholders' count but are not the
+    /// placeholders.
     function testOutsideCreationsInBothSlotsAreRefused() external {
         createAsOutsider("Outside one");
         createAsOutsider("Outside two");
@@ -232,8 +233,8 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAuthorBundle();
     }
 
-    /// @notice A creation after the copies took a slot past them, so the pre-flight and the authoring refuse.
-    function testOutsideCreationAfterTheCopiesIsRefused() external {
+    /// @notice A creation after the placeholders took a slot past them, so the pre-flight and the authoring refuse.
+    function testOutsideCreationAfterThePlaceholdersIsRefused() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         createAsOutsider("Later");
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsTaken.selector, uint256(68)));
@@ -242,8 +243,9 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callAuthorBundle();
     }
 
-    /// @notice Landed copies are checked to the last: a renamed second copy is refused before the record is authored.
-    function testFilledSlotsWithARenamedSecondCopyAreRefused() external {
+    /// @notice Landed placeholders are checked to the last: a renamed second placeholder is refused before the record
+    /// is authored.
+    function testFilledSlotsWithARenamedSecondPlaceholderAreRefused() external {
         executeBundlePrefix(sScript.callAuthorBundle().length - 1);
         vm.mockCall(vault(66), abi.encodeCall(IERC20Metadata.name, ()), abi.encode("Another"));
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "name"));
@@ -266,7 +268,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         sScript.callPreflight();
     }
 
-    function testPostStateRefusesACopyOnAnAuthoriser() external {
+    function testPostStateRefusesAPlaceholderOnAnAuthoriser() external {
         executeBundle();
         vm.mockCall(
             vault(66),
@@ -276,19 +278,19 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         assertPostStateRefuses(66, "authoriser");
     }
 
-    function testPostStateRefusesACopyOffTheTimelock() external {
+    function testPostStateRefusesAPlaceholderOffTheTimelock() external {
         executeBundle();
         vm.mockCall(vault(65), abi.encodeCall(Ownable.owner, ()), abi.encode(address(zerogSafe())));
         assertPostStateRefuses(65, "owner");
     }
 
-    function testPostStateRefusesARenamedCopy() external {
+    function testPostStateRefusesARenamedPlaceholder() external {
         executeBundle();
         vm.mockCall(vault(66), abi.encodeCall(IERC20Metadata.name, ()), abi.encode("Another"));
         assertPostStateRefuses(66, "name");
     }
 
-    function testPostStateRefusesAMintedCopy() external {
+    function testPostStateRefusesAMintedPlaceholder() external {
         executeBundle();
         vm.mockCall(vault(65), abi.encodeCall(IERC20.totalSupply, ()), abi.encode(uint256(1)));
         assertPostStateRefuses(65, "vault supply");
@@ -302,8 +304,9 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         assertPostStateRefuses(66, "wrapper supply");
     }
 
-    /// @notice A creation after the copies moves the deployers past Ethereum's count, which the post-state refuses.
-    function testPostStateRefusesDeployersPastTheCopies() external {
+    /// @notice A creation after the placeholders moves the deployers past Ethereum's count, which the post-state
+    /// refuses.
+    function testPostStateRefusesDeployersPastThePlaceholders() external {
         executeBundle();
         createAsOutsider("Later");
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotsOutOfStep.selector, uint256(3 + 2 * 68), uint256(1 + 68)));
@@ -451,7 +454,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         assertPostStateRefuses(66, "wrapper asset");
     }
 
-    function testPostStateRefusesAResymbolledCopy() external {
+    function testPostStateRefusesAResymbolledPlaceholder() external {
         executeBundle();
         vm.mockCall(vault(65), abi.encodeCall(IERC20Metadata.symbol, ()), abi.encode("x"));
         assertPostStateRefuses(65, "symbol");
@@ -481,7 +484,7 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         harness().run();
         assertEq(
             vm.parseJsonString(vm.readFile(harness().callArtifactPath()), ".meta.name"),
-            "ST0x: create the 66th and 67th 0G tokens as zero-supply tSALT copies through the 0.1.1 unified deployer"
+            "ST0x: create the 66th and 67th 0G tokens as zero-supply placeholders through the 0.1.1 unified deployer"
         );
         assertEq(harness().callArtifactPath(), "out/20261207-fill-zerog-token-slots-16661-zerog-root-line.json");
     }

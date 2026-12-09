@@ -30,8 +30,8 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 /// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
 /// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner, the orchestrator
 /// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to 0G's live
-/// orchestrator beacon. The token slot fill creates its two copies. Every other later migration's 0G bundle is the
-/// record alone.
+/// orchestrator beacon. The token slot fill creates its two placeholders. Every other later migration's 0G bundle is
+/// the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);

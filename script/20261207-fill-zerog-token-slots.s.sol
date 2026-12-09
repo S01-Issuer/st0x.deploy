@@ -32,24 +32,24 @@ import {TokenInstance} from "../src/lib/LibTokenInvariants.sol";
 /// @param wrapperDeployerNonce The wrapper beacon-set deployer's nonce.
 error ZerogSlotsOutOfStep(uint256 vaultDeployerNonce, uint256 wrapperDeployerNonce);
 
-/// @notice The deployers are in step at a count other than the 65 production tokens or the copies' count.
+/// @notice The deployers are in step at a count other than the 65 production tokens or the placeholders' count.
 /// @param created The number of tokens the deployers have created.
 error ZerogSlotsTaken(uint256 created);
 
-/// @notice A slot copy's address already holds code before the bundle.
+/// @notice A placeholder's address already holds code before the bundle.
 /// @param slot The deployers' creation index.
 /// @param occupied The address.
 error ZerogSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created slot copy is not wired, owned, named, empty or its own authoriser as expected.
+/// @notice A created placeholder is not wired, owned, named, empty or its own authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogSlotMismatch(uint256 slot, string field);
 
-/// @notice One slot copy: Ethereum's name and symbol for the token at the same slot.
+/// @notice One placeholder: the test name and symbol the fill gives the token at its slot.
 /// @param name The vault's name.
 /// @param symbol The vault's symbol.
-struct ZerogSlotCopy {
+struct ZerogSlotPlaceholder {
     string name;
     string symbol;
 }
@@ -65,10 +65,11 @@ function fillZerogTokenSlotsDeclaration() pure returns (ScriptDeclaration memory
 }
 
 /// @title FillZerogTokenSlots
-/// @notice Per-chain Safe bundle: on 0G, creates zero-supply copies of Ethereum's 66th and 67th 0.1.1 tokens through
-/// the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; once the copies landed, it
-/// only probes and records; elsewhere the record alone. Creation order sets token addresses, so the copies bring 0G's
-/// deployers to Ethereum's creation count and the next 0G token lands at Ethereum's addresses.
+/// @notice Per-chain Safe bundle: on 0G, creates two zero-supply placeholder tokens at creation indexes 65 and 66
+/// through the 0.1.1 unified deployer, hands each vault to the governance timelock, then records; once the
+/// placeholders landed, it only probes and records; elsewhere the record alone. Creation order sets token addresses, so
+/// the placeholders bring 0G's deployers to Ethereum's creation count and the next 0G token lands at Ethereum's
+/// addresses. The placeholders carry test names and symbols, not those of Ethereum's tokens in the same slots.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted until the timelock sets one. As in `20261119-create-zerog-tokens`, `initialize` probes at the next predicted
 /// vault and wrapper revert the bundle if another creation lands first.
@@ -97,7 +98,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function bundleName() internal pure override returns (string memory) {
-        return "ST0x: create the 66th and 67th 0G tokens as zero-supply tSALT copies through the 0.1.1 unified deployer";
+        return "ST0x: create the 66th and 67th 0G tokens as zero-supply placeholders through the 0.1.1 unified deployer";
     }
 
     /// @inheritdoc SafeBundleScript
@@ -116,13 +117,13 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
-    /// @notice The copies in creation order on 0G; none elsewhere.
-    /// @return slotCopies The copies.
-    function copies() internal view returns (ZerogSlotCopy[] memory slotCopies) {
-        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogSlotCopy[](0);
-        slotCopies = new ZerogSlotCopy[](2);
-        slotCopies[0] = ZerogSlotCopy({name: "SALT Markets Alpha USD Series 1 Notes ST0x", symbol: "tSALT"});
-        slotCopies[1] = ZerogSlotCopy({name: "Tokenized SALT Credit Notes", symbol: "tSALT"});
+    /// @notice The placeholders in creation order on 0G; none elsewhere.
+    /// @return slotPlaceholders The placeholders.
+    function placeholders() internal view returns (ZerogSlotPlaceholder[] memory slotPlaceholders) {
+        if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return new ZerogSlotPlaceholder[](0);
+        slotPlaceholders = new ZerogSlotPlaceholder[](2);
+        slotPlaceholders[0] = ZerogSlotPlaceholder({name: "ST0x Placeholder 66", symbol: "PLACEHOLDER66"});
+        slotPlaceholders[1] = ZerogSlotPlaceholder({name: "ST0x Placeholder 67", symbol: "PLACEHOLDER67"});
     }
 
     /// @notice The addresses the 0.1.1 deployers give the token at creation index `slot`.
@@ -153,8 +154,8 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice Whether 0G's deployers already hold exactly the copies; refuses any other creation since the 65th.
-    /// @return True at the copies' count with each copy as `assertCopy` expects, false at 65.
+    /// @notice Whether 0G's deployers already hold exactly the placeholders; refuses any other creation since the 65th.
+    /// @return True at the placeholders' count with each placeholder as `assertPlaceholder` expects, false at 65.
     function filled() internal view returns (bool) {
         uint256 vaultNonce = vm.getNonce(LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1);
         uint256 wrapperNonce = vm.getNonce(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1);
@@ -167,11 +168,11 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         }
         uint256 created = wrapperNonce - WRAPPER_DEPLOYER_FIRST_NONCE;
         if (created == FIRST_SLOT) return false;
-        ZerogSlotCopy[] memory slotCopies = copies();
-        if (created != FIRST_SLOT + slotCopies.length) revert ZerogSlotsTaken(created);
+        ZerogSlotPlaceholder[] memory slotPlaceholders = placeholders();
+        if (created != FIRST_SLOT + slotPlaceholders.length) revert ZerogSlotsTaken(created);
         bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(block.chainid);
-        for (uint256 i = 0; i < slotCopies.length; i++) {
-            assertCopy(FIRST_SLOT + i, slotCopies[i], proxyCodehashes);
+        for (uint256 i = 0; i < slotPlaceholders.length; i++) {
+            assertPlaceholder(FIRST_SLOT + i, slotPlaceholders[i], proxyCodehashes);
         }
         return true;
     }
@@ -202,7 +203,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         );
         assertBeacons();
         if (filled()) return;
-        for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + copies().length; slot++) {
+        for (uint256 slot = FIRST_SLOT; slot < FIRST_SLOT + placeholders().length; slot++) {
             TokenInstance memory next = token(slot);
             if (next.receipt.code.length != 0) revert ZerogSlotOccupied(slot, next.receipt);
             if (next.receiptVault.code.length != 0) revert ZerogSlotOccupied(slot, next.receiptVault);
@@ -224,12 +225,12 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
 
     /// @inheritdoc SafeBundleScript
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        ZerogSlotCopy[] memory slotCopies = copies();
-        if (slotCopies.length == 0) return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
-        // Once the copies landed, only the probes at the slot after them guard the record.
-        uint256 fresh = filled() ? 0 : slotCopies.length;
+        ZerogSlotPlaceholder[] memory slotPlaceholders = placeholders();
+        if (slotPlaceholders.length == 0) return LibStoxMigrations.recordOnlyBundle(fillZerogTokenSlotsDeclaration());
+        // Once the placeholders landed, only the probes at the slot after them guard the record.
+        uint256 fresh = filled() ? 0 : slotPlaceholders.length;
         SafeTx[] memory txs = new SafeTx[](PROBE_COUNT + fresh * TXS_PER_SLOT + 1);
-        TokenInstance memory first = token(FIRST_SLOT + slotCopies.length - fresh);
+        TokenInstance memory first = token(FIRST_SLOT + slotPlaceholders.length - fresh);
         txs[0] = callTx(first.receiptVault, abi.encodeCall(ICloneableV2.initialize, ("")));
         txs[1] = callTx(first.wrappedTokenVault, abi.encodeCall(ICloneableV2.initialize, ("")));
         for (uint256 i = 0; i < fresh; i++) {
@@ -242,8 +243,8 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
                             initialAdmin: address(safe()),
                             receiptVaultConfig: ReceiptVaultConfigV2({
                                 asset: address(0),
-                                name: slotCopies[i].name,
-                                symbol: slotCopies[i].symbol,
+                                name: slotPlaceholders[i].name,
+                                symbol: slotPlaceholders[i].symbol,
                                 receipt: address(0)
                             })
                         }))
@@ -270,19 +271,23 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe());
         if (block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID) return;
         assertBeacons();
-        ZerogSlotCopy[] memory slotCopies = copies();
-        assertDeployersAt(FIRST_SLOT + slotCopies.length);
+        ZerogSlotPlaceholder[] memory slotPlaceholders = placeholders();
+        assertDeployersAt(FIRST_SLOT + slotPlaceholders.length);
         bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(block.chainid);
-        for (uint256 i = 0; i < slotCopies.length; i++) {
-            assertCopy(FIRST_SLOT + i, slotCopies[i], proxyCodehashes);
+        for (uint256 i = 0; i < slotPlaceholders.length; i++) {
+            assertPlaceholder(FIRST_SLOT + i, slotPlaceholders[i], proxyCodehashes);
         }
     }
 
-    /// @notice Reverts unless slot `slot` holds `copy`: wired, owned by the timelock, its own authoriser, named, empty.
+    /// @notice Reverts unless slot `slot` holds `placeholder`: wired, owned by the timelock, its own authoriser,
+    /// named, empty.
     /// @param slot The deployers' creation index.
-    /// @param copy The copy.
+    /// @param placeholder The placeholder.
     /// @param proxyCodehashes The chain's token proxy code hashes.
-    function assertCopy(uint256 slot, ZerogSlotCopy memory copy, bytes32[4] memory proxyCodehashes) internal view {
+    function assertPlaceholder(uint256 slot, ZerogSlotPlaceholder memory placeholder, bytes32[4] memory proxyCodehashes)
+        internal
+        view
+    {
         TokenInstance memory created = token(slot);
         if (created.receipt.codehash != proxyCodehashes[LibBeaconInvariants.RECEIPT_BEACON_INDEX]) {
             revert ZerogSlotMismatch(slot, "receipt proxy");
@@ -307,27 +312,27 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         if (IAuthorisable(created.receiptVault).authorizer() != created.receiptVault) {
             revert ZerogSlotMismatch(slot, "authoriser");
         }
-        if (keccak256(bytes(IERC20Metadata(created.receiptVault).name())) != keccak256(bytes(copy.name))) {
+        if (keccak256(bytes(IERC20Metadata(created.receiptVault).name())) != keccak256(bytes(placeholder.name))) {
             revert ZerogSlotMismatch(slot, "name");
         }
-        if (keccak256(bytes(IERC20Metadata(created.receiptVault).symbol())) != keccak256(bytes(copy.symbol))) {
+        if (keccak256(bytes(IERC20Metadata(created.receiptVault).symbol())) != keccak256(bytes(placeholder.symbol))) {
             revert ZerogSlotMismatch(slot, "symbol");
         }
         if (
             keccak256(bytes(IERC20Metadata(created.wrappedTokenVault).name()))
-                != keccak256(bytes(string.concat("Wrapped ", copy.name)))
+                != keccak256(bytes(string.concat("Wrapped ", placeholder.name)))
         ) {
             revert ZerogSlotMismatch(slot, "wrapper name");
         }
         if (
             keccak256(bytes(IERC20Metadata(created.wrappedTokenVault).symbol()))
-                != keccak256(bytes(string.concat("w", copy.symbol)))
+                != keccak256(bytes(string.concat("w", placeholder.symbol)))
         ) {
             revert ZerogSlotMismatch(slot, "wrapper symbol");
         }
         if (
             keccak256(bytes(IReceiptV3(created.receipt).symbol()))
-                != keccak256(bytes(string.concat(copy.symbol, " RCPT")))
+                != keccak256(bytes(string.concat(placeholder.symbol, " RCPT")))
         ) {
             revert ZerogSlotMismatch(slot, "receipt symbol");
         }

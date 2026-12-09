@@ -104,10 +104,10 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
 
     /// The orchestrator roles land as the signers and a stranger land them, each bind and the token slot fill as the
     /// Safe lands it, every other later migration as the record alone, one Safe transaction each, and nothing else
-    /// changes beyond the fill's two copies, which its post-state checks: the authoriser grants and the orchestrator
-    /// roles as the batch leaves them, the beacons on the implementations they served, the vault owners, the beacon
-    /// initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's timelock, and the
-    /// orchestrator beacon name to 0G's live orchestrator beacon.
+    /// changes beyond the fill's two placeholders, which its post-state checks: the authoriser grants and the
+    /// orchestrator roles as the batch leaves them, the beacons on the implementations they served, the vault owners,
+    /// the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's
+    /// timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
