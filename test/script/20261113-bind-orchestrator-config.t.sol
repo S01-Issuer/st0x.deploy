@@ -3,15 +3,6 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-<<<<<<< HEAD
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
-
-import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
-=======
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
@@ -19,7 +10,6 @@ import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
 
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
->>>>>>> origin/main
 
 import {
     OrchestratorBeaconCodehashMismatch,
@@ -35,10 +25,6 @@ import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-<<<<<<< HEAD
-import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
-=======
->>>>>>> origin/main
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
@@ -151,12 +137,6 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         script.callPreflight();
     }
 
-<<<<<<< HEAD
-    function testPreflightRefusesAnUndeployedBeacon() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("no-beacon");
-        address beacon = LibTestOrchestratorConfigBind.liveBeacon();
-        assertEq(beacon.code.length, 0, "beacon undeployed");
-=======
     /// The chain's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
     function testPreflightRefusesTheLiveBeaconOffItsCodehash() external {
         (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("beacon-codehash");
@@ -164,20 +144,12 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         assertTrue(beacon != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "not the candidate beacon");
         script.callPreflight();
         vm.etch(beacon, hex"00");
->>>>>>> origin/main
         vm.expectRevert(
             abi.encodeWithSelector(
                 OrchestratorBeaconCodehashMismatch.selector,
                 beacon,
-<<<<<<< HEAD
-                LibBeaconInvariants.prodBeaconCodehashesForChainId(
-                    block.chainid
-                )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
-                beacon.codehash
-=======
                 LibTestOrchestratorConfigBind.liveBeaconCodehash(),
                 keccak256(hex"00")
->>>>>>> origin/main
             )
         );
         script.callPreflight();
