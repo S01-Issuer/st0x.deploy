@@ -18,7 +18,6 @@ import {
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
 } from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
-import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
@@ -122,19 +121,31 @@ library LibProdTokenParams {
         ];
     }
 
-    /// @notice The V8 factory, the registry and `token` on every network, and each chain's live wrapped-token-vault
-    /// implementation.
+    /// @notice The V8 factory and the registry on every network, and on each chain `token` with that chain's
+    /// token proxy runtime code and its live wrapped-token-vault implementation.
     function wrapperDependencies(address token) internal pure returns (NetworkDependency[] memory) {
-        DeployDependency[] memory invariant = new DeployDependency[](3);
+        DeployDependency[] memory invariant = new DeployDependency[](2);
         invariant[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         invariant[1] =
             DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        invariant[2] = DeployDependency({deployedAddress: token, runtimeCode: LibStoxTokenProxy.RUNTIME_CODE});
-        return LibStoxBeaconPerNetwork.dependencies(
+        NetworkDependency[] memory base = LibStoxBeaconPerNetwork.dependencies(
             invariant,
             LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX,
             V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
         );
+        RegistryBeaconOnNetwork[] memory tokenBeacons = tokenBeaconPerNetwork();
+        string[] memory names = LibStoxBeaconPerNetwork.networks();
+        NetworkDependency[] memory out = new NetworkDependency[](base.length + names.length);
+        for (uint256 i = 0; i < base.length; i++) {
+            out[i] = base[i];
+        }
+        for (uint256 i = 0; i < names.length; i++) {
+            out[base.length + i] = NetworkDependency({
+                network: names[i],
+                dependency: DeployDependency({deployedAddress: token, runtimeCode: tokenBeacons[i].proxyRuntimeCode})
+            });
+        }
+        return out;
     }
 }
