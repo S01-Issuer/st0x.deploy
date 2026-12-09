@@ -12,7 +12,10 @@ import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
 import {ICloneableV2} from "rain-factory-0.2.33/src/interface/ICloneableV2.sol";
-import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {
+    OffchainAssetReceiptVault,
+    OffchainAssetReceiptVaultConfigV2
+} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
@@ -251,6 +254,26 @@ contract FillZerogTokenSlotsZerogRootLineTest is ZerogRootLineScriptTest {
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "name"));
         sScript.callPreflight();
         vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "name"));
+        sScript.callAuthorBundle();
+    }
+
+    /// @notice A landed placeholder minted before, even with zero supply now, is refused before the record is authored.
+    function testFilledSlotsWithAPlaceholderMintedBeforeAreRefused() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        vm.mockCall(vault(65), abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(65), "minted before"));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(65), "minted before"));
+        sScript.callAuthorBundle();
+    }
+
+    /// @notice A landed placeholder still certified is refused before the record is authored.
+    function testFilledSlotsWithACertifiedPlaceholderAreRefused() external {
+        executeBundlePrefix(sScript.callAuthorBundle().length - 1);
+        vm.mockCall(vault(66), abi.encodeCall(OffchainAssetReceiptVault.isCertificationExpired, ()), abi.encode(false));
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "certified"));
+        sScript.callPreflight();
+        vm.expectRevert(abi.encodeWithSelector(ZerogSlotMismatch.selector, uint256(66), "certified"));
         sScript.callAuthorBundle();
     }
 
