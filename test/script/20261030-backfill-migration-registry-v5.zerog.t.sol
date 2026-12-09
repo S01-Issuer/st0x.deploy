@@ -12,7 +12,7 @@ import {
 import {IMigrationRegistryV2, Prerequisite} from "rain-deploy-0.1.57/src/interface/deprecated/IMigrationRegistryV2.sol";
 import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
 import {LibMigrationRegistry} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.57/src/lib/LibSafeFork.sol";

@@ -10,7 +10,7 @@ import {IMigrationRegistryV2} from "rain-deploy-0.1.57/src/interface/deprecated/
 import {DEPLOYED_ADDRESS as REGISTRY_V2} from "rain-deploy-0.1.57/src/generated/0_1_18/MigrationRegistry.sol";
 import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
 import {LibMigrationRegistry} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
 import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
