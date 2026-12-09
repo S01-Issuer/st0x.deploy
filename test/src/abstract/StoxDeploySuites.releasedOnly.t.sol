@@ -39,13 +39,25 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         return string(tag);
     }
 
-    /// Whether a file in the `tag` record pins `deployed` under `constantName`.
-    function recordPins(string memory tag, string memory constantName, address deployed) internal view returns (bool) {
-        string memory pin = string.concat("address constant ", constantName, " = address(", vm.toString(deployed), ");");
+    /// The text of every file in the `tag` record, read once.
+    function recordFiles(string memory tag) internal view returns (string[] memory) {
         Vm.DirEntry[] memory files = vm.readDir(string.concat(GENERATED, "/", tag));
+        string[] memory texts = new string[](files.length);
         for (uint256 i = 0; i < files.length; i++) {
-            if (files[i].isDir) continue;
-            if (vm.contains(vm.readFile(files[i].path), pin)) return true;
+            if (!files[i].isDir) texts[i] = vm.readFile(files[i].path);
+        }
+        return texts;
+    }
+
+    /// Whether one of `texts` pins `deployed` under `constantName`.
+    function recordPins(string[] memory texts, string memory constantName, address deployed)
+        internal
+        pure
+        returns (bool)
+    {
+        string memory pin = string.concat("address constant ", constantName, " = address(", vm.toString(deployed), ");");
+        for (uint256 i = 0; i < texts.length; i++) {
+            if (vm.contains(texts[i], pin)) return true;
         }
         return false;
     }
@@ -56,6 +68,10 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         assertGt(tags.length, 0, "frozen records");
         assertGt(declared.released.length, 0, "released");
         bool[] memory tagUsed = new bool[](tags.length);
+        string[][] memory records = new string[][](tags.length);
+        for (uint256 t = 0; t < tags.length; t++) {
+            records[t] = recordFiles(tags[t]);
+        }
         for (uint256 i = 0; i < declared.released.length; i++) {
             DeploySuite memory suite = declared.released[i];
             string memory name = LibRainDeployDeclaration.suiteKeyName(suite.suite);
@@ -64,9 +80,11 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
             string memory tag = tagOf(suite.suite);
             assertEq(suite.suite, string.concat(name, "@", tag), "shape");
             bool found = false;
+            uint256 tagIndex = 0;
             for (uint256 t = 0; t < tags.length; t++) {
                 if (keccak256(bytes(tags[t])) == keccak256(bytes(tag))) {
                     found = true;
+                    tagIndex = t;
                     tagUsed[t] = true;
                     break;
                 }
@@ -74,7 +92,7 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
             assertTrue(found, string.concat("no frozen record for: ", suite.suite));
             if (suite.storedDeployedAddress != address(0)) {
                 assertTrue(
-                    recordPins(tag, "DEPLOYED_ADDRESS", suite.storedDeployedAddress),
+                    recordPins(records[tagIndex], "DEPLOYED_ADDRESS", suite.storedDeployedAddress),
                     string.concat("record does not pin: ", suite.suite)
                 );
             } else {
@@ -84,7 +102,7 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
                 for (uint256 c = 0; c < chainIds.length; c++) {
                     assertTrue(
                         recordPins(
-                            tag,
+                            records[tagIndex],
                             string.concat("DEPLOYED_ADDRESS_", vm.toString(chainIds[c])),
                             deployedAddress(declared, suite, chainIds[c])
                         ),

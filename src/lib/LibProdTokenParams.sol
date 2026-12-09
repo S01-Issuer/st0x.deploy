@@ -96,7 +96,7 @@ library LibProdTokenParams {
     /// @notice The V8 factory, the registry, the vault beacon and its implementation, and what `initialize` reaches:
     /// the corporate actions facet, the receipt beacon and its implementation.
     function tokenDependencies() internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory dependencies = new DeployDependency[](7);
+        DeployDependency[] memory dependencies = new DeployDependency[](9);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
@@ -116,6 +116,14 @@ library LibProdTokenParams {
         });
         dependencies[6] = DeployDependency({
             deployedAddress: V4.STOX_RECEIPT_0_1_32, runtimeCode: V4.STOX_RECEIPT_RUNTIME_CODE_0_1_32
+        });
+        dependencies[7] = DeployDependency({
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_33,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_33
+        });
+        dependencies[8] = DeployDependency({
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_33,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_33
         });
         return dependencies;
     }
@@ -144,7 +152,7 @@ library LibProdTokenParams {
 
     /// @notice The V8 factory, the registry, `token`, the wrapper beacon and the implementation it serves.
     function wrapperDependencies(address token) internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory dependencies = new DeployDependency[](5);
+        DeployDependency[] memory dependencies = new DeployDependency[](7);
         dependencies[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
         dependencies[1] =
@@ -156,6 +164,14 @@ library LibProdTokenParams {
         dependencies[4] = DeployDependency({
             deployedAddress: V4.STOX_WRAPPED_TOKEN_VAULT_0_1_32,
             runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_32
+        });
+        dependencies[5] = DeployDependency({
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_33,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_33
+        });
+        dependencies[6] = DeployDependency({
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_33,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_33
         });
         return dependencies;
     }
