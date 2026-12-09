@@ -62,6 +62,25 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         return false;
     }
 
+    /// A suite with no single address pins its address on each of its networks.
+    function checkPerNetworkPins(DeployDeclaration memory declared, string[] memory texts, DeploySuite memory suite)
+        internal
+        view
+    {
+        uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
+        assertGt(chainIds.length, 0, string.concat("no networks: ", suite.suite));
+        for (uint256 c = 0; c < chainIds.length; c++) {
+            assertTrue(
+                recordPins(
+                    texts,
+                    string.concat("DEPLOYED_ADDRESS_", vm.toString(chainIds[c])),
+                    deployedAddress(declared, suite, chainIds[c])
+                ),
+                string.concat("record does not pin: ", suite.suite, " on ", vm.toString(chainIds[c]))
+            );
+        }
+    }
+
     function testEveryDeclaredSuiteIsAFrozenRelease() external view {
         DeployDeclaration memory declared = declaration();
         string[] memory tags = frozenTags();
@@ -96,19 +115,7 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
                     string.concat("record does not pin: ", suite.suite)
                 );
             } else {
-                uint256[] memory chainIds =
-                    LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-                assertGt(chainIds.length, 0, string.concat("no networks: ", suite.suite));
-                for (uint256 c = 0; c < chainIds.length; c++) {
-                    assertTrue(
-                        recordPins(
-                            records[tagIndex],
-                            string.concat("DEPLOYED_ADDRESS_", vm.toString(chainIds[c])),
-                            deployedAddress(declared, suite, chainIds[c])
-                        ),
-                        string.concat("record does not pin: ", suite.suite, " on ", vm.toString(chainIds[c]))
-                    );
-                }
+                checkPerNetworkPins(declared, records[tagIndex], suite);
             }
         }
         for (uint256 t = 0; t < tags.length; t++) {
