@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {LibICloneableFactoryV5} from "rain-factory-0.2.26/src/lib/LibICloneableFactoryV5.sol";
+import {LibICloneableFactoryV5} from "rain-factory-0.2.33/src/lib/LibICloneableFactoryV5.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS
-} from "rain-factory-deploy-0.2.17/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
 
 import {LibEuAuthoriserClone} from "./LibEuAuthoriserClone.sol";
 

@@ -5,21 +5,28 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
-import {DeploySuite} from "rain-deploy-0.1.47/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.47/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.47/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.47/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.47/src/lib/LibRegistryAuthority.sol";
+import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// A registry-owned beacon suite lands at its pin, owned by the bound
 /// beacon initial owner and serving the current implementation, and refuses
 /// where the initial owner is unbound or bound to zero.
 abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
+    BuildSuitesHarness internal build;
+
+    function setUp() public virtual {
+        build = new BuildSuitesHarness();
+    }
+
     function suiteKey() internal pure virtual returns (string memory);
 
     function pin() internal pure virtual returns (address);
@@ -29,9 +36,7 @@ abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
     function construct() internal virtual;
 
     function beaconSuite() internal view returns (DeploySuite memory) {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), suiteKey());
-        assertTrue(found, suiteKey());
-        return suite;
+        return build.candidateSuite(suiteKey());
     }
 
     function deploySuite() external returns (address[] memory) {
