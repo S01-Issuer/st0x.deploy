@@ -13,8 +13,8 @@ import {
     ZOLTU_MECHANISM_ID
 } from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibConfigRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibConfigRegistryDeploy.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";

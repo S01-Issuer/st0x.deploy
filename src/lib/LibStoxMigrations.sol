@@ -4,7 +4,7 @@ pragma solidity ^0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibMigrationRegistry} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
 import {IRegistryDelegatesV3} from "rain-deploy-0.1.57/src/interface/IRegistryDelegatesV3.sol";
 import {LibRegistryDelegates} from "rain-deploy-0.1.57/src/lib/LibRegistryDelegates.sol";
 import {Prerequisite} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
