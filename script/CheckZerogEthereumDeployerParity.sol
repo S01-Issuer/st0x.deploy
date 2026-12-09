@@ -39,7 +39,8 @@ error ParityTokenMismatch(string network, uint256 slot, address vault);
 /// @title CheckZerogEthereumDeployerParity
 /// @notice Read-only: forks 0G and Ethereum at head and reverts unless both chains' 0.1.1 vault and wrapper deployers
 /// stand at the token counts a step of the tANT and tZSTK rollout expects, and the slots already created hold tANT and
-/// tZSTK, so the two tokens get the same addresses on both. Run `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
+/// tZSTK, so the two tokens get the same addresses on both. Run
+/// `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
 /// `ETHEREUM_RPC_URL` set; it broadcasts nothing.
 contract CheckZerogEthereumDeployerParity is Script {
     /// @notice Before 0G creates tANT and tZSTK: both chains at the slot fill's count.
@@ -73,8 +74,8 @@ contract CheckZerogEthereumDeployerParity is Script {
         vm.createSelectFork(network);
     }
 
-    /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new token
-    /// slot below `count` holds the vault with that token's symbol.
+    /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new
+    /// token's slot below `count` holds a vault with that token's symbol.
     /// @param network The `foundry.toml` rpc alias.
     /// @param chainId The chain id `network` must fork.
     /// @param count The expected token count.
