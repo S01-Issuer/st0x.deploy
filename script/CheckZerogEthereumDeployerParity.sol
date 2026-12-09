@@ -6,6 +6,7 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 
 import {
     VAULT_DEPLOYER_0_1_1_FIRST_NONCE,
@@ -16,8 +17,11 @@ import {
     zerogNewTokens
 } from "./20261208-create-zerog-ant-zerostack.s.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
+import {IAuthorisable} from "../src/interface/IAuthorisable.sol";
+import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 
 /// @notice The fork behind a network alias is another chain.
@@ -32,8 +36,9 @@ error ParityWrongChain(string network, uint256 chainId);
 /// @param actual The live nonce.
 error ParityDeployerNonce(string network, address deployer, uint256 expected, uint256 actual);
 
-/// @notice A new token's slot holds a vault with another name or symbol, or one neither the chain's governance timelock
-/// nor its token-owner Safe owns.
+/// @notice A new token's slot holds a vault with another name or symbol, one neither the chain's governance timelock
+/// nor its token-owner Safe owns, one on another authoriser than itself or the chain's, one minted while its own
+/// authoriser, or, on 0G, one the creation bundle did not record.
 /// @param network The `foundry.toml` rpc alias of the chain.
 /// @param slot The deployers' creation index.
 /// @param vault The vault at the slot.
@@ -41,8 +46,8 @@ error ParityTokenMismatch(string network, uint256 slot, address vault);
 
 /// @title CheckZerogEthereumDeployerParity
 /// @notice Read-only: forks 0G and Ethereum at head and reverts unless both chains' 0.1.1 vault and wrapper deployers
-/// stand at the token counts a step of the tANT and tZSTK rollout expects, and the slots already created hold tANT and
-/// tZSTK owned by the chain's timelock or token-owner Safe, so the two tokens get the same addresses on both. Run
+/// stand at the token counts a step of the tANT and tZSTK rollout expects, and the slots already created hold the
+/// team's tANT and tZSTK as `isTeamToken` defines them, so the two tokens get the same addresses on both. Run
 /// `forge script script/CheckZerogEthereumDeployerParity.sol --sig '<step>()'` with `ZEROG_RPC_URL` and
 /// `ETHEREUM_RPC_URL` set; it broadcasts nothing.
 contract CheckZerogEthereumDeployerParity is Script {
@@ -108,17 +113,39 @@ contract CheckZerogEthereumDeployerParity is Script {
         console2.log(network, "0.1.1 deployers at token count", count);
     }
 
-    /// @notice Whether `vault` has `expected`'s name and symbol and the active chain's timelock or token-owner Safe
-    /// owns it. The deployer is open to anyone, so a name and symbol alone do not make a vault the team's.
+    /// @notice Whether `vault` has `expected`'s name and symbol, the active chain's timelock or token-owner Safe owns
+    /// it, and its authoriser is the chain's or the vault itself, never minted while it is. On 0G the creation bundle's
+    /// record must also be there, as the bundle records with the creation. The deployer is open to anyone and
+    /// ownership is one-step transferable, so an outsider can give the timelock a token it can still mint, or minted.
     /// @param vault The vault at the slot.
     /// @param expected The token the slot must hold.
     /// @return Whether the vault is the team's `expected`.
     function isTeamToken(address vault, ZerogNewToken memory expected) internal view returns (bool) {
+        if (
+            keccak256(bytes(IERC20Metadata(vault).symbol())) != keccak256(bytes(expected.symbol))
+                || keccak256(bytes(IERC20Metadata(vault).name())) != keccak256(bytes(expected.name))
+        ) {
+            return false;
+        }
         address owner = Ownable(vault).owner();
-        return keccak256(bytes(IERC20Metadata(vault).symbol())) == keccak256(bytes(expected.symbol))
-            && keccak256(bytes(IERC20Metadata(vault).name())) == keccak256(bytes(expected.name))
-            && (owner == LibTimelockInvariants.timelockForChainId(block.chainid)
-                || owner == LibSafeInvariants.safeForChainId(block.chainid));
+        if (
+            owner != LibTimelockInvariants.timelockForChainId(block.chainid)
+                && owner != LibSafeInvariants.safeForChainId(block.chainid)
+        ) {
+            return false;
+        }
+        address authoriser = IAuthorisable(vault).authorizer();
+        if (authoriser == vault) {
+            if (
+                IERC20Metadata(vault).totalSupply() != 0 || OffchainAssetReceiptVault(payable(vault)).highwaterId() != 0
+            ) {
+                return false;
+            }
+        } else if (authoriser != LibAuthoriserInvariants.authoriserForChainId(block.chainid)) {
+            return false;
+        }
+        return block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID
+            || LibStoxMigrations.applied(LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK) != 0;
     }
 
     /// @notice Reverts unless `deployer` on `network` is at nonce `expected`.
