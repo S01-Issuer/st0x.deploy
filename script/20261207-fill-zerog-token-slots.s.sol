@@ -10,7 +10,10 @@ import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum
 import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 import {ICloneableV2} from "rain-factory-0.2.33/src/interface/ICloneableV2.sol";
-import {OffchainAssetReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {
+    OffchainAssetReceiptVault,
+    OffchainAssetReceiptVaultConfigV2
+} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
 import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
 import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
@@ -41,7 +44,7 @@ error ZerogSlotsTaken(uint256 created);
 /// @param occupied The address.
 error ZerogSlotOccupied(uint256 slot, address occupied);
 
-/// @notice A created placeholder is not wired, owned, named, empty or its own authoriser as expected.
+/// @notice A created placeholder is not wired, owned, named, empty, uncertified or its own authoriser as expected.
 /// @param slot The deployers' creation index.
 /// @param field What does not match.
 error ZerogSlotMismatch(uint256 slot, string field);
@@ -280,7 +283,7 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
     }
 
     /// @notice Reverts unless slot `slot` holds `placeholder`: wired, owned by the timelock, its own authoriser,
-    /// named, empty.
+    /// named, empty, never minted, uncertified.
     /// @param slot The deployers' creation index.
     /// @param placeholder The placeholder.
     /// @param proxyCodehashes The chain's token proxy code hashes.
@@ -339,6 +342,12 @@ contract FillZerogTokenSlots is StoxSafeBundleScript, IStoxScript {
         if (IERC20Metadata(created.receiptVault).totalSupply() != 0) revert ZerogSlotMismatch(slot, "vault supply");
         if (IERC20Metadata(created.wrappedTokenVault).totalSupply() != 0) {
             revert ZerogSlotMismatch(slot, "wrapper supply");
+        }
+        if (OffchainAssetReceiptVault(payable(created.receiptVault)).highwaterId() != 0) {
+            revert ZerogSlotMismatch(slot, "minted before");
+        }
+        if (!OffchainAssetReceiptVault(payable(created.receiptVault)).isCertificationExpired()) {
+            revert ZerogSlotMismatch(slot, "certified");
         }
     }
 }
