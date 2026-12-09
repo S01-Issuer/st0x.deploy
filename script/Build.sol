@@ -162,6 +162,15 @@ contract Build is Script, StoxDeploySuites {
                 abi.encode(address(1)),
                 ""
             );
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        IConfigRegistryV5(CONFIG_REGISTRY_ADDRESS)
+            .registerV5(
+                LibRegistryAuthority.ROOT_AUTHORITY,
+                LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME,
+                "address",
+                abi.encode(address(1)),
+                ""
+            );
         buildSubParserPointers(address(new St0xAttestSubParser()));
         DeploySuite[] memory suites = zoltuSuites();
         string[13] memory names = candidateContractNames();
@@ -194,6 +203,7 @@ contract Build is Script, StoxDeploySuites {
 
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory factory = factorySuites(declared);
+        LibRainDeployDeclaration.addReleased(declared, factory);
         for (uint256 i = 0; i < factory.length; i++) {
             writeSuiteSnapshot(
                 declared,
@@ -476,6 +486,11 @@ contract Build is Script, StoxDeploySuites {
         }
     }
 
+    /// @notice How many of `contractNames()` are Zoltu contracts with one address on every chain; the factory suites after them get no `LibProdDeploy*` pins.
+    function pinnedContractCount() internal pure returns (uint256) {
+        return 18 + LibUnderlyingSnapshotCode.shardCreationCodes().length;
+    }
+
     /// @notice `stox-token-tmstr` -> `StoxTokenTmstr`.
     function factoryContractName(string memory suite) internal pure returns (string memory) {
         bytes memory key = bytes(suite);
@@ -649,7 +664,7 @@ contract Build is Script, StoxDeploySuites {
 
         writeGeneratedHeader(GEN_V4_PATH);
         for (uint256 t = 0; t < tags.length; t++) {
-            for (uint256 c = 0; c < names.length; c++) {
+            for (uint256 c = 0; c < pinnedContractCount(); c++) {
                 if (pointerExists(tags[t], names[c])) {
                     vm.writeLine(GEN_V4_PATH, v4ImportLine(names[c], bases[c], tags[t]));
                 }
@@ -724,7 +739,7 @@ contract Build is Script, StoxDeploySuites {
             "address constant ST0X_ORCHESTRATOR_INSTANCE = address(0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2);"
         );
         for (uint256 t = 0; t < tags.length; t++) {
-            for (uint256 c = 0; c < names.length; c++) {
+            for (uint256 c = 0; c < pinnedContractCount(); c++) {
                 if (pointerExists(tags[t], names[c])) {
                     emitV4Constants(tags[t], bases[c]);
                 }
@@ -755,7 +770,7 @@ contract Build is Script, StoxDeploySuites {
             GEN_CURRENT_PATH,
             "bytes32 constant STOX_PROD_AUTHORISER_V4_CLONE_CODEHASH = LibProdDeployV4.STOX_PROD_AUTHORISER_V4_CLONE_CODEHASH;"
         );
-        for (uint256 c = 0; c < names.length; c++) {
+        for (uint256 c = 0; c < pinnedContractCount(); c++) {
             if (!pointerExists(tag, names[c])) continue;
             string memory base = bases[c];
             vm.writeLine(
