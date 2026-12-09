@@ -22,6 +22,7 @@ import {
 } from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
+import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {
@@ -69,12 +70,12 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
     /// holding every `_ADMIN` role, and the check accepts the landed clone.
     function assertAuthoriserCloneDeploys(address admin) internal {
         DeployPreDeployCheckHarness deploy = new DeployPreDeployCheckHarness();
-        DeploySuite memory suite = deploy.authoriserSuite();
+        DeploySuite memory suite = new BuildSuitesHarness().authoriserSuite();
         SupportedNetwork memory network = networkConfig(deploy);
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
         deploy.exposedPreDeployCheck(suite, network);
-        deploy.deployAuthoriserCloneOnChain();
+        deploy.deployAuthoriserCloneOnChain(suite);
         assertEq(clone.code, suite.storedRuntimeCode, onChain("clone runtime code"));
         assertHoldsEveryAdminRoleOnly(StoxOffchainAssetReceiptVaultAuthorizerV1(clone), admin);
         deploy.exposedPreDeployCheck(suite, network);
