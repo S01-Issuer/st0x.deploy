@@ -23,6 +23,7 @@ import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxTokenProxy} from "../../../src/generated/LibStoxTokenProxy.sol";
+import {LibUnderlyingSnapshotCode} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -115,7 +116,7 @@ contract LibProdTokenParamsTest is Test {
     function testDependenciesAreTheV8FactoryRegistryVaultBeaconAndWhatInitializeReachesAsDeployed() external {
         (address receiptBeacon, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
         DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
-        assertEq(deps.length, 7, "dependencies");
+        assertEq(deps.length, 9, "dependencies");
         assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
         assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
@@ -132,6 +133,12 @@ contract LibProdTokenParamsTest is Test {
         address receipt = UpgradeableBeacon(receiptBeacon).implementation();
         assertEq(deps[6].deployedAddress, receipt, "receipt address");
         assertEq(deps[6].runtimeCode, receipt.code, "receipt code");
+        address root = LibRainDeploy.deployZoltu(LibUnderlyingSnapshotCode.ROOT_CREATION_CODE);
+        assertEq(deps[7].deployedAddress, root, "snapshot root address");
+        assertEq(deps[7].runtimeCode, root.code, "snapshot root code");
+        address shard = LibRainDeploy.deployZoltu(LibUnderlyingSnapshotCode.shardCreationCodes()[0]);
+        assertEq(deps[8].deployedAddress, shard, "snapshot shard address");
+        assertEq(deps[8].runtimeCode, shard.code, "snapshot shard code");
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
