@@ -7,14 +7,38 @@ import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeploySuite
 } from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
+import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
+import {
+    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
+    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
+} from "rain-factory-deploy-0.2.22/src/generated/0_2_5/CloneFactory.sol";
+import {
+    DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
+    RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
+} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
+import {
+    DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
+    RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE
+} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
+import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
+import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
+import {US_AUTHORISER_SALT} from "../src/lib/LibUsAuthoriserClone.sol";
+import {LibStoxTokenProxy} from "../src/generated/LibStoxTokenProxy.sol";
+import {LibStoxWrapperProxy} from "../src/generated/LibStoxWrapperProxy.sol";
+import {LibST0xOrchestratorProxy} from "../src/generated/LibST0xOrchestratorProxy.sol";
+import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotCode.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
@@ -140,17 +164,17 @@ contract Build is Script, StoxDeploySuites {
                 ""
             );
         buildSubParserPointers(address(new St0xAttestSubParser()));
-        DeployCandidate[] memory candidates = candidateSuites();
+        DeploySuite[] memory suites = zoltuSuites();
         string[13] memory names = candidateContractNames();
         bytes[13] memory codes = candidateCreationCodes();
         for (uint256 i = 0; i < names.length; i++) {
             LibRainDeploySnapshot.writeSnapshot(
-                vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], candidates[i].snapshot.dependencies
+                vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], suites[i].dependencies
             );
         }
 
         genProdLibs();
-        genReleasedLibs(candidates);
+        genReleasedLibs(suites);
         genTokenProxy();
         genWrapperProxy();
         genOrchestratorProxy();
@@ -280,35 +304,35 @@ contract Build is Script, StoxDeploySuites {
     /// @notice The key and artifact path each released lib is emitted with,
     /// index-aligned with `contractNames()`. Contracts with no candidate carry
     /// only those two fields.
-    function releasedTemplates(DeployCandidate[] memory candidates) internal pure returns (DeploySuite[17] memory) {
+    function releasedTemplates(DeploySuite[] memory suites) internal pure returns (DeploySuite[17] memory) {
         DeploySuite[17] memory templates;
-        templates[0] = candidates[1].snapshot;
-        templates[1] = candidates[2].snapshot;
-        templates[2] = candidates[3].snapshot;
+        templates[0] = suites[1];
+        templates[1] = suites[2];
+        templates[2] = suites[3];
         templates[3].suite = UNIFIED_DEPLOYER;
         templates[3].artifactPath = UNIFIED_DEPLOYER_PATH;
-        templates[4] = candidates[4].snapshot;
+        templates[4] = suites[4];
         templates[5].suite = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER;
         templates[5].artifactPath = WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_PATH;
         templates[6].suite = RECEIPT_VAULT_BEACON_SET_DEPLOYER;
         templates[6].artifactPath = RECEIPT_VAULT_BEACON_SET_DEPLOYER_PATH;
-        templates[7] = candidates[5].snapshot;
-        templates[8] = candidates[6].snapshot;
-        templates[9] = candidates[0].snapshot;
-        templates[10] = candidates[7].snapshot;
+        templates[7] = suites[5];
+        templates[8] = suites[6];
+        templates[9] = suites[0];
+        templates[10] = suites[7];
         templates[11].suite = ORCHESTRATOR_BEACON_SET_DEPLOYER;
         templates[11].artifactPath = ORCHESTRATOR_BEACON_SET_DEPLOYER_PATH;
-        templates[12] = candidates[8].snapshot;
-        templates[13] = candidates[9].snapshot;
-        templates[14] = candidates[10].snapshot;
-        templates[15] = candidates[11].snapshot;
-        templates[16] = candidates[12].snapshot;
+        templates[12] = suites[8];
+        templates[13] = suites[9];
+        templates[14] = suites[10];
+        templates[15] = suites[11];
+        templates[16] = suites[12];
         return templates;
     }
 
-    function genReleasedLibs(DeployCandidate[] memory candidates) internal {
+    function genReleasedLibs(DeploySuite[] memory suites) internal {
         string[17] memory names = contractNames();
-        DeploySuite[17] memory templates = releasedTemplates(candidates);
+        DeploySuite[17] memory templates = releasedTemplates(suites);
         string[] memory released = new string[](names.length);
         DeployDeclaration memory d = declaration();
         for (uint256 i = 0; i < names.length; i++) {
@@ -654,5 +678,460 @@ contract Build is Script, StoxDeploySuites {
         string[] memory tags = deployTags();
         genV4(tags);
         genCurrent();
+    }
+
+    /// The suites the factory deploys, built for the declared networks: the
+    /// authoriser clones, then every token and wrapper, then the orchestrator proxy.
+    function factorySuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
+        uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(d.networks));
+        CloneDeploy[] memory clones = new CloneDeploy[](3);
+        clones[0] = candidateAuthoriserClones()[0];
+        CloneDeploy[] memory perNetwork = authoriserClones();
+        clones[1] = perNetwork[0];
+        clones[2] = perNetwork[1];
+        TokenConfig[] memory production = LibProdTokenConfig.productionTokenConfigs();
+        TokenConfig[] memory test = LibProdTokenConfig.testTokenConfigs();
+        RegistryBeaconProxyDeploy[][] memory proxies = new RegistryBeaconProxyDeploy[][](5);
+        proxies[0] = tokenSuites(production);
+        proxies[1] = wrapperSuites(production);
+        proxies[2] = tokenSuites(test);
+        proxies[3] = wrapperSuites(test);
+        proxies[4] = orchestratorProxySuites();
+        uint256 length = clones.length;
+        for (uint256 i = 0; i < proxies.length; i++) {
+            length += proxies[i].length;
+        }
+        DeploySuite[] memory suites = new DeploySuite[](length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < clones.length; i++) {
+            suites[cursor++] = LibRainDeployCloneMechanism.cloneSuite(clones[i], chainIds);
+        }
+        for (uint256 i = 0; i < proxies.length; i++) {
+            for (uint256 j = 0; j < proxies[i].length; j++) {
+                suites[cursor++] = LibRainDeployCloneMechanism.registryBeaconProxySuite(proxies[i][j]);
+            }
+        }
+        for (uint256 i = 0; i < suites.length; i++) {
+            suites[i].networks = d.networks;
+        }
+        return suites;
+    }
+
+    function zoltuSuites() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory suites = new DeploySuite[](13);
+        DeploySuite memory snapshotRoot = underlyingSnapshotRootSuite();
+        suites[0] = zoltu(
+                FACET,
+                V4.STOX_CORPORATE_ACTIONS_FACET_CREATION_CODE_CANDIDATE,
+                V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
+                V4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_CANDIDATE,
+                V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
+                FACET_PATH,
+                two(
+                    TOFU_DECIMALS_ADDRESS,
+                    TOFU_DECIMALS_RUNTIME_CODE,
+                    snapshotRoot.storedDeployedAddress,
+                    snapshotRoot.storedRuntimeCode
+                )
+        );
+        suites[1] = zoltu(
+                RECEIPT,
+                V4.STOX_RECEIPT_CREATION_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_CANDIDATE,
+                V4.STOX_RECEIPT_CODEHASH_CANDIDATE,
+                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
+                RECEIPT_PATH,
+                new DeployDependency[](0)
+        );
+        suites[2] = zoltu(
+                RECEIPT_VAULT,
+                V4.STOX_RECEIPT_VAULT_CREATION_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_CODEHASH_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
+                RECEIPT_VAULT_PATH,
+                three(
+                    V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
+                    V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE,
+                    CLONE_FACTORY_V8_ADDRESS,
+                    CLONE_FACTORY_V8_RUNTIME_CODE
+                )
+        );
+        suites[3] = zoltu(
+                WRAPPED_TOKEN_VAULT,
+                V4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE,
+                WRAPPED_TOKEN_VAULT_PATH,
+                new DeployDependency[](0)
+        );
+        suites[4] = zoltu(
+                WRAPPED_TOKEN_VAULT_BEACON,
+                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_CANDIDATE,
+                V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
+                WRAPPED_TOKEN_VAULT_BEACON_PATH,
+                two(
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE,
+                    V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
+                    V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
+                )
+        );
+        suites[5] = zoltu(
+                AUTHORIZER,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
+                AUTHORIZER_PATH,
+                one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+        );
+        suites[6] = zoltu(
+                PAYMENT_MINT_AUTHORIZER,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CREATION_CODE_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_PAYMENT_MINT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
+                PAYMENT_MINT_AUTHORIZER_PATH,
+                new DeployDependency[](0)
+        );
+        suites[7] = zoltu(
+                ORCHESTRATOR,
+                V4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_CODEHASH_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
+                ORCHESTRATOR_PATH,
+                four(
+                    V4.STOX_RECEIPT_CANDIDATE,
+                    V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
+                    V4.STOX_RECEIPT_VAULT_CANDIDATE,
+                    V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE,
+                    TOFU_DECIMALS_ADDRESS,
+                    TOFU_DECIMALS_RUNTIME_CODE
+                )
+        );
+        suites[8] = zoltu(
+                ATTEST_SUB_PARSER,
+                V4.ST0X_ATTEST_SUB_PARSER_CREATION_CODE_CANDIDATE,
+                V4.ST0X_ATTEST_SUB_PARSER_CANDIDATE,
+                V4.ST0X_ATTEST_SUB_PARSER_CODEHASH_CANDIDATE,
+                V4.ST0X_ATTEST_SUB_PARSER_RUNTIME_CODE_CANDIDATE,
+                ATTEST_SUB_PARSER_PATH,
+                new DeployDependency[](0)
+        );
+        suites[9] = zoltu(
+                GOVERNANCE_TIMELOCK,
+                V4.STOX_GOVERNANCE_TIMELOCK_CREATION_CODE_CANDIDATE,
+                V4.STOX_GOVERNANCE_TIMELOCK_CANDIDATE,
+                V4.STOX_GOVERNANCE_TIMELOCK_CODEHASH_CANDIDATE,
+                V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
+                GOVERNANCE_TIMELOCK_PATH,
+                one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+        );
+        suites[10] = zoltu(
+                RECEIPT_BEACON,
+                V4.STOX_RECEIPT_BEACON_CREATION_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_BEACON_CANDIDATE,
+                V4.STOX_RECEIPT_BEACON_CODEHASH_CANDIDATE,
+                V4.STOX_RECEIPT_BEACON_RUNTIME_CODE_CANDIDATE,
+                RECEIPT_BEACON_PATH,
+                two(
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE,
+                    V4.STOX_RECEIPT_CANDIDATE,
+                    V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
+                )
+        );
+        suites[11] = zoltu(
+                RECEIPT_VAULT_BEACON,
+                V4.STOX_RECEIPT_VAULT_BEACON_CREATION_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_BEACON_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_BEACON_RUNTIME_CODE_CANDIDATE,
+                RECEIPT_VAULT_BEACON_PATH,
+                two(
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE,
+                    V4.STOX_RECEIPT_VAULT_CANDIDATE,
+                    V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
+                )
+        );
+        suites[12] = zoltu(
+                ORCHESTRATOR_BEACON,
+                V4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_CANDIDATE,
+                ORCHESTRATOR_BEACON_PATH,
+                two(
+                    V4.ST0X_ORCHESTRATOR_CANDIDATE,
+                    V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
+                    CONFIG_REGISTRY_ADDRESS,
+                    CONFIG_REGISTRY_RUNTIME_CODE
+                )
+        );
+        return suites;
+    }
+
+    /// The authoriser: a clone of the candidate authoriser whose init data names
+    /// the registry binding for its initial admin, so its address is the same on
+    /// every network.
+    /// @return The clone.
+    function candidateAuthoriserClones() internal pure returns (CloneDeploy[] memory) {
+        CloneDeploy[] memory clones = new CloneDeploy[](1);
+        clones[0] = CloneDeploy({
+            suite: AUTHORISER,
+            factory: CLONE_FACTORY_ADDRESS,
+            implementation: LibAuthoriserClone.implementation(),
+            data: LibAuthoriserClone.cloneData(),
+            initDataPerNetwork: false,
+            initData: LibRainDeployClone.noInitDataPerNetwork,
+            salt: AUTHORISER_CLONE_SALT,
+            dependencies: two(
+                CLONE_FACTORY_ADDRESS,
+                CLONE_FACTORY_RUNTIME_CODE,
+                LibAuthoriserClone.implementation(),
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE
+            )
+        });
+        return clones;
+    }
+
+    function underlyingSnapshotShardSuites() internal pure returns (DeploySuite[] memory) {
+        bytes[] memory codes = LibUnderlyingSnapshotCode.shardCreationCodes();
+        DeploySuite[] memory shards = new DeploySuite[](codes.length);
+        for (uint256 i = 0; i < codes.length; i++) {
+            shards[i] = dataZoltu(
+                underlyingSnapshotShardSuite(i), codes[i], UNDERLYING_SNAPSHOT_SHARD_PATH, new DeployDependency[](0)
+            );
+        }
+        return shards;
+    }
+
+    /// The shard addresses in the root's data sit after its RETURN, so its code reaches none of them.
+    function underlyingSnapshotRootSuite() internal pure returns (DeploySuite memory) {
+        return dataZoltu(
+            UNDERLYING_SNAPSHOT_ROOT,
+            LibUnderlyingSnapshotCode.ROOT_CREATION_CODE,
+            UNDERLYING_SNAPSHOT_ROOT_PATH,
+            new DeployDependency[](0)
+        );
+    }
+
+    /// Suite keys allow only lowercase letters and hyphens, so the shard index is base-26 in a-z.
+    function underlyingSnapshotShardSuite(uint256 index) internal pure returns (string memory) {
+        // 0x61 + index % 26 is at most 0x7a.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        bytes memory key = abi.encodePacked(bytes1(uint8(0x61 + index % 26)));
+        for (index /= 26; index > 0; index /= 26) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            key = abi.encodePacked(bytes1(uint8(0x61 + index % 26)), key);
+        }
+        return string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, string(key));
+    }
+
+    /// Zoltu suite for a LibDataContract creation code; its runtime is the prefix's trailing 0x00 then the data.
+    function dataZoltu(
+        string memory suite,
+        bytes memory creationCode,
+        string memory artifactPath,
+        DeployDependency[] memory dependencies
+    ) internal pure returns (DeploySuite memory) {
+        bytes memory runtimeCode = Bytes.slice(creationCode, PREFIX_BYTES_LENGTH - 1);
+        return zoltu(
+            suite,
+            creationCode,
+            LibRainDeploy.zoltuAddress(creationCode),
+            keccak256(runtimeCode),
+            runtimeCode,
+            artifactPath,
+            dependencies
+        );
+    }
+
+    /// The EU and US assets authorisers: clones of the 0.1.1 authoriser whose
+    /// init data names each chain's token-owner Safe, so each address is per
+    /// network. Every chain but 0G has its US clone as the first `clone` of the
+    /// 0.1.1 factory.
+    /// @return The clones.
+    function authoriserClones() internal pure returns (CloneDeploy[] memory) {
+        CloneDeploy[] memory clones = new CloneDeploy[](2);
+        clones[0] = authoriserClone(EU_AUTHORISER, EU_AUTHORISER_SALT);
+        clones[1] = authoriserClone(US_AUTHORISER, US_AUTHORISER_SALT);
+        return clones;
+    }
+
+    /// An open-salt clone of the 0.1.1 authoriser with each chain's Safe as
+    /// its initial admin.
+    /// @param suite The suite key.
+    /// @param salt The open salt.
+    /// @return The clone.
+    function authoriserClone(string memory suite, bytes32 salt) internal pure returns (CloneDeploy memory) {
+        return CloneDeploy({
+            suite: suite,
+            factory: CLONE_FACTORY_ADDRESS,
+            implementation: LibEuAuthoriserClone.implementation(),
+            data: "",
+            initDataPerNetwork: true,
+            initData: LibEuAuthoriserClone.cloneData,
+            salt: salt,
+            dependencies: two(
+                CLONE_FACTORY_ADDRESS,
+                CLONE_FACTORY_RUNTIME_CODE,
+                LibEuAuthoriserClone.implementation(),
+                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+            )
+        });
+    }
+
+    function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+        RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
+        RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        for (uint256 i = 0; i < params.length; i++) {
+            suites[i] = RegistryBeaconProxyDeploy({
+                suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol)),
+                factory: params[i].factory,
+                registry: params[i].registry,
+                authority: params[i].authority,
+                beaconName: params[i].beaconName,
+                beaconPerNetwork: params[i].beaconPerNetwork,
+                data: params[i].data,
+                salt: params[i].salt,
+                dependencies: LibProdTokenParams.tokenDependencies(),
+                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
+            });
+        }
+        return suites;
+    }
+
+    function wrapperSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+        RegistryBeaconProxyParams[] memory params = LibProdTokenParams.wrapperParams(configs);
+        RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        for (uint256 i = 0; i < params.length; i++) {
+            suites[i] = RegistryBeaconProxyDeploy({
+                suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol), WRAPPER_SUFFIX),
+                factory: params[i].factory,
+                registry: params[i].registry,
+                authority: params[i].authority,
+                beaconName: params[i].beaconName,
+                beaconPerNetwork: params[i].beaconPerNetwork,
+                data: params[i].data,
+                salt: params[i].salt,
+                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
+            });
+        }
+        return suites;
+    }
+
+    function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
+        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
+        DeployDependency[] memory dependencies = new DeployDependency[](4);
+        dependencies[0] =
+            DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
+        dependencies[1] =
+            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
+        dependencies[2] = DeployDependency({
+            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_0_1_32,
+            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_0_1_32
+        });
+        dependencies[3] = DeployDependency({
+            deployedAddress: V4.ST0X_ORCHESTRATOR_0_1_32, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_32
+        });
+        RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
+        suites[0] = RegistryBeaconProxyDeploy({
+            suite: ORCHESTRATOR_PROXY,
+            factory: params.factory,
+            registry: params.registry,
+            authority: params.authority,
+            beaconName: params.beaconName,
+            beaconPerNetwork: params.beaconPerNetwork,
+            data: params.data,
+            salt: params.salt,
+            dependencies: dependencies,
+            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
+        });
+        return suites;
+    }
+
+    function zoltu(
+        string memory suite,
+        bytes memory creationCode,
+        address deployedAddress,
+        bytes32 bytecodeHash,
+        bytes memory runtimeCode,
+        string memory artifactPath,
+        DeployDependency[] memory dependencies
+    ) internal pure returns (DeploySuite memory) {
+        return DeploySuite({
+            suite: suite,
+            creationCode: creationCode,
+            storedDeployedAddress: deployedAddress,
+            storedBytecodeHash: bytecodeHash,
+            storedRuntimeCode: runtimeCode,
+            artifactPath: artifactPath,
+            dependencies: dependencies,
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+    }
+
+    function one(address deployedAddress, bytes memory runtimeCode) internal pure returns (DeployDependency[] memory) {
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] = DeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode});
+        return deps;
+    }
+
+    function two(address a, bytes memory aRuntimeCode, address b, bytes memory bRuntimeCode)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
+        DeployDependency[] memory deps = new DeployDependency[](2);
+        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
+        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
+        return deps;
+    }
+
+    function three(
+        address a,
+        bytes memory aRuntimeCode,
+        address b,
+        bytes memory bRuntimeCode,
+        address c,
+        bytes memory cRuntimeCode
+    ) internal pure returns (DeployDependency[] memory) {
+        DeployDependency[] memory deps = new DeployDependency[](3);
+        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
+        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
+        deps[2] = DeployDependency({deployedAddress: c, runtimeCode: cRuntimeCode});
+        return deps;
+    }
+
+    function four(
+        address a,
+        bytes memory aRuntimeCode,
+        address b,
+        bytes memory bRuntimeCode,
+        address c,
+        bytes memory cRuntimeCode,
+        address d,
+        bytes memory dRuntimeCode
+    ) internal pure returns (DeployDependency[] memory) {
+        DeployDependency[] memory deps = new DeployDependency[](4);
+        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
+        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
+        deps[2] = DeployDependency({deployedAddress: c, runtimeCode: cRuntimeCode});
+        deps[3] = DeployDependency({deployedAddress: d, runtimeCode: dRuntimeCode});
+        return deps;
     }
 }
