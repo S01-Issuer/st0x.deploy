@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
 import {
     RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE
 } from "rain-deploy-0.1.57/src/generated/0_1_56/MigrationRegistry.sol";

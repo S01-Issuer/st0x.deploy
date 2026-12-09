@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibConfigRegistryDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {LibSafeFork} from "rain-deploy-0.1.57/src/lib/LibSafeFork.sol";
 import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.57/src/generated/0_1_56/ConfigRegistry.sol";
