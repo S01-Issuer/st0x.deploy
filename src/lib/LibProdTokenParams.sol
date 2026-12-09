@@ -19,8 +19,8 @@ import {
 } from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {LibStoxTokenProxy} from "../generated/LibStoxTokenProxy.sol";
-import {LibStoxWrapperProxy} from "../generated/LibStoxWrapperProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
 import {StoxTokenConfigV1, STOX_TOKEN_CONFIG_V1_TAG} from "../interface/IStoxTokenConfigV1.sol";
 import {Region, TokenConfig} from "./LibProdTokenConfig.sol";
@@ -36,12 +36,7 @@ library LibProdTokenParams {
     }
 
     function tokenBeaconPerNetwork() internal pure returns (RegistryBeaconOnNetwork[] memory) {
-        return LibStoxBeaconPerNetwork.everywhere(
-            vaultBeacon(),
-            V4.STOX_RECEIPT_VAULT_BEACON_CODEHASH_0_1_32,
-            V4.STOX_RECEIPT_VAULT_0_1_32,
-            LibStoxTokenProxy.RUNTIME_CODE
-        );
+        return LibStoxBeaconPerNetwork.live(LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
     function tokenParam(TokenConfig memory config) internal pure returns (RegistryBeaconProxyParams memory) {
@@ -130,12 +125,8 @@ library LibProdTokenParams {
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
         RegistryBeaconProxyParams[] memory params = tokenParams(configs);
-        RegistryBeaconOnNetwork[] memory beaconPerNetwork = LibStoxBeaconPerNetwork.everywhere(
-            wrapperBeacon(),
-            V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_0_1_32,
-            V4.STOX_WRAPPED_TOKEN_VAULT_0_1_32,
-            LibStoxWrapperProxy.RUNTIME_CODE
-        );
+        RegistryBeaconOnNetwork[] memory beaconPerNetwork =
+            LibStoxBeaconPerNetwork.live(LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
         for (uint256 i = 0; i < params.length; i++) {
             address token = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]);
             params[i].beaconName = LibStoxConfig.WRAPPER_BEACON_NAME;

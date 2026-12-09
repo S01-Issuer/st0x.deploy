@@ -9,9 +9,8 @@ import {
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
-import {LibST0xOrchestratorProxy} from "../generated/LibST0xOrchestratorProxy.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
-import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 
 library LibProdOrchestratorParams {
     string constant ORCHESTRATOR = "stox-orchestrator";
@@ -22,12 +21,7 @@ library LibProdOrchestratorParams {
             registry: CONFIG_REGISTRY_ADDRESS,
             authority: LibRegistryAuthority.ROOT_AUTHORITY,
             beaconName: LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
-            beaconPerNetwork: LibStoxBeaconPerNetwork.everywhere(
-                V4.ST0X_ORCHESTRATOR_BEACON_0_1_32,
-                V4.ST0X_ORCHESTRATOR_BEACON_CODEHASH_0_1_32,
-                V4.ST0X_ORCHESTRATOR_0_1_32,
-                LibST0xOrchestratorProxy.RUNTIME_CODE
-            ),
+            beaconPerNetwork: LibStoxBeaconPerNetwork.live(LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX),
             data: "",
             salt: keccak256(bytes(ORCHESTRATOR))
         });
