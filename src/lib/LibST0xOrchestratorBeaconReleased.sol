@@ -23,6 +23,14 @@ import {
     DEPENDENCIES as ST0xOrchestratorBeacon_0_1_32_DEPENDENCIES
 } from "../generated/0_1_32/ST0xOrchestratorBeacon.sol";
 
+import {
+    DEPLOYED_ADDRESS as ST0xOrchestratorBeacon_0_1_33_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ST0xOrchestratorBeacon_0_1_33_BYTECODE_HASH,
+    CREATION_CODE as ST0xOrchestratorBeacon_0_1_33_CREATION_CODE,
+    RUNTIME_CODE as ST0xOrchestratorBeacon_0_1_33_RUNTIME_CODE,
+    DEPENDENCIES as ST0xOrchestratorBeacon_0_1_33_DEPENDENCIES
+} from "../generated/0_1_33/ST0xOrchestratorBeacon.sol";
+
 /// @title LibST0xOrchestratorBeaconReleased
 /// @notice Every frozen release of `ST0xOrchestratorBeacon`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -43,7 +51,7 @@ library LibST0xOrchestratorBeaconReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](2);
+        DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = DeploySuite({
             suite: "stox-orchestrator-beacon@0_1_31",
             creationCode: ST0xOrchestratorBeacon_0_1_31_CREATION_CODE,
@@ -64,6 +72,18 @@ library LibST0xOrchestratorBeaconReleased {
             storedRuntimeCode: ST0xOrchestratorBeacon_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/ST0xOrchestratorBeacon.sol:ST0xOrchestratorBeacon",
             dependencies: abi.decode(ST0xOrchestratorBeacon_0_1_32_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[2] = DeploySuite({
+            suite: "stox-orchestrator-beacon@0_1_33",
+            creationCode: ST0xOrchestratorBeacon_0_1_33_CREATION_CODE,
+            storedDeployedAddress: ST0xOrchestratorBeacon_0_1_33_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ST0xOrchestratorBeacon_0_1_33_BYTECODE_HASH,
+            storedRuntimeCode: ST0xOrchestratorBeacon_0_1_33_RUNTIME_CODE,
+            artifactPath: "src/concrete/ST0xOrchestratorBeacon.sol:ST0xOrchestratorBeacon",
+            dependencies: abi.decode(ST0xOrchestratorBeacon_0_1_33_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

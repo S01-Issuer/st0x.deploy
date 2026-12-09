@@ -50,6 +50,10 @@ import {LibStoxReceiptVaultBeaconReleased} from "./LibStoxReceiptVaultBeaconRele
 
 import {LibST0xOrchestratorBeaconReleased} from "./LibST0xOrchestratorBeaconReleased.sol";
 
+import {LibUnderlyingSnapshotRootReleased} from "./LibUnderlyingSnapshotRootReleased.sol";
+
+import {LibUnderlyingSnapshotShard0Released} from "./LibUnderlyingSnapshotShard0Released.sol";
+
 /// @title LibReleasedSuites
 /// @notice Every frozen release this repo has cut, of every contract it
 /// deploys: the per-contract released libs concatenated, in the order the
@@ -67,7 +71,7 @@ library LibReleasedSuites {
     /// Every released suite, in the order the build script lists them.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[][] memory released = new DeploySuite[][](17);
+        DeploySuite[][] memory released = new DeploySuite[][](19);
         released[0] = LibStoxReceiptReleased.releasedSuites();
         released[1] = LibStoxReceiptVaultReleased.releasedSuites();
         released[2] = LibStoxWrappedTokenVaultReleased.releasedSuites();
@@ -85,6 +89,8 @@ library LibReleasedSuites {
         released[14] = LibStoxReceiptBeaconReleased.releasedSuites();
         released[15] = LibStoxReceiptVaultBeaconReleased.releasedSuites();
         released[16] = LibST0xOrchestratorBeaconReleased.releasedSuites();
+        released[17] = LibUnderlyingSnapshotRootReleased.releasedSuites();
+        released[18] = LibUnderlyingSnapshotShard0Released.releasedSuites();
         return LibDeploySuiteConcat.concat(released);
     }
 }
