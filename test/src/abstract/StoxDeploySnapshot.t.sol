@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-<<<<<<< HEAD
 import {RainDeployVerifySnapshot} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifySnapshot.sol";
 import {
     DeployDeclaration,
@@ -11,11 +10,6 @@ import {
 } from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
-=======
-import {RainDeployVerifySnapshot} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifySnapshot.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
->>>>>>> origin/main
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
