@@ -170,6 +170,26 @@ contract Build is Script, StoxDeploySuites {
             );
         }
 
+        LibRainDeploySnapshot.writeSnapshot(
+            vm,
+            RECORD_ROOT,
+            CANDIDATE_TAG,
+            "UnderlyingSnapshotRoot",
+            LibUnderlyingSnapshotCode.ROOT_CREATION_CODE,
+            new DeployDependency[](0)
+        );
+        bytes[] memory shardCodes = LibUnderlyingSnapshotCode.shardCreationCodes();
+        for (uint256 i = 0; i < shardCodes.length; i++) {
+            LibRainDeploySnapshot.writeSnapshot(
+                vm,
+                RECORD_ROOT,
+                CANDIDATE_TAG,
+                string.concat("UnderlyingSnapshotShard", vm.toString(i)),
+                shardCodes[i],
+                new DeployDependency[](0)
+            );
+        }
+
         genProdLibs();
         genReleasedLibs(suites);
         genTokenProxy();
