@@ -223,7 +223,9 @@ contract BuildExpectedState is Script {
         LibRainDeployDeclaration.setNetworks(declared, LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployCloneMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, LibReleasedSuites.releasedSuites());
+        LibRainDeployDeclaration.addReleased(
+            declared, LibReleasedSuites.releasedSuites(LibRainDeployDeclaration.everyNetwork(declared))
+        );
         return declared.released;
     }
 
