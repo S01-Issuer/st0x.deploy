@@ -69,6 +69,17 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         vm.expectRevert(abi.encodeWithSelector(ParityDeployerNonce.selector, network, deployer, expected, actual));
     }
 
+    function expectTokenMismatch(uint256 slot) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ParityTokenMismatch.selector,
+                LibStoxDeployNetworks.ETHEREUM,
+                slot,
+                vm.computeCreateAddress(VAULT_DEPLOYER, 3 + 2 * slot + 1)
+            )
+        );
+    }
+
     function testInStepBeforeTheCreation() external {
         sCheck.checkBeforeCreation();
         expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 69, 3 + 2 * 67);
@@ -134,14 +145,25 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         landTheTokensOnZerog();
         createOnEthereum("Outside one", "OUT1");
         createOnEthereum("Outside two", "OUT2");
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                ParityTokenMismatch.selector,
-                LibStoxDeployNetworks.ETHEREUM,
-                uint256(67),
-                vm.computeCreateAddress(VAULT_DEPLOYER, 3 + 2 * 67 + 1)
-            )
-        );
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice tANT in the first slot does not excuse another token in the second.
+    function testRefusesAnotherTokenInEthereumsSecondSlot() external {
+        landTheTokensOnZerog();
+        createOnEthereum("Anthropic, PBC ST0x", "tANT");
+        createOnEthereum("Outside two", "OUT2");
+        expectTokenMismatch(68);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice tZSTK then tANT puts each at the other's address.
+    function testRefusesTheTokensSwappedOnEthereum() external {
+        landTheTokensOnZerog();
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        createOnEthereum("Anthropic, PBC ST0x", "tANT");
+        expectTokenMismatch(67);
         sCheck.checkBothCreated();
     }
 
