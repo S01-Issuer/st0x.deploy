@@ -80,7 +80,8 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 /// records atomically, so they are not its own.
 /// @dev No `setAuthorizer`: each vault stays its own authoriser, which refuses every permission, so nothing can be
 /// minted until the timelock points it at an authoriser. As in the fill, `initialize` probes at the next predicted
-/// vault and wrapper revert the bundle if another creation lands first.
+/// vault and wrapper revert the bundle if another creation lands first. `setUp` executes the Safe's queue on the fork
+/// first, so the bundle authors on a queued, unexecuted fill, and both can be signed in one round.
 contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
     /// @notice The deployers' creation index of the first new token: right after the slot fill's two copies.
     uint256 internal constant FIRST_SLOT = ZEROG_NEW_TOKENS_FIRST_SLOT;
