@@ -44,7 +44,7 @@ error ZerogNewTokensSlotsTaken(uint256 created);
 /// @param field What does not match.
 error ZerogNewTokenMismatch(uint256 slot, string field);
 
-/// @dev The 0.1.1 deployers' creation index of tANT, the first new token: right after the slot fill's two copies.
+/// @dev The 0.1.1 deployers' creation index of tANT, the first new token: right after the slot fill's two placeholders.
 uint256 constant ZEROG_NEW_TOKENS_FIRST_SLOT = 67;
 
 /// @dev How many tokens the bundle creates on 0G: tANT, then tZSTK.
@@ -92,7 +92,7 @@ function createZerogAntZerostackDeclaration() pure returns (ScriptDeclaration me
 /// `SAFE_QUEUE` on the fork first, so the bundle authors and verifies on a queued, unexecuted fill, and both can be
 /// signed in one round.
 contract CreateZerogAntZerostack is StoxSafeBundleScript, IStoxScript {
-    /// @notice The deployers' creation index of the first new token: right after the slot fill's two copies.
+    /// @notice The deployers' creation index of the first new token: right after the slot fill's two placeholders.
     uint256 internal constant FIRST_SLOT = ZEROG_NEW_TOKENS_FIRST_SLOT;
 
     /// @notice Bundle entries per token: the creation and `transferOwnership`.
