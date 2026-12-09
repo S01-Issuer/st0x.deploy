@@ -89,7 +89,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         view
         override
     {
-        bytes32 name = keccak256(bytes(suite.suite));
+        bytes32 name = keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(suite.suite)));
         if (name == keccak256(bytes(GOVERNANCE_TIMELOCK))) {
             address bound = LibStoxConfig.timelockInitialProposer();
             address expected = LibSafeInvariants.safeForChainId(block.chainid);
