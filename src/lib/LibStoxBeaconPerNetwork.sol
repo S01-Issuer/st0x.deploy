@@ -3,12 +3,20 @@
 pragma solidity ^0.8.25;
 
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {
+    DeployDependency,
+    LibRainDeploy,
+    NetworkDependency,
+    SupportedNetwork
+} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 
 /// @title LibStoxBeaconPerNetwork
 /// @notice Builds a registry beacon proxy suite's `beaconPerNetwork`: each deployment network's live beacon.
 library LibStoxBeaconPerNetwork {
+    error UnknownNetwork(uint256 chainId);
+
     /// @notice The chain ids of `LibStoxDeployNetworks.deploymentNetworks()`, in the same order.
     /// @return The chain ids.
     function chainIds() internal pure returns (uint256[] memory) {
@@ -39,6 +47,54 @@ library LibStoxBeaconPerNetwork {
                 proxyCodeHash: keccak256(proxyRuntimeCode),
                 proxyRuntimeCode: proxyRuntimeCode,
                 implementation: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[slot]
+            });
+        }
+    }
+
+    /// @notice The rain-deploy catalogue network name of each chain in `chainIds()`, in the same order.
+    /// @return names The network names.
+    function networks() internal pure returns (string[] memory names) {
+        uint256[] memory ids = chainIds();
+        SupportedNetwork[] memory catalogue = LibRainDeploy.supportedNetworkConfigs();
+        names = new string[](ids.length);
+        for (uint256 i = 0; i < ids.length; i++) {
+            bool found = false;
+            for (uint256 j = 0; j < catalogue.length; j++) {
+                if (catalogue[j].chainId == ids[i]) {
+                    names[i] = catalogue[j].name;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) revert UnknownNetwork(ids[i]);
+        }
+    }
+
+    /// @notice `invariant` on every network in `networks()`, then each chain's live implementation at `slot`
+    /// declared with `runtimeCode` on that chain's network only.
+    /// @param invariant Dependencies identical on every network.
+    /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
+    /// @param runtimeCode The frozen runtime code of the live implementation at `slot`.
+    /// @return out The dependencies.
+    function dependencies(DeployDependency[] memory invariant, uint256 slot, bytes memory runtimeCode)
+        internal
+        pure
+        returns (NetworkDependency[] memory out)
+    {
+        uint256[] memory ids = chainIds();
+        string[] memory names = networks();
+        NetworkDependency[] memory shared = LibRainDeploy.onNetworks(invariant, names);
+        out = new NetworkDependency[](shared.length + ids.length);
+        for (uint256 i = 0; i < shared.length; i++) {
+            out[i] = shared[i];
+        }
+        for (uint256 i = 0; i < ids.length; i++) {
+            out[shared.length + i] = NetworkDependency({
+                network: names[i],
+                dependency: DeployDependency({
+                    deployedAddress: LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[slot],
+                    runtimeCode: runtimeCode
+                })
             });
         }
     }
