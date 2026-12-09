@@ -321,8 +321,9 @@ contract Build is Script, StoxDeploySuites {
     /// @notice The key and artifact path each released lib is emitted with,
     /// index-aligned with `contractNames()`. Contracts with no candidate carry
     /// only those two fields.
-    function releasedTemplates(DeploySuite[] memory suites) internal pure returns (DeploySuite[17] memory) {
-        DeploySuite[17] memory templates;
+    function releasedTemplates(DeploySuite[] memory suites) internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory shards = underlyingSnapshotShardSuites();
+        DeploySuite[] memory templates = new DeploySuite[](18 + shards.length);
         templates[0] = suites[1];
         templates[1] = suites[2];
         templates[2] = suites[3];
@@ -344,12 +345,16 @@ contract Build is Script, StoxDeploySuites {
         templates[14] = suites[10];
         templates[15] = suites[11];
         templates[16] = suites[12];
+        templates[17] = underlyingSnapshotRootSuite();
+        for (uint256 i = 0; i < shards.length; i++) {
+            templates[18 + i] = shards[i];
+        }
         return templates;
     }
 
     function genReleasedLibs(DeploySuite[] memory suites) internal {
-        string[17] memory names = contractNames();
-        DeploySuite[17] memory templates = releasedTemplates(suites);
+        string[] memory names = contractNames();
+        DeploySuite[] memory templates = releasedTemplates(suites);
         string[] memory released = new string[](names.length);
         DeployDeclaration memory d = declaration();
         for (uint256 i = 0; i < names.length; i++) {
@@ -386,7 +391,8 @@ contract Build is Script, StoxDeploySuites {
     // REUSE-IgnoreEnd
 
     /// @notice Pointer filenames (record file names without `.sol`) in a fixed order.
-    function contractNames() internal pure returns (string[17] memory names) {
+    function contractNames() internal pure returns (string[] memory names) {
+        names = new string[](18 + LibUnderlyingSnapshotCode.shardCreationCodes().length);
         names[0] = "StoxReceipt";
         names[1] = "StoxReceiptVault";
         names[2] = "StoxWrappedTokenVault";
@@ -404,10 +410,15 @@ contract Build is Script, StoxDeploySuites {
         names[14] = "StoxReceiptBeacon";
         names[15] = "StoxReceiptVaultBeacon";
         names[16] = "ST0xOrchestratorBeacon";
+        names[17] = "UnderlyingSnapshotRoot";
+        for (uint256 i = 17; i + 1 < names.length; i++) {
+            names[i + 1] = string.concat("UnderlyingSnapshotShard", vm.toString(i - 17));
+        }
     }
 
     /// @notice The constant BASE for each contract, in the same order.
-    function contractBases() internal pure returns (string[17] memory bases) {
+    function contractBases() internal pure returns (string[] memory bases) {
+        bases = new string[](18 + LibUnderlyingSnapshotCode.shardCreationCodes().length);
         bases[0] = "STOX_RECEIPT";
         bases[1] = "STOX_RECEIPT_VAULT";
         bases[2] = "STOX_WRAPPED_TOKEN_VAULT";
@@ -425,6 +436,10 @@ contract Build is Script, StoxDeploySuites {
         bases[14] = "STOX_RECEIPT_BEACON";
         bases[15] = "STOX_RECEIPT_VAULT_BEACON";
         bases[16] = "ST0X_ORCHESTRATOR_BEACON";
+        bases[17] = "STOX_UNDERLYING_SNAPSHOT_ROOT";
+        for (uint256 i = 17; i + 1 < bases.length; i++) {
+            bases[i + 1] = string.concat("STOX_UNDERLYING_SNAPSHOT_SHARD_", vm.toString(i - 17));
+        }
     }
 
     /// @notice The last path segment of `path` (the basename).
@@ -563,8 +578,8 @@ contract Build is Script, StoxDeploySuites {
 
     /// @notice Generate `LibProdDeployV4.sol`: one versioned alias set per tag.
     function genV4(string[] memory tags) internal {
-        string[17] memory names = contractNames();
-        string[17] memory bases = contractBases();
+        string[] memory names = contractNames();
+        string[] memory bases = contractBases();
 
         writeGeneratedHeader(GEN_V4_PATH);
         for (uint256 t = 0; t < tags.length; t++) {
@@ -658,8 +673,8 @@ contract Build is Script, StoxDeploySuites {
         string memory tag = deployTag();
         string memory suffix = tagSuffix(tag);
         require(vm.exists(string.concat("src/generated/", tag)), "Build: current tag dir missing");
-        string[17] memory names = contractNames();
-        string[17] memory bases = contractBases();
+        string[] memory names = contractNames();
+        string[] memory bases = contractBases();
 
         writeGeneratedHeader(GEN_CURRENT_PATH);
         vm.writeLine(GEN_CURRENT_PATH, 'import {LibProdDeployV4} from "./LibProdDeployV4.sol";');
