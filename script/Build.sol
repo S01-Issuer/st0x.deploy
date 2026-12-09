@@ -39,6 +39,8 @@ import {LibStoxWrapperProxy} from "../src/generated/LibStoxWrapperProxy.sol";
 import {LibST0xOrchestratorProxy} from "../src/generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotCode.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
+import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
+import {LibReleasedSuites} from "../src/lib/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
@@ -97,6 +99,36 @@ contract Build is Script, StoxDeploySuites {
     function tagSuffix(string memory tag) internal pure returns (string memory) {
         if (keccak256(bytes(tag)) == keccak256(bytes(CANDIDATE_TAG))) return "CANDIDATE";
         return tag;
+    }
+
+    /// @notice Deploys the released implementations the beacons wrap where they differ from the candidates.
+    function deployBeaconImplementations() internal {
+        address[4] memory implementations = [
+            LibProdDeployCurrent.STOX_RECEIPT,
+            LibProdDeployCurrent.STOX_RECEIPT_VAULT,
+            LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
+            LibProdDeployCurrent.ST0X_ORCHESTRATOR
+        ];
+        address[4] memory candidates = [
+            LibRainDeploy.zoltuAddress(type(StoxReceipt).creationCode),
+            LibRainDeploy.zoltuAddress(type(StoxReceiptVault).creationCode),
+            LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVault).creationCode),
+            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode)
+        ];
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        LibRainDeploy.etchZoltuFactory(vm);
+        for (uint256 i = 0; i < implementations.length; i++) {
+            if (implementations[i] == candidates[i]) continue;
+            bool found = false;
+            for (uint256 j = 0; j < released.length; j++) {
+                if (released[j].storedDeployedAddress == implementations[i]) {
+                    LibRainDeploy.deployZoltu(released[j].creationCode);
+                    found = true;
+                    break;
+                }
+            }
+            require(found, "Build: beacon implementation not released");
+        }
     }
 
     /// @notice Snapshot file names, index-aligned with the Zoltu entries of
@@ -176,6 +208,7 @@ contract Build is Script, StoxDeploySuites {
                 abi.encode(address(1)),
                 ""
             );
+        deployBeaconImplementations();
         buildSubParserPointers(address(new St0xAttestSubParser()));
         DeploySuite[] memory suites = zoltuSuites();
         string[13] memory names = candidateContractNames();
