@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 
 contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
@@ -38,9 +39,9 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         return string(tag);
     }
 
-    /// Whether a file in the `tag` record pins `deployed`.
-    function recordPins(string memory tag, address deployed) internal view returns (bool) {
-        string memory pin = string.concat("address constant DEPLOYED_ADDRESS = address(", vm.toString(deployed), ");");
+    /// Whether a file in the `tag` record pins `deployed` under `constantName`.
+    function recordPins(string memory tag, string memory constantName, address deployed) internal view returns (bool) {
+        string memory pin = string.concat("address constant ", constantName, " = address(", vm.toString(deployed), ");");
         Vm.DirEntry[] memory files = vm.readDir(string.concat(GENERATED, "/", tag));
         for (uint256 i = 0; i < files.length; i++) {
             if (files[i].isDir) continue;
@@ -71,9 +72,26 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
                 }
             }
             assertTrue(found, string.concat("no frozen record for: ", suite.suite));
-            assertTrue(
-                recordPins(tag, suite.storedDeployedAddress), string.concat("record does not pin: ", suite.suite)
-            );
+            if (suite.storedDeployedAddress != address(0)) {
+                assertTrue(
+                    recordPins(tag, "DEPLOYED_ADDRESS", suite.storedDeployedAddress),
+                    string.concat("record does not pin: ", suite.suite)
+                );
+            } else {
+                uint256[] memory chainIds =
+                    LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
+                assertGt(chainIds.length, 0, string.concat("no networks: ", suite.suite));
+                for (uint256 c = 0; c < chainIds.length; c++) {
+                    assertTrue(
+                        recordPins(
+                            tag,
+                            string.concat("DEPLOYED_ADDRESS_", vm.toString(chainIds[c])),
+                            deployedAddress(declared, suite, chainIds[c])
+                        ),
+                        string.concat("record does not pin: ", suite.suite, " on ", vm.toString(chainIds[c]))
+                    );
+                }
+            }
         }
         for (uint256 t = 0; t < tags.length; t++) {
             assertTrue(tagUsed[t], string.concat("frozen record not declared: ", tags[t]));
