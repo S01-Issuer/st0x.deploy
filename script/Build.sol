@@ -101,9 +101,7 @@ contract Build is Script, StoxDeploySuites {
         return tag;
     }
 
-    /// @notice The candidate beacons wrap the current frozen release's
-    /// implementations, which the candidate build deploys only where the
-    /// candidate matches the release.
+    /// @notice Deploys the released implementations the beacons wrap where they differ from the candidates.
     function deployBeaconImplementations() internal {
         address[4] memory implementations = [
             LibProdDeployCurrent.STOX_RECEIPT,
