@@ -9,12 +9,8 @@ import {
     DeployDependency,
     DeploySuite,
     RainDeploySuitesBase
-<<<<<<< HEAD
-} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-=======
 } from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
->>>>>>> origin/main
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 
@@ -30,7 +26,6 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         return super.declaration();
     }
 
-<<<<<<< HEAD
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
@@ -40,19 +35,6 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
     }
 
-    function sourceCreationCode(string memory suite) internal pure returns (bytes memory) {
-        bytes32 key = keccak256(bytes(suite));
-        if (key == keccak256(bytes(FACET))) return type(StoxCorporateActionsFacet).creationCode;
-        if (key == keccak256(bytes(RECEIPT))) return type(StoxReceipt).creationCode;
-        if (key == keccak256(bytes(RECEIPT_VAULT))) return type(StoxReceiptVault).creationCode;
-        if (key == keccak256(bytes(WRAPPED_TOKEN_VAULT))) return type(StoxWrappedTokenVault).creationCode;
-        if (key == keccak256(bytes(WRAPPED_TOKEN_VAULT_BEACON))) return type(StoxWrappedTokenVaultBeacon).creationCode;
-        if (key == keccak256(bytes(RECEIPT_BEACON))) return type(StoxReceiptBeacon).creationCode;
-        if (key == keccak256(bytes(RECEIPT_VAULT_BEACON))) return type(StoxReceiptVaultBeacon).creationCode;
-        if (key == keccak256(bytes(AUTHORIZER))) return type(StoxOffchainAssetReceiptVaultAuthorizerV1).creationCode;
-        if (key == keccak256(bytes(PAYMENT_MINT_AUTHORIZER))) {
-            return type(StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1).creationCode;
-=======
     /// The first released governance timelock and its index in `released`.
     function firstTimelockRelease() internal view returns (DeploySuite memory, uint256) {
         DeploySuite[] memory released = declaration().released;
@@ -63,7 +45,6 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
             ) {
                 return (released[i], i);
             }
->>>>>>> origin/main
         }
         revert("no released governance timelock");
     }
