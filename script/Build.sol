@@ -6,7 +6,9 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
@@ -190,6 +192,24 @@ contract Build is Script, StoxDeploySuites {
             );
         }
 
+        DeployDeclaration memory declared = declaration();
+        DeploySuite[] memory factory = factorySuites(declared);
+        for (uint256 i = 0; i < factory.length; i++) {
+            writeSuiteSnapshot(
+                declared,
+                LibRainDeployDeclaration.emptyIndex(),
+                vm,
+                SnapshotFile({
+                    root: RECORD_ROOT,
+                    dir: CANDIDATE_TAG,
+                    contractName: factoryContractName(factory[i].suite),
+                    spdxLicenseIdentifier: RAIN_SPDX_LICENSE_IDENTIFIER,
+                    copyrightText: RAIN_COPYRIGHT_TEXT
+                }),
+                factory[i]
+            );
+        }
+
         genProdLibs();
         genReleasedLibs(suites);
         genTokenProxy();
@@ -321,9 +341,10 @@ contract Build is Script, StoxDeploySuites {
     /// @notice The key and artifact path each released lib is emitted with,
     /// index-aligned with `contractNames()`. Contracts with no candidate carry
     /// only those two fields.
-    function releasedTemplates(DeploySuite[] memory suites) internal pure returns (DeploySuite[] memory) {
+    function releasedTemplates(DeploySuite[] memory suites) internal view returns (DeploySuite[] memory) {
         DeploySuite[] memory shards = underlyingSnapshotShardSuites();
-        DeploySuite[] memory templates = new DeploySuite[](18 + shards.length);
+        DeploySuite[] memory factory = factorySuites(declaration());
+        DeploySuite[] memory templates = new DeploySuite[](18 + shards.length + factory.length);
         templates[0] = suites[1];
         templates[1] = suites[2];
         templates[2] = suites[3];
@@ -348,6 +369,9 @@ contract Build is Script, StoxDeploySuites {
         templates[17] = underlyingSnapshotRootSuite();
         for (uint256 i = 0; i < shards.length; i++) {
             templates[18 + i] = shards[i];
+        }
+        for (uint256 i = 0; i < factory.length; i++) {
+            templates[18 + shards.length + i] = factory[i];
         }
         return templates;
     }
@@ -391,8 +415,10 @@ contract Build is Script, StoxDeploySuites {
     // REUSE-IgnoreEnd
 
     /// @notice Pointer filenames (record file names without `.sol`) in a fixed order.
-    function contractNames() internal pure returns (string[] memory names) {
-        names = new string[](18 + LibUnderlyingSnapshotCode.shardCreationCodes().length);
+    function contractNames() internal view returns (string[] memory names) {
+        uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
+        DeploySuite[] memory factory = factorySuites(declaration());
+        names = new string[](18 + shardCount + factory.length);
         names[0] = "StoxReceipt";
         names[1] = "StoxReceiptVault";
         names[2] = "StoxWrappedTokenVault";
@@ -411,14 +437,19 @@ contract Build is Script, StoxDeploySuites {
         names[15] = "StoxReceiptVaultBeacon";
         names[16] = "ST0xOrchestratorBeacon";
         names[17] = "UnderlyingSnapshotRoot";
-        for (uint256 i = 17; i + 1 < names.length; i++) {
-            names[i + 1] = string.concat("UnderlyingSnapshotShard", vm.toString(i - 17));
+        for (uint256 i = 0; i < shardCount; i++) {
+            names[18 + i] = string.concat("UnderlyingSnapshotShard", vm.toString(i));
+        }
+        for (uint256 i = 0; i < factory.length; i++) {
+            names[18 + shardCount + i] = factoryContractName(factory[i].suite);
         }
     }
 
     /// @notice The constant BASE for each contract, in the same order.
-    function contractBases() internal pure returns (string[] memory bases) {
-        bases = new string[](18 + LibUnderlyingSnapshotCode.shardCreationCodes().length);
+    function contractBases() internal view returns (string[] memory bases) {
+        uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
+        DeploySuite[] memory factory = factorySuites(declaration());
+        bases = new string[](18 + shardCount + factory.length);
         bases[0] = "STOX_RECEIPT";
         bases[1] = "STOX_RECEIPT_VAULT";
         bases[2] = "STOX_WRAPPED_TOKEN_VAULT";
@@ -437,9 +468,44 @@ contract Build is Script, StoxDeploySuites {
         bases[15] = "STOX_RECEIPT_VAULT_BEACON";
         bases[16] = "ST0X_ORCHESTRATOR_BEACON";
         bases[17] = "STOX_UNDERLYING_SNAPSHOT_ROOT";
-        for (uint256 i = 17; i + 1 < bases.length; i++) {
-            bases[i + 1] = string.concat("STOX_UNDERLYING_SNAPSHOT_SHARD_", vm.toString(i - 17));
+        for (uint256 i = 0; i < shardCount; i++) {
+            bases[18 + i] = string.concat("STOX_UNDERLYING_SNAPSHOT_SHARD_", vm.toString(i));
         }
+        for (uint256 i = 0; i < factory.length; i++) {
+            bases[18 + shardCount + i] = factoryContractBase(factory[i].suite);
+        }
+    }
+
+    /// @notice `stox-token-tmstr` -> `StoxTokenTmstr`.
+    function factoryContractName(string memory suite) internal pure returns (string memory) {
+        bytes memory key = bytes(suite);
+        uint256 dashes = 0;
+        for (uint256 i = 0; i < key.length; i++) {
+            if (key[i] == "-") dashes++;
+        }
+        bytes memory name = new bytes(key.length - dashes);
+        uint256 n = 0;
+        bool upper = true;
+        for (uint256 i = 0; i < key.length; i++) {
+            bytes1 c = key[i];
+            if (c == "-") {
+                upper = true;
+                continue;
+            }
+            name[n++] = upper && c >= "a" && c <= "z" ? bytes1(uint8(c) - 32) : c;
+            upper = false;
+        }
+        return string(name);
+    }
+
+    /// @notice `stox-token-tmstr` -> `STOX_TOKEN_TMSTR`.
+    function factoryContractBase(string memory suite) internal pure returns (string memory) {
+        bytes memory base = bytes.concat(bytes(suite));
+        for (uint256 i = 0; i < base.length; i++) {
+            if (base[i] == "-") base[i] = "_";
+            else if (base[i] >= "a" && base[i] <= "z") base[i] = bytes1(uint8(base[i]) - 32);
+        }
+        return string(base);
     }
 
     /// @notice The last path segment of `path` (the basename).
