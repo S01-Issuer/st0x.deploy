@@ -263,7 +263,7 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     }
 
     /// @notice tANT and tZSTK author on 0G's queued, unexecuted slot fill: `setUp` executes the fill on the fork, and
-    /// the creation authors at the next nonce and lands both tokens.
+    /// the creation authors and verifies at the next nonce and lands both tokens. Runs last: it leaves 0G selected.
     function checkZerogTokensAuthorOnTheQueuedFill() internal {
         forkZerogAtTheTokenRecord();
         landZerogLineBefore(LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS);
@@ -288,6 +288,7 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         assertEq(safe.nonce(), live + 1, "queued fill executed");
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS, "line at the fill");
         assertDeployersAt(ZEROG_NEW_TOKENS_FIRST_SLOT);
+        uint256 queued = vm.snapshotState();
 
         bytes32 authored = creation.run();
 
@@ -298,6 +299,9 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "line at the creation");
         assertDeployersAt(ZEROG_NEW_TOKENS_FIRST_SLOT + ZEROG_NEW_TOKEN_COUNT);
         creation.callAssertPostState();
+
+        vm.revertToState(queued);
+        assertEq(creation.verify(creation.callArtifactPath()), authored, "signers verify on the queued fill");
     }
 
     function assertDeployersAt(uint256 count) internal view {
