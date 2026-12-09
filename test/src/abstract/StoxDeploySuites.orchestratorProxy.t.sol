@@ -3,11 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.43/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
@@ -15,15 +15,20 @@ import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvaria
 import {LibProdOrchestratorParams} from "../../../src/lib/LibProdOrchestratorParams.sol";
 import {LibStoxConfig, ZeroOrchestratorInitialAdmin} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
 contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
+    BuildSuitesHarness internal build;
+
+    function setUp() public virtual {
+        build = new BuildSuitesHarness();
+    }
+
     address internal constant BEACON_OWNER = address(uint160(uint256(keccak256("BEACON_OWNER"))));
 
     function proxySuite() internal view returns (DeploySuite memory) {
-        (DeploySuite memory suite, bool found) = candidateOf(declaration(), ORCHESTRATOR_PROXY);
-        assertTrue(found, ORCHESTRATOR_PROXY);
-        return suite;
+        return build.candidateSuite(ORCHESTRATOR_PROXY);
     }
 
     function networks() internal view returns (SupportedNetwork[] memory) {
@@ -51,6 +56,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         for (uint256 i = 0; i < nets.length; i++) {
             assertEq(deployedAddress(declared, suite, nets[i].chainId), instance, nets[i].name);
         }
+        LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
+        LibTestDeploy.bindOrchestratorInitialAdmin(vm, BEACON_OWNER);
         address[] memory deployed = deployLocally(declared, LibRainDeployDeclaration.emptyIndex(), vm, suite);
         assertEq(deployed.length, nets.length, "deployed");
         for (uint256 i = 0; i < deployed.length; i++) {

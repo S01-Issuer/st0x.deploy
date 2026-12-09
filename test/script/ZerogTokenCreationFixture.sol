@@ -8,19 +8,19 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
-import {DeployDependency, DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.43/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.43/src/lib/LibSafe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.43/src/lib/LibSafeFork.sol";
-import {ICloneableFactoryV4} from "rain-factory-0.2.21/src/interface/deprecated/ICloneableFactoryV4.sol";
+import {DeployDependency, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
+import {ICloneableFactoryV4} from "rain-factory-0.2.33/src/interface/deprecated/ICloneableFactoryV4.sol";
 import {
     CREATION_CODE as CLONE_FACTORY_0_1_15_CREATION_CODE,
     DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_15
-} from "rain-factory-deploy-0.2.14/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
 import {
     OffchainAssetReceiptVaultAuthorizerV1Config
-} from "rain-vats-0.2.25/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {
@@ -29,7 +29,7 @@ import {
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {EU_AUTHORISER_SALT} from "../../src/lib/LibEuAuthoriserClone.sol";
-import {LibStoxReleasedNetworks} from "../../src/lib/LibStoxReleasedNetworks.sol";
+import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -165,13 +165,10 @@ abstract contract ZerogTokenCreationFixture is Test {
     /// @notice Zoltu-deploys the released suite `name` as `manual-sol-artifacts` would, etching any declared
     /// dependency not yet on the fork.
     /// @param name The suite.
-    /// @dev Refuses a release 0G does not run, so the fixture deploys only what 0G's dispatches do.
     function deployReleased(string memory name) internal {
-        DeploySuite[] memory suites = LibStoxReleasedNetworks.releasedSuites();
+        DeploySuite[] memory suites = LibReleasedSuites.releasedSuites();
         for (uint256 i = 0; i < suites.length; i++) {
             if (keccak256(bytes(suites[i].suite)) != keccak256(bytes(name))) continue;
-            // A release with no networks is required on every deployment network, 0G included.
-            assertEq(suites[i].networks.length, 0, string.concat(name, " is not required on 0G"));
             DeployDependency[] memory dependencies = suites[i].dependencies;
             for (uint256 d = 0; d < dependencies.length; d++) {
                 if (dependencies[d].deployedAddress.code.length == 0) {

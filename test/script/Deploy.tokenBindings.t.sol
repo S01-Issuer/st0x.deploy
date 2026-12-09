@@ -3,15 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeploySuite} from "rain-deploy-0.1.43/src/abstract/RainDeploySuitesBase.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.43/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.43/src/lib/LibRegistryAuthority.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.25/src/interface/IAuthorizeV1.sol";
+import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.25/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {
     VaultBeaconMismatch,
     ReceiptBeaconMismatch,
@@ -28,7 +28,7 @@ import {
     BeaconOwnerMismatch
 } from "../../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibTimelockController} from "rain-deploy-0.1.43/src/lib/LibTimelockController.sol";
+import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
@@ -40,12 +40,16 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTestDeploy} from "../lib/LibTestDeploy.sol";
 import {LibTestTokenRows} from "../lib/LibTestTokenRows.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
+import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 
 contract DeployTokenBindingsTest is Test {
     DeployPreDeployCheckHarness internal harness;
 
+    BuildSuitesHarness internal build;
+
     function setUp() external {
         harness = new DeployPreDeployCheckHarness();
+        build = new BuildSuitesHarness();
         LibTestDeploy.etchConfigRegistry(vm);
         placeOwnedBeacon(
             LibProdTokenParams.vaultBeacon(),
@@ -122,7 +126,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseUnboundVaultBeacon() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -141,7 +145,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseUnboundReceiptBeacon() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindAddress(LibStoxConfig.VAULT_BEACON_NAME, LibProdTokenParams.vaultBeacon());
         for (uint256 i = 0; i < networks.length; i++) {
@@ -161,7 +165,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseUnboundRegionRbac() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindPinnedBeacons();
         for (uint256 i = 0; i < networks.length; i++) {
@@ -209,7 +213,7 @@ contract DeployTokenBindingsTest is Test {
     function testUsTokenOnZerogRefusesAZeroAuthoriserBinding() external {
         TokenConfig[] memory us = new TokenConfig[](1);
         us[0] = oneRowPerRegion(0, 0)[0];
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(us);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(us);
         vm.chainId(LibSafeInvariants.ZEROG_CHAIN_ID);
         bindPinnedBeacons();
         bindRbac(LibStoxConfig.RBAC_US_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, address(0));
@@ -228,7 +232,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseOtherVaultBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
         vm.assume(wrong != LibProdTokenParams.vaultBeacon());
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -254,7 +258,7 @@ contract DeployTokenBindingsTest is Test {
         placeOwnedBeacon(
             LibProdTokenParams.vaultBeacon(), implementation, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
         );
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -282,7 +286,7 @@ contract DeployTokenBindingsTest is Test {
         } else {
             beacon.transferOwnership(owner);
         }
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -305,7 +309,7 @@ contract DeployTokenBindingsTest is Test {
     function testTokensRefuseAVaultBeaconWithOtherCode(bytes memory code, uint256 usSeed, uint256 euSeed) external {
         vm.assume(code.length > 0 && keccak256(code) != LibProdDeployCurrent.STOX_RECEIPT_VAULT_BEACON_CODEHASH);
         vm.etch(LibProdTokenParams.vaultBeacon(), code);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -326,7 +330,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseAVaultBeaconWithNoCode() external {
         vm.etch(LibProdTokenParams.vaultBeacon(), "");
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -336,7 +340,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseAVaultBeaconServingAnImplementationWithNoCode() external {
         vm.etch(LibProdDeployCurrent.STOX_RECEIPT_VAULT, "");
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -352,7 +356,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseOtherReceiptBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
         vm.assume(wrong != LibProdDeployCurrent.STOX_RECEIPT_BEACON);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -372,7 +376,7 @@ contract DeployTokenBindingsTest is Test {
     function testTokensRefuseOtherRbacOwner(address owner, uint256 usSeed, uint256 euSeed) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         TokenConfig[] memory configs = oneRowPerRegion(usSeed, euSeed);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 chainId = networks[i].chainId;
@@ -401,7 +405,7 @@ contract DeployTokenBindingsTest is Test {
             vm.assume(authorizer != pinnedAuthorizer(Region.EU, networks[i].chainId));
         }
         TokenConfig[] memory configs = oneRowPerRegion(usSeed, euSeed);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 chainId = networks[i].chainId;
             vm.chainId(chainId);
@@ -424,7 +428,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseOtherRegionAuthoriser() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 chainId = networks[i].chainId;
@@ -458,7 +462,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensIgnoreOtherRegionRbac() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
@@ -477,7 +481,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensAcceptPinnedBindings() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
@@ -494,7 +498,7 @@ contract DeployTokenBindingsTest is Test {
     /// With every binding right but no timelock at its address, the tokens are refused.
     function testTokensRefuseAnUndeployedGovernanceTimelock() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -515,7 +519,7 @@ contract DeployTokenBindingsTest is Test {
     function testTokensRefuseAGovernanceTimelockWithOtherCode() external {
         bytes memory code = hex"00";
         TokenConfig[] memory configs = LibProdTokenConfig.testTokenConfigs();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -536,7 +540,7 @@ contract DeployTokenBindingsTest is Test {
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         address safe = LibSafeInvariants.safeForChainId(networks[0].chainId);
         vm.assume(proposer != safe && proposer != address(0));
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         deployTimelock(proposer);
@@ -554,7 +558,7 @@ contract DeployTokenBindingsTest is Test {
     /// The binding checks run first: with the timelock missing too, an unbound vault beacon is what the operator sees.
     function testTokensReportTheBindingBeforeTheTimelock() external {
         TokenConfig[] memory configs = LibProdTokenConfig.testTokenConfigs();
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(configs);
+        DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         vm.expectRevert(
@@ -568,7 +572,7 @@ contract DeployTokenBindingsTest is Test {
     }
 
     function testWrappersRefuseUnboundWrapperBeacon() external {
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibTestTokenRows.allRows());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibTestTokenRows.allRows());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -588,7 +592,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testWrappersRefuseOtherWrapperBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
         vm.assume(wrong != LibProdTokenParams.wrapperBeacon());
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(oneRowPerRegion(usSeed, euSeed));
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -605,7 +609,7 @@ contract DeployTokenBindingsTest is Test {
 
     /// The wrapper beacon is the only binding a wrapper reads, so the token bindings stay unbound.
     function testWrappersAcceptPinnedWrapperBeacon() external {
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibTestTokenRows.allRows());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibTestTokenRows.allRows());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
         for (uint256 i = 0; i < networks.length; i++) {
@@ -621,7 +625,7 @@ contract DeployTokenBindingsTest is Test {
 
     /// With the wrapper beacon right but no timelock at its address, the wrappers are refused.
     function testWrappersRefuseAnUndeployedGovernanceTimelock() external {
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -638,7 +642,7 @@ contract DeployTokenBindingsTest is Test {
     function testTokensRefuseAReceiptBeaconWithAnotherOwner(address owner) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK && owner != address(0));
         placeOwnedBeacon(LibProdDeployCurrent.STOX_RECEIPT_BEACON, LibProdDeployCurrent.STOX_RECEIPT, owner);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -658,7 +662,7 @@ contract DeployTokenBindingsTest is Test {
     function testWrappersRefuseAWrapperBeaconWithAnotherOwner(address owner) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK && owner != address(0));
         placeOwnedBeacon(LibProdTokenParams.wrapperBeacon(), LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT, owner);
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -677,7 +681,7 @@ contract DeployTokenBindingsTest is Test {
     /// dependency, so the pre-flight checks its code itself.
     function testTokensRefuseAReceiptBeaconWithOtherCode() external {
         vm.etch(LibProdDeployCurrent.STOX_RECEIPT_BEACON, hex"00");
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -695,7 +699,7 @@ contract DeployTokenBindingsTest is Test {
     /// A pinned receipt beacon address with no code is refused.
     function testTokensRefuseAReceiptBeaconWithNoCode() external {
         vm.etch(LibProdDeployCurrent.STOX_RECEIPT_BEACON, "");
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -707,7 +711,7 @@ contract DeployTokenBindingsTest is Test {
     function testWrappersRefuseAWrapperBeaconServingOtherImplementation() external {
         address other = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
         placeOwnedBeacon(LibProdTokenParams.wrapperBeacon(), other, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -725,7 +729,7 @@ contract DeployTokenBindingsTest is Test {
     /// A pinned wrapper beacon address holding other code is refused.
     function testWrappersRefuseAWrapperBeaconWithOtherCode() external {
         vm.etch(LibProdTokenParams.wrapperBeacon(), hex"00");
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -743,7 +747,7 @@ contract DeployTokenBindingsTest is Test {
     /// A pinned wrapper beacon address with no code is refused.
     function testWrappersRefuseAWrapperBeaconWithNoCode() external {
         vm.etch(LibProdTokenParams.wrapperBeacon(), "");
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -753,7 +757,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testWrappersRefuseAWrapperBeaconServingAnImplementationWithNoCode() external {
         vm.etch(LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT, "");
-        DeploySuite[] memory wrappers = harness.declaredWrapperSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
@@ -771,7 +775,7 @@ contract DeployTokenBindingsTest is Test {
     function testTokensRefuseAReceiptBeaconServingOtherImplementation() external {
         address other = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
         placeOwnedBeacon(LibProdDeployCurrent.STOX_RECEIPT_BEACON, other, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
@@ -788,7 +792,7 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseAReceiptBeaconServingAnImplementationWithNoCode() external {
         vm.etch(LibProdDeployCurrent.STOX_RECEIPT, "");
-        DeploySuite[] memory tokens = harness.declaredTokenSuites(LibProdTokenConfig.testTokenConfigs());
+        DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);

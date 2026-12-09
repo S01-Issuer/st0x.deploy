@@ -6,27 +6,27 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 import {MessageHashUtils} from "@openzeppelin-contracts-5.7.0/utils/cryptography/MessageHashUtils.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.43/src/lib/LibRainDeploy.sol";
-import {SignedContextV2, SIGNED_CONTEXT_V2_TYPEHASH} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {SignedContextV2, SIGNED_CONTEXT_V2_TYPEHASH} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
 import {
     EvalV4,
     SourceIndexV2,
     StackItem,
     FullyQualifiedNamespace
-} from "rainlang-0.2.41/src/interface/IInterpreterV4.sol";
-import {StateNamespace} from "rainlang-0.2.41/src/interface/IInterpreterStoreV3.sol";
-import {LibNamespace} from "rainlang-0.2.41/src/lib/ns/LibNamespace.sol";
-import {BaseRainlangStore} from "rainlang-0.2.41/src/abstract/BaseRainlangStore.sol";
-import {BaseRainlangParser} from "rainlang-0.2.41/src/abstract/BaseRainlangParser.sol";
-import {BaseRainlangInterpreter} from "rainlang-0.2.41/src/abstract/BaseRainlangInterpreter.sol";
-import {BaseRainlangCompiler} from "rainlang-0.2.41/src/abstract/BaseRainlangCompiler.sol";
+} from "rainlang-0.2.42/src/interface/IInterpreterV4.sol";
+import {StateNamespace} from "rainlang-0.2.42/src/interface/IInterpreterStoreV3.sol";
+import {LibNamespace} from "rainlang-0.2.42/src/lib/ns/LibNamespace.sol";
+import {BaseRainlangStore} from "rainlang-0.2.42/src/abstract/BaseRainlangStore.sol";
+import {BaseRainlangParser} from "rainlang-0.2.42/src/abstract/BaseRainlangParser.sol";
+import {BaseRainlangInterpreter} from "rainlang-0.2.42/src/abstract/BaseRainlangInterpreter.sol";
+import {BaseRainlangCompiler} from "rainlang-0.2.42/src/abstract/BaseRainlangCompiler.sol";
 import {
     LibTestInterpreterDeploy,
     TEST_PARSER_ADDRESS,
     TEST_STORE_ADDRESS,
     TEST_INTERPRETER_ADDRESS,
     TEST_COMPILER_ADDRESS
-} from "rainlang-0.2.41/test/lib/deploy/LibTestInterpreterDeploy.sol";
+} from "rainlang-0.2.42/test/lib/deploy/LibTestInterpreterDeploy.sol";
 import {
     CREATION_CODE as DECIMAL_FLOAT_CREATION_CODE,
     DEPLOYED_ADDRESS as DECIMAL_FLOAT_ADDRESS,

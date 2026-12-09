@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {stdError} from "forge-std-1.17.0/src/StdError.sol";
 import {Float} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
-import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
+import {SignedContextV2} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
 import {MessageHashUtils} from "@openzeppelin-contracts-5.7.0/utils/cryptography/MessageHashUtils.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 

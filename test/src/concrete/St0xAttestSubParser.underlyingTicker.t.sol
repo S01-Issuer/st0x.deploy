@@ -4,16 +4,16 @@ pragma solidity =0.8.25;
 
 import {stdError} from "forge-std-1.17.0/src/StdError.sol";
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
-import {SignedContextV2} from "rainlang-0.2.41/src/interface/IInterpreterCallerV5.sol";
+import {SignedContextV2} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
 import {
     EvalV4,
     SourceIndexV2,
     StackItem,
     FullyQualifiedNamespace,
     OperandV2
-} from "rainlang-0.2.41/src/interface/IInterpreterV4.sol";
-import {ExternOpcodeOutOfRange} from "rainlang-0.2.41/src/error/ErrExtern.sol";
-import {LibExtern} from "rainlang-0.2.41/src/lib/extern/LibExtern.sol";
+} from "rainlang-0.2.42/src/interface/IInterpreterV4.sol";
+import {ExternOpcodeOutOfRange} from "rainlang-0.2.42/src/error/ErrExtern.sol";
+import {LibExtern} from "rainlang-0.2.42/src/lib/extern/LibExtern.sol";
 import {LibIntOrAString, IntOrAString} from "rain-intorastring-0.1.5/src/lib/LibIntOrAString.sol";
 
 import {St0xAttestSubParserTest} from "test/src/concrete/St0xAttestSubParserTest.sol";

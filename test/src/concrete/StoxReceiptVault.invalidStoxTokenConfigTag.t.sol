@@ -3,9 +3,9 @@
 pragma solidity =0.8.25;
 
 import {
-    OffchainAssetReceiptVaultConfigV3,
-    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG
-} from "rain-vats-0.2.25/src/interface/IOffchainAssetReceiptVaultV1.sol";
+    OffchainAssetReceiptVaultConfigV4,
+    OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG
+} from "rain-vats-0.2.36/src/interface/IOffchainAssetReceiptVaultV2.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxReceiptVaultUninitializedTest} from "../../abstract/StoxReceiptVaultUninitializedTest.sol";
 import {STOX_TOKEN_CONFIG_V1_TAG} from "../../../src/interface/IStoxTokenConfigV1.sol";
@@ -58,17 +58,18 @@ contract StoxReceiptVaultInvalidStoxTokenConfigTagTest is StoxReceiptVaultUninit
         );
         assertInitializeRefuses(
             abi.encode(
-                OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG,
-                OffchainAssetReceiptVaultConfigV3({
+                OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG,
+                OffchainAssetReceiptVaultConfigV4({
                     name: "Apple Inc. ST0x",
                     symbol: "tAAPL",
                     authority: address(0),
                     rbacName: bytes32(0),
                     receiptBeaconName: bytes32(0),
-                    metadata: ""
+                    metadata: "",
+                    domainConfig: ""
                 })
             ),
-            OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V3_TAG
+            OFFCHAIN_ASSET_RECEIPT_VAULT_CONFIG_V4_TAG
         );
     }
 
