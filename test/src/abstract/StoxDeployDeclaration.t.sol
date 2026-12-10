@@ -6,7 +6,7 @@ import {RainDeployVerifyDeclaration} from "rain-deploy-0.1.57/src/abstract/RainD
 import {UndeclaredDependency} from "rain-deploy-0.1.57/src/abstract/RainDeployDeclarationChecks.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeploySuite,
     RainDeploySuitesBase
 } from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
@@ -42,10 +42,10 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
 
     function testCodeReleaseWithoutItsDependencyReverts() external {
         (DeploySuite memory timelock,) = firstTimelockRelease();
-        assertEq(timelock.dependencies.length, 1);
+        assertEq(timelock.dependencies.length, timelock.networks.length);
         vm.expectRevert(
             abi.encodeWithSelector(
-                UndeclaredDependency.selector, timelock.suite, timelock.dependencies[0].deployedAddress
+                UndeclaredDependency.selector, timelock.suite, timelock.dependencies[0].dependency.deployedAddress
             )
         );
         this.checkDeclarationWithoutTheFirstTimelockReleasesDependencies();
@@ -54,7 +54,7 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
     function checkDeclarationWithoutTheFirstTimelockReleasesDependencies() external view {
         DeployDeclaration memory d = declaration();
         (, uint256 index) = firstTimelockRelease();
-        d.released[index].dependencies = new DeployDependency[](0);
+        d.released[index].dependencies = new NetworkDependency[](0);
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 }
