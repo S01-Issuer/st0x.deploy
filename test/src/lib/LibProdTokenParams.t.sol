@@ -54,7 +54,7 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
         assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
     }
 
-    function testEachParamsIsARegistryBeaconProxyOfItsRowOverTheRootVaultBeacon() external pure {
+    function testEachParamsIsARegistryBeaconProxyOfItsRowOverEachChainsLiveVaultBeacon() external pure {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         assertEq(params.length, configs.length, "one params per row");
@@ -63,9 +63,9 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
             assertEq(params[i].registry, CONFIG_REGISTRY_ADDRESS, configs[i].underlying);
             assertEq(params[i].authority, LibRegistryAuthority.ROOT_AUTHORITY, configs[i].underlying);
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
-            for (uint256 j = 0; j < params[i].beaconPerNetwork.length; j++) {
-                assertEq(params[i].beaconPerNetwork[j].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
-            }
+            assertBindsLiveBeacon(
+                params[i].beaconPerNetwork, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX, configs[i].underlying
+            );
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }
     }
@@ -119,13 +119,6 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
         assertDependsOnLiveImplementation(
             deps, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30, "token"
         );
-    }
-
-    function testEachParamsBindsEachChainsLiveReceiptVaultBeacon() external pure {
-        RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(LibTestTokenRows.allRows());
-        for (uint256 i = 0; i < params.length; i++) {
-            assertBindsLiveBeacon(params[i].beaconPerNetwork, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX, "token");
-        }
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
