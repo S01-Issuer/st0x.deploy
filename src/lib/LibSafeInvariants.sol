@@ -113,6 +113,7 @@ library LibSafeInvariants {
     /// file-scope `constant address[]`.
     function expectedOwners() internal pure returns (address[] memory) {
         address[] memory owners = new address[](7);
+        // A Safe keeps owners in a linked list and inserts an added owner at its head, so the newest is first.
         owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_7;
         owners[1] = STOX_TOKEN_OWNER_SAFE_OWNER_1;
         owners[2] = STOX_TOKEN_OWNER_SAFE_OWNER_2;
