@@ -292,6 +292,47 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBothCreated();
     }
 
+    /// @notice An outsider moves its vault from its own authoriser to the chain's and gives it to the timelock.
+    function moveToTheChainsAuthoriserAndGiveToTheTimelock(OffchainAssetReceiptVault vault) internal {
+        vm.prank(address(0xBEEF));
+        vault.setAuthorizer(
+            IAuthorizeV1(LibAuthoriserInvariants.authoriserForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID))
+        );
+        giveToTheTimelock(vault);
+    }
+
+    /// @notice An outsider's tANT minted through its own authoriser, then moved to the chain's authoriser and given to
+    /// the timelock, has the team's owner and authoriser but a supply nobody on the team minted.
+    function testRefusesAnOutsidersMintedTokenMovedToTheChainsAuthoriser() external {
+        landTheTokensOnZerog();
+        OffchainAssetReceiptVault vault = createOnOutsidersAuthoriser(67, "Anthropic, PBC ST0x", "tANT");
+        vm.startPrank(address(0xBEEF));
+        vault.certify(block.timestamp + 1 days, false, "");
+        vault.mint(1e18, address(0xBEEF), 0, "");
+        vm.stopPrank();
+        moveToTheChainsAuthoriserAndGiveToTheTimelock(vault);
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
+    /// @notice The same with the whole supply burned again: the receipt ids it minted still show the vault minted.
+    function testRefusesAnOutsidersBurnedTokenMovedToTheChainsAuthoriser() external {
+        landTheTokensOnZerog();
+        OffchainAssetReceiptVault vault = createOnOutsidersAuthoriser(67, "Anthropic, PBC ST0x", "tANT");
+        vm.startPrank(address(0xBEEF));
+        vault.certify(block.timestamp + 1 days, false, "");
+        vault.mint(1e18, address(0xBEEF), 0, "");
+        vault.redeem(1e18, address(0xBEEF), address(0xBEEF), vault.highwaterId(), "");
+        vm.stopPrank();
+        assertEq(vault.totalSupply(), 0, "all burned");
+        assertEq(vault.highwaterId(), 1, "one receipt id minted");
+        moveToTheChainsAuthoriserAndGiveToTheTimelock(vault);
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        expectTokenMismatch(67);
+        sCheck.checkBothCreated();
+    }
+
     /// @notice Once governance points a token at the chain's authoriser and mints, the token is still the team's.
     function testInStepWithEthereumsTokenMintedOnTheChainsAuthoriser() external {
         landTheTokensOnZerog();
