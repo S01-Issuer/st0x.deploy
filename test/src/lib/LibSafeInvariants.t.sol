@@ -9,6 +9,7 @@ import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
+import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
 
 /// @title LibSafeInvariantsTest
 /// @notice The ST0x token-owner Safe's pins: every factory-derived pin equals
@@ -61,7 +62,8 @@ contract LibSafeInvariantsTest is Test {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
             uint256 snapshot = vm.snapshotState();
-            Safe safe = LibLocalProdState.safe(vm, chainIds[i], creationOwnersAfterTheAddition());
+            Safe safe =
+                LibLocalProdState.safe(vm, chainIds[i], LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
             assertNotEq(safe.getOwners()[1], LibSafeInvariants.expectedOwners()[1], "owner order differs");
             LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
             vm.revertToState(snapshot);
@@ -127,17 +129,6 @@ contract LibSafeInvariantsTest is Test {
     /// @dev External so a test can expect the policy assertion to revert.
     function assertPolicy(Safe safe) external view {
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
-    }
-
-    /// @dev The owners in the order Ethereum's Safe lists them after the
-    /// addition: the added owner, then the creation order.
-    function creationOwnersAfterTheAddition() internal pure returns (address[] memory owners) {
-        address[] memory creation = LibSafeInvariants.tokenOwnerSafeCreationOwners();
-        owners = new address[](creation.length + 1);
-        owners[0] = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7;
-        for (uint256 i = 0; i < creation.length; i++) {
-            owners[i + 1] = creation[i];
-        }
     }
 
     /// @notice On every chain the active-chain entry point asserts that

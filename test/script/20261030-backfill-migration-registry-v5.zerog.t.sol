@@ -167,7 +167,7 @@ contract BackfillMigrationRegistryV5ZerogTest is ZerogTokenCreationFixture {
         sScript.callPreflight();
     }
 
-    /// @notice 0G's Safe moves from 1-of-6 to 3-of-6 before the backfill records the threshold migration there.
+    /// @notice 0G's Safe moves from threshold 1 to 3 before the backfill records the threshold migration there.
     function testPreflightRefusesTheSafeBeforeItsThreshold() external {
         vm.prank(safe());
         Safe(payable(safe())).changeThreshold(1);

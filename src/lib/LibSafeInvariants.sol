@@ -92,16 +92,15 @@ library LibSafeInvariants {
     /// the shared policy by `assertTokenOwnerSafePolicy`.
     address internal constant STOX_TOKEN_OWNER_SAFE_ZEROG = 0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329;
 
-    /// @notice The current expected threshold for `STOX_TOKEN_OWNER_SAFE`:
-    /// 3-of-7 against the current owner roster. Scripts and the
+    /// @notice The threshold every chain's token-owner Safe is held to: 3 of
+    /// the seven owners in `expectedOwners()`. Scripts and the
     /// prod-state invariant pin treat this as the canonical current truth
     /// for the Safe's threshold.
     uint256 internal constant STOX_TOKEN_OWNER_SAFE_THRESHOLD = 3;
 
-    /// @notice The owner added on 2026-12-10 by `addOwnerWithThreshold`
-    /// (threshold kept at 3), first in Ethereum's Safe on that day and queued
-    /// on every other chain. `getOwners()` returns owners newest-first, so it
-    /// is at slot 0 ahead of the six owners below.
+    /// @notice The owner added by `addOwnerWithThreshold` at threshold 3,
+    /// first executed on Ethereum on 2026-12-10. `getOwners()` returns owners
+    /// newest-first, so it is at slot 0 ahead of the six owners below.
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_7 = 0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E;
     /// @notice Owner #1 of `STOX_TOKEN_OWNER_SAFE` in the post-rotation
     /// roster of six, in Base's `getOwners()` order behind `OWNER_7`.

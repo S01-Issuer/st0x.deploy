@@ -12,6 +12,7 @@ import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
 
 /// @title LibSafeInvariantsZerogTest
 /// @notice The live 0G Safe at its pin, read at its creation block and with
@@ -90,17 +91,6 @@ contract LibSafeInvariantsZerogTest is Test {
         LibSafeFork.execute(vm, safe, addition);
 
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
-        LibSafe.assertOwnersInOrder(safe, creationOwnersAfterTheAddition());
-    }
-
-    /// @dev The added owner, then the creation order: `getOwners()` after
-    /// the addition on a Safe created from the pinned initializer.
-    function creationOwnersAfterTheAddition() internal pure returns (address[] memory owners) {
-        address[] memory creation = LibSafeInvariants.tokenOwnerSafeCreationOwners();
-        owners = new address[](creation.length + 1);
-        owners[0] = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7;
-        for (uint256 i = 0; i < creation.length; i++) {
-            owners[i + 1] = creation[i];
-        }
+        LibSafe.assertOwnersInOrder(safe, LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
     }
 }

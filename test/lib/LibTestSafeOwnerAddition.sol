@@ -21,4 +21,15 @@ library LibTestSafeOwnerAddition {
         vm.prank(address(safe));
         safe.addOwnerWithThreshold(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7, threshold);
     }
+
+    /// @notice The added owner, then the creation order: `getOwners()` after the addition on a Safe created from the
+    /// pinned initializer, as Ethereum's Safe lists them.
+    function creationOwnersAfterTheAddition() internal pure returns (address[] memory owners) {
+        address[] memory creation = LibSafeInvariants.tokenOwnerSafeCreationOwners();
+        owners = new address[](creation.length + 1);
+        owners[0] = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7;
+        for (uint256 i = 0; i < creation.length; i++) {
+            owners[i + 1] = creation[i];
+        }
+    }
 }
