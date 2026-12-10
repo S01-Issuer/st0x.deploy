@@ -18,6 +18,7 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
 import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -59,17 +60,20 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
         return IST0xOrchestratorV1(LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE);
     }
 
-    /// @notice Live 0G with the line at the token creation.
+    /// @notice Live 0G with the line at the token creation and the Safe's pinned added owner.
     function forkZerogAtTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "line at the token creation");
         assertEq(zerogSafe().nonce(), 6, "Safe at nonce 6");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 
-    /// @notice Live 0G one block before the token creation's last bundle, with the line at the backfill.
+    /// @notice Live 0G one block before the token creation's last bundle, with the line at the backfill and the Safe's
+    /// pinned added owner.
     function forkZerogBeforeTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK - 1);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5, "line at the backfill");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 
     /// @notice The token creation's last bundle, as Safe nonce 5 executed it: the last rows, then the record.
