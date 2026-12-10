@@ -37,15 +37,16 @@ import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {US_AUTHORISER_SALT} from "../../src/lib/LibUsAuthoriserClone.sol";
 import {RoleGrant} from "../../src/lib/RoleGrant.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5Harness.sol";
 
 /// @title ZerogTokenCreationFixture
 /// @notice 0G at a pinned block, where none of this exists yet, brought to the state the token creation runs against:
 /// the released 0.1.1 and 0.1.30 suites through the live Zoltu factory, the token-owner Safe from the live v1.4.1
-/// factory at its pinned address with the policy threshold, its timelock, the orchestrator claimed for it, the beacons
-/// repointed and handed to it as rainlang.eth would, the US and EU authoriser clones at their 0G pins with the role maps
-/// `LibIdealRoles` expects, less the US clone's orchestrator pairs, and the timelock as admin, and a
-/// `MigrationRegistry` whose root approves the Safe, with 0G's root line still empty.
+/// factory at its pinned address with the policy threshold and the pinned added owner, its timelock, the orchestrator
+/// claimed for it, the beacons repointed and handed to it as rainlang.eth would, the US and EU authoriser clones at
+/// their 0G pins with the role maps `LibIdealRoles` expects, less the US clone's orchestrator pairs, and the timelock as
+/// admin, and a `MigrationRegistry` whose root approves the Safe, with 0G's root line still empty.
 abstract contract ZerogTokenCreationFixture is Test {
     uint256 internal constant ZEROG_BLOCK = 50746000;
 
@@ -79,6 +80,7 @@ abstract contract ZerogTokenCreationFixture is Test {
         assertEq(safe, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG, "Safe at its pinned address");
         vm.prank(safe);
         Safe(payable(safe)).changeThreshold(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
 
         address timelock = LibRainDeploy.deployZoltu(LibTimelockInvariants.timelockInitCode(safe));
         assertEq(timelock, LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK_ZEROG, "timelock at its pinned address");

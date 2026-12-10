@@ -26,6 +26,7 @@ import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
 
@@ -56,6 +57,7 @@ contract CreateZerogAntZerostackEthereumRootLineTest is RootLineRecordScriptTest
         vm.createSelectFork(LibRainDeploy.ETHEREUM, ETHEREUM_BLOCK);
         assertEq(block.chainid, LibSafeInvariants.ETHEREUM_CHAIN_ID, "on Ethereum");
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "live Ethereum head");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());

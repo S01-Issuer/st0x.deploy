@@ -27,6 +27,7 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
 import {StoxSafeBundleScriptHarness} from "../../concrete/StoxSafeBundleScriptHarness.sol";
+import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
 import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
 import {FillZerogTokenSlotsHarness} from "../../script/FillZerogTokenSlotsHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "../../script/ScheduleZerogOrchestratorRolesHarness.sol";
@@ -76,6 +77,7 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     function testSetUpExecutesTheSafeQueue() external {
         assertFalse(vm.envExists("SAFE_QUEUE"), "SAFE_QUEUE unset before the test");
         vm.createSelectFork(LibStoxDeployNetworks.ETHEREUM, ETHEREUM_BLOCK);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5, "line at the backfill");
         assertGt(ethereumSafe().nonce(), 0, "Safe has executed");
         assertEq(recipient().balance, 0, "recipient empty");

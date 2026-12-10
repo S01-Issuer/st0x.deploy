@@ -5,9 +5,11 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.56/src/lib/LibSafe.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
+import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
 
 /// @title LibSafeInvariantsTest
 /// @notice The ST0x token-owner Safe's pins: every factory-derived pin equals
@@ -53,17 +55,80 @@ contract LibSafeInvariantsTest is Test {
         }
     }
 
-    /// @notice The owner check is a set check: a Safe listing the owners in
-    /// creation order rather than `expectedOwners()` order still passes.
+    /// @notice The owner check is a set check: a Safe listing the owners as
+    /// Ethereum's does, the added owner ahead of the creation order, rather
+    /// than in `expectedOwners()` order still passes.
     function testTokenOwnerSafePolicyAcceptsCreationOwnerOrder() external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
             uint256 snapshot = vm.snapshotState();
-            Safe safe = LibLocalProdState.safe(vm, chainIds[i], LibSafeInvariants.tokenOwnerSafeCreationOwners());
-            assertNotEq(safe.getOwners()[0], LibSafeInvariants.expectedOwners()[0], "owner order differs");
+            Safe safe =
+                LibLocalProdState.safe(vm, chainIds[i], LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
+            assertNotEq(safe.getOwners()[1], LibSafeInvariants.expectedOwners()[1], "owner order differs");
             LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
             vm.revertToState(snapshot);
         }
+    }
+
+    /// @notice A Safe still holding only the six creation owners is refused on
+    /// the owner count.
+    function testTokenOwnerSafePolicyRefusesTheCreationOwnersAlone() external {
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            Safe safe = LibLocalProdState.safe(vm, chainIds[i], LibSafeInvariants.tokenOwnerSafeCreationOwners());
+            vm.expectRevert(
+                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(6))
+            );
+            this.assertPolicy(safe);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @notice A Safe holding the six creation owners and an unknown seventh
+    /// is refused on the unknown owner.
+    function testTokenOwnerSafePolicyRefusesAnUnknownSeventhOwner() external {
+        address unknown = makeAddr("unknown owner");
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            Safe safe = LibLocalProdState.safe(
+                vm, chainIds[i], withOwner(LibSafeInvariants.tokenOwnerSafeCreationOwners(), unknown)
+            );
+            vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnexpectedOwner.selector, address(safe), unknown));
+            this.assertPolicy(safe);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @notice A Safe holding the seven pinned owners and an eighth is refused
+    /// on the owner count.
+    function testTokenOwnerSafePolicyRefusesAnEighthOwner() external {
+        address unknown = makeAddr("unknown owner");
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            Safe safe = LibLocalProdState.safe(vm, chainIds[i], withOwner(LibSafeInvariants.expectedOwners(), unknown));
+            vm.expectRevert(
+                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(8))
+            );
+            this.assertPolicy(safe);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @dev `owners` with `owner` appended.
+    function withOwner(address[] memory owners, address owner) internal pure returns (address[] memory extended) {
+        extended = new address[](owners.length + 1);
+        for (uint256 i = 0; i < owners.length; i++) {
+            extended[i] = owners[i];
+        }
+        extended[owners.length] = owner;
+    }
+
+    /// @dev External so a test can expect the policy assertion to revert.
+    function assertPolicy(Safe safe) external view {
+        LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
     }
 
     /// @notice On every chain the active-chain entry point asserts that
