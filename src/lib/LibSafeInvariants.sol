@@ -93,16 +93,18 @@ library LibSafeInvariants {
     address internal constant STOX_TOKEN_OWNER_SAFE_ZEROG = 0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329;
 
     /// @notice The current expected threshold for `STOX_TOKEN_OWNER_SAFE`:
-    /// 3-of-6 against the post-rotation owner roster. Scripts and the
+    /// 3-of-7 against the current owner roster. Scripts and the
     /// prod-state invariant pin treat this as the canonical current truth
     /// for the Safe's threshold.
     uint256 internal constant STOX_TOKEN_OWNER_SAFE_THRESHOLD = 3;
 
-    /// @notice Owner #1 of `STOX_TOKEN_OWNER_SAFE`. Order matches
-    /// `getOwners()` (Safe-internal linked-list order) against the
-    /// post-rotation roster: `getOwners()` returns owners newest-first,
-    /// so the last signer to be added via `addOwnerWithThreshold` appears
-    /// at slot 0.
+    /// @notice The owner added on 2026-12-10 by `addOwnerWithThreshold`
+    /// (threshold kept at 3), first in Ethereum's Safe on that day and queued
+    /// on every other chain. `getOwners()` returns owners newest-first, so it
+    /// is at slot 0 ahead of the six owners below.
+    address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_7 = 0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E;
+    /// @notice Owner #1 of `STOX_TOKEN_OWNER_SAFE` in the post-rotation
+    /// roster of six, in Base's `getOwners()` order behind `OWNER_7`.
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_1 = 0x4746095B1Ea1A84446d34448f44e74D3d51f92F2;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_2 = 0xceC2cb8B8EE4000FFA3F8a7f8E0Fa0A3E3DAb72d;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_3 = 0x8D5901d8aE48101B59400235ad8614A2e0510466;
@@ -114,13 +116,14 @@ library LibSafeInvariants {
     /// `getOwners()` order. Helper because Solidity 0.8 cannot express a
     /// file-scope `constant address[]`.
     function expectedOwners() internal pure returns (address[] memory) {
-        address[] memory owners = new address[](6);
-        owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_1;
-        owners[1] = STOX_TOKEN_OWNER_SAFE_OWNER_2;
-        owners[2] = STOX_TOKEN_OWNER_SAFE_OWNER_3;
-        owners[3] = STOX_TOKEN_OWNER_SAFE_OWNER_4;
-        owners[4] = STOX_TOKEN_OWNER_SAFE_OWNER_5;
-        owners[5] = STOX_TOKEN_OWNER_SAFE_OWNER_TDM;
+        address[] memory owners = new address[](7);
+        owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_7;
+        owners[1] = STOX_TOKEN_OWNER_SAFE_OWNER_1;
+        owners[2] = STOX_TOKEN_OWNER_SAFE_OWNER_2;
+        owners[3] = STOX_TOKEN_OWNER_SAFE_OWNER_3;
+        owners[4] = STOX_TOKEN_OWNER_SAFE_OWNER_4;
+        owners[5] = STOX_TOKEN_OWNER_SAFE_OWNER_5;
+        owners[6] = STOX_TOKEN_OWNER_SAFE_OWNER_TDM;
         return owners;
     }
 
@@ -136,7 +139,8 @@ library LibSafeInvariants {
     address internal constant SAFE_PAYMENT_RECEIVER = 0x5afe7A11E7000000000000000000000000000000;
 
     /// @notice The six owners in the order the Ethereum creation listed them.
-    /// Order is part of the initializer bytes; the set is `expectedOwners()`.
+    /// Order is part of the initializer bytes, so this list stays as created
+    /// when the owners change; `expectedOwners()` is the current set.
     function tokenOwnerSafeCreationOwners() internal pure returns (address[] memory) {
         address[] memory owners = new address[](6);
         owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_5;

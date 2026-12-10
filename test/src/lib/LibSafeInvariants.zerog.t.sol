@@ -24,8 +24,8 @@ contract LibSafeInvariantsZerogTest is Test {
     /// @notice The 0G pin holds the creation the pin derives: a locked-down
     /// v1.4.1 Safe on the L2 singleton with the compatibility fallback
     /// handler, Ethereum's six owners in its creation order, no transaction
-    /// yet, and the creation threshold of 1. The policy wants 3, so every
-    /// 0G pre-flight refuses this Safe until it raises its threshold.
+    /// yet, and the creation threshold of 1. The policy wants seven owners
+    /// at 3, so every 0G pre-flight refuses this Safe, first on its owners.
     function testZerogSafeIsTheDerivedCreation() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_SAFE_CREATION_BLOCK);
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)));
@@ -37,12 +37,7 @@ contract LibSafeInvariantsZerogTest is Test {
         assertEq(safe.nonce(), 0, "no transaction yet");
 
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LibSafe.SafeThresholdMismatch.selector,
-                address(safe),
-                LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD,
-                LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_CREATION_THRESHOLD
-            )
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(6))
         );
         this.assertPolicy(safe);
     }
