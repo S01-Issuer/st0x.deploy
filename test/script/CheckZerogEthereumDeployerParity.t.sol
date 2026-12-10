@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {IERC20} from "@openzeppelin-contracts-5.7.0/token/ERC20/IERC20.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -20,7 +19,6 @@ import {
     ParityWrongChain
 } from "../../script/CheckZerogEthereumDeployerParity.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
-import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -333,20 +331,17 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBothCreated();
     }
 
-    /// @notice Once governance points a token at the chain's authoriser and mints, the token is still the team's.
-    function testInStepWithEthereumsTokenMintedOnTheChainsAuthoriser() external {
+    /// @notice A token the team points at the chain's authoriser before the first mint is still the team's.
+    function testInStepWithEthereumsUnmintedTokenOnTheChainsAuthoriser() external {
         landTheTokensOnZerog();
         address timelock = LibTimelockInvariants.timelockForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
         createOnEthereumFor(timelock, "Anthropic, PBC ST0x", "tANT");
         createOnEthereumFor(timelock, "ZeroStack Corp. ST0x", "tZSTK");
-        address vault = vaultAt(67);
-        vm.mockCall(
-            vault,
-            abi.encodeCall(IAuthorisable.authorizer, ()),
-            abi.encode(LibAuthoriserInvariants.authoriserForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID))
-        );
-        vm.mockCall(vault, abi.encodeCall(IERC20.totalSupply, ()), abi.encode(uint256(1e18)));
-        vm.mockCall(vault, abi.encodeCall(OffchainAssetReceiptVault.highwaterId, ()), abi.encode(uint256(1)));
+        OffchainAssetReceiptVault vault = OffchainAssetReceiptVault(payable(vaultAt(67)));
+        address authoriser = LibAuthoriserInvariants.authoriserForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
+        vm.prank(timelock);
+        vault.setAuthorizer(IAuthorizeV1(authoriser));
+        assertEq(address(vault.authorizer()), authoriser, "on the chain's authoriser");
         sCheck.checkBothCreated();
     }
 

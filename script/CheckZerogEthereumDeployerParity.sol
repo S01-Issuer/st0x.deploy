@@ -37,8 +37,8 @@ error ParityWrongChain(string network, uint256 chainId);
 error ParityDeployerNonce(string network, address deployer, uint256 expected, uint256 actual);
 
 /// @notice A new token's slot holds a vault with another name or symbol, one neither the chain's governance timelock
-/// nor its token-owner Safe owns, one on another authoriser than itself or the chain's, one minted while its own
-/// authoriser, or, on 0G, one the creation bundle did not record.
+/// nor its token-owner Safe owns, one on another authoriser than itself or the chain's, one ever minted, or, on 0G,
+/// one the creation bundle did not record.
 /// @param network The `foundry.toml` rpc alias of the chain.
 /// @param slot The deployers' creation index.
 /// @param vault The vault at the slot.
@@ -114,9 +114,9 @@ contract CheckZerogEthereumDeployerParity is Script {
     }
 
     /// @notice Whether `vault` has `expected`'s name and symbol, the active chain's timelock or token-owner Safe owns
-    /// it, and its authoriser is the chain's or the vault itself, never minted while it is. On 0G the creation bundle's
-    /// record must also be there, as the bundle records with the creation. The deployer is open to anyone and
-    /// ownership is one-step transferable, so an outsider can give the timelock a token it can still mint, or minted.
+    /// it, its authoriser is the chain's or the vault itself, and it has no supply and no receipt id. On 0G the
+    /// creation bundle's record must also be there, as the bundle records with the creation. The check runs before the
+    /// first mint: it refuses a token once it has supply.
     /// @param vault The vault at the slot.
     /// @param expected The token the slot must hold.
     /// @return Whether the vault is the team's `expected`.
@@ -135,13 +135,10 @@ contract CheckZerogEthereumDeployerParity is Script {
             return false;
         }
         address authoriser = IAuthorisable(vault).authorizer();
-        if (authoriser == vault) {
-            if (
-                IERC20Metadata(vault).totalSupply() != 0 || OffchainAssetReceiptVault(payable(vault)).highwaterId() != 0
-            ) {
-                return false;
-            }
-        } else if (authoriser != LibAuthoriserInvariants.authoriserForChainId(block.chainid)) {
+        if (authoriser != vault && authoriser != LibAuthoriserInvariants.authoriserForChainId(block.chainid)) {
+            return false;
+        }
+        if (IERC20Metadata(vault).totalSupply() != 0 || OffchainAssetReceiptVault(payable(vault)).highwaterId() != 0) {
             return false;
         }
         return block.chainid != LibSafeInvariants.ZEROG_CHAIN_ID
