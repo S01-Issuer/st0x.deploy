@@ -3,8 +3,6 @@
 pragma solidity =0.8.25;
 
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
-import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {LibRainDeploy, NetworkDependency, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
@@ -13,12 +11,12 @@ import {
 } from "rain-factory-deploy-0.2.23/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
-import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibStoxTokenProxy} from "../../../src/generated/LibStoxTokenProxy.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
@@ -32,6 +30,7 @@ import {
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 import {LiveBeaconBindingTest} from "../../lib/LiveBeaconBindingTest.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
@@ -47,11 +46,16 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
     address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
-    function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
-        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
-        assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
-        assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
+    function testVaultBeaconIsEachChainsLiveReceiptVaultBeacon() external {
+        RegistryBeaconOnNetwork[] memory live =
+            LibStoxBeaconPerNetwork.live(LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+        for (uint256 i = 0; i < live.length; i++) {
+            uint256 pre = vm.snapshotState();
+            LibLocalProdState.beacons(vm, live[i].chainId);
+            vm.chainId(live[i].chainId);
+            assertEq(LibProdTokenParams.vaultBeacon(), live[i].beacon, vm.toString(live[i].chainId));
+            assertTrue(vm.revertToState(pre), vm.toString(live[i].chainId));
+        }
     }
 
     function testEachParamsIsARegistryBeaconProxyOfItsRowOverEachChainsLiveVaultBeacon() external pure {
