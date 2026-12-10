@@ -10,11 +10,11 @@ import {LibConfigRegistryRegister} from "rain-deploy-0.1.57/src/lib/LibConfigReg
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {ICloneableFactoryV7} from "rain-factory-0.2.34/src/interface/ICloneableFactoryV7.sol";
 import {RegistryBeaconProxyParams} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";

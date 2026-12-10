@@ -17,10 +17,10 @@ import {ICloneableFactoryV4} from "rain-factory-0.2.34/src/interface/deprecated/
 import {
     CREATION_CODE as CLONE_FACTORY_0_1_15_CREATION_CODE,
     DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_15
-} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.23/src/generated/0_1_15/CloneFactory.sol";
 import {
     OffchainAssetReceiptVaultAuthorizerV1Config
-} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {

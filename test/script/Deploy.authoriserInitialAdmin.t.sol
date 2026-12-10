@@ -9,8 +9,8 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistr
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {LibTimelockController} from "rain-deploy-0.1.57/src/lib/LibTimelockController.sol";
-import {DEPOSIT_ADMIN} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
-import {NonCanonicalInitialAdmin} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
+import {DEPOSIT_ADMIN} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+import {NonCanonicalInitialAdmin} from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
 import {AuthoriserInitialAdminMismatch} from "../../script/Deploy.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserClone} from "../../src/lib/LibAuthoriserClone.sol";

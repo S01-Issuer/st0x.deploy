@@ -18,12 +18,12 @@ import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2,
     WITHDRAW
-} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
-import {DEPOSIT_ADMIN} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.36/src/interface/IReceiptVaultV3.sol";
+} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.37/src/abstract/ReceiptVault.sol";
+import {DEPOSIT_ADMIN} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.37/src/interface/IReceiptV3.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.37/src/interface/IReceiptVaultV3.sol";
 
 import {
     ZerogAuthoriserSafeAdmin,
