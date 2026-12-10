@@ -142,16 +142,16 @@ contract OrchestratorAdminToTimelockZerogRootLineTest is ZerogRootLineScriptTest
         sScript.callAssertPostState();
     }
 
-    /// The line at the bind with the 0G orchestrator roles batch scheduled but not executed: the service-signer revoke's
-    /// records landed, then the execution's record and the bind's written by the Safe.
+    /// The line at the bind with the 0G orchestrator roles batch scheduled but not executed: the tQSEP record landed,
+    /// then the execution's record and the bind's written by the Safe.
     function landTheOntoBeforeTheRolesBatchExecutes() internal {
         forkZerogAtTheTokenRecord();
-        landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+        landZerogLineThrough(LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER);
         LibTestRootLine.write(
             vm,
             address(zerogSafe()),
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER
         );
         LibTestRootLine.write(
             vm,

@@ -4,12 +4,6 @@ pragma solidity =0.8.25;
 
 import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
 
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {bindBeaconInitialOwnerDeclaration} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
 import {
@@ -55,13 +49,11 @@ contract CreateZerogAntZerostackOffZerogRootLineTest is ZerogOrchestratorRolesFi
         forkZerogAtTheTokenRecord();
         vm.chainId(LibSafeInvariants.HYPEREVM_CHAIN_ID);
         writeRecord(scheduleZerogOrchestratorRolesDeclaration());
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
+        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(bindOrchestratorConfigDeclaration());
         writeRecord(bindAuthoriserInitialAdminDeclaration());
     }

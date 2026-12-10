@@ -24,9 +24,10 @@ import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 
 /// @title BindBeaconInitialOwnerTest
 /// @notice The bind on every deployment network at its pinned pre-backfill
-/// block, with the V5 backfill, the 0G token creation's record and the 0G
-/// orchestrator roles schedule and execute records executed first and the
-/// root's unscoped approval of the Safe written on the fork.
+/// block, with the V5 backfill, the 0G token creation's record, the 0G
+/// orchestrator roles schedule record, the tQSEP bundle and the 0G
+/// orchestrator roles execute record executed first and the root's unscoped
+/// approval of the Safe written on the fork.
 contract BindBeaconInitialOwnerTest is Test {
     function executeBackfill(address safe, string memory tag) internal {
         LibSafeFork.executeBundle(

@@ -28,11 +28,11 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 
 /// @title ZerogRootLineFixture
 /// @notice Live 0G at the token creation's record, then the root line walked past it: the 0G orchestrator roles
-/// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
-/// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner, the orchestrator
-/// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to 0G's live
-/// orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow. Every other
-/// later migration's 0G bundle is the record alone.
+/// scheduled as the signers will, the tQSEP record, the roles executed after the delay and recorded, then each later
+/// migration through its own 0G bundle. Each bind binds its names as the root's approved delegate: the beacon initial
+/// owner, the orchestrator initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon
+/// name to 0G's live orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow.
+/// Every other later migration's 0G bundle is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
@@ -41,17 +41,17 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     function zerogLine() internal pure returns (bytes32[12] memory) {
         return [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.BIND_BEACON_INITIAL_OWNER,
             LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK,
             LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
-            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG,
             LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN,
             LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS,
-            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
+            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
         ];
     }
 
