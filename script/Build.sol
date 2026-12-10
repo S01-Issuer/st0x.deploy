@@ -43,8 +43,6 @@ import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibStoxBeaconPerNetwork} from "../src/lib/LibStoxBeaconPerNetwork.sol";
-import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -318,21 +316,12 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genOrchestratorProxy() internal {
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            LibProdOrchestratorParams.orchestratorParams(),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
-            address(new ST0xOrchestrator()).code
-        );
-        writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "library LibST0xOrchestratorProxy {");
-        vm.writeLine(
+        genProxyLib(
             GEN_ORCHESTRATOR_PROXY_PATH,
-            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
+            "LibST0xOrchestratorProxy",
+            LibProdOrchestratorParams.orchestratorParams(),
+            LibProdOrchestratorParams.orchestratorDependencies()
         );
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "}");
     }
 
     /// @notice Writes `src/generated/St0xAttestSubParserPointers.sol`. The
@@ -1161,14 +1150,6 @@ contract Build is Script, StoxDeploySuites {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory invariant = new DeployDependency[](2);
-        invariant[0] =
-            DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
-        invariant[1] =
-            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        NetworkDependency[] memory dependencies = LibStoxBeaconPerNetwork.dependencies(
-            invariant, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
-        );
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
             suite: ORCHESTRATOR_PROXY,
@@ -1179,7 +1160,7 @@ contract Build is Script, StoxDeploySuites {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: dependencies,
+            dependencies: LibProdOrchestratorParams.orchestratorDependencies(),
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
         });
         return suites;
