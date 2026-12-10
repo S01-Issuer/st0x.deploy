@@ -23,6 +23,8 @@ import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orch
 import {scheduleZerogOrchestratorRolesDeclaration} from "../../script/20261123-schedule-zerog-orchestrator-roles.s.sol";
 import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
+import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
+import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
@@ -39,14 +41,14 @@ import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title ZerogRootLineTest
 /// @notice 0G's root line past the token creation: the fixture's line is the declared one, and the whole line walks
-/// through the orchestrator roles, the binds and every other migration as the record alone, changing nothing the roles
-/// batch and the binds do not.
+/// through the orchestrator roles, the binds, the token slot fill, tANT and tZSTK and every other migration as the
+/// record alone, changing nothing the roles batch, the binds, the fill and the new tokens do not.
 contract ZerogRootLineTest is ZerogRootLineFixture {
     function setUp() public {
         forkZerogAtTheTokenRecord();
     }
 
-    function declarations() internal pure returns (ScriptDeclaration[10] memory) {
+    function declarations() internal pure returns (ScriptDeclaration[12] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
             scheduleRevokeServiceSignerDeclaration(),
@@ -57,7 +59,9 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
             handSafeOwnedBaseVaultsToTimelockDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
             bindOrchestratorConfigDeclaration(),
-            bindAuthoriserInitialAdminDeclaration()
+            bindAuthoriserInitialAdminDeclaration(),
+            fillZerogTokenSlotsDeclaration(),
+            createZerogAntZerostackDeclaration()
         ];
     }
 
@@ -68,7 +72,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         string memory chain = string.concat(".chains.", vm.toString(LibSafeInvariants.ZEROG_CHAIN_ID), ".onto");
         uint256 rows = 0;
         while (vm.keyExistsJson(json, string.concat(".migrations[", vm.toString(rows), "]"))) rows++;
-        bytes32[10] memory line = zerogLine();
+        bytes32[12] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i <= line.length; i++) {
             bytes32 next = bytes32(0);
@@ -89,8 +93,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     function testZerogLineIsTheDeclaredLine() external pure {
-        bytes32[10] memory line = zerogLine();
-        ScriptDeclaration[10] memory declared = declarations();
+        bytes32[12] memory line = zerogLine();
+        ScriptDeclaration[12] memory declared = declarations();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             assertEq(declared[i].id, line[i], "id");
@@ -100,11 +104,12 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         }
     }
 
-    /// The orchestrator roles land as the signers and a stranger land them, each bind as the Safe lands it, every
-    /// other later migration as the record alone, one Safe transaction each, and nothing else changes: the authoriser
-    /// grants and the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the
-    /// vault owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to
-    /// 0G's timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
+    /// The orchestrator roles land as the signers and a stranger land them, each bind, the token slot fill and the new
+    /// tokens as the Safe lands them, every other later migration as the record alone, one Safe transaction each, and
+    /// nothing else changes beyond the four created tokens, which their post-states check: the authoriser grants and
+    /// the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the vault
+    /// owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's
+    /// timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
@@ -113,9 +118,9 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         for (uint256 i = 0; i < beacons.length; i++) {
             implementations[i] = IBeacon(beacons[i]).implementation();
         }
-        landZerogLineThrough(LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN);
+        landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK);
 
-        bytes32[10] memory line = zerogLine();
+        bytes32[12] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");
@@ -124,7 +129,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
                 recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
             }
         }
-        assertEq(LibStoxMigrations.head(), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN, "line at its end");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "line at its end");
         assertEq(safe.nonce(), nonce + line.length, "one Safe transaction per 0G arm");
 
         for (uint256 i = 0; i < beacons.length; i++) {

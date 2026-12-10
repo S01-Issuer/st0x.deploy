@@ -175,6 +175,17 @@ library LibStoxMigrations {
     bytes32 internal constant BIND_AUTHORISER_INITIAL_ADMIN =
         keccak256("script/20261130-bind-authoriser-initial-admin.s.sol");
 
+    /// @notice `script/20261207-fill-zerog-token-slots.s.sol`: on 0G, two zero-supply token placeholders, each its own
+    /// authoriser, which refuses every permission, so nothing can be minted until the timelock sets another; the record
+    /// alone elsewhere.
+    bytes32 internal constant FILL_ZEROG_TOKEN_SLOTS = keccak256("script/20261207-fill-zerog-token-slots.s.sol");
+
+    /// @notice `script/20261208-create-zerog-ant-zerostack.s.sol`: on 0G, tANT and tZSTK, each its own authoriser,
+    /// which refuses every permission, so nothing can be minted until the timelock sets another; the record alone
+    /// elsewhere.
+    bytes32 internal constant CREATE_ZEROG_ANT_ZEROSTACK =
+        keccak256("script/20261208-create-zerog-ant-zerostack.s.sol");
+
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.
     /// @return The networks, in manifest order.

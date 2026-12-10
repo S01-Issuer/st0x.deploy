@@ -570,6 +570,66 @@
       },
       "id": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b",
       "script": "script/20261130-bind-authoriser-initial-admin.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b"
+        }
+      },
+      "id": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1",
+      "script": "script/20261207-fill-zerog-token-slots.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0xb07e6fd85bfbfe6475c9d62d508f6a048495f165e01dcb00b8d5b1ee77ca24b1"
+        }
+      },
+      "id": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990",
+      "script": "script/20261208-create-zerog-ant-zerostack.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
