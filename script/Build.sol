@@ -177,6 +177,9 @@ contract Build is Script, StoxDeploySuites {
                 abi.encode(address(1)),
                 ""
             );
+        genTokenProxy();
+        genWrapperProxy();
+        genOrchestratorProxy();
         buildSubParserPointers(address(new St0xAttestSubParser()));
         DeploySuite[] memory suites = zoltuSuites();
         string[13] memory names = candidateContractNames();
@@ -228,9 +231,6 @@ contract Build is Script, StoxDeploySuites {
 
         genProdLibs();
         genReleasedLibs(suites);
-        genTokenProxy();
-        genWrapperProxy();
-        genOrchestratorProxy();
         genUnderlyingSnapshot();
     }
 
