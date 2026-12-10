@@ -83,6 +83,47 @@ contract LibSafeInvariantsTest is Test {
         }
     }
 
+    /// @notice A Safe holding the six creation owners and an unknown seventh
+    /// is refused on the unknown owner.
+    function testTokenOwnerSafePolicyRefusesAnUnknownSeventhOwner() external {
+        address unknown = makeAddr("unknown owner");
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            Safe safe = LibLocalProdState.safe(
+                vm, chainIds[i], withOwner(LibSafeInvariants.tokenOwnerSafeCreationOwners(), unknown)
+            );
+            vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnexpectedOwner.selector, address(safe), unknown));
+            this.assertPolicy(safe);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @notice A Safe holding the seven pinned owners and an eighth is refused
+    /// on the owner count.
+    function testTokenOwnerSafePolicyRefusesAnEighthOwner() external {
+        address unknown = makeAddr("unknown owner");
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            Safe safe = LibLocalProdState.safe(vm, chainIds[i], withOwner(LibSafeInvariants.expectedOwners(), unknown));
+            vm.expectRevert(
+                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(8))
+            );
+            this.assertPolicy(safe);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    /// @dev `owners` with `owner` appended.
+    function withOwner(address[] memory owners, address owner) internal pure returns (address[] memory extended) {
+        extended = new address[](owners.length + 1);
+        for (uint256 i = 0; i < owners.length; i++) {
+            extended[i] = owners[i];
+        }
+        extended[owners.length] = owner;
+    }
+
     /// @dev External so a test can expect the policy assertion to revert.
     function assertPolicy(Safe safe) external view {
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
