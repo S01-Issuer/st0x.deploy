@@ -41,6 +41,7 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {ZerogUnmintableTokenFixture} from "./ZerogUnmintableTokenFixture.sol";
 
@@ -116,11 +117,12 @@ contract FillZerogTokenSlotsZerogTest is ZerogUnmintableTokenFixture {
         LibTestRootLine.write(vm, address(zerogSafe()), declared.id, declared.onto);
     }
 
-    /// @notice Live 0G at `ZEROG_BLOCK`, its line advanced from the orchestrator roles schedule to the authoriser
-    /// initial admin binding as the Safe writes each record.
+    /// @notice Live 0G at `ZEROG_BLOCK` with the Safe's pinned added owner, its line advanced from the orchestrator
+    /// roles schedule to the authoriser initial admin binding as the Safe writes each record.
     function forkZerogAtTheFillOnto() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "live 0G line head");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         writeRecord(scheduleRevokeServiceSignerDeclaration());
         writeRecord(executeRevokeServiceSignerDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
