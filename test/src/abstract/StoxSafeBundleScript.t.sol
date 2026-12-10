@@ -2,25 +2,35 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
 
 import {createZerogTokensDeclaration} from "../../../script/20261119-create-zerog-tokens.s.sol";
 import {
     scheduleZerogOrchestratorRolesDeclaration
 } from "../../../script/20261123-schedule-zerog-orchestrator-roles.s.sol";
 import {
+    VAULT_DEPLOYER_0_1_1_FIRST_NONCE,
+    WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE,
+    ZEROG_NEW_TOKEN_COUNT,
+    ZEROG_NEW_TOKENS_FIRST_SLOT
+} from "../../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {
     SafeQueueHashMismatch,
     SafeQueueMalformed,
     SafeQueueNonceMismatch
 } from "../../../src/abstract/StoxSafeBundleScript.sol";
+import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
 import {StoxSafeBundleScriptHarness} from "../../concrete/StoxSafeBundleScriptHarness.sol";
+import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
+import {FillZerogTokenSlotsHarness} from "../../script/FillZerogTokenSlotsHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "../../script/ScheduleZerogOrchestratorRolesHarness.sol";
+import {ZerogRootLineFixture} from "../../script/ZerogRootLineFixture.sol";
 
 struct QueueEntry {
     SafeTx txn;
@@ -39,7 +49,7 @@ struct QueueFile {
 }
 
 /// @dev `vm.setEnv` is process-wide, so `SAFE_QUEUE` is set by one test only.
-contract StoxSafeBundleScriptTest is Test {
+contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     uint256 internal constant ETHEREUM_BLOCK = 26491000;
     uint256 internal constant FIELD_COUNT = 6;
     uint256 internal constant TRANSFER_VALUE = 1 ether;
@@ -80,6 +90,7 @@ contract StoxSafeBundleScriptTest is Test {
         checkNonceMismatchReverts();
         checkHashMismatchReverts();
         checkScheduleAuthorsOnTheQueuedTokenRecord();
+        checkZerogTokensAuthorOnTheQueuedFill();
 
         vm.setEnv("SAFE_QUEUE", "");
     }
@@ -249,6 +260,61 @@ contract StoxSafeBundleScriptTest is Test {
         assertEq(authored, hashOf(LibSafeTx.bundleTx(scheduleRecord), live + 1), "authored at the next nonce");
         assertEq(safe.nonce(), live + 2, "schedule executed on top");
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "line at the schedule");
+    }
+
+    /// @notice tANT and tZSTK author on 0G's queued, unexecuted slot fill: `setUp` executes the fill on the fork, and
+    /// the creation authors and verifies at the next nonce and lands both tokens. Runs last: it leaves 0G selected.
+    function checkZerogTokensAuthorOnTheQueuedFill() internal {
+        forkZerogAtTheTokenRecord();
+        landZerogLineBefore(LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS);
+        Safe safe = zerogSafe();
+        uint256 live = safe.nonce();
+        FillZerogTokenSlotsHarness fill = new FillZerogTokenSlotsHarness("safe-queue");
+        fill.callPreflight();
+        SafeTx memory fillTx = LibSafeTx.bundleTx(fill.callAuthorBundle());
+        CreateZerogAntZerostackHarness creation = new CreateZerogAntZerostackHarness("safe-queue");
+        assertEq(creation.queueSafe(), address(safe), "creation queue Safe");
+
+        vm.expectRevert(
+            abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN)
+        );
+        creation.run();
+
+        QueueEntry[] memory entries = new QueueEntry[](1);
+        entries[0] = QueueEntry({txn: fillTx, nonce: live, safeTxHash: LibSafeTx.safeTxHash(safe, fillTx, live)});
+        vm.setEnv("SAFE_QUEUE", writeQueue("fill-zerog-token-slots", queueFile(entries)));
+        creation.setUp();
+
+        assertEq(safe.nonce(), live + 1, "queued fill executed");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS, "line at the fill");
+        assertDeployersAt(ZEROG_NEW_TOKENS_FIRST_SLOT);
+        uint256 queued = vm.snapshotState();
+
+        bytes32 authored = creation.run();
+
+        (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(creation.callArtifactPath()));
+        assertEq(txs.length, 7, "probes, two creations and hand-offs, record");
+        assertEq(authored, LibSafeTx.bundleSafeTxHash(safe, txs, live + 1), "authored at the next nonce");
+        assertEq(safe.nonce(), live + 2, "creation executed on top");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "line at the creation");
+        assertDeployersAt(ZEROG_NEW_TOKENS_FIRST_SLOT + ZEROG_NEW_TOKEN_COUNT);
+        creation.callAssertPostState();
+
+        vm.revertToState(queued);
+        assertEq(creation.verify(creation.callArtifactPath()), authored, "signers verify on the queued fill");
+    }
+
+    function assertDeployersAt(uint256 count) internal view {
+        assertEq(
+            vm.getNonce(LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1),
+            VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * count,
+            "vault deployer"
+        );
+        assertEq(
+            vm.getNonce(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1),
+            WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE + count,
+            "wrapper deployer"
+        );
     }
 
     function transferTx() internal pure returns (SafeTx memory) {
