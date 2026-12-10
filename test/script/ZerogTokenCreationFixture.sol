@@ -8,7 +8,7 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
-import {DeployDependency, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDependency, DeploySuite, NetworkDependency} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
@@ -29,7 +29,7 @@ import {
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {EU_AUTHORISER_SALT} from "../../src/lib/LibEuAuthoriserClone.sol";
-import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
+import {LibReleasedSuites} from "../../src/generated/LibReleasedSuites.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
@@ -166,13 +166,15 @@ abstract contract ZerogTokenCreationFixture is Test {
     /// dependency not yet on the fork.
     /// @param name The suite.
     function deployReleased(string memory name) internal {
-        DeploySuite[] memory suites = LibReleasedSuites.releasedSuites();
+        DeploySuite[] memory suites = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         for (uint256 i = 0; i < suites.length; i++) {
             if (keccak256(bytes(suites[i].suite)) != keccak256(bytes(name))) continue;
-            DeployDependency[] memory dependencies = suites[i].dependencies;
+            NetworkDependency[] memory dependencies = suites[i].dependencies;
             for (uint256 d = 0; d < dependencies.length; d++) {
-                if (dependencies[d].deployedAddress.code.length == 0) {
-                    vm.etch(dependencies[d].deployedAddress, dependencies[d].runtimeCode);
+                if (keccak256(bytes(dependencies[d].network)) != keccak256(bytes(LibStoxDeployNetworks.ZEROG))) continue;
+                DeployDependency memory dependency = dependencies[d].dependency;
+                if (dependency.deployedAddress.code.length == 0) {
+                    vm.etch(dependency.deployedAddress, dependency.runtimeCode);
                 }
             }
             assertEq(LibRainDeploy.deployZoltu(suites[i].creationCode), suites[i].storedDeployedAddress, name);
