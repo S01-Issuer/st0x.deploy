@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {
     NonCanonicalAuthorizerConfig,
     OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CONFIG_V2_TAG
-} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
