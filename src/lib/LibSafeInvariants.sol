@@ -98,10 +98,6 @@ library LibSafeInvariants {
     /// for the Safe's threshold.
     uint256 internal constant STOX_TOKEN_OWNER_SAFE_THRESHOLD = 3;
 
-    /// @notice The owner added by `addOwnerWithThreshold` at threshold 3,
-    /// first executed on Ethereum on 2026-12-10. `getOwners()` returns owners
-    /// newest-first, so it is at slot 0 ahead of the six owners below.
-    address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_7 = 0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E;
     /// @notice Owner #1 of `STOX_TOKEN_OWNER_SAFE` in the post-rotation
     /// roster of six, in Base's `getOwners()` order behind `OWNER_7`.
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_1 = 0x4746095B1Ea1A84446d34448f44e74D3d51f92F2;
@@ -110,6 +106,7 @@ library LibSafeInvariants {
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_4 = 0xC1C89b7f5448F447d59f920456A9610f6b2544bC;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_5 = 0xAB92b327c97A6E7461cBd76E2a789E5e106FF87e;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_TDM = 0x5CCd3cE683b66ff271DDB8915fF528b8fcFa23c2;
+    address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_7 = 0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E;
 
     /// @notice Expected owner set for `STOX_TOKEN_OWNER_SAFE` in
     /// `getOwners()` order. Helper because Solidity 0.8 cannot express a
