@@ -219,7 +219,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(other);
-            harness.deployAuthoriserCloneOnChain(suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             address timelock = deployProdTimelock(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(
@@ -243,7 +243,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
                 vm.chainId(networks[i].chainId);
                 address timelock = deployProdTimelock(networks[i].chainId);
                 bindAuthoriserInitialAdmin(timelock);
-                harness.deployAuthoriserCloneOnChain(suite);
+                harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
                 vm.prank(timelock);
                 IAccessControl(clone).renounceRole(admins[j], timelock);
                 vm.expectRevert(abi.encodeWithSelector(ExpectedGrantMissing.selector, clone, admins[j], timelock));
@@ -261,7 +261,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            harness.deployAuthoriserCloneOnChain(suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             assertTrue(LibAuthoriserClone.cloneDeployedAddress().code.length > 0, "clone deployed");
             harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);
