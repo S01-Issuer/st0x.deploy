@@ -4,7 +4,8 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.57/src/lib/LibRainDeploySnapshot.sol";
 import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
@@ -225,7 +226,7 @@ contract Build is Script, StoxDeploySuites {
             CANDIDATE_TAG,
             "UnderlyingSnapshotRoot",
             LibUnderlyingSnapshotCode.ROOT_CREATION_CODE,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
         bytes[] memory shardCodes = LibUnderlyingSnapshotCode.shardCreationCodes();
         for (uint256 i = 0; i < shardCodes.length; i++) {
@@ -235,7 +236,7 @@ contract Build is Script, StoxDeploySuites {
                 CANDIDATE_TAG,
                 string.concat("UnderlyingSnapshotShard", vm.toString(i)),
                 shardCodes[i],
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             );
         }
 
@@ -1046,11 +1047,14 @@ contract Build is Script, StoxDeploySuites {
             initDataPerNetwork: false,
             initData: LibRainDeployClone.noInitDataPerNetwork,
             salt: AUTHORISER_CLONE_SALT,
-            dependencies: two(
+            dependencies: LibRainDeploy.onNetworks(
+                two(
                 CLONE_FACTORY_ADDRESS,
                 CLONE_FACTORY_RUNTIME_CODE,
                 LibAuthoriserClone.implementation(),
                 V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
+            ),
+                LibStoxDeployNetworks.deploymentNetworks()
             )
         });
         return clones;
@@ -1134,11 +1138,14 @@ contract Build is Script, StoxDeploySuites {
             initDataPerNetwork: true,
             initData: LibEuAuthoriserClone.cloneData,
             salt: salt,
-            dependencies: two(
+            dependencies: LibRainDeploy.onNetworks(
+                two(
                 CLONE_FACTORY_ADDRESS,
                 CLONE_FACTORY_RUNTIME_CODE,
                 LibEuAuthoriserClone.implementation(),
                 V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+            ),
+                LibStoxDeployNetworks.deploymentNetworks()
             )
         });
     }
@@ -1229,7 +1236,7 @@ contract Build is Script, StoxDeploySuites {
             storedBytecodeHash: bytecodeHash,
             storedRuntimeCode: runtimeCode,
             artifactPath: artifactPath,
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""
