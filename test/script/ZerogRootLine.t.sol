@@ -6,6 +6,12 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 
+import {executeBeaconUpgradeDeclaration} from "../../script/20261021-execute-beacon-upgrade.s.sol";
+import {
+    scheduleBeaconUpgradeDeclaration,
+    BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
+    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
+} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {bindBeaconInitialOwnerDeclaration} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
 import {
@@ -28,6 +34,7 @@ import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-z
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
+import {LibBeaconUpgrade} from "../../src/lib/LibBeaconUpgrade.sol";
 import {LibOrchestratorInvariants} from "../../src/lib/LibOrchestratorInvariants.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
@@ -48,7 +55,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         forkZerogAtTheTokenRecord();
     }
 
-    function declarations() internal pure returns (ScriptDeclaration[12] memory) {
+    function declarations() internal pure returns (ScriptDeclaration[14] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
@@ -60,6 +67,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
             bindAuthoriserInitialAdminDeclaration(),
             fillZerogTokenSlotsDeclaration(),
             createZerogAntZerostackDeclaration(),
+            scheduleBeaconUpgradeDeclaration(),
+            executeBeaconUpgradeDeclaration(),
             scheduleRevokeServiceSignerDeclaration(),
             executeRevokeServiceSignerDeclaration()
         ];
@@ -72,7 +81,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         string memory chain = string.concat(".chains.", vm.toString(LibSafeInvariants.ZEROG_CHAIN_ID), ".onto");
         uint256 rows = 0;
         while (vm.keyExistsJson(json, string.concat(".migrations[", vm.toString(rows), "]"))) rows++;
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i <= line.length; i++) {
             bytes32 next = bytes32(0);
@@ -93,8 +102,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     function testZerogLineIsTheDeclaredLine() external pure {
-        bytes32[12] memory line = zerogLine();
-        ScriptDeclaration[12] memory declared = declarations();
+        bytes32[14] memory line = zerogLine();
+        ScriptDeclaration[14] memory declared = declarations();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             assertEq(declared[i].id, line[i], "id");
@@ -105,11 +114,12 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     /// The orchestrator roles land as the signers and a stranger land them, each bind, the token slot fill and the new
-    /// tokens as the Safe lands them, every other later migration as the record alone, one Safe transaction each, and
-    /// nothing else changes beyond the four created tokens, which their post-states check: the authoriser grants and
-    /// the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the vault
-    /// owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's
-    /// timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
+    /// tokens as the Safe lands them, the beacon upgrade as on every other chain, every other later migration as the
+    /// record alone, one Safe transaction each, and nothing else changes beyond the four created tokens and the beacon
+    /// upgrade, which their post-states check: the authoriser grants and the orchestrator roles as the batch leaves
+    /// them, the vault and wrapper beacons on release 0.1.32 and the other beacons on the implementations they served,
+    /// the vault owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound
+    /// to 0G's timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
     function testZerogLineWalksPastTheTokenCreation() external {
         Safe safe = zerogSafe();
         uint256 nonce = safe.nonce();
@@ -120,12 +130,15 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         }
         landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
 
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");
             // An executed batch is recorded after the delay its schedule waited out.
-            if (line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES) {
+            if (
+                line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES
+                    || line[i - 1] == LibStoxMigrations.SCHEDULE_BEACON_UPGRADE
+            ) {
                 recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
             }
         }
@@ -133,7 +146,13 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         assertEq(safe.nonce(), nonce + line.length, "one Safe transaction per 0G arm");
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            assertEq(IBeacon(beacons[i]).implementation(), implementations[i], "beacon on the implementation it served");
+            address expected = implementations[i];
+            if (beacons[i] == LibBeaconUpgrade.receiptVaultBeacon(block.chainid)) {
+                expected = BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION;
+            } else if (beacons[i] == LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)) {
+                expected = BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION;
+            }
+            assertEq(IBeacon(beacons[i]).implementation(), expected, "beacon on its implementation after the line");
         }
 
         address us = LibAuthoriserInvariants.authoriserForChainId(block.chainid);

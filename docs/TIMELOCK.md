@@ -60,6 +60,10 @@ An admin action is two calls separated by at least the min delay:
 
 A proposer or canceller can `cancel(id)` any pending operation.
 
+A scheduled beacon upgrade stays executable once ready. Before scheduling any
+other upgrade of the same beacons, the Safe cancels that chain's pending beacon
+batch, so a stale ready batch cannot roll the vaults back.
+
 The Safe cannot call a timelock-held surface directly. Scripts resolve the
 timelock via `LibTimelockInvariants.timelockForChainId(block.chainid)`, except
 for the surfaces owned by `LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK`, the
