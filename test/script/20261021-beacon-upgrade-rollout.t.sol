@@ -44,6 +44,7 @@ import {ExecuteBeaconUpgradeHarness} from "./ExecuteBeaconUpgradeHarness.sol";
 import {BeaconUpgradeFixture} from "./BeaconUpgradeFixture.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 
 import {ICorporateActionsV1} from "../../src/interface/ICorporateActionsV1.sol";
@@ -264,12 +265,13 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
         }
     }
 
-    /// @notice Live 0G at the token creation's last bundle, with the root
-    /// line written up to the schedule's onto as the 0G Safe and the timelock
-    /// approved as a root delegate. The records are written without their
-    /// effects, none of which moves a beacon.
+    /// @notice Live 0G at the token creation's last bundle, with the token-owner
+    /// Safe's pinned owner added, the root line written up to the schedule's
+    /// onto as the 0G Safe and the timelock approved as a root delegate. The
+    /// records are written without their effects, none of which moves a beacon.
     function forkZerogAtTheBeaconOnto() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "0G line at the token creation");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         bytes32[10] memory line = [
