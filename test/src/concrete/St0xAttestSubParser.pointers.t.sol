@@ -21,9 +21,8 @@ import {
     LITERAL_PARSER_FUNCTION_POINTERS
 } from "src/generated/St0xAttestSubParserPointers.sol";
 
-/// Every table the subparser dispatches on is a committed constant. These
-/// tests prove the constants are what `script/Build.sol` generates
-/// from the current source.
+/// The committed constants are what `script/Build.sol` generates from the
+/// current source.
 contract St0xAttestSubParserPointersTest is Test {
     function testBytecodeHash() external {
         St0xAttestSubParser subParser = new St0xAttestSubParser();
@@ -60,23 +59,24 @@ contract St0xAttestSubParserPointersTest is Test {
     function testWordList() external pure {
         AuthoringMetaV2[] memory authoringMeta =
             abi.decode(LibSt0xAttestSubParser.authoringMetaV2(), (AuthoringMetaV2[]));
-        string[16] memory expected = [
+        string[17] memory expected = [
             "lead",
             "attestor",
-            "lead-symbol",
+            "lead-ticker",
             "lead-price",
             "lead-time",
-            "attested-symbol",
+            "attested-ticker",
             "attested-price",
             "attested-time",
-            "mint-symbol",
+            "mint-token",
             "mint-amount",
             "lead-domain",
             "attestor-domain",
             "lead-source",
             "lead-currency",
             "attested-source",
-            "attested-currency"
+            "attested-currency",
+            "underlying-ticker"
         ];
         assertEq(authoringMeta.length, expected.length);
         for (uint256 i = 0; i < expected.length; i++) {
