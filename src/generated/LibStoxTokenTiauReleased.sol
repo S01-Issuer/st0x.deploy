@@ -8,14 +8,6 @@ import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {DeployDependency, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
 
-import {
-    DEPLOYED_ADDRESS as StoxTokenTiau_0_1_33_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as StoxTokenTiau_0_1_33_BYTECODE_HASH,
-    CREATION_CODE as StoxTokenTiau_0_1_33_CREATION_CODE,
-    RUNTIME_CODE as StoxTokenTiau_0_1_33_RUNTIME_CODE,
-    DEPENDENCIES as StoxTokenTiau_0_1_33_DEPENDENCIES,
-    MECHANISM_DATA as StoxTokenTiau_0_1_33_MECHANISM_DATA
-} from "./0_1_33/StoxTokenTiau.sol";
 
 /// @title LibStoxTokenTiauReleased
 /// @notice Every frozen release of `StoxTokenTiau`: one entry per file in
@@ -34,22 +26,7 @@ import {
 /// path, which is intended: the alternative is parsing this generated file
 /// back in to preserve what it last said.
 library LibStoxTokenTiauReleased {
-    /// Every frozen release, in tag order.
-    /// @return The released suites.
-    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
-        suites[0] = DeploySuite({
-            suite: "stox-token-tiau@0_1_33",
-            creationCode: StoxTokenTiau_0_1_33_CREATION_CODE,
-            storedDeployedAddress: StoxTokenTiau_0_1_33_DEPLOYED_ADDRESS,
-            storedBytecodeHash: StoxTokenTiau_0_1_33_BYTECODE_HASH,
-            storedRuntimeCode: StoxTokenTiau_0_1_33_RUNTIME_CODE,
-            artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
-            dependencies: LibRainDeploy.onNetworks(StoxTokenTiau_0_1_33_DEPENDENCIES, networks),
-            mechanismData: StoxTokenTiau_0_1_33_MECHANISM_DATA,
-            networks: networks,
-            describedByMeta: ""
-        });
-        return suites;
+    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {
+        return new DeploySuite[](0);
     }
 }
