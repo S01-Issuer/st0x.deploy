@@ -19,18 +19,14 @@ import {
     REVOKE_SERVICE_SIGNER_SALT,
     revokeServiceSignerRoles
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
-import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
-import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
-import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawRootLineTest
-/// @notice The revoke schedule on Base, from the line at the 0G tANT and tZSTK
-/// creation's record.
+/// @notice The revoke schedule on Base, from the line at the beacon upgrade
+/// execution's record.
 contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     RevokeServiceSignerDepositWithdrawFixture,
     RootLineRecordScriptTest
@@ -44,19 +40,16 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK;
+        return LibStoxMigrations.EXECUTE_BEACON_UPGRADE;
     }
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibRainDeploy.BASE);
-        advanceRootLineToOrchestratorConfigOnto();
-        writeRecord(bindOrchestratorConfigDeclaration());
-        writeRecord(bindAuthoriserInitialAdminDeclaration());
-        writeRecord(fillZerogTokenSlotsDeclaration());
+        advanceRootLineToBeaconUpgradeExecution();
     }
 
     function landOnto() internal override {
-        writeRecord(createZerogAntZerostackDeclaration());
+        landBeaconUpgradeExecutionRecord();
     }
 
     /// @dev Past the delay the post-state refuses the ready operation before the record.
