@@ -84,7 +84,7 @@ contract Build is Script, StoxDeploySuites {
     /// a release tag promotes `candidate` (see `script/cut-release.sh`).
     string constant CANDIDATE_TAG = "candidate";
     string constant RECORD_ROOT = "src/generated";
-    string constant LIB_DIR = "src/lib";
+    string constant LIB_DIR = RECORD_ROOT;
 
     /// The newest frozen release: scripts are prod and reference no candidate.
     function deployTag() internal view returns (string memory) {
