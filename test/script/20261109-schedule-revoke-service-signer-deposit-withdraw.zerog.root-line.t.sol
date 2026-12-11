@@ -17,7 +17,7 @@ import {
 import {ZerogServiceSignerState} from "./ZerogServiceSignerState.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest
-/// @notice The revoke's schedule on 0G, onto the 0G orchestrator roles' schedule: the record alone while 0G's US
+/// @notice The revoke's schedule on 0G, onto the tANT and tZSTK creation: the record alone while 0G's US
 /// authoriser grants the service signer neither `DEPOSIT` nor `WITHDRAW`, and the schedule then the record once it
 /// grants either.
 contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogServiceSignerState {
@@ -30,7 +30,7 @@ contract ScheduleRevokeServiceSignerDepositWithdrawZerogRootLineTest is ZerogSer
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES;
+        return LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK;
     }
 
     function testZerogSchedulesWhileTheSignerHoldsEitherRole(bool deposit) external {

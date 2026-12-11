@@ -51,17 +51,17 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     function declarations() internal pure returns (ScriptDeclaration[12] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
-            scheduleRevokeServiceSignerDeclaration(),
-            executeRevokeServiceSignerDeclaration(),
+            qsepSetFleetAuthoriserDeclaration(),
             executeZerogOrchestratorRolesDeclaration(),
             bindBeaconInitialOwnerDeclaration(),
             orchestratorAdminToTimelockDeclaration(),
             handSafeOwnedBaseVaultsToTimelockDeclaration(),
-            qsepSetFleetAuthoriserDeclaration(),
             bindOrchestratorConfigDeclaration(),
             bindAuthoriserInitialAdminDeclaration(),
             fillZerogTokenSlotsDeclaration(),
-            createZerogAntZerostackDeclaration()
+            createZerogAntZerostackDeclaration(),
+            scheduleRevokeServiceSignerDeclaration(),
+            executeRevokeServiceSignerDeclaration()
         ];
     }
 
@@ -118,7 +118,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         for (uint256 i = 0; i < beacons.length; i++) {
             implementations[i] = IBeacon(beacons[i]).implementation();
         }
-        landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK);
+        landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
 
         bytes32[12] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
@@ -129,7 +129,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
                 recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
             }
         }
-        assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "line at its end");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER, "line at its end");
         assertEq(safe.nonce(), nonce + line.length, "one Safe transaction per 0G arm");
 
         for (uint256 i = 0; i < beacons.length; i++) {

@@ -15,8 +15,7 @@ import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRo
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title ExecuteZerogOrchestratorRolesRootLineTest
-/// @notice The execution's record on live 0G, onto the service-signer revoke's execution record, once the batch has
-/// executed.
+/// @notice The execution's record on live 0G, onto the tQSEP record, once the batch has executed.
 contract ExecuteZerogOrchestratorRolesRootLineTest is ZerogRootLineFixture, RootLineRecordScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new ExecuteZerogOrchestratorRolesHarness("root-line")));
@@ -27,18 +26,18 @@ contract ExecuteZerogOrchestratorRolesRootLineTest is ZerogRootLineFixture, Root
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
+        return LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
     }
 
-    /// @dev The schedule as the signers land it, then the revoke's schedule record alone.
+    /// @dev The schedule as the signers land it.
     function landBeforeOnto() internal override {
         forkZerogAtTheTokenRecord();
-        landZerogLineBefore(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+        landZerogLineBefore(LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER);
     }
 
-    /// @dev The revoke's execution record alone, then the batch executed after the delay.
+    /// @dev The tQSEP record alone, then the batch executed after the delay.
     function landOnto() internal override {
-        landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+        landZerogLineThrough(LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER);
         executeAfterTheDelay();
     }
 

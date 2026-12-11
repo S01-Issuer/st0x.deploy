@@ -16,12 +16,6 @@ import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.s
 import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
 import {IReceiptV3} from "rain-vats-0.2.36/src/interface/IReceiptV3.sol";
 
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {bindBeaconInitialOwnerDeclaration} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
 import {
@@ -123,13 +117,11 @@ contract FillZerogTokenSlotsZerogTest is ZerogUnmintableTokenFixture {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "live 0G line head");
         LibTestSafeOwnerAddition.addPinnedOwner(vm);
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
+        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(bindOrchestratorConfigDeclaration());
         writeRecord(bindAuthoriserInitialAdminDeclaration());
     }

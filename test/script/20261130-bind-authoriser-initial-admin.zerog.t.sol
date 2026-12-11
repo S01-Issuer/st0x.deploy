@@ -15,12 +15,6 @@ import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orch
 import {
     handSafeOwnedBaseVaultsToTimelockDeclaration
 } from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
@@ -45,13 +39,11 @@ contract BindAuthoriserInitialAdminZerogTest is ZerogOrchestratorRolesFixture {
 
     function advanceRootLineToOrchestratorConfigOnto() internal {
         writeRecord(scheduleZerogOrchestratorRolesDeclaration());
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
+        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
     }
 
     function testBindBundleOnZerog() external {
@@ -66,7 +58,9 @@ contract BindAuthoriserInitialAdminZerogTest is ZerogOrchestratorRolesFixture {
         script.callPreflight();
         advanceRootLineToOrchestratorConfigOnto();
         vm.expectRevert(
-            abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER)
+            abi.encodeWithSelector(
+                UnexpectedMigrationLine.selector, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            )
         );
         script.callPreflight();
         writeRecord(bindOrchestratorConfigDeclaration());

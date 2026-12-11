@@ -52,7 +52,7 @@ contract ExecuteRevokeServiceSignerDepositWithdrawRootLineTest is
             vm,
             safeAddress(),
             LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES
+            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
         );
     }
 

@@ -140,8 +140,9 @@ library LibStoxMigrations {
 
     /// @notice `script/20261111-qsep-set-fleet-authoriser.s.sol`: the Base
     /// tQSEP vault moved onto the fleet authoriser, and the retired signer's
-    /// V3 clone roles revoked, in one Safe MultiSend, recorded by the Safe in
-    /// a later bundle.
+    /// V3 clone roles revoked, in the Safe transaction that writes its record;
+    /// the record alone where nothing is left to do. Recorded right after the
+    /// 0G orchestrator roles' schedule on every chain.
     bytes32 internal constant QSEP_SET_FLEET_AUTHORISER = keccak256("script/20261111-qsep-set-fleet-authoriser.s.sol");
 
     /// @notice `script/20261113-bind-orchestrator-config.s.sol`: the

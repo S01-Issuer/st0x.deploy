@@ -59,13 +59,13 @@ error RetiredSignerStillHoldsV3Role(bytes32 role);
 /// @param id The migration id.
 error QsepSetFleetAuthoriserRecorded(bytes32 id);
 
-/// @notice This script's declaration: the Safe's record, after the
-/// Safe-owned Base vault handover.
+/// @notice This script's declaration: the Safe's record, after the 0G
+/// orchestrator roles schedule.
 /// @return The declaration.
 function qsepSetFleetAuthoriserDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
-        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+        onto: LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
         history: false
     });
 }
@@ -95,9 +95,9 @@ function qsepSetFleetAuthoriserDeclaration() pure returns (ScriptDeclaration mem
 /// as a direct CALL. The logged hash follows the same rule.
 ///
 /// @dev Dispatch via `Actions → run-script` with
-/// `script = 20261111-qsep-set-fleet-authoriser`, `network = base`. A signer
-/// checks the downloaded artifact with
-/// `forge script script/20261111-qsep-set-fleet-authoriser.s.sol --sig 'verify(string)' <path> --rpc-url base`.
+/// `script = 20261111-qsep-set-fleet-authoriser` per chain; off Base the
+/// bundle is the record alone. A signer checks the downloaded artifact with
+/// `forge script script/20261111-qsep-set-fleet-authoriser.s.sol --sig 'verify(string)' <path> --rpc-url <network>`.
 contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
