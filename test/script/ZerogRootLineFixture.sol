@@ -11,11 +11,7 @@ import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.56/src/
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {ExecuteBeaconUpgrade} from "../../script/20261021-execute-beacon-upgrade.s.sol";
-import {
-    BEACON_UPGRADE_FACET,
-    BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
-    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
-} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
+import {LibTestBeaconUpgradeRelease} from "../lib/LibTestBeaconUpgradeRelease.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {ExecuteBeaconUpgradeHarness} from "./ExecuteBeaconUpgradeHarness.sol";
 import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
@@ -141,20 +137,16 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
         assertEq(LibStoxMigrations.head(), migration, "migration heads the line");
     }
 
-    /// @notice The beacon upgrade on 0G, as on every other chain: the implementations planted at their pinned
-    /// addresses, the schedule through the 0G Safe, then, past the delay, the batch executed by a roleless key,
-    /// which upgrades the vault and wrapper beacons and writes the schedule record as 0G's timelock.
+    /// @notice The beacon upgrade on 0G, as on every other chain: the release planted at its pinned addresses, 0G's
+    /// timelock approved as a root delegate, the schedule through the 0G Safe, then, past the delay, the batch
+    /// executed by a roleless key, which upgrades the vault and wrapper beacons and writes the schedule record as 0G's
+    /// timelock.
     function landZerogBeaconUpgrade() internal {
-        deployCodeTo("src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet", BEACON_UPGRADE_FACET);
-        deployCodeTo("src/concrete/StoxReceiptVault.sol:StoxReceiptVault", BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION);
-        deployCodeTo(
-            "src/concrete/StoxWrappedTokenVault.sol:StoxWrappedTokenVault",
-            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
-        );
+        LibTestBeaconUpgradeRelease.plant(vm);
+        LibTestRootLine.approve(vm, zerogTimelock());
         ScheduleBeaconUpgradeHarness schedule = new ScheduleBeaconUpgradeHarness("zerog-line");
         schedule.callPreflight();
         LibSafeFork.executeBundle(vm, zerogSafe(), schedule.callAuthorBundle());
-        LibTestRootLine.approve(vm, zerogTimelock());
         // forge-lint: disable-next-line(block-timestamp)
         vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
         new ExecuteBeaconUpgrade().execute();

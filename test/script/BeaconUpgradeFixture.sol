@@ -10,12 +10,7 @@ import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
 
-import {
-    scheduleBeaconUpgradeDeclaration,
-    BEACON_UPGRADE_FACET,
-    BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
-    BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
-} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
+import {scheduleBeaconUpgradeDeclaration} from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {
     handSafeOwnedBaseVaultsToTimelockDeclaration
 } from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
@@ -29,6 +24,7 @@ import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5H
 import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
+import {LibTestBeaconUpgradeRelease} from "../lib/LibTestBeaconUpgradeRelease.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -154,15 +150,9 @@ abstract contract BeaconUpgradeFixture is Test {
         LibSafeFork.executeBundle(vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), prefix);
     }
 
-    /// @notice Plants the three implementations at their pinned addresses,
-    /// running their constructors there (the facet's `_SELF`).
+    /// @notice Plants the release's implementations and the underlying snapshot they read.
     function plantImplementations() internal {
-        deployCodeTo("src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet", BEACON_UPGRADE_FACET);
-        deployCodeTo("src/concrete/StoxReceiptVault.sol:StoxReceiptVault", BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION);
-        deployCodeTo(
-            "src/concrete/StoxWrappedTokenVault.sol:StoxWrappedTokenVault",
-            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION
-        );
+        LibTestBeaconUpgradeRelease.plant(vm);
     }
 
     /// @notice From the line at the beacon onto: plants the implementations
