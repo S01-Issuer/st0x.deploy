@@ -18,13 +18,11 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
-import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
-import {
-    ScheduleRevokeServiceSignerDepositWithdrawHarness
-} from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
+import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "./ScheduleZerogOrchestratorRolesHarness.sol";
 
 /// @title ZerogOrchestratorRolesFixture
@@ -59,17 +57,20 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
         return IST0xOrchestratorV1(LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE);
     }
 
-    /// @notice Live 0G with the line at the token creation.
+    /// @notice Live 0G with the line at the token creation and the Safe's pinned added owner.
     function forkZerogAtTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "line at the token creation");
         assertEq(zerogSafe().nonce(), 6, "Safe at nonce 6");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 
-    /// @notice Live 0G one block before the token creation's last bundle, with the line at the backfill.
+    /// @notice Live 0G one block before the token creation's last bundle, with the line at the backfill and the Safe's
+    /// pinned added owner.
     function forkZerogBeforeTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK - 1);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5, "line at the backfill");
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 
     /// @notice The token creation's last bundle, as Safe nonce 5 executed it: the last rows, then the record.
@@ -129,29 +130,20 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
         new ExecuteZerogOrchestratorRolesHarness("execute").execute();
     }
 
-    /// @notice From the line at the schedule, the service-signer revoke's schedule and execution bundles, each its
-    /// record alone on 0G, from the Safe.
-    function landRevokeRecords() internal {
-        ScheduleRevokeServiceSignerDepositWithdrawHarness revokeSchedule =
-            new ScheduleRevokeServiceSignerDepositWithdrawHarness("revoke-record");
-        revokeSchedule.callPreflight();
-        SafeTx[] memory scheduleTxs = revokeSchedule.callAuthorBundle();
-        assertEq(scheduleTxs.length, 1, "revoke schedule is the record alone");
-        LibSafeFork.executeBundle(vm, zerogSafe(), scheduleTxs);
-        revokeSchedule.callAssertPostState();
-        ExecuteRevokeServiceSignerDepositWithdrawHarness revokeExecution =
-            new ExecuteRevokeServiceSignerDepositWithdrawHarness("revoke-record");
-        revokeExecution.callPreflight();
-        SafeTx[] memory executionTxs = revokeExecution.callAuthorBundle();
-        assertEq(executionTxs.length, 1, "revoke execution is the record alone");
-        LibSafeFork.executeBundle(vm, zerogSafe(), executionTxs);
-        revokeExecution.callAssertPostState();
-        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER, "line at the revoke");
+    /// @notice From the line at the schedule, the tQSEP bundle, its record alone on 0G, from the Safe.
+    function landQsepRecord() internal {
+        QsepSetFleetAuthoriserHarness qsep = new QsepSetFleetAuthoriserHarness("qsep-record");
+        qsep.callPreflight();
+        SafeTx[] memory qsepTxs = qsep.callAuthorBundle();
+        assertEq(qsepTxs.length, 1, "tQSEP is the record alone");
+        LibSafeFork.executeBundle(vm, zerogSafe(), qsepTxs);
+        qsep.callAssertPostState();
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER, "line at tQSEP");
     }
 
-    /// @notice The service-signer revoke's records, then the execution's record bundle, from the Safe.
+    /// @notice The tQSEP record, then the execution's record bundle, from the Safe.
     function landExecutionRecord() internal {
-        landRevokeRecords();
+        landQsepRecord();
         ExecuteZerogOrchestratorRolesHarness record = new ExecuteZerogOrchestratorRolesHarness("record");
         record.callPreflight();
         LibSafeFork.executeBundle(vm, zerogSafe(), record.callAuthorBundle());

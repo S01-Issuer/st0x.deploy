@@ -154,18 +154,19 @@ contract BuildMigrationsDeclaredTest is Test {
     }
 
     /// @notice The 0G token creation is recorded right after the backfill on
-    /// every chain, the 0G orchestrator roles' schedule follows it, the
-    /// service-signer revoke's schedule and execution follow that, then the 0G
-    /// orchestrator roles' execution, and the first migration no chain has run
-    /// yet follows them.
+    /// every chain, the 0G orchestrator roles' schedule follows it, the tQSEP
+    /// record follows that, then the 0G orchestrator roles' execution, then the
+    /// beacon initial owner bind. The service-signer revoke's schedule follows
+    /// the 0G tANT and tZSTK creation, and its execution follows the schedule.
     function testEveryChainRecordsTheTokenCreationRightAfterTheBackfill() external view {
         (string memory json, uint256 rows) = manifest();
         uint256 creation = rowOf(json, rows, LibStoxMigrations.CREATE_ZEROG_TOKENS);
         uint256 schedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES);
-        uint256 revokeSchedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER);
-        uint256 revokeExecution = rowOf(json, rows, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+        uint256 qsep = rowOf(json, rows, LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER);
         uint256 execution = rowOf(json, rows, LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES);
         uint256 bind = rowOf(json, rows, LibStoxMigrations.BIND_BEACON_INITIAL_OWNER);
+        uint256 revokeSchedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER);
+        uint256 revokeExecution = rowOf(json, rows, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
         SupportedNetwork[] memory nets = networks();
         for (uint256 n = 0; n < nets.length; n++) {
             uint256 chainId = nets[n].chainId;
@@ -178,8 +179,19 @@ contract BuildMigrationsDeclaredTest is Test {
             assertEq(ontoOf(json, schedule, chainId), LibStoxMigrations.CREATE_ZEROG_TOKENS, chain(schedule, chainId));
             assertEq(executedAtOf(json, schedule, chainId), 0, chain(schedule, chainId));
             assertEq(
+                ontoOf(json, qsep, chainId), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, chain(qsep, chainId)
+            );
+            assertEq(executedAtOf(json, qsep, chainId), 0, chain(qsep, chainId));
+            assertEq(
+                ontoOf(json, execution, chainId), LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER, chain(execution, chainId)
+            );
+            assertEq(executedAtOf(json, execution, chainId), 0, chain(execution, chainId));
+            assertEq(
+                ontoOf(json, bind, chainId), LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES, chain(bind, chainId)
+            );
+            assertEq(
                 ontoOf(json, revokeSchedule, chainId),
-                LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
+                LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
                 chain(revokeSchedule, chainId)
             );
             assertEq(executedAtOf(json, revokeSchedule, chainId), 0, chain(revokeSchedule, chainId));
@@ -189,15 +201,6 @@ contract BuildMigrationsDeclaredTest is Test {
                 chain(revokeExecution, chainId)
             );
             assertEq(executedAtOf(json, revokeExecution, chainId), 0, chain(revokeExecution, chainId));
-            assertEq(
-                ontoOf(json, execution, chainId),
-                LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
-                chain(execution, chainId)
-            );
-            assertEq(executedAtOf(json, execution, chainId), 0, chain(execution, chainId));
-            assertEq(
-                ontoOf(json, bind, chainId), LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES, chain(bind, chainId)
-            );
         }
     }
 
@@ -210,6 +213,32 @@ contract BuildMigrationsDeclaredTest is Test {
         for (uint256 i = 0; i < rows; i++) {
             assertEq(ontoOf(json, i, zerog), ontoOf(json, i, ethereum), chain(i, zerog));
             assertEq(executedAtOf(json, i, zerog), 0, chain(i, zerog));
+        }
+    }
+
+    /// @notice The service-signer revoke stays last on the line until it
+    /// executes, as it waits for the dividend bot: no migration is declared
+    /// onto its execution, so a new migration is inserted before the first
+    /// unrecorded migration of the revoke pair, under the CLAUDE.md insert
+    /// rule. `executedAt` stays 0 after the record lands, so this test does
+    /// not expire: once that rule forbids an insert before the revoke's
+    /// execution, the PR that declares the next migration onto it deletes this
+    /// test.
+    function testNothingFollowsTheServiceSignerRevoke() external view {
+        (string memory json, uint256 rows) = manifest();
+        SupportedNetwork[] memory nets = networks();
+        for (uint256 i = 0; i < rows; i++) {
+            for (uint256 n = 0; n < nets.length; n++) {
+                assertNotEq(
+                    ontoOf(json, i, nets[n].chainId),
+                    LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+                    string.concat(
+                        chain(i, nets[n].chainId),
+                        ": insert a new migration before the first unrecorded migration of the service-signer revoke;",
+                        " once the insert rule forbids that, declare onto the revoke and delete this test"
+                    )
+                );
+            }
         }
     }
 }

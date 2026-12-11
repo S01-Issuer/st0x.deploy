@@ -14,8 +14,10 @@ import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelega
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
 import {BindBeaconInitialOwnerHarness} from "./BindBeaconInitialOwnerHarness.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
+import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
 import {ExecuteRevokeServiceSignerDepositWithdrawHarness} from "./ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
+import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {HandSafeOwnedBaseVaultsToTimelockHarness} from "./HandSafeOwnedBaseVaultsToTimelockHarness.sol";
 import {OrchestratorAdminToTimelockHarness} from "./OrchestratorAdminToTimelockHarness.sol";
 import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol";
@@ -26,33 +28,36 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 
 /// @title ZerogRootLineFixture
 /// @notice Live 0G at the token creation's record, then the root line walked past it: the 0G orchestrator roles
-/// scheduled as the signers will, executed after the delay and recorded, then each later migration through its own 0G
-/// bundle. Each bind binds its names as the root's approved delegate: the beacon initial owner, the orchestrator
-/// initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon name to 0G's live
-/// orchestrator beacon. Every other later migration's 0G bundle is the record alone.
+/// scheduled as the signers will, the tQSEP record, the roles executed after the delay and recorded, then each later
+/// migration through its own 0G bundle. Each bind binds its names as the root's approved delegate: the beacon initial
+/// owner, the orchestrator initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon
+/// name to 0G's live orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow.
+/// Every other later migration's 0G bundle is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
     /// @notice The migrations after the 0G token creation, in line order.
-    function zerogLine() internal pure returns (bytes32[10] memory) {
+    function zerogLine() internal pure returns (bytes32[12] memory) {
         return [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.BIND_BEACON_INITIAL_OWNER,
             LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK,
             LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
-            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG,
-            LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN
+            LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN,
+            LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS,
+            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
+            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
         ];
     }
 
     /// @notice From a line at or past the token creation, lands each migration after its head through `target`.
     function landZerogLineThrough(bytes32 target) internal {
-        bytes32[10] memory line = zerogLine();
+        bytes32[12] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             if (LibStoxMigrations.applied(line[i]) == 0) landZerogMigration(line[i], onto);
@@ -68,7 +73,7 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     /// @notice From a line at or past the token creation, lands each migration after its head up to the one before
     /// `next`.
     function landZerogLineBefore(bytes32 next) internal {
-        bytes32[10] memory line = zerogLine();
+        bytes32[12] memory line = zerogLine();
         if (line[0] == next) return;
         for (uint256 i = 1; i < line.length; i++) {
             if (line[i] == next) {
@@ -79,8 +84,9 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
         revert("next is not on 0G's line after the token creation");
     }
 
-    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them, each
-    /// bind as the Safe lands it once the root approves it, and any other migration's 0G bundle as the record alone.
+    /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them,
+    /// each bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the
+    /// Safe, and any other migration's 0G bundle as the record alone.
     function landZerogMigration(bytes32 migration, bytes32 onto) internal {
         assertEq(LibStoxMigrations.head(), onto, "line at the onto");
         if (migration == LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES) {
@@ -108,6 +114,10 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
             runRecordOnly(IRecordScriptHooks(address(new QsepSetFleetAuthoriserHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG) {
             runBind(IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-line"))));
+        } else if (migration == LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS) {
+            runBundle(IRecordScriptHooks(address(new FillZerogTokenSlotsHarness("zerog-line"))));
+        } else if (migration == LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK) {
+            runBundle(IRecordScriptHooks(address(new CreateZerogAntZerostackHarness("zerog-line"))));
         } else {
             revert("no 0G landing for the migration");
         }

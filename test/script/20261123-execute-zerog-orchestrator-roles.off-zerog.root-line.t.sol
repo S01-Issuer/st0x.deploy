@@ -21,9 +21,8 @@ import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRo
 
 /// @title ExecuteZerogOrchestratorRolesOffZerogRootLineTest
 /// @notice On HyperEVM the five grants already hold and nothing is scheduled, so the bundle is the record alone, right
-/// after the service-signer revoke's execution. HyperEVM at its pinned pre-backfill block, with the executed V5
-/// backfill bundle, the 0G token creation's record, the 0G orchestrator roles' schedule record and the revoke's
-/// schedule bundle.
+/// after the tQSEP record. HyperEVM at its pinned pre-backfill block, with the executed V5 backfill bundle, the 0G
+/// token creation's record and the 0G orchestrator roles' schedule record.
 contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new ExecuteZerogOrchestratorRolesHarness("off-zerog-root-line")));
@@ -34,7 +33,7 @@ contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScri
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER;
+        return LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
     }
 
     function landBeforeOnto() internal override {
@@ -51,12 +50,11 @@ contract ExecuteZerogOrchestratorRolesOffZerogRootLineTest is RootLineRecordScri
         LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesScheduleRecord(
             vm, safeAddress(), "off-zerog-execute"
         );
-        LibTestBeaconInitialOwnerBind.executeServiceSignerRevokeSchedule(vm, safeAddress(), "off-zerog-execute");
     }
 
-    /// @dev The revoke's execution bundle, after the delay.
+    /// @dev The tQSEP bundle: its record alone.
     function landOnto() internal override {
-        LibTestBeaconInitialOwnerBind.executeServiceSignerRevokeExecution(vm, safeAddress(), "off-zerog-onto");
+        LibTestBeaconInitialOwnerBind.executeQsepSetFleetAuthoriser(vm, safeAddress(), "off-zerog-onto");
     }
 
     function testBundleIsTheRecordAlone() external view {

@@ -41,13 +41,13 @@ error SafeNotOrchestratorConfigDelegate(bytes32 name, address safe);
 /// @param registeredAt When it was bound.
 error OrchestratorConfigBindingMismatch(bytes32 name, bytes value, uint256 registeredAt);
 
-/// @notice This script's declaration on the root line, after the tQSEP
-/// migration.
+/// @notice This script's declaration on the root line, after the Safe-owned
+/// Base vault handover.
 /// @return The declaration.
 function bindOrchestratorConfigDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
         id: LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG,
-        onto: LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
+        onto: LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
         history: false
     });
 }
