@@ -156,8 +156,10 @@ contract BuildMigrationsDeclaredTest is Test {
     /// @notice The 0G token creation is recorded right after the backfill on
     /// every chain, the 0G orchestrator roles' schedule follows it, the tQSEP
     /// record follows that, then the 0G orchestrator roles' execution, then the
-    /// beacon initial owner bind. The service-signer revoke's schedule follows
-    /// the 0G tANT and tZSTK creation, and its execution follows the schedule.
+    /// beacon initial owner bind. The beacon upgrade's schedule follows the 0G
+    /// tANT and tZSTK creation and its execution follows the schedule; the
+    /// service-signer revoke's schedule follows the beacon upgrade's execution,
+    /// and its execution follows the schedule.
     function testEveryChainRecordsTheTokenCreationRightAfterTheBackfill() external view {
         (string memory json, uint256 rows) = manifest();
         uint256 creation = rowOf(json, rows, LibStoxMigrations.CREATE_ZEROG_TOKENS);
@@ -165,6 +167,8 @@ contract BuildMigrationsDeclaredTest is Test {
         uint256 qsep = rowOf(json, rows, LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER);
         uint256 execution = rowOf(json, rows, LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES);
         uint256 bind = rowOf(json, rows, LibStoxMigrations.BIND_BEACON_INITIAL_OWNER);
+        uint256 beaconSchedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_BEACON_UPGRADE);
+        uint256 beaconExecution = rowOf(json, rows, LibStoxMigrations.EXECUTE_BEACON_UPGRADE);
         uint256 revokeSchedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER);
         uint256 revokeExecution = rowOf(json, rows, LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
         SupportedNetwork[] memory nets = networks();
@@ -190,8 +194,20 @@ contract BuildMigrationsDeclaredTest is Test {
                 ontoOf(json, bind, chainId), LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES, chain(bind, chainId)
             );
             assertEq(
-                ontoOf(json, revokeSchedule, chainId),
+                ontoOf(json, beaconSchedule, chainId),
                 LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
+                chain(beaconSchedule, chainId)
+            );
+            assertEq(executedAtOf(json, beaconSchedule, chainId), 0, chain(beaconSchedule, chainId));
+            assertEq(
+                ontoOf(json, beaconExecution, chainId),
+                LibStoxMigrations.SCHEDULE_BEACON_UPGRADE,
+                chain(beaconExecution, chainId)
+            );
+            assertEq(executedAtOf(json, beaconExecution, chainId), 0, chain(beaconExecution, chainId));
+            assertEq(
+                ontoOf(json, revokeSchedule, chainId),
+                LibStoxMigrations.EXECUTE_BEACON_UPGRADE,
                 chain(revokeSchedule, chainId)
             );
             assertEq(executedAtOf(json, revokeSchedule, chainId), 0, chain(revokeSchedule, chainId));

@@ -9,6 +9,12 @@ import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
 import {BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH} from "rain-deploy-0.1.56/src/generated/0_1_56/ConfigRegistry.sol";
 
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {ExecuteBeaconUpgrade} from "../../script/20261021-execute-beacon-upgrade.s.sol";
+import {LibTestBeaconUpgradeRelease} from "../lib/LibTestBeaconUpgradeRelease.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {ExecuteBeaconUpgradeHarness} from "./ExecuteBeaconUpgradeHarness.sol";
+import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
 import {IRecordScriptHooks} from "../lib/RootLineRecordScriptTest.sol";
 import {LibTestConfigRegistryDelegates} from "../lib/LibTestConfigRegistryDelegates.sol";
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
@@ -32,13 +38,14 @@ import {ZerogOrchestratorRolesFixture} from "./ZerogOrchestratorRolesFixture.sol
 /// migration through its own 0G bundle. Each bind binds its names as the root's approved delegate: the beacon initial
 /// owner, the orchestrator initial admin and the authoriser initial admin to 0G's timelock, and the orchestrator beacon
 /// name to 0G's live orchestrator beacon. The token slot fill creates its two placeholders, then tANT and tZSTK follow.
-/// Every other later migration's 0G bundle is the record alone.
+/// The beacon upgrade schedules, executes and records as on every other chain. Every other later migration's 0G bundle
+/// is the record alone.
 abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
     /// @notice The migrations after the 0G token creation, in line order.
-    function zerogLine() internal pure returns (bytes32[12] memory) {
+    function zerogLine() internal pure returns (bytes32[14] memory) {
         return [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
@@ -50,6 +57,8 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
             LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN,
             LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS,
             LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
+            LibStoxMigrations.SCHEDULE_BEACON_UPGRADE,
+            LibStoxMigrations.EXECUTE_BEACON_UPGRADE,
             LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
             LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
         ];
@@ -57,7 +66,7 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
 
     /// @notice From a line at or past the token creation, lands each migration after its head through `target`.
     function landZerogLineThrough(bytes32 target) internal {
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             if (LibStoxMigrations.applied(line[i]) == 0) landZerogMigration(line[i], onto);
@@ -73,7 +82,7 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
     /// @notice From a line at or past the token creation, lands each migration after its head up to the one before
     /// `next`.
     function landZerogLineBefore(bytes32 next) internal {
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         if (line[0] == next) return;
         for (uint256 i = 1; i < line.length; i++) {
             if (line[i] == next) {
@@ -86,7 +95,7 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
 
     /// @notice Lands `migration` onto `onto` on 0G: the orchestrator roles as the signers and a stranger land them,
     /// each bind as the Safe lands it once the root approves it, the token slot fill and tANT and tZSTK through the
-    /// Safe, and any other migration's 0G bundle as the record alone.
+    /// Safe, the beacon upgrade as on every other chain, and any other migration's 0G bundle as the record alone.
     function landZerogMigration(bytes32 migration, bytes32 onto) internal {
         assertEq(LibStoxMigrations.head(), onto, "line at the onto");
         if (migration == LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES) {
@@ -102,6 +111,10 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
             runRecordOnly(IRecordScriptHooks(address(new OrchestratorAdminToTimelockHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK) {
             runRecordOnly(IRecordScriptHooks(address(new HandSafeOwnedBaseVaultsToTimelockHarness("zerog-line"))));
+        } else if (migration == LibStoxMigrations.SCHEDULE_BEACON_UPGRADE) {
+            landZerogBeaconUpgrade();
+        } else if (migration == LibStoxMigrations.EXECUTE_BEACON_UPGRADE) {
+            runRecordOnly(IRecordScriptHooks(address(new ExecuteBeaconUpgradeHarness("zerog-line"))));
         } else if (migration == LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER) {
             runRecordOnly(
                 IRecordScriptHooks(address(new ScheduleRevokeServiceSignerDepositWithdrawHarness("zerog-line")))
@@ -122,6 +135,21 @@ abstract contract ZerogRootLineFixture is ZerogOrchestratorRolesFixture {
             revert("no 0G landing for the migration");
         }
         assertEq(LibStoxMigrations.head(), migration, "migration heads the line");
+    }
+
+    /// @notice The beacon upgrade on 0G, as on every other chain: the release planted at its pinned addresses, 0G's
+    /// timelock approved as a root delegate, the schedule through the 0G Safe, then, past the delay, the batch
+    /// executed by a roleless key, which upgrades the vault and wrapper beacons and writes the schedule record as 0G's
+    /// timelock.
+    function landZerogBeaconUpgrade() internal {
+        LibTestBeaconUpgradeRelease.plant(vm);
+        LibTestRootLine.approve(vm, zerogTimelock());
+        ScheduleBeaconUpgradeHarness schedule = new ScheduleBeaconUpgradeHarness("zerog-line");
+        schedule.callPreflight();
+        LibSafeFork.executeBundle(vm, zerogSafe(), schedule.callAuthorBundle());
+        // forge-lint: disable-next-line(block-timestamp)
+        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
+        new ExecuteBeaconUpgrade().execute();
     }
 
     /// @notice Pre-flight, the bundle through the 0G Safe, then the post-state, after checking the 0G bundle is the
