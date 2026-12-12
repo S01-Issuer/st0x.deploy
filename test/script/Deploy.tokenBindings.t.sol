@@ -49,11 +49,6 @@ contract DeployTokenBindingsTest is Test {
 
     BuildSuitesHarness internal build;
 
-contract DeployTokenBindingsTest is Test {
-    DeployPreDeployCheckHarness internal harness;
-
-    BuildSuitesHarness internal build;
-
     uint256 internal constant RECEIPT = LibBeaconInvariants.RECEIPT_BEACON_INDEX;
     uint256 internal constant VAULT = LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX;
     uint256 internal constant WRAPPER = LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
@@ -807,9 +802,7 @@ contract DeployTokenBindingsTest is Test {
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconImplNotDeployed.selector, liveBeacon(RECEIPT), liveImplementation(RECEIPT)
-            )
+            abi.encodeWithSelector(BeaconImplNotDeployed.selector, liveBeacon(RECEIPT), liveImplementation(RECEIPT))
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
