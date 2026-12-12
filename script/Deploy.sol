@@ -48,6 +48,15 @@ error AuthoriserInitialAdminMismatch(address bound, address expected);
 /// receipt or wrapper beacon is owned by the governance timelock and serves its
 /// pinned implementation and code.
 contract Deploy is StoxDeploySuites, RainDeployBroadcast {
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// @notice `StoxDeploySuites.declaration`, with the run's networks narrowed
     /// to those the suite `requestedSuite` names is declared on. A run
     /// broadcasts to every network it deploys to, so without this a suite kept
