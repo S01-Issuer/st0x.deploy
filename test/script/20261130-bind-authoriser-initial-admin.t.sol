@@ -14,13 +14,6 @@ import {LibSafeTxBuilderJson} from "rain-deploy-0.1.57/src/lib/LibSafeTxBuilderJ
 
 import {SafeNotAuthoriserInitialAdminDelegate} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindAuthoriserInitialAdminHarness} from "./BindAuthoriserInitialAdminHarness.sol";
 import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
@@ -45,14 +38,6 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 /// fork, then the authoriser clone deployed against the binding. The expected
 /// admin is the timelock derived from the chain's Safe.
 contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFixture, StoxAuthorizerInitTest {
-    function advanceRootLineToOrchestratorConfigOnto() internal {
-        advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
-        advanceRootLineFromRevokeToQsepOnto();
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
-    }
-
     function onChain(string memory message) internal view returns (string memory) {
         return string.concat(vm.toString(block.chainid), ": ", message);
     }
@@ -93,7 +78,9 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         script.callPreflight();
         advanceRootLineToOrchestratorConfigOnto();
         vm.expectRevert(
-            abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER)
+            abi.encodeWithSelector(
+                UnexpectedMigrationLine.selector, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
+            )
         );
         script.callPreflight();
         writeRecord(bindOrchestratorConfigDeclaration());

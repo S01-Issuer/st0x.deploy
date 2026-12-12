@@ -6,11 +6,12 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
+import {LibTestSafeOwnerAddition} from "./LibTestSafeOwnerAddition.sol";
 
 /// @title LibTestPreBackfillFork
 /// @notice Forks a deployment network at a pinned block before the V5
 /// backfill: the root line is at genesis and the chain's Safe is an unscoped
-/// delegate of the root.
+/// delegate of the root. The Safe gets its pinned added owner.
 library LibTestPreBackfillFork {
     error NoPreBackfillBlock(string network);
 
@@ -32,5 +33,6 @@ library LibTestPreBackfillFork {
 
     function select(Vm vm, string memory network) internal {
         vm.createSelectFork(network, blockOf(network));
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 }

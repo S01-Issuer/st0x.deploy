@@ -15,13 +15,6 @@ import {
     OrchestratorBeaconCodehashMismatch,
     SafeNotOrchestratorConfigDelegate
 } from "../../script/20261113-bind-orchestrator-config.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
@@ -36,16 +29,9 @@ import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 
 /// @title BindOrchestratorConfigTest
 /// @notice The bind on every deployment network at its pinned pre-backfill
-/// block, with the root line advanced through the tQSEP record and the root's
-/// unscoped approval of the Safe written on the fork.
+/// block, with the root line advanced through the Safe-owned Base vault
+/// handover and the root's unscoped approval of the Safe written on the fork.
 contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture {
-    function advanceRootLineToQsepOnto() internal {
-        advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
-        advanceRootLineFromRevokeToQsepOnto();
-    }
-
     function onChain(string memory message) internal view returns (string memory) {
         return string.concat(vm.toString(block.chainid), ": ", message);
     }
@@ -59,14 +45,12 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
 
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, MIGRATION_HEAD_GENESIS));
         script.callPreflight();
-        advanceRootLineToQsepOnto();
+        advanceRootLineToHandoverOnto();
         vm.expectRevert(
-            abi.encodeWithSelector(
-                UnexpectedMigrationLine.selector, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK
-            )
+            abi.encodeWithSelector(UnexpectedMigrationLine.selector, LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK)
         );
         script.callPreflight();
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
+        landHandover();
 
         uint256 preRun = vm.snapshotState();
         script.run();
@@ -96,32 +80,32 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
         script.callPreflight();
     }
 
-    function qsepRecordedWithoutUnscopedApproval(string memory tag)
+    function handoverRecordedWithoutUnscopedApproval(string memory tag)
         internal
         returns (BindOrchestratorConfigHarness, address)
     {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
         BindOrchestratorConfigHarness script = new BindOrchestratorConfigHarness(tag);
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
-        advanceRootLineToQsepOnto();
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
+        advanceRootLineToHandoverOnto();
+        landHandover();
         LibTestConfigRegistryDelegates.revokeUnscoped(vm, safe);
         return (script, safe);
     }
 
-    function qsepRecordedApproved(string memory tag) internal returns (BindOrchestratorConfigHarness, address) {
+    function handoverRecordedApproved(string memory tag) internal returns (BindOrchestratorConfigHarness, address) {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
         BindOrchestratorConfigHarness script = new BindOrchestratorConfigHarness(tag);
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         LibTestOrchestratorConfigBind.approveSafe(vm, safe);
-        advanceRootLineToQsepOnto();
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
+        advanceRootLineToHandoverOnto();
+        landHandover();
         return (script, safe);
     }
 
     /// The chain's own timelock, not the candidate suite timelock, is the one checked.
     function testPreflightRefusesTheChainsTimelockOffState() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("timelock-off-state");
+        (BindOrchestratorConfigHarness script,) = handoverRecordedApproved("timelock-off-state");
         address timelock = LibTimelockInvariants.timelockForChainId(block.chainid);
         assertTrue(timelock != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "not the candidate timelock");
         script.callPreflight();
@@ -139,7 +123,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
 
     /// The chain's live orchestrator beacon, not the current-source candidate, must have its pinned codehash.
     function testPreflightRefusesTheLiveBeaconOffItsCodehash() external {
-        (BindOrchestratorConfigHarness script,) = qsepRecordedApproved("beacon-codehash");
+        (BindOrchestratorConfigHarness script,) = handoverRecordedApproved("beacon-codehash");
         address beacon = LibTestOrchestratorConfigBind.liveBeacon();
         assertTrue(beacon != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "not the candidate beacon");
         script.callPreflight();
@@ -156,7 +140,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
     }
 
     function testBindLandsFromASafeTheRootApprovesForEachNameAlone() external {
-        (BindOrchestratorConfigHarness script, address safe) = qsepRecordedWithoutUnscopedApproval("scoped");
+        (BindOrchestratorConfigHarness script, address safe) = handoverRecordedWithoutUnscopedApproval("scoped");
         LibTestConfigRegistryDelegates.approve(vm, LibStoxConfig.ORCHESTRATOR_BEACON_NAME, safe);
         LibTestConfigRegistryDelegates.approve(vm, LibStoxConfig.ORCHESTRATOR_INITIAL_ADMIN_NAME, safe);
         script.callPreflight();
@@ -165,7 +149,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
     }
 
     function testPreflightRefusesASafeTheRootDoesNotApprove() external {
-        (BindOrchestratorConfigHarness script, address safe) = qsepRecordedWithoutUnscopedApproval("unapproved");
+        (BindOrchestratorConfigHarness script, address safe) = handoverRecordedWithoutUnscopedApproval("unapproved");
         vm.expectRevert(
             abi.encodeWithSelector(
                 SafeNotOrchestratorConfigDelegate.selector, LibStoxConfig.ORCHESTRATOR_BEACON_NAME, safe
@@ -175,7 +159,7 @@ contract BindOrchestratorConfigTest is RevokeServiceSignerDepositWithdrawFixture
     }
 
     function assertPreflightRefusesASafeApprovedOnlyFor(bytes32 approved, bytes32 unapproved) internal {
-        (BindOrchestratorConfigHarness script, address safe) = qsepRecordedWithoutUnscopedApproval("unapproved");
+        (BindOrchestratorConfigHarness script, address safe) = handoverRecordedWithoutUnscopedApproval("unapproved");
         LibTestConfigRegistryDelegates.approve(vm, approved, safe);
         vm.expectRevert(abi.encodeWithSelector(SafeNotOrchestratorConfigDelegate.selector, unapproved, safe));
         script.callPreflight();

@@ -36,6 +36,10 @@ contract QsepSetFleetAuthoriserHarness is QsepSetFleetAuthoriser {
         return authorBundle();
     }
 
+    function callSwapPending() external view returns (bool) {
+        return swapPending();
+    }
+
     /// @dev The record-only post-state, as `run()` checks it when no swap is pending.
     function callAssertPostState() external view {
         assertPostState(false);

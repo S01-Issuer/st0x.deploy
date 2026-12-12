@@ -11,13 +11,6 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthor
 import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
 
 import {OrchestratorConfigBindingMismatch} from "../../script/20261113-bind-orchestrator-config.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {RootNameBoundToOther} from "../../src/lib/LibRootConfigBinding.sol";
@@ -33,8 +26,9 @@ import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecor
 
 /// @title BindOrchestratorConfigRootLineTest
 /// @notice The bind on HyperEVM at its pinned pre-backfill block, with the
-/// root line advanced through the service-signer revoke and the root's
-/// unscoped approval of the Safe written on the fork, onto the tQSEP record.
+/// root line advanced through the orchestrator admin move and the root's
+/// unscoped approval of the Safe written on the fork, onto the Safe-owned Base
+/// vault handover.
 contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdrawFixture, RootLineRecordScriptTest {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
@@ -48,20 +42,17 @@ contract BindOrchestratorConfigRootLineTest is RevokeServiceSignerDepositWithdra
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
+        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
     function landBeforeOnto() internal override {
         LibTestPreBackfillFork.select(vm, LibStoxDeployNetworks.HYPEREVM);
-        advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
-        advanceRootLineFromRevokeToQsepOnto();
+        advanceRootLineToHandoverOnto();
         LibTestOrchestratorConfigBind.approveSafe(vm, safeAddress());
     }
 
     function landOnto() internal override {
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
+        landHandover();
     }
 
     function beacon() internal view returns (address) {

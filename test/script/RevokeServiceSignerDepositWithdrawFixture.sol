@@ -12,9 +12,16 @@ import {LibSafeTxBuilderJson} from "rain-deploy-0.1.57/src/lib/LibSafeTxBuilderJ
 import {SafeBundleScript} from "rain-deploy-0.1.57/src/abstract/SafeBundleScript.sol";
 
 import {
+    handSafeOwnedBaseVaultsToTimelockDeclaration
+} from "../../script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol";
+import {
     scheduleRevokeServiceSignerDeclaration
 } from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {qsepSetFleetAuthoriserDeclaration} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
+import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
+import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
+import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
+import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {
     ScheduleRevokeServiceSignerDepositWithdrawHarness
 } from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -53,28 +60,67 @@ abstract contract RevokeServiceSignerDepositWithdrawFixture is Test {
         );
     }
 
-    /// @notice Lands the root line up to the revoke schedule's onto.
-    function advanceRootLineToRevokeSchedule() internal {
+    /// @notice Lands the root line up to the tQSEP record's onto.
+    function advanceRootLineToQsepOnto() internal {
         advanceRootLineToTokenCreation();
         landZerogOrchestratorRolesSchedule();
-        assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration().onto, "line at the revoke onto");
+        assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the tQSEP onto");
     }
 
-    /// @notice Lands, as the Safe would, from the revoke's execution record to
-    /// the tQSEP record's onto: the 0G orchestrator roles' execution record,
-    /// the beacon-initial-owner bind, the orchestrator admin move, then the
-    /// Safe-owned Base vault handover.
-    function advanceRootLineFromRevokeToQsepOnto() internal {
+    function landQsepSetFleetAuthoriser() internal {
+        LibTestBeaconInitialOwnerBind.executeQsepSetFleetAuthoriser(
+            vm, LibSafeInvariants.safeForChainId(block.chainid), "revoke"
+        );
+    }
+
+    /// @notice Lands, as the Safe would, the root line up to the Safe-owned
+    /// Base vault handover's onto: the line to the tQSEP record's onto, the
+    /// tQSEP bundle, the 0G orchestrator roles' execution record, the
+    /// beacon-initial-owner bind, then the orchestrator admin move.
+    function advanceRootLineToHandoverOnto() internal {
+        advanceRootLineToQsepOnto();
+        landQsepSetFleetAuthoriser();
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
         LibTestBeaconInitialOwnerBind.executeZerogOrchestratorRolesExecutionRecord(vm, safe, "revoke");
         LibTestBeaconInitialOwnerBind.executeBind(vm, safe, "revoke");
         OrchestratorAdminToTimelockHarness adminMove = new OrchestratorAdminToTimelockHarness("revoke");
         adminMove.callPreflight();
         LibSafeFork.executeBundle(vm, Safe(payable(safe)), adminMove.callAuthorBundle());
+        assertEq(
+            LibStoxMigrations.head(), handSafeOwnedBaseVaultsToTimelockDeclaration().onto, "line at the handover onto"
+        );
+    }
+
+    function landHandover() internal {
         HandSafeOwnedBaseVaultsToTimelockHarness handover = new HandSafeOwnedBaseVaultsToTimelockHarness("revoke");
         handover.callPreflight();
-        LibSafeFork.executeBundle(vm, Safe(payable(safe)), handover.callAuthorBundle());
-        assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the tQSEP onto");
+        LibSafeFork.executeBundle(
+            vm, Safe(payable(LibSafeInvariants.safeForChainId(block.chainid))), handover.callAuthorBundle()
+        );
+    }
+
+    /// @notice Lands the root line up to the orchestrator config bind's onto:
+    /// the line to the Safe-owned Base vault handover's onto, then the
+    /// handover.
+    function advanceRootLineToOrchestratorConfigOnto() internal {
+        advanceRootLineToHandoverOnto();
+        landHandover();
+        assertEq(
+            LibStoxMigrations.head(), bindOrchestratorConfigDeclaration().onto, "line at the orchestrator config onto"
+        );
+    }
+
+    /// @notice Lands the root line up to the revoke schedule's onto: the line
+    /// to the orchestrator config bind's onto, then the records of the two
+    /// binds, the 0G token slot fill and the 0G tANT and tZSTK creation,
+    /// written by the Safe.
+    function advanceRootLineToRevokeSchedule() internal {
+        advanceRootLineToOrchestratorConfigOnto();
+        writeRecord(bindOrchestratorConfigDeclaration());
+        writeRecord(bindAuthoriserInitialAdminDeclaration());
+        writeRecord(fillZerogTokenSlotsDeclaration());
+        writeRecord(createZerogAntZerostackDeclaration());
+        assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration().onto, "line at the revoke onto");
     }
 
     /// @notice `run()` authors and proves the bundle on a snapshot, `verify`

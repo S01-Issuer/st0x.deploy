@@ -31,8 +31,8 @@ import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecor
 /// @title BindBeaconInitialOwnerRootLineTest
 /// @notice The bind on HyperEVM at its pinned pre-backfill block, with the
 /// root's unscoped approval of the Safe written on the fork, onto the 0G orchestrator roles' execution record
-/// after the executed V5 backfill bundle, the 0G token creation's record and
-/// the schedule's.
+/// after the executed V5 backfill bundle, the 0G token creation's record, the
+/// schedule's and the tQSEP bundle.
 contract BindBeaconInitialOwnerRootLineTest is RootLineRecordScriptTest {
     IConfigRegistryV5 internal constant CONFIG_REGISTRY =
         IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);

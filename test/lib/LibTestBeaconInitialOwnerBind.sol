@@ -12,16 +12,10 @@ import {LibSafeFork} from "rain-deploy-0.1.57/src/lib/LibSafeFork.sol";
 
 import {StoxGovernanceTimelock} from "../../src/concrete/StoxGovernanceTimelock.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
-import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {BindBeaconInitialOwnerHarness} from "../script/BindBeaconInitialOwnerHarness.sol";
 import {CreateZerogTokensHarness} from "../script/CreateZerogTokensHarness.sol";
-import {
-    ExecuteRevokeServiceSignerDepositWithdrawHarness
-} from "../script/ExecuteRevokeServiceSignerDepositWithdrawHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "../script/ExecuteZerogOrchestratorRolesHarness.sol";
-import {
-    ScheduleRevokeServiceSignerDepositWithdrawHarness
-} from "../script/ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
+import {QsepSetFleetAuthoriserHarness} from "../script/QsepSetFleetAuthoriserHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "../script/ScheduleZerogOrchestratorRolesHarness.sol";
 import {LibTestConfigRegistryDelegates} from "./LibTestConfigRegistryDelegates.sol";
 
@@ -69,30 +63,20 @@ library LibTestBeaconInitialOwnerBind {
     }
 
     /// @notice Executes from `safe`, with the line at the 0G orchestrator
-    /// roles' schedule, the service-signer revoke's schedule bundle.
-    function executeServiceSignerRevokeSchedule(Vm vm, address safe, string memory artifactTag) internal {
-        ScheduleRevokeServiceSignerDepositWithdrawHarness schedule =
-            new ScheduleRevokeServiceSignerDepositWithdrawHarness(artifactTag);
-        schedule.callPreflight();
-        LibSafeFork.executeBundle(vm, Safe(payable(safe)), schedule.callAuthorBundle());
-        schedule.callAssertPostState();
-    }
-
-    /// @notice After the delay, executes from `safe`, with the line at the
-    /// service-signer revoke's schedule, its execution bundle.
-    function executeServiceSignerRevokeExecution(Vm vm, address safe, string memory artifactTag) internal {
-        // forge-lint: disable-next-line(block-timestamp)
-        vm.warp(block.timestamp + LibTimelockInvariants.TIMELOCK_MIN_DELAY);
-        ExecuteRevokeServiceSignerDepositWithdrawHarness execution =
-            new ExecuteRevokeServiceSignerDepositWithdrawHarness(artifactTag);
-        execution.callPreflight();
-        LibSafeFork.executeBundle(vm, Safe(payable(safe)), execution.callAuthorBundle());
-        execution.callAssertPostState();
+    /// roles' schedule, the tQSEP bundle: the swap and the retired signer's
+    /// revokes then the record on Base, the record alone elsewhere.
+    function executeQsepSetFleetAuthoriser(Vm vm, address safe, string memory artifactTag) internal {
+        QsepSetFleetAuthoriserHarness qsep = new QsepSetFleetAuthoriserHarness(artifactTag);
+        qsep.callPreflight();
+        bool swap = qsep.callSwapPending();
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), qsep.callAuthorBundle());
+        if (swap) qsep.callAssertPostStateAfterTheSwap();
+        else qsep.callAssertPostState();
     }
 
     /// @notice Executes from `safe`, on a chain other than 0G with the line at
-    /// the service-signer revoke's execution, the 0G orchestrator roles'
-    /// execution bundle: its record alone.
+    /// the tQSEP record, the 0G orchestrator roles' execution bundle: its
+    /// record alone.
     function executeZerogOrchestratorRolesExecutionRecord(Vm vm, address safe, string memory artifactTag) internal {
         ExecuteZerogOrchestratorRolesHarness execution = new ExecuteZerogOrchestratorRolesHarness(artifactTag);
         execution.callPreflight();
@@ -102,12 +86,11 @@ library LibTestBeaconInitialOwnerBind {
 
     /// @notice Executes from `safe`, on a chain other than 0G with the line at
     /// the 0G token creation, the line to the bind's onto: the 0G orchestrator
-    /// roles' schedule record, the service-signer revoke, then the 0G
-    /// orchestrator roles' execution record.
+    /// roles' schedule record, the tQSEP bundle, then the 0G orchestrator
+    /// roles' execution record.
     function executeLineToTheBindOnto(Vm vm, address safe, string memory artifactTag) internal {
         executeZerogOrchestratorRolesScheduleRecord(vm, safe, artifactTag);
-        executeServiceSignerRevokeSchedule(vm, safe, artifactTag);
-        executeServiceSignerRevokeExecution(vm, safe, artifactTag);
+        executeQsepSetFleetAuthoriser(vm, safe, artifactTag);
         executeZerogOrchestratorRolesExecutionRecord(vm, safe, artifactTag);
     }
 

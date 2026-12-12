@@ -117,7 +117,7 @@ contract MigrateMultisigThreshold is Script, IStoxScript, IStoxHistoryMigration 
             revert MultisigThresholdAlreadyApplied();
         }
         Safe safe = Safe(payable(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE));
-        // Pre-flight: every immutable invariant plus the pinned 6-owner
+        // Pre-flight: every immutable invariant plus the pinned owner
         // roster plus the pinned current threshold. Defaults from
         // `LibSafeInvariants` (no-arg overload). Reverts with the relevant
         // typed error from the underlying library on first mismatch.

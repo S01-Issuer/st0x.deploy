@@ -8,6 +8,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTokenInvariants, TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {LibTestBlockHeader} from "../lib/LibTestBlockHeader.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
 
@@ -31,9 +32,11 @@ contract CreateZerogTokensShippedTableTest is Test {
         }
     }
 
-    /// @notice On live 0G at the last bundle's block, every row is created and the script's post-state holds.
+    /// @notice On live 0G at the last bundle's block, with the Safe's pinned added owner, every row is created and
+    /// the script's post-state holds.
     function testPostStateHoldsOnLiveZerogAfterTheLastBundle() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         // A run's tests share a fork's block env, so another test's warp at this block can leak in.
         vm.warp(LibTestBlockHeader.timestamp(vm.getRawBlockHeader(LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK)));
         CreateZerogTokensHarness script = new CreateZerogTokensHarness("shipped-table-live");

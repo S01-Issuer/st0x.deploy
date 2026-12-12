@@ -19,6 +19,7 @@ import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 
 /// @dev A Base block at which the Safe holds its pinned threshold and roster.
 uint256 constant MULTISIG_THRESHOLD_FORK_BLOCK_BASE = 53922000;
@@ -36,9 +37,10 @@ contract MigrateMultisigThresholdTest is Test {
     /// @notice The forked Safe.
     Safe internal safe;
 
-    /// @notice Selects the Base fork at `MULTISIG_THRESHOLD_FORK_BLOCK_BASE`.
+    /// @notice Selects the Base fork at `MULTISIG_THRESHOLD_FORK_BLOCK_BASE`, with the Safe's pinned added owner.
     function selectBaseFork() internal {
         vm.createSelectFork(LibRainDeploy.BASE, MULTISIG_THRESHOLD_FORK_BLOCK_BASE);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         script = new MigrateMultisigThreshold();
         safe = Safe(payable(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE));
     }

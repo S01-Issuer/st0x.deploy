@@ -17,9 +17,10 @@ import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 
 /// @title OrchestratorAdminToTimelockLocalTest
 /// @notice The move on a local Base whose root line is at the beacon-initial-owner
-/// bind, after the V5 backfill, the 0G token creation record and the 0G
-/// orchestrator roles schedule and execute records, so it runs whatever the
-/// live chains have recorded.
+/// bind, after the V5 backfill, the 0G token creation record, the 0G
+/// orchestrator roles schedule record, the tQSEP record and the 0G
+/// orchestrator roles execute record, so it runs whatever the live chains have
+/// recorded.
 contract OrchestratorAdminToTimelockLocalTest is LocalBaseOrchestratorFixture, RootLineRecordScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new OrchestratorAdminToTimelockHarness("local")));
@@ -54,20 +55,14 @@ contract OrchestratorAdminToTimelockLocalTest is LocalBaseOrchestratorFixture, R
         LibTestRootLine.write(
             vm,
             address(safe),
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES
         );
         LibTestRootLine.write(
             vm,
             address(safe),
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER
-        );
-        LibTestRootLine.write(
-            vm,
-            address(safe),
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
-            LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER
+            LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER
         );
     }
 

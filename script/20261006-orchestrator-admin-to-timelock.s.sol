@@ -83,10 +83,11 @@ function orchestratorAdminToTimelockDeclaration() pure returns (ScriptDeclaratio
 ///
 /// The record is applied onto the beacon-initial-owner bind record. The line
 /// before it is the migration-registry-v5 backfill (which follows the
-/// EMERGENCY grant's record), the 0G token creation record, then the 0G
-/// orchestrator roles schedule and execute records, then the bind. So the
-/// registry refuses it on a chain where that grant has not executed: the Safe
-/// must be granted `EMERGENCY_ROLE` while it can still do so directly. On 0G
+/// EMERGENCY grant's record), the 0G token creation record, the 0G
+/// orchestrator roles schedule record, the tQSEP record, the 0G orchestrator
+/// roles execute record, then the bind. So the registry refuses it on a chain
+/// where that grant has not executed: the Safe must be granted
+/// `EMERGENCY_ROLE` while it can still do so directly. On 0G
 /// (`LibStoxMigrations.withoutHistory`) the backfill writes the EMERGENCY
 /// grant's record record-only, without the grant, so there the line proves
 /// nothing about it. Each call is included only while live state needs it:

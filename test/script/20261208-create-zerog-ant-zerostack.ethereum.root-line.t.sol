@@ -5,12 +5,6 @@ pragma solidity =0.8.25;
 import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
 
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
 import {bindBeaconInitialOwnerDeclaration} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
 import {
@@ -26,6 +20,7 @@ import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {IRecordScriptHooks, RootLineRecordScriptTest} from "../lib/RootLineRecordScriptTest.sol";
 import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
 
@@ -56,13 +51,12 @@ contract CreateZerogAntZerostackEthereumRootLineTest is RootLineRecordScriptTest
         vm.createSelectFork(LibRainDeploy.ETHEREUM, ETHEREUM_BLOCK);
         assertEq(block.chainid, LibSafeInvariants.ETHEREUM_CHAIN_ID, "on Ethereum");
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "live Ethereum head");
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(executeZerogOrchestratorRolesDeclaration());
         writeRecord(bindBeaconInitialOwnerDeclaration());
         writeRecord(orchestratorAdminToTimelockDeclaration());
         writeRecord(handSafeOwnedBaseVaultsToTimelockDeclaration());
-        writeRecord(qsepSetFleetAuthoriserDeclaration());
         writeRecord(bindOrchestratorConfigDeclaration());
         writeRecord(bindAuthoriserInitialAdminDeclaration());
     }

@@ -21,16 +21,11 @@ import {
     QsepSetFleetAuthoriserRecorded,
     qsepSetFleetAuthoriserDeclaration
 } from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
-import {
-    scheduleRevokeServiceSignerDeclaration
-} from "../../script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol";
-import {
-    executeRevokeServiceSignerDeclaration
-} from "../../script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol";
 import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol";
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {LibTestTamperedArtifact} from "../lib/LibTestTamperedArtifact.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IOwnable} from "../../src/interface/IOwnable.sol";
@@ -82,9 +77,10 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
 
     QsepSetFleetAuthoriserHarness internal script;
 
-    /// Base at `PRE_SWAP_BLOCK`, with the root line still at genesis.
+    /// Base at `PRE_SWAP_BLOCK`, with the root line still at genesis and the Safe's pinned added owner.
     function forkPreSwapBeforeOnto(string memory stem) internal {
         vm.createSelectFork(LibRainDeploy.BASE, PRE_SWAP_BLOCK);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         script = new QsepSetFleetAuthoriserHarness(stem);
         assertEq(IAuthorisable(VAULT).authorizer(), V3, "pre-swap");
         bytes32[3] memory roles = retiredRoles();
@@ -101,7 +97,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         LibTestRootLine.write(
             vm,
             LibSafeInvariants.STOX_TOKEN_OWNER_SAFE,
-            LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
+            LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
             MIGRATION_HEAD_GENESIS
         );
         assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
@@ -179,10 +175,10 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         return (txs, vm.parseJsonString(json, ".meta.name"));
     }
 
-    function testDeclarationIsTheScriptPathAfterTheSafeOwnedBaseVaultHandover() external pure {
+    function testDeclarationIsTheScriptPathAfterTheZerogOrchestratorRolesSchedule() external pure {
         ScriptDeclaration memory declared = qsepSetFleetAuthoriserDeclaration();
         assertEq(declared.id, keccak256("script/20261111-qsep-set-fleet-authoriser.s.sol"), "id");
-        assertEq(declared.onto, LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK, "onto");
+        assertEq(declared.onto, LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "onto");
         assertFalse(declared.history, "a record");
     }
 
@@ -460,10 +456,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
     function advanceToOnto(string memory network) internal {
         LibTestPreBackfillFork.select(vm, network);
         script = new QsepSetFleetAuthoriserHarness(network);
-        advanceRootLineToRevokeSchedule();
-        writeRecord(scheduleRevokeServiceSignerDeclaration());
-        writeRecord(executeRevokeServiceSignerDeclaration());
-        advanceRootLineFromRevokeToQsepOnto();
+        advanceRootLineToQsepOnto();
         assertEq(LibStoxMigrations.head(), qsepSetFleetAuthoriserDeclaration().onto, "line at the onto");
     }
 

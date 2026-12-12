@@ -25,10 +25,10 @@ import {BindOrchestratorConfigHarness} from "./BindOrchestratorConfigHarness.sol
 import {ZerogRootLineScriptTest} from "./ZerogRootLineScriptTest.sol";
 
 /// @title BindOrchestratorConfigZerogRootLineTest
-/// @notice The orchestrator config bind on 0G, onto the tQSEP record of the walked line, with the root's unscoped
-/// approval of the Safe from the walk: binds the orchestrator beacon name to 0G's live orchestrator beacon, which must
-/// have its pinned codehash, and the initial admin name to 0G's timelock, each unless the root already bound it to
-/// that, and refuses either bound to anything else.
+/// @notice The orchestrator config bind on 0G, onto the Safe-owned Base vault handover of the walked line, with the
+/// root's unscoped approval of the Safe from the walk: binds the orchestrator beacon name to 0G's live orchestrator
+/// beacon, which must have its pinned codehash, and the initial admin name to 0G's timelock, each unless the root
+/// already bound it to that, and refuses either bound to anything else.
 contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     function newScript() internal override returns (IRecordScriptHooks) {
         return IRecordScriptHooks(address(new BindOrchestratorConfigHarness("zerog-root-line")));
@@ -39,7 +39,7 @@ contract BindOrchestratorConfigZerogRootLineTest is ZerogRootLineScriptTest {
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER;
+        return LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK;
     }
 
     function beacon() internal view returns (address) {
