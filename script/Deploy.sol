@@ -18,6 +18,7 @@ import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE_HASH
 } from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
+import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
@@ -97,9 +98,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
             }
         } else if (isBeaconOwnerSuite(name)) {
             address bound = LibStoxConfig.beaconInitialOwner();
-            address expected = governanceTimelock();
-            if (bound != expected) {
-                revert BeaconInitialOwnerMismatch(bound, expected);
+            if (bound != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
+                revert BeaconInitialOwnerMismatch(bound, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
             }
             checkGovernanceTimelock();
         } else if (name == keccak256(bytes(AUTHORISER))) {
@@ -146,7 +146,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
-            governanceTimelock(),
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
         );
@@ -161,7 +161,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
-            governanceTimelock(),
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
         );
@@ -174,7 +174,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the receipt beacon upgrades every receipt behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
-            governanceTimelock(),
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
@@ -191,17 +191,13 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
         OffchainAssetReceiptVaultRbacV1 memory rbac =
             LibOffchainAssetReceiptVaultRbac.decodeCanonical(LibRegistryAuthority.ROOT_AUTHORITY, rbacName, value);
-        if (rbac.owner != governanceTimelock()) {
-            revert RbacOwnerMismatch(rbacName, rbac.owner, governanceTimelock());
+        if (rbac.owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
+            revert RbacOwnerMismatch(rbacName, rbac.owner, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         }
         if (address(rbac.authorizer) != expectedAuthorizer) {
             revert RbacAuthorizerMismatch(rbacName, address(rbac.authorizer), expectedAuthorizer);
         }
         checkGovernanceTimelock();
-    }
-
-    function governanceTimelock() internal view returns (address) {
-        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     /// @notice Reverts unless the governance timelock that owns the beacons and token RBACs has its pinned code,
@@ -210,7 +206,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     /// account holds them.
     function checkGovernanceTimelock() internal view {
         LibTimelockInvariants.assertTimelockState(
-            governanceTimelock(), LibSafeInvariants.safeForChainId(block.chainid)
+            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
         );
     }
 
