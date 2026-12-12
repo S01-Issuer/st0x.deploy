@@ -177,7 +177,7 @@ abstract contract ZerogTokenCreationFixture is Test {
             if (keccak256(bytes(suites[i].suite)) != keccak256(bytes(name))) continue;
             NetworkDependency[] memory dependencies = suites[i].dependencies;
             for (uint256 d = 0; d < dependencies.length; d++) {
-                if (keccak256(bytes(dependencies[d].network)) != keccak256(bytes(LibStoxDeployNetworks.ZEROG))) {
+                if (!LibRainDeploy.requiredOn(dependencies[d], LibStoxDeployNetworks.ZEROG)) {
                     continue;
                 }
                 DeployDependency memory dependency = dependencies[d].dependency;
