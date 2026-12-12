@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibConfigRegistryRegister} from "rain-deploy-0.1.57/src/lib/LibConfigRegistryRegister.sol";
@@ -26,6 +27,7 @@ import {
 import {IStoxUnderlyingV2} from "../../../src/interface/IStoxUnderlyingV2.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants} from "../../../src/lib/LibAuthoriserInvariants.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
@@ -37,7 +39,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarness.sol";
 
 /// @title StoxDeploySuitesTokenRowsBaseForkTest
-/// @notice On a Base fork pinned before the release, with the release up, every token row, production and test, deploys
+/// @notice On a Base fork pinned before the release, with the release up over Base's live beacons, every token row, production and test, deploys
 /// its token suite from a keyless address through the real `Deploy` pre-flight, initialized from its listing at deploy
 /// and named from its snapshot entry if it is a production token, else from its listing; a front-run deploy by someone
 /// else is the same token at the same address.
@@ -126,9 +128,9 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         return dispatch(declared, build.candidateSuite(key));
     }
 
-    /// The release a token deploy needs: the timelock, the underlying snapshot, the implementations and the beacons,
-    /// with the root authority's bindings. In its own call frame, because the declaration is large and memory is only
-    /// freed when a frame returns.
+    /// The release a token deploy needs: the timelock and the underlying snapshot, with Base's live receipt and
+    /// receipt-vault beacons handed to the timelock and bound by the root authority with the RBACs. In its own call
+    /// frame, because the declaration is large and memory is only freed when a frame returns.
     function deployRelease() external {
         DeployDeclaration memory declared = declaration();
         bind(
@@ -137,25 +139,26 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
             abi.encode(LibSafeInvariants.safeForChainId(base.chainId))
         );
         assertEq(dispatch(declared, GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
-        bind(
-            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
-            "address",
-            abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
-        );
         dispatch(declared, build.candidateUnderlyingSnapshotRootSuite());
         DeploySuite[] memory shards = build.candidateUnderlyingSnapshotShardSuites();
         for (uint256 i = 0; i < shards.length; i++) {
             dispatch(declared, shards[i]);
         }
         dispatch(declared, FACET);
-        dispatch(declared, RECEIPT);
-        dispatch(declared, RECEIPT_VAULT);
-        address receiptBeacon = dispatch(declared, RECEIPT_BEACON);
-        address vaultBeacon = dispatch(declared, RECEIPT_VAULT_BEACON);
+        address[4] memory live = LibBeaconInvariants.prodBeaconsForChainId(base.chainId);
+        address receiptBeacon = live[LibBeaconInvariants.RECEIPT_BEACON_INDEX];
+        address vaultBeacon = live[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
+        handToGovernanceTimelock(receiptBeacon);
+        handToGovernanceTimelock(vaultBeacon);
         bind(LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon));
         bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(receiptBeacon));
         bindRbac(LibStoxConfig.RBAC_US_NAME, LibAuthoriserInvariants.authoriserForChainId(base.chainId));
         bindRbac(LibStoxConfig.RBAC_EU_NAME, LibAuthoriserInvariants.euAuthoriserForChainId(base.chainId));
+    }
+
+    function handToGovernanceTimelock(address beacon) internal {
+        vm.prank(UpgradeableBeacon(beacon).owner());
+        UpgradeableBeacon(beacon).transferOwnership(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
     }
 
     /// `suite`, broadcast by `deployer`, in its own call frame.
