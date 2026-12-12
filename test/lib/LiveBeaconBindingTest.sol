@@ -108,7 +108,9 @@ abstract contract LiveBeaconBindingTest is Test {
                 string memory onNetwork = string.concat(label, " on ", names[j]);
                 assertEq(dependencyCount(deps, names[j], beacon), 0, string.concat(onNetwork, ": beacon"));
                 if (j == i) continue;
-                if (LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[j])[slot] == implementation) continue;
+                if (LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[j])[slot] == implementation) {
+                    continue;
+                }
                 assertEq(
                     dependencyCount(deps, names[j], implementation),
                     0,

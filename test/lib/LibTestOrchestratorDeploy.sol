@@ -64,7 +64,11 @@ library LibTestOrchestratorDeploy {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
         vm.etch(params.factory, CLONE_FACTORY_RUNTIME_CODE);
         LibTestDeploy.bind(
-            vm, LibRegistryAuthority.ROOT_AUTHORITY, LibStoxConfig.ORCHESTRATOR_BEACON_NAME, "address", abi.encode(liveBeacon())
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
+            "address",
+            abi.encode(liveBeacon())
         );
         return LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(vm, "base", deployer, abi.encode(params));
     }

@@ -101,9 +101,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is LiveBeaconBindingTest, StoxDep
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
             LibLocalProdState.beacons(vm, nets[i].chainId);
-            address deployed = deployLocally(
-                LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite
-            );
+            address deployed =
+                deployLocally(LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite);
             assertEq(deployed, instance, nets[i].name);
             assertTrue(vm.revertToState(preDeploy), nets[i].name);
         }

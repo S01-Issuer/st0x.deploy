@@ -6,7 +6,11 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -44,9 +48,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
         for (uint256 n = 0; n < declared.networks.length; n++) {
             uint256 preEtch = vm.snapshotState();
             assertReadersOnNetwork(
-                LocalDeployContext({
-                    d: declared, index: index, vm: vm, network: declared.networks[n]
-                }),
+                LocalDeployContext({d: declared, index: index, vm: vm, network: declared.networks[n]}),
                 candidates,
                 unbound
             );
@@ -54,9 +56,11 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function assertReadersOnNetwork(LocalDeployContext memory ctx, DeploySuite[] memory candidates, bytes memory unbound)
-        internal
-    {
+    function assertReadersOnNetwork(
+        LocalDeployContext memory ctx,
+        DeploySuite[] memory candidates,
+        bytes memory unbound
+    ) internal {
         uint256 reading = 0;
         for (uint256 i = 0; i < candidates.length; i++) {
             address[] memory own = new address[](1);
@@ -81,7 +85,11 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
                 reading++;
             }
         }
-        assertEq(reading, beaconOwnerSuites().length, string.concat("every listed suite is a candidate that reads the binding on ", ctx.network));
+        assertEq(
+            reading,
+            beaconOwnerSuites().length,
+            string.concat("every listed suite is a candidate that reads the binding on ", ctx.network)
+        );
     }
 
     /// The membership check matches each listed key and nothing else.

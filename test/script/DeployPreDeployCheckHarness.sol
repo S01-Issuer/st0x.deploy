@@ -70,7 +70,9 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     function deployAuthoriserCloneOnChain(string memory network, DeploySuite memory suite) external {
         deployLocallyOnChain(
-            LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network}),
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
+            }),
             suite
         );
     }

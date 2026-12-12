@@ -224,7 +224,9 @@ contract StoxDeploySuitesTokenSuitesTest is LiveBeaconBindingTest, StoxDeploySui
             assertEq(wrappers[i].dependencies.length, 4 * names.length, wrappers[i].suite);
             for (uint256 j = 0; j < names.length; j++) {
                 assertEq(
-                    dependencyCodeHash(wrappers[i].dependencies, names[j], token.storedDeployedAddress, wrappers[i].suite),
+                    dependencyCodeHash(
+                        wrappers[i].dependencies, names[j], token.storedDeployedAddress, wrappers[i].suite
+                    ),
                     keccak256(tokenBeacons[j].proxyRuntimeCode),
                     string.concat(wrappers[i].suite, " on ", names[j])
                 );
@@ -280,8 +282,7 @@ contract StoxDeploySuitesTokenSuitesTest is LiveBeaconBindingTest, StoxDeploySui
     }
 
     function testEveryTokenAndWrapperSuiteLandsAtItsStoredAddressOnEveryNetwork() external {
-        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
+        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory all = build.candidateFactorySuites();
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);

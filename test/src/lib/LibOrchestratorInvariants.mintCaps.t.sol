@@ -71,7 +71,9 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     }
 
     function beaconCodehash() internal view returns (bytes32) {
-        return LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     function adminRoles() internal pure returns (bytes32[4] memory) {
@@ -96,7 +98,9 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     /// deploy actually creates them.
     function testMintCapsAddressesMatchDeploy() external {
         assertEq(deployedBeacon, LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON, "beacon");
-        assertEq(LibOrchestratorInvariants.mintCapsBeacon(), LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON, "mint caps beacon");
+        assertEq(
+            LibOrchestratorInvariants.mintCapsBeacon(), LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON, "mint caps beacon"
+        );
         assertEq(address(deployInstance()), LibOrchestratorInvariants.mintCapsInstance(), "instance");
     }
 
@@ -116,12 +120,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         vm.assume(keccak256(code) != beaconCodehash());
         vm.etch(deployedBeacon, code);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconCodehashMismatch.selector,
-                deployedBeacon,
-                beaconCodehash(),
-                keccak256(code)
-            )
+            abi.encodeWithSelector(BeaconCodehashMismatch.selector, deployedBeacon, beaconCodehash(), keccak256(code))
         );
         harness.callAssertMintCapsBeaconSet();
     }
