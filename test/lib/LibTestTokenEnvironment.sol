@@ -24,6 +24,8 @@ import {StoxCorporateActionsFacet} from "../../src/concrete/StoxCorporateActions
 import {
     StoxOffchainAssetReceiptVaultAuthorizerV1
 } from "../../src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
+import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibLocalProdState} from "./LibLocalProdState.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
@@ -52,6 +54,46 @@ library LibTestTokenEnvironment {
 
     function bindBeacon(Vm vm, bytes32 name, address beacon) internal {
         LibTestDeploy.bind(vm, LibRegistryAuthority.ROOT_AUTHORITY, name, "address", abi.encode(beacon));
+    }
+
+    /// The active chain's live receipt, vault and wrapper beacons upgraded by their owners to the candidate
+    /// implementations, Zoltu-deployed and refused off their pinned addresses.
+    function upgradeLiveBeaconsToCandidates(Vm vm) internal {
+        address[4] memory live = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
+        upgradeBeacon(
+            vm,
+            live[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
+            deployCandidate(
+                LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_CANDIDATE, LibProdDeployV4.STOX_RECEIPT_CANDIDATE
+            )
+        );
+        upgradeBeacon(
+            vm,
+            live[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+            deployCandidate(
+                LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_CANDIDATE, LibProdDeployV4.STOX_RECEIPT_VAULT_CANDIDATE
+            )
+        );
+        upgradeBeacon(
+            vm,
+            live[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+            deployCandidate(
+                LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_CANDIDATE,
+                LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE
+            )
+        );
+    }
+
+    function deployCandidate(bytes memory creationCode, address expected) internal returns (address) {
+        if (expected.code.length == 0) {
+            require(LibRainDeploy.deployZoltu(creationCode) == expected, "candidate address mismatch");
+        }
+        return expected;
+    }
+
+    function upgradeBeacon(Vm vm, address beacon, address implementation) internal {
+        vm.prank(UpgradeableBeacon(beacon).owner());
+        UpgradeableBeacon(beacon).upgradeTo(implementation);
     }
 
     function newAuthorizer(Vm vm, address admin) internal returns (IAuthorizeV1) {

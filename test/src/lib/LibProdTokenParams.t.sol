@@ -128,6 +128,7 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
         LibTestTokenEnvironment.bindLiveBeacons(vm);
+        LibTestTokenEnvironment.upgradeLiveBeaconsToCandidates(vm);
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;

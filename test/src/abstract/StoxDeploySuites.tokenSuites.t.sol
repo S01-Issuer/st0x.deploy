@@ -293,6 +293,7 @@ contract StoxDeploySuitesTokenSuitesTest is LiveBeaconBindingTest, StoxDeploySui
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             LibTestTokenEnvironment.bindLiveBeacons(vm);
+            LibTestTokenEnvironment.upgradeLiveBeaconsToCandidates(vm);
             for (uint256 j = 0; j < configs.length; j++) {
                 IAuthorizeV1 authorizer = configs[j].region == Region.US ? usAuthorizer : euAuthorizer;
                 deployTokenAndWrapper(declared, all, networks[i], configs[j], j < productionTokenCount, authorizer);
