@@ -8,15 +8,15 @@ import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from "r
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
-    DEPLOYED_ADDRESS as UnderlyingSnapshotRoot_0_1_33_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as UnderlyingSnapshotRoot_0_1_33_BYTECODE_HASH,
-    CREATION_CODE as UnderlyingSnapshotRoot_0_1_33_CREATION_CODE,
-    RUNTIME_CODE as UnderlyingSnapshotRoot_0_1_33_RUNTIME_CODE,
-    DEPENDENCIES as UnderlyingSnapshotRoot_0_1_33_DEPENDENCIES
-} from "../generated/0_1_33/UnderlyingSnapshotRoot.sol";
+    DEPLOYED_ADDRESS as ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ST0xOrchestratorBeaconSetDeployer_0_1_30_BYTECODE_HASH,
+    CREATION_CODE as ST0xOrchestratorBeaconSetDeployer_0_1_30_CREATION_CODE,
+    RUNTIME_CODE as ST0xOrchestratorBeaconSetDeployer_0_1_30_RUNTIME_CODE,
+    DEPENDENCIES as ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES
+} from "./0_1_30/ST0xOrchestratorBeaconSetDeployer.sol";
 
-/// @title LibUnderlyingSnapshotRootReleased
-/// @notice Every frozen release of `UnderlyingSnapshotRoot`: one entry per file in
+/// @title LibST0xOrchestratorBeaconSetDeployerReleased
+/// @notice Every frozen release of `ST0xOrchestratorBeaconSetDeployer`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
 ///
 /// The deploy address, code hash, creation code, runtime code and dependency
@@ -31,20 +31,20 @@ import {
 /// record. A moved source path retroactively updates every entry's artifact
 /// path, which is intended: the alternative is parsing this generated file
 /// back in to preserve what it last said.
-library LibUnderlyingSnapshotRootReleased {
+library LibST0xOrchestratorBeaconSetDeployerReleased {
     /// Every frozen release, in tag order.
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
-            suite: "stox-underlying-snapshot-root@0_1_33",
-            creationCode: UnderlyingSnapshotRoot_0_1_33_CREATION_CODE,
-            storedDeployedAddress: UnderlyingSnapshotRoot_0_1_33_DEPLOYED_ADDRESS,
-            storedBytecodeHash: UnderlyingSnapshotRoot_0_1_33_BYTECODE_HASH,
-            storedRuntimeCode: UnderlyingSnapshotRoot_0_1_33_RUNTIME_CODE,
-            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot",
-            dependencies: LibRainDeploy.onNetworks(UnderlyingSnapshotRoot_0_1_33_DEPENDENCIES, networks),
+            suite: "stox-orchestrator-beacon-set-deployer@0_1_30",
+            creationCode: ST0xOrchestratorBeaconSetDeployer_0_1_30_CREATION_CODE,
+            storedDeployedAddress: ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ST0xOrchestratorBeaconSetDeployer_0_1_30_BYTECODE_HASH,
+            storedRuntimeCode: ST0xOrchestratorBeaconSetDeployer_0_1_30_RUNTIME_CODE,
+            artifactPath: "src/concrete/deploy/ST0xOrchestratorBeaconSetDeployer.sol:ST0xOrchestratorBeaconSetDeployer",
+            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES, networks),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

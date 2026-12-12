@@ -13,7 +13,7 @@ import {
     CREATION_CODE as StoxGovernanceTimelock_0_1_31_CREATION_CODE,
     RUNTIME_CODE as StoxGovernanceTimelock_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as StoxGovernanceTimelock_0_1_31_DEPENDENCIES
-} from "../generated/0_1_31/StoxGovernanceTimelock.sol";
+} from "./0_1_31/StoxGovernanceTimelock.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxGovernanceTimelock_0_1_32_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as StoxGovernanceTimelock_0_1_32_CREATION_CODE,
     RUNTIME_CODE as StoxGovernanceTimelock_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as StoxGovernanceTimelock_0_1_32_DEPENDENCIES
-} from "../generated/0_1_32/StoxGovernanceTimelock.sol";
+} from "./0_1_32/StoxGovernanceTimelock.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxGovernanceTimelock_0_1_33_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as StoxGovernanceTimelock_0_1_33_CREATION_CODE,
     RUNTIME_CODE as StoxGovernanceTimelock_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as StoxGovernanceTimelock_0_1_33_DEPENDENCIES
-} from "../generated/0_1_33/StoxGovernanceTimelock.sol";
+} from "./0_1_33/StoxGovernanceTimelock.sol";
 
 /// @title LibStoxGovernanceTimelockReleased
 /// @notice Every frozen release of `StoxGovernanceTimelock`: one entry per file in

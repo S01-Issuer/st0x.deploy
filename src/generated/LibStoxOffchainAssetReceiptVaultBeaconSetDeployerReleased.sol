@@ -13,7 +13,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_DEPENDENCIES
-} from "../generated/0_1_1/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol";
+} from "./0_1_1/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_DEPENDENCIES
-} from "../generated/0_1_30/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol";
+} from "./0_1_30/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol";
 
 /// @title LibStoxOffchainAssetReceiptVaultBeaconSetDeployerReleased
 /// @notice Every frozen release of `StoxOffchainAssetReceiptVaultBeaconSetDeployer`: one entry per file in

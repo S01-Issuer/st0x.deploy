@@ -13,7 +13,7 @@ import {
     CREATION_CODE as St0xAttestSubParser_0_1_31_CREATION_CODE,
     RUNTIME_CODE as St0xAttestSubParser_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as St0xAttestSubParser_0_1_31_DEPENDENCIES
-} from "../generated/0_1_31/St0xAttestSubParser.sol";
+} from "./0_1_31/St0xAttestSubParser.sol";
 
 import {
     DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_32_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as St0xAttestSubParser_0_1_32_CREATION_CODE,
     RUNTIME_CODE as St0xAttestSubParser_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as St0xAttestSubParser_0_1_32_DEPENDENCIES
-} from "../generated/0_1_32/St0xAttestSubParser.sol";
+} from "./0_1_32/St0xAttestSubParser.sol";
 
 import {
     DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_33_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as St0xAttestSubParser_0_1_33_CREATION_CODE,
     RUNTIME_CODE as St0xAttestSubParser_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as St0xAttestSubParser_0_1_33_DEPENDENCIES
-} from "../generated/0_1_33/St0xAttestSubParser.sol";
+} from "./0_1_33/St0xAttestSubParser.sol";
 
 /// @title LibSt0xAttestSubParserReleased
 /// @notice Every frozen release of `St0xAttestSubParser`: one entry per file in

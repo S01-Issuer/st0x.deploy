@@ -29,7 +29,7 @@ import {
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {EU_AUTHORISER_SALT} from "../../src/lib/LibEuAuthoriserClone.sol";
-import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
+import {LibReleasedSuites} from "../../src/generated/LibReleasedSuites.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";

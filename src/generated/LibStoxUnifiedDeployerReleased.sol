@@ -8,15 +8,15 @@ import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from "r
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
-    DEPLOYED_ADDRESS as ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as ST0xOrchestratorBeaconSetDeployer_0_1_30_BYTECODE_HASH,
-    CREATION_CODE as ST0xOrchestratorBeaconSetDeployer_0_1_30_CREATION_CODE,
-    RUNTIME_CODE as ST0xOrchestratorBeaconSetDeployer_0_1_30_RUNTIME_CODE,
-    DEPENDENCIES as ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES
-} from "../generated/0_1_30/ST0xOrchestratorBeaconSetDeployer.sol";
+    DEPLOYED_ADDRESS as StoxUnifiedDeployer_0_1_1_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxUnifiedDeployer_0_1_1_BYTECODE_HASH,
+    CREATION_CODE as StoxUnifiedDeployer_0_1_1_CREATION_CODE,
+    RUNTIME_CODE as StoxUnifiedDeployer_0_1_1_RUNTIME_CODE,
+    DEPENDENCIES as StoxUnifiedDeployer_0_1_1_DEPENDENCIES
+} from "./0_1_1/StoxUnifiedDeployer.sol";
 
-/// @title LibST0xOrchestratorBeaconSetDeployerReleased
-/// @notice Every frozen release of `ST0xOrchestratorBeaconSetDeployer`: one entry per file in
+/// @title LibStoxUnifiedDeployerReleased
+/// @notice Every frozen release of `StoxUnifiedDeployer`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
 ///
 /// The deploy address, code hash, creation code, runtime code and dependency
@@ -31,20 +31,20 @@ import {
 /// record. A moved source path retroactively updates every entry's artifact
 /// path, which is intended: the alternative is parsing this generated file
 /// back in to preserve what it last said.
-library LibST0xOrchestratorBeaconSetDeployerReleased {
+library LibStoxUnifiedDeployerReleased {
     /// Every frozen release, in tag order.
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
-            suite: "stox-orchestrator-beacon-set-deployer@0_1_30",
-            creationCode: ST0xOrchestratorBeaconSetDeployer_0_1_30_CREATION_CODE,
-            storedDeployedAddress: ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPLOYED_ADDRESS,
-            storedBytecodeHash: ST0xOrchestratorBeaconSetDeployer_0_1_30_BYTECODE_HASH,
-            storedRuntimeCode: ST0xOrchestratorBeaconSetDeployer_0_1_30_RUNTIME_CODE,
-            artifactPath: "src/concrete/deploy/ST0xOrchestratorBeaconSetDeployer.sol:ST0xOrchestratorBeaconSetDeployer",
-            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES, networks),
+            suite: "stox-unified-deployer@0_1_1",
+            creationCode: StoxUnifiedDeployer_0_1_1_CREATION_CODE,
+            storedDeployedAddress: StoxUnifiedDeployer_0_1_1_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxUnifiedDeployer_0_1_1_BYTECODE_HASH,
+            storedRuntimeCode: StoxUnifiedDeployer_0_1_1_RUNTIME_CODE,
+            artifactPath: "src/concrete/deploy/StoxUnifiedDeployer.sol:StoxUnifiedDeployer",
+            dependencies: LibRainDeploy.onNetworks(StoxUnifiedDeployer_0_1_1_DEPENDENCIES, networks),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

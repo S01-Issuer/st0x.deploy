@@ -13,7 +13,7 @@ import {
     CREATION_CODE as StoxWrappedTokenVaultBeacon_0_1_1_CREATION_CODE,
     RUNTIME_CODE as StoxWrappedTokenVaultBeacon_0_1_1_RUNTIME_CODE,
     DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_1_DEPENDENCIES
-} from "../generated/0_1_1/StoxWrappedTokenVaultBeacon.sol";
+} from "./0_1_1/StoxWrappedTokenVaultBeacon.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxWrappedTokenVaultBeacon_0_1_31_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as StoxWrappedTokenVaultBeacon_0_1_31_CREATION_CODE,
     RUNTIME_CODE as StoxWrappedTokenVaultBeacon_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_31_DEPENDENCIES
-} from "../generated/0_1_31/StoxWrappedTokenVaultBeacon.sol";
+} from "./0_1_31/StoxWrappedTokenVaultBeacon.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxWrappedTokenVaultBeacon_0_1_32_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as StoxWrappedTokenVaultBeacon_0_1_32_CREATION_CODE,
     RUNTIME_CODE as StoxWrappedTokenVaultBeacon_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_32_DEPENDENCIES
-} from "../generated/0_1_32/StoxWrappedTokenVaultBeacon.sol";
+} from "./0_1_32/StoxWrappedTokenVaultBeacon.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxWrappedTokenVaultBeacon_0_1_33_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as StoxWrappedTokenVaultBeacon_0_1_33_CREATION_CODE,
     RUNTIME_CODE as StoxWrappedTokenVaultBeacon_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_33_DEPENDENCIES
-} from "../generated/0_1_33/StoxWrappedTokenVaultBeacon.sol";
+} from "./0_1_33/StoxWrappedTokenVaultBeacon.sol";
 
 /// @title LibStoxWrappedTokenVaultBeaconReleased
 /// @notice Every frozen release of `StoxWrappedTokenVaultBeacon`: one entry per file in
