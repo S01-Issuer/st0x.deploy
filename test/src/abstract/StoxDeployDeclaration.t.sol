@@ -26,6 +26,15 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
         return super.declaration();
     }
 
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// The first released governance timelock and its index in `released`.
     function firstTimelockRelease() internal view returns (DeploySuite memory, uint256) {
         DeploySuite[] memory released = declaration().released;
