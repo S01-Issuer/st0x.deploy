@@ -44,7 +44,6 @@ contract LibProdTokenParamsTest is LiveBeaconBindingTest {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
     function testVaultBeaconIsEachChainsLiveReceiptVaultBeacon() external {
         RegistryBeaconOnNetwork[] memory live =

@@ -136,22 +136,6 @@ library LibLocalProdState {
         }
     }
 
-    /// @notice The chain's live beacon at `slot`, as `beacons` builds it, upgraded to `implementation` and handed to
-    /// `owner`.
-    /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
-    function liveBeaconServing(Vm vm, uint256 chainId, uint256 slot, address implementation, address owner)
-        internal
-        returns (address)
-    {
-        beacons(vm, chainId);
-        UpgradeableBeacon beacon = UpgradeableBeacon(LibBeaconInvariants.prodBeaconsForChainId(chainId)[slot]);
-        vm.startPrank(beacon.owner());
-        beacon.upgradeTo(implementation);
-        beacon.transferOwnership(owner);
-        vm.stopPrank();
-        return address(beacon);
-    }
-
     /// @notice The chain's US and EU authoriser clones: the EIP-1167 runtime
     /// over the audited 0.1.1 authoriser at each pinned address, holding
     /// exactly the `LibIdealRoles` pairs.
