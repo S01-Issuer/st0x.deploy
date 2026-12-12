@@ -60,7 +60,7 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
         deploy.exposedPreDeployCheck(suite, network);
-        deploy.deployAuthoriserCloneOnChain(suite);
+        deploy.deployAuthoriserCloneOnChain(network.name, suite);
         assertEq(clone.code, suite.storedRuntimeCode, onChain("clone runtime code"));
         assertHoldsEveryAdminRoleOnly(StoxOffchainAssetReceiptVaultAuthorizerV1(clone), admin);
         deploy.exposedPreDeployCheck(suite, network);

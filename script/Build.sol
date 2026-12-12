@@ -116,7 +116,7 @@ contract Build is Script, StoxDeploySuites {
             LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVault).creationCode),
             LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode)
         ];
-        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeploy.etchZoltuFactory(vm);
         for (uint256 i = 0; i < implementations.length; i++) {
             if (implementations[i] == candidates[i]) continue;
@@ -281,7 +281,11 @@ contract Build is Script, StoxDeploySuites {
         DeployDependency[] memory dependencies
     ) internal {
         bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-                Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
+                Vm(address(vm)),
+                params,
+                LibRainDeploy.BASE,
+                LibSafeInvariants.BASE_CHAIN_ID,
+                LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())
             );
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
@@ -1163,7 +1167,9 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(),
+                dependencies: LibRainDeploy.onNetworks(
+                    LibProdTokenParams.tokenDependencies(), LibStoxDeployNetworks.deploymentNetworks()
+                ),
                 runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
             });
         }
@@ -1183,7 +1189,10 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                dependencies: LibRainDeploy.onNetworks(
+                    LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                    LibStoxDeployNetworks.deploymentNetworks()
+                ),
                 runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
             });
         }
@@ -1214,7 +1223,7 @@ contract Build is Script, StoxDeploySuites {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
         });
         return suites;

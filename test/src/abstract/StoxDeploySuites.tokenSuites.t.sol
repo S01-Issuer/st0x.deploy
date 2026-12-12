@@ -30,6 +30,7 @@ import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol"
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
+import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
@@ -126,15 +127,23 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function dependencyCodeHash(DeploySuite memory suite, address dependency) internal pure returns (bytes32) {
-        uint256 matches = 0;
-        bytes32 codeHash;
-        for (uint256 i = 0; i < suite.dependencies.length; i++) {
-            if (suite.dependencies[i].deployedAddress == dependency) {
-                matches++;
-                codeHash = keccak256(suite.dependencies[i].runtimeCode);
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        bytes32 codeHash = bytes32(0);
+        for (uint256 n = 0; n < networks.length; n++) {
+            uint256 matches = 0;
+            for (uint256 i = 0; i < suite.dependencies.length; i++) {
+                if (
+                    keccak256(bytes(suite.dependencies[i].network)) == keccak256(bytes(networks[n]))
+                        && suite.dependencies[i].dependency.deployedAddress == dependency
+                ) {
+                    matches++;
+                    bytes32 found = keccak256(suite.dependencies[i].dependency.runtimeCode);
+                    if (codeHash == bytes32(0)) codeHash = found;
+                    assertEq(found, codeHash, string.concat(suite.suite, " on ", networks[n]));
+                }
             }
+            assertEq(matches, 1, string.concat(suite.suite, " on ", networks[n]));
         }
-        assertEq(matches, 1, suite.suite);
         return codeHash;
     }
 
