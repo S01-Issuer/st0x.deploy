@@ -65,7 +65,7 @@ library LibST0xOrchestratorBeaconReleased {
             storedBytecodeHash: ST0xOrchestratorBeacon_0_1_31_BYTECODE_HASH,
             storedRuntimeCode: ST0xOrchestratorBeacon_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/ST0xOrchestratorBeacon.sol:ST0xOrchestratorBeacon",
-            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeacon_0_1_31_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestratorBeacon_0_1_31_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -77,7 +77,7 @@ library LibST0xOrchestratorBeaconReleased {
             storedBytecodeHash: ST0xOrchestratorBeacon_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: ST0xOrchestratorBeacon_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/ST0xOrchestratorBeacon.sol:ST0xOrchestratorBeacon",
-            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeacon_0_1_32_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestratorBeacon_0_1_32_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -89,7 +89,7 @@ library LibST0xOrchestratorBeaconReleased {
             storedBytecodeHash: ST0xOrchestratorBeacon_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: ST0xOrchestratorBeacon_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/ST0xOrchestratorBeacon.sol:ST0xOrchestratorBeacon",
-            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeacon_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestratorBeacon_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

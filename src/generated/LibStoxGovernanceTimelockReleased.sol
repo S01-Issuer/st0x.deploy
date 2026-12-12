@@ -65,7 +65,7 @@ library LibStoxGovernanceTimelockReleased {
             storedBytecodeHash: StoxGovernanceTimelock_0_1_31_BYTECODE_HASH,
             storedRuntimeCode: StoxGovernanceTimelock_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock",
-            dependencies: LibRainDeploy.onNetworks(StoxGovernanceTimelock_0_1_31_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxGovernanceTimelock_0_1_31_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -77,7 +77,7 @@ library LibStoxGovernanceTimelockReleased {
             storedBytecodeHash: StoxGovernanceTimelock_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: StoxGovernanceTimelock_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock",
-            dependencies: LibRainDeploy.onNetworks(StoxGovernanceTimelock_0_1_32_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxGovernanceTimelock_0_1_32_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -89,7 +89,7 @@ library LibStoxGovernanceTimelockReleased {
             storedBytecodeHash: StoxGovernanceTimelock_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxGovernanceTimelock_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock",
-            dependencies: LibRainDeploy.onNetworks(StoxGovernanceTimelock_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxGovernanceTimelock_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

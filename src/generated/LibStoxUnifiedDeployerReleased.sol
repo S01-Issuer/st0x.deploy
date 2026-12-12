@@ -49,7 +49,7 @@ library LibStoxUnifiedDeployerReleased {
             storedBytecodeHash: StoxUnifiedDeployer_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxUnifiedDeployer_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/deploy/StoxUnifiedDeployer.sol:StoxUnifiedDeployer",
-            dependencies: LibRainDeploy.onNetworks(StoxUnifiedDeployer_0_1_1_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxUnifiedDeployer_0_1_1_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

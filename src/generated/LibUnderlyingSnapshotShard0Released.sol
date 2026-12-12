@@ -49,7 +49,7 @@ library LibUnderlyingSnapshotShard0Released {
             storedBytecodeHash: UnderlyingSnapshotShard0_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: UnderlyingSnapshotShard0_0_1_33_RUNTIME_CODE,
             artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotShard",
-            dependencies: LibRainDeploy.onNetworks(UnderlyingSnapshotShard0_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(UnderlyingSnapshotShard0_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

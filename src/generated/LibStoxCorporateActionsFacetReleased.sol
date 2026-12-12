@@ -81,7 +81,7 @@ library LibStoxCorporateActionsFacetReleased {
             storedBytecodeHash: StoxCorporateActionsFacet_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
-            dependencies: LibRainDeploy.onNetworks(StoxCorporateActionsFacet_0_1_1_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_1_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -93,7 +93,7 @@ library LibStoxCorporateActionsFacetReleased {
             storedBytecodeHash: StoxCorporateActionsFacet_0_1_30_BYTECODE_HASH,
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
-            dependencies: LibRainDeploy.onNetworks(StoxCorporateActionsFacet_0_1_30_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_30_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -105,7 +105,7 @@ library LibStoxCorporateActionsFacetReleased {
             storedBytecodeHash: StoxCorporateActionsFacet_0_1_31_BYTECODE_HASH,
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
-            dependencies: LibRainDeploy.onNetworks(StoxCorporateActionsFacet_0_1_31_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_31_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -117,7 +117,7 @@ library LibStoxCorporateActionsFacetReleased {
             storedBytecodeHash: StoxCorporateActionsFacet_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
-            dependencies: LibRainDeploy.onNetworks(StoxCorporateActionsFacet_0_1_32_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_32_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -129,7 +129,7 @@ library LibStoxCorporateActionsFacetReleased {
             storedBytecodeHash: StoxCorporateActionsFacet_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
-            dependencies: LibRainDeploy.onNetworks(StoxCorporateActionsFacet_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

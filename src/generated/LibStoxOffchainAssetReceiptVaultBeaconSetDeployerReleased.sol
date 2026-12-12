@@ -57,8 +57,8 @@ library LibStoxOffchainAssetReceiptVaultBeaconSetDeployerReleased {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/deploy/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol:StoxOffchainAssetReceiptVaultBeaconSetDeployer",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
@@ -71,8 +71,8 @@ library LibStoxOffchainAssetReceiptVaultBeaconSetDeployerReleased {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/deploy/StoxOffchainAssetReceiptVaultBeaconSetDeployer.sol:StoxOffchainAssetReceiptVaultBeaconSetDeployer",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_30_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,

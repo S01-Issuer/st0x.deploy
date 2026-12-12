@@ -49,7 +49,7 @@ library LibStoxWrappedTokenVaultBeaconSetDeployerReleased {
             storedBytecodeHash: StoxWrappedTokenVaultBeaconSetDeployer_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxWrappedTokenVaultBeaconSetDeployer_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/deploy/StoxWrappedTokenVaultBeaconSetDeployer.sol:StoxWrappedTokenVaultBeaconSetDeployer",
-            dependencies: LibRainDeploy.onNetworks(StoxWrappedTokenVaultBeaconSetDeployer_0_1_1_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxWrappedTokenVaultBeaconSetDeployer_0_1_1_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

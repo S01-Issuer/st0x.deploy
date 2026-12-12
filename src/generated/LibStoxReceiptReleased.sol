@@ -81,7 +81,7 @@ library LibStoxReceiptReleased {
             storedBytecodeHash: StoxReceipt_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxReceipt_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
-            dependencies: LibRainDeploy.onNetworks(StoxReceipt_0_1_1_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_1_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -93,7 +93,7 @@ library LibStoxReceiptReleased {
             storedBytecodeHash: StoxReceipt_0_1_30_BYTECODE_HASH,
             storedRuntimeCode: StoxReceipt_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
-            dependencies: LibRainDeploy.onNetworks(StoxReceipt_0_1_30_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_30_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -105,7 +105,7 @@ library LibStoxReceiptReleased {
             storedBytecodeHash: StoxReceipt_0_1_31_BYTECODE_HASH,
             storedRuntimeCode: StoxReceipt_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
-            dependencies: LibRainDeploy.onNetworks(StoxReceipt_0_1_31_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_31_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -117,7 +117,7 @@ library LibStoxReceiptReleased {
             storedBytecodeHash: StoxReceipt_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: StoxReceipt_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
-            dependencies: LibRainDeploy.onNetworks(StoxReceipt_0_1_32_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_32_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -129,7 +129,7 @@ library LibStoxReceiptReleased {
             storedBytecodeHash: StoxReceipt_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxReceipt_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
-            dependencies: LibRainDeploy.onNetworks(StoxReceipt_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

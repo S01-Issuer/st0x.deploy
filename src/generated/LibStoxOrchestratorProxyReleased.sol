@@ -50,7 +50,7 @@ library LibStoxOrchestratorProxyReleased {
             storedBytecodeHash: StoxOrchestratorProxy_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxOrchestratorProxy_0_1_33_RUNTIME_CODE,
             artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
-            dependencies: LibRainDeploy.onNetworks(StoxOrchestratorProxy_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxOrchestratorProxy_0_1_33_DEPENDENCIES),
             mechanismData: StoxOrchestratorProxy_0_1_33_MECHANISM_DATA,
             networks: networks,
             describedByMeta: ""

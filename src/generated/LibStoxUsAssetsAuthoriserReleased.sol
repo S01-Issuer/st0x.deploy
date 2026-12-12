@@ -49,7 +49,7 @@ library LibStoxUsAssetsAuthoriserReleased {
             storedBytecodeHash: StoxUsAssetsAuthoriser_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxUsAssetsAuthoriser_0_1_33_RUNTIME_CODE,
             artifactPath: "rain-factory/EIP1167Clone.sol:EIP1167Clone",
-            dependencies: LibRainDeploy.onNetworks(StoxUsAssetsAuthoriser_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxUsAssetsAuthoriser_0_1_33_DEPENDENCIES),
             mechanismData: StoxUsAssetsAuthoriser_0_1_33_MECHANISM_DATA,
             networks: networks,
             describedByMeta: ""

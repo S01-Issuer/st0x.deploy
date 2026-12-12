@@ -50,7 +50,7 @@ library LibStoxTokenThoodReleased {
             storedBytecodeHash: StoxTokenThood_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxTokenThood_0_1_33_RUNTIME_CODE,
             artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
-            dependencies: LibRainDeploy.onNetworks(StoxTokenThood_0_1_33_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(StoxTokenThood_0_1_33_DEPENDENCIES),
             mechanismData: StoxTokenThood_0_1_33_MECHANISM_DATA,
             networks: networks,
             describedByMeta: ""

@@ -49,7 +49,7 @@ library LibST0xOrchestratorBeaconSetDeployerReleased {
             storedBytecodeHash: ST0xOrchestratorBeaconSetDeployer_0_1_30_BYTECODE_HASH,
             storedRuntimeCode: ST0xOrchestratorBeaconSetDeployer_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/deploy/ST0xOrchestratorBeaconSetDeployer.sol:ST0xOrchestratorBeaconSetDeployer",
-            dependencies: LibRainDeploy.onNetworks(ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES, networks),
+            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestratorBeaconSetDeployer_0_1_30_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

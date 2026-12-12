@@ -73,8 +73,8 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_RUNTIME_CODE,
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
@@ -87,8 +87,8 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_RUNTIME_CODE,
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
@@ -101,8 +101,8 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
@@ -115,8 +115,8 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.onNetworks(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_DEPENDENCIES, networks
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,

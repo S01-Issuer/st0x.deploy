@@ -7,6 +7,7 @@ import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
 import {LibRainDeploySnapshot} from "rain-deploy-0.1.58/src/lib/LibRainDeploySnapshot.sol";
+import {FrozenDependenciesCanonicaliser} from "rain-deploy-0.1.58/src/abstract/FrozenDependenciesCanonicaliser.sol";
 import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
@@ -171,6 +172,8 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function run() external {
+        new FrozenDependenciesCanonicaliser()
+            .canonicalise(LibRainDeploySnapshot.LIB_FS_ROOT, LibStoxDeployNetworks.deploymentNetworks());
         // Generated code depends on no bound value.
         vm.etch(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE);
         vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
