@@ -9,9 +9,9 @@ import {
     OFFCHAIN_ASSET_RECEIPT_VAULT_STORAGE_LOCATION,
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.36/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.37/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
 
 import {
     ParityDeployerNonce,

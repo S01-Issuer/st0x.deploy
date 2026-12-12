@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
 
 import {FillZerogTokenSlots, ZerogSlotPlaceholder} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";

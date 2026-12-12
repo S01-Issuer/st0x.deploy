@@ -3,15 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.36/src/interface/IAuthorizeV1.sol";
+import {DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {
     VaultBeaconMismatch,
     ReceiptBeaconMismatch,
@@ -25,10 +25,11 @@ import {
     BeaconImplementationMismatch,
     BeaconImplNotDeployed,
     BeaconNotDeployed,
-    BeaconOwnerMismatch
+    BeaconOwnerMismatch,
+    LibBeaconInvariants
 } from "../../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
-import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
+import {LibTimelockController} from "rain-deploy-0.1.57/src/lib/LibTimelockController.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
@@ -37,6 +38,7 @@ import {LibProdTokenParams} from "../../src/lib/LibProdTokenParams.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
+import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
 import {LibTestDeploy} from "../lib/LibTestDeploy.sol";
 import {LibTestTokenRows} from "../lib/LibTestTokenRows.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
@@ -47,33 +49,65 @@ contract DeployTokenBindingsTest is Test {
 
     BuildSuitesHarness internal build;
 
+    uint256 internal constant RECEIPT = LibBeaconInvariants.RECEIPT_BEACON_INDEX;
+    uint256 internal constant VAULT = LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX;
+    uint256 internal constant WRAPPER = LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
+
+    /// Base's live beacon set and the one every other chain runs, the token beacons held by the governance timelock
+    /// the pre-flight expects; the active chain is Base.
     function setUp() external {
         harness = new DeployPreDeployCheckHarness();
         build = new BuildSuitesHarness();
         LibTestDeploy.etchConfigRegistry(vm);
-        placeOwnedBeacon(
-            LibProdTokenParams.vaultBeacon(),
-            LibProdDeployCurrent.STOX_RECEIPT_VAULT,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-        );
-        placeOwnedBeacon(
-            LibProdDeployCurrent.STOX_RECEIPT_BEACON,
-            LibProdDeployCurrent.STOX_RECEIPT,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-        );
-        placeOwnedBeacon(
-            LibProdTokenParams.wrapperBeacon(),
-            LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-        );
+        giveTokenBeaconsToGovernanceTimelock(LibSafeInvariants.ETHEREUM_CHAIN_ID);
+        giveTokenBeaconsToGovernanceTimelock(LibSafeInvariants.BASE_CHAIN_ID);
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
     }
 
-    /// A pinned beacon at `at`, serving `implementation`, owned by `owner`.
-    function placeOwnedBeacon(address at, address implementation, address owner) internal {
+    function giveTokenBeaconsToGovernanceTimelock(uint256 chainId) internal {
+        LibLocalProdState.beacons(vm, chainId);
+        address[4] memory live = LibBeaconInvariants.prodBeaconsForChainId(chainId);
+        for (uint256 i = 0; i < LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX; i++) {
+            setBeaconOwner(live[i], LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        }
+    }
+
+    /// The active chain's live beacon at `index`.
+    function liveBeacon(uint256 index) internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[index];
+    }
+
+    /// The implementation the active chain's live beacon at `index` serves.
+    function liveImplementation(uint256 index) internal view returns (address) {
+        return LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[index];
+    }
+
+    function liveCodehash(uint256 index) internal view returns (bytes32) {
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[index];
+    }
+
+    /// Whether `account` is the live beacon at `index` on any deployment network.
+    function isAnyLiveBeacon(uint256 index, address account) internal view returns (bool) {
+        return account == LibBeaconInvariants.prodBeaconsForChainId(LibSafeInvariants.BASE_CHAIN_ID)[index]
+            || account == LibBeaconInvariants.prodBeaconsForChainId(LibSafeInvariants.ETHEREUM_CHAIN_ID)[index];
+    }
+
+    function setBeaconOwner(address beacon, address owner) internal {
+        vm.startPrank(UpgradeableBeacon(beacon).owner());
+        if (owner == address(0)) {
+            UpgradeableBeacon(beacon).renounceOwnership();
+        } else {
+            UpgradeableBeacon(beacon).transferOwnership(owner);
+        }
+        vm.stopPrank();
+    }
+
+    function upgradeBeacon(address beacon, address implementation) internal {
         if (implementation.code.length == 0) {
             vm.etch(implementation, hex"00");
         }
-        LibTestDeploy.placeBeacon(vm, at, implementation, owner);
+        vm.prank(UpgradeableBeacon(beacon).owner());
+        UpgradeableBeacon(beacon).upgradeTo(implementation);
     }
 
     /// Deploys the governance timelock with `proposer` as its proposer.
@@ -95,9 +129,10 @@ contract DeployTokenBindingsTest is Test {
         );
     }
 
+    /// Binds the active chain's live vault and receipt beacons.
     function bindPinnedBeacons() internal {
         bindAddress(LibStoxConfig.VAULT_BEACON_NAME, LibProdTokenParams.vaultBeacon());
-        bindAddress(LibStoxConfig.RECEIPT_BEACON_NAME, LibProdDeployCurrent.STOX_RECEIPT_BEACON);
+        bindAddress(LibStoxConfig.RECEIPT_BEACON_NAME, liveBeacon(RECEIPT));
     }
 
     function bindPinned(uint256 chainId) internal {
@@ -147,9 +182,9 @@ contract DeployTokenBindingsTest is Test {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
-        bindAddress(LibStoxConfig.VAULT_BEACON_NAME, LibProdTokenParams.vaultBeacon());
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
+            bindAddress(LibStoxConfig.VAULT_BEACON_NAME, LibProdTokenParams.vaultBeacon());
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
@@ -167,9 +202,9 @@ contract DeployTokenBindingsTest is Test {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         DeploySuite[] memory tokens = build.candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
-        bindPinnedBeacons();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
+            bindPinnedBeacons();
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
@@ -231,7 +266,7 @@ contract DeployTokenBindingsTest is Test {
     }
 
     function testTokensRefuseOtherVaultBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
-        vm.assume(wrong != LibProdTokenParams.vaultBeacon());
+        vm.assume(!isAnyLiveBeacon(VAULT, wrong));
         DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
@@ -252,23 +287,21 @@ contract DeployTokenBindingsTest is Test {
         uint256 usSeed,
         uint256 euSeed
     ) external {
-        vm.assume(implementation != LibProdDeployCurrent.STOX_RECEIPT_VAULT);
+        vm.assume(implementation != liveImplementation(VAULT));
         assumeNotPrecompile(implementation);
         assumeNotForgeAddress(implementation);
-        placeOwnedBeacon(
-            LibProdTokenParams.vaultBeacon(), implementation, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-        );
         DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
+            upgradeBeacon(liveBeacon(VAULT), implementation);
             bindPinned(networks[i].chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
                         BeaconImplementationMismatch.selector,
                         LibProdTokenParams.vaultBeacon(),
-                        LibProdDeployCurrent.STOX_RECEIPT_VAULT,
+                        liveImplementation(VAULT),
                         implementation
                     )
                 );
@@ -279,17 +312,11 @@ contract DeployTokenBindingsTest is Test {
 
     function testTokensRefuseAVaultBeaconOwnedByAnother(address owner, uint256 usSeed, uint256 euSeed) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        UpgradeableBeacon beacon = UpgradeableBeacon(LibProdTokenParams.vaultBeacon());
-        vm.prank(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        if (owner == address(0)) {
-            beacon.renounceOwnership();
-        } else {
-            beacon.transferOwnership(owner);
-        }
         DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
+            setBeaconOwner(liveBeacon(VAULT), owner);
             bindPinned(networks[i].chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
@@ -305,21 +332,21 @@ contract DeployTokenBindingsTest is Test {
         }
     }
 
-    /// Other code over the pinned owner and implementation storage is refused with its hash.
+    /// Other code over the live owner and implementation storage is refused with its hash.
     function testTokensRefuseAVaultBeaconWithOtherCode(bytes memory code, uint256 usSeed, uint256 euSeed) external {
-        vm.assume(code.length > 0 && keccak256(code) != LibProdDeployCurrent.STOX_RECEIPT_VAULT_BEACON_CODEHASH);
-        vm.etch(LibProdTokenParams.vaultBeacon(), code);
+        vm.assume(code.length > 0 && keccak256(code) != LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH);
         DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
+            vm.etch(liveBeacon(VAULT), code);
             bindPinned(networks[i].chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
                         BeaconCodehashMismatch.selector,
                         LibProdTokenParams.vaultBeacon(),
-                        LibProdDeployCurrent.STOX_RECEIPT_VAULT_BEACON_CODEHASH,
+                        liveCodehash(VAULT),
                         keccak256(code)
                     )
                 );
@@ -339,23 +366,21 @@ contract DeployTokenBindingsTest is Test {
     }
 
     function testTokensRefuseAVaultBeaconServingAnImplementationWithNoCode() external {
-        vm.etch(LibProdDeployCurrent.STOX_RECEIPT_VAULT, "");
+        vm.etch(liveImplementation(VAULT), "");
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconImplNotDeployed.selector,
-                LibProdTokenParams.vaultBeacon(),
-                LibProdDeployCurrent.STOX_RECEIPT_VAULT
+                BeaconImplNotDeployed.selector, LibProdTokenParams.vaultBeacon(), liveImplementation(VAULT)
             )
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
 
     function testTokensRefuseOtherReceiptBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
-        vm.assume(wrong != LibProdDeployCurrent.STOX_RECEIPT_BEACON);
+        vm.assume(!isAnyLiveBeacon(RECEIPT, wrong));
         DeploySuite[] memory tokens = build.candidateTokenSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
@@ -363,11 +388,7 @@ contract DeployTokenBindingsTest is Test {
             bindPinned(networks[i].chainId);
             bindAddress(LibStoxConfig.RECEIPT_BEACON_NAME, wrong);
             for (uint256 j = 0; j < tokens.length; j++) {
-                vm.expectRevert(
-                    abi.encodeWithSelector(
-                        ReceiptBeaconMismatch.selector, wrong, LibProdDeployCurrent.STOX_RECEIPT_BEACON
-                    )
-                );
+                vm.expectRevert(abi.encodeWithSelector(ReceiptBeaconMismatch.selector, wrong, liveBeacon(RECEIPT)));
                 harness.exposedPreDeployCheck(tokens[j], networks[i]);
             }
         }
@@ -591,7 +612,7 @@ contract DeployTokenBindingsTest is Test {
     }
 
     function testWrappersRefuseOtherWrapperBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
-        vm.assume(wrong != LibProdTokenParams.wrapperBeacon());
+        vm.assume(!isAnyLiveBeacon(WRAPPER, wrong));
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(oneRowPerRegion(usSeed, euSeed));
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
@@ -611,10 +632,10 @@ contract DeployTokenBindingsTest is Test {
     function testWrappersAcceptPinnedWrapperBeacon() external {
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibTestTokenRows.allRows());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
-        bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
+            bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
             deployTimelock(LibSafeInvariants.safeForChainId(networks[i].chainId));
             for (uint256 j = 0; j < wrappers.length; j++) {
                 harness.exposedPreDeployCheck(wrappers[j], networks[i]);
@@ -637,31 +658,28 @@ contract DeployTokenBindingsTest is Test {
         harness.exposedPreDeployCheck(wrappers[0], networks[0]);
     }
 
-    /// A pinned receipt beacon owned by anyone but the governance timelock is refused: its owner upgrades every
+    /// A live receipt beacon owned by anyone but the governance timelock is refused: its owner upgrades every
     /// receipt.
     function testTokensRefuseAReceiptBeaconWithAnotherOwner(address owner) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK && owner != address(0));
-        placeOwnedBeacon(LibProdDeployCurrent.STOX_RECEIPT_BEACON, LibProdDeployCurrent.STOX_RECEIPT, owner);
+        setBeaconOwner(liveBeacon(RECEIPT), owner);
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconOwnerMismatch.selector,
-                LibProdDeployCurrent.STOX_RECEIPT_BEACON,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-                owner
+                BeaconOwnerMismatch.selector, liveBeacon(RECEIPT), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, owner
             )
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
 
-    /// A pinned wrapper beacon owned by anyone but the governance timelock is refused: its owner upgrades every
+    /// A live wrapper beacon owned by anyone but the governance timelock is refused: its owner upgrades every
     /// wrapper.
     function testWrappersRefuseAWrapperBeaconWithAnotherOwner(address owner) external {
         vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK && owner != address(0));
-        placeOwnedBeacon(LibProdTokenParams.wrapperBeacon(), LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT, owner);
+        setBeaconOwner(LibProdTokenParams.wrapperBeacon(), owner);
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
@@ -677,40 +695,35 @@ contract DeployTokenBindingsTest is Test {
         harness.exposedPreDeployCheck(wrappers[0], networks[0]);
     }
 
-    /// A pinned receipt beacon address holding other code is refused: the receipt beacon is not a token-suite
+    /// A live receipt beacon address holding other code is refused: the receipt beacon is not a token-suite
     /// dependency, so the pre-flight checks its code itself.
     function testTokensRefuseAReceiptBeaconWithOtherCode() external {
-        vm.etch(LibProdDeployCurrent.STOX_RECEIPT_BEACON, hex"00");
+        vm.etch(liveBeacon(RECEIPT), hex"00");
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconCodehashMismatch.selector,
-                LibProdDeployCurrent.STOX_RECEIPT_BEACON,
-                LibProdDeployCurrent.STOX_RECEIPT_BEACON_CODEHASH,
-                keccak256(hex"00")
+                BeaconCodehashMismatch.selector, liveBeacon(RECEIPT), liveCodehash(RECEIPT), keccak256(hex"00")
             )
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
 
-    /// A pinned receipt beacon address with no code is refused.
     function testTokensRefuseAReceiptBeaconWithNoCode() external {
-        vm.etch(LibProdDeployCurrent.STOX_RECEIPT_BEACON, "");
+        vm.etch(liveBeacon(RECEIPT), "");
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
-        vm.expectRevert(abi.encodeWithSelector(BeaconNotDeployed.selector, LibProdDeployCurrent.STOX_RECEIPT_BEACON));
+        vm.expectRevert(abi.encodeWithSelector(BeaconNotDeployed.selector, liveBeacon(RECEIPT)));
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
 
-    /// A pinned wrapper beacon serving another implementation is refused.
     function testWrappersRefuseAWrapperBeaconServingOtherImplementation() external {
-        address other = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
-        placeOwnedBeacon(LibProdTokenParams.wrapperBeacon(), other, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        address other = liveImplementation(VAULT);
+        upgradeBeacon(LibProdTokenParams.wrapperBeacon(), other);
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
@@ -719,14 +732,13 @@ contract DeployTokenBindingsTest is Test {
             abi.encodeWithSelector(
                 BeaconImplementationMismatch.selector,
                 LibProdTokenParams.wrapperBeacon(),
-                LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT,
+                liveImplementation(WRAPPER),
                 other
             )
         );
         harness.exposedPreDeployCheck(wrappers[0], networks[0]);
     }
 
-    /// A pinned wrapper beacon address holding other code is refused.
     function testWrappersRefuseAWrapperBeaconWithOtherCode() external {
         vm.etch(LibProdTokenParams.wrapperBeacon(), hex"00");
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
@@ -737,14 +749,13 @@ contract DeployTokenBindingsTest is Test {
             abi.encodeWithSelector(
                 BeaconCodehashMismatch.selector,
                 LibProdTokenParams.wrapperBeacon(),
-                LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH,
+                liveCodehash(WRAPPER),
                 keccak256(hex"00")
             )
         );
         harness.exposedPreDeployCheck(wrappers[0], networks[0]);
     }
 
-    /// A pinned wrapper beacon address with no code is refused.
     function testWrappersRefuseAWrapperBeaconWithNoCode() external {
         vm.etch(LibProdTokenParams.wrapperBeacon(), "");
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
@@ -756,52 +767,42 @@ contract DeployTokenBindingsTest is Test {
     }
 
     function testWrappersRefuseAWrapperBeaconServingAnImplementationWithNoCode() external {
-        vm.etch(LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT, "");
+        vm.etch(liveImplementation(WRAPPER), "");
         DeploySuite[] memory wrappers = build.candidateWrapperSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconImplNotDeployed.selector,
-                LibProdTokenParams.wrapperBeacon(),
-                LibProdDeployCurrent.STOX_WRAPPED_TOKEN_VAULT
+                BeaconImplNotDeployed.selector, LibProdTokenParams.wrapperBeacon(), liveImplementation(WRAPPER)
             )
         );
         harness.exposedPreDeployCheck(wrappers[0], networks[0]);
     }
 
-    /// A pinned receipt beacon serving another implementation is refused.
     function testTokensRefuseAReceiptBeaconServingOtherImplementation() external {
-        address other = LibProdDeployCurrent.STOX_RECEIPT_VAULT;
-        placeOwnedBeacon(LibProdDeployCurrent.STOX_RECEIPT_BEACON, other, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        address other = liveImplementation(VAULT);
+        upgradeBeacon(liveBeacon(RECEIPT), other);
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconImplementationMismatch.selector,
-                LibProdDeployCurrent.STOX_RECEIPT_BEACON,
-                LibProdDeployCurrent.STOX_RECEIPT,
-                other
+                BeaconImplementationMismatch.selector, liveBeacon(RECEIPT), liveImplementation(RECEIPT), other
             )
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }
 
     function testTokensRefuseAReceiptBeaconServingAnImplementationWithNoCode() external {
-        vm.etch(LibProdDeployCurrent.STOX_RECEIPT, "");
+        vm.etch(liveImplementation(RECEIPT), "");
         DeploySuite[] memory tokens = build.candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         bindPinned(networks[0].chainId);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconImplNotDeployed.selector,
-                LibProdDeployCurrent.STOX_RECEIPT_BEACON,
-                LibProdDeployCurrent.STOX_RECEIPT
-            )
+            abi.encodeWithSelector(BeaconImplNotDeployed.selector, liveBeacon(RECEIPT), liveImplementation(RECEIPT))
         );
         harness.exposedPreDeployCheck(tokens[0], networks[0]);
     }

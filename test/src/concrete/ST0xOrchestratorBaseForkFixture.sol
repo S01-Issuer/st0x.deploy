@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {IRainlangV2} from "rainlang-0.2.42/src/interface/IRainlangV2.sol";
 import {
     EvaluableV4,
@@ -60,7 +60,8 @@ uint256 constant BASE_FORK_TIMESTAMP = 1793630337;
 
 /// @title ST0xOrchestratorBaseForkFixture
 /// @notice Base forked at `BASE_FORK_BLOCK`, minting through the candidate
-/// orchestrator, deployed as the registry beacon proxy of its beacon, with
+/// orchestrator, deployed as the registry beacon proxy of Base's live
+/// orchestrator beacon upgraded to it, with
 /// weightings parsed and evaluated by the Rainlang deployed on base (nothing
 /// etched) using the words of the candidate `St0xAttestSubParser`. The vault
 /// side is mocked as in `ST0xOrchestratorMintWeightingFixture`, as `tAAPL`.
@@ -85,11 +86,10 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
             "subparser address"
         );
 
-        LibTestDeploy.bindBeaconInitialOwner(vm, OWNER);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, OWNER);
         recipient = new MockMintRecipient(true);
         _makeGuardPass();
-        LibTestOrchestratorDeploy.deployBeacon();
+        LibTestOrchestratorDeploy.upgradeBeaconToCandidate(vm);
         orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
 
         _mockToken(TOKEN, tokenSymbol());

@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployVerifySnapshot} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifySnapshot.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {RainDeployVerifySnapshot} from "rain-deploy-0.1.57/src/abstract/RainDeployVerifySnapshot.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
@@ -12,6 +13,15 @@ import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 
 contract StoxDeploySnapshotTest is StoxDeploySuites, RainDeployVerifySnapshot {
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// The timelock candidate's constructor resolves the governance Safe and
     /// a beacon candidate's constructor its initial owner; values other than
     /// the build's check the snapshot does not depend on them. The registry

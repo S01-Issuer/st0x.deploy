@@ -19,9 +19,9 @@ bytes constant CREATION_CODE =
 bytes constant RUNTIME_CODE =
     hex"00d36f2dcd000000000000000000000000000000000000000000000000000000006b0737bc000107ed2aa648b01c6ee1d3c731c645da2193286090";
 
-/// @dev What MUST already be on a network before this release can be
-/// broadcast there: an address, and the runtime code that belongs at it.
-/// `abi.encode`d as a `DeployDependency[]` because Solidity has no
+/// @dev What MUST already be on each network before this release can be
+/// broadcast there: a network, an address, and the runtime code that belongs at it.
+/// `abi.encode`d as a `NetworkDependency[]` because Solidity has no
 /// file-scope constant of dynamic array type.
-bytes constant DEPENDENCIES =
+bytes constant NETWORK_DEPENDENCIES =
     hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000";

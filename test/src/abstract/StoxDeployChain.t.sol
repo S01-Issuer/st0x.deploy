@@ -2,14 +2,24 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployVerifyChain} from "rain-deploy-0.1.56/src/abstract/RainDeployVerifyChain.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {RainDeployVerifyChain} from "rain-deploy-0.1.57/src/abstract/RainDeployVerifyChain.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
 contract StoxDeployChainTest is StoxDeploySuites, RainDeployVerifyChain {
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return StoxDeploySuites.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// Released suites derive on this bare EVM before any fork, and a released
     /// timelock's constructor resolves the governance Safe and a beacon's
     /// constructor its initial owner. The registry code goes again so only a
