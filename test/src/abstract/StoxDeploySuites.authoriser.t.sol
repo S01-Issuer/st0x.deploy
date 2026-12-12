@@ -48,9 +48,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     }
 
     function context(string memory network) internal view returns (LocalDeployContext memory) {
-        return LocalDeployContext({
-            d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
-        });
+        return
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
+            });
     }
 
     function deployOnChain(string memory network) external {
@@ -138,9 +139,11 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         this.deployOnChain(fuzzedNetwork(networkIndex));
     }
 
-    function testFuzzAuthoriserSuiteAddressIsTheSameWhateverTheChainAndAdmin(uint64 chainId, uint256 networkIndex, address admin)
-        external
-    {
+    function testFuzzAuthoriserSuiteAddressIsTheSameWhateverTheChainAndAdmin(
+        uint64 chainId,
+        uint256 networkIndex,
+        address admin
+    ) external {
         vm.assume(admin != address(0));
         vm.chainId(chainId);
         bindAuthoriserInitialAdmin(admin);

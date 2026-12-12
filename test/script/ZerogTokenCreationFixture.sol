@@ -8,7 +8,11 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
-import {DeployDependency, DeploySuite, NetworkDependency} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {
+    DeployDependency,
+    DeploySuite,
+    NetworkDependency
+} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
@@ -173,7 +177,9 @@ abstract contract ZerogTokenCreationFixture is Test {
             if (keccak256(bytes(suites[i].suite)) != keccak256(bytes(name))) continue;
             NetworkDependency[] memory dependencies = suites[i].dependencies;
             for (uint256 d = 0; d < dependencies.length; d++) {
-                if (keccak256(bytes(dependencies[d].network)) != keccak256(bytes(LibStoxDeployNetworks.ZEROG))) continue;
+                if (keccak256(bytes(dependencies[d].network)) != keccak256(bytes(LibStoxDeployNetworks.ZEROG))) {
+                    continue;
+                }
                 DeployDependency memory dependency = dependencies[d].dependency;
                 if (dependency.deployedAddress.code.length == 0) {
                     vm.etch(dependency.deployedAddress, dependency.runtimeCode);

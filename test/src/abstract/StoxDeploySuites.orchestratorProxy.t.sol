@@ -65,9 +65,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
-            address deployed = deployLocally(
-                LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite
-            );
+            address deployed =
+                deployLocally(LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite);
             assertEq(deployed, instance, nets[i].name);
             assertTrue(vm.revertToState(preDeploy), nets[i].name);
         }
