@@ -42,7 +42,8 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
 
     function testCodeReleaseWithoutItsDependencyReverts() external {
         (DeploySuite memory timelock,) = firstTimelockRelease();
-        assertEq(timelock.dependencies.length, timelock.networks.length);
+        assertEq(timelock.dependencies.length, 1);
+        assertEq(timelock.dependencies[0].networks, timelock.networks);
         vm.expectRevert(
             abi.encodeWithSelector(
                 UndeclaredDependency.selector, timelock.suite, timelock.dependencies[0].dependency.deployedAddress
