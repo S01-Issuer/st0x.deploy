@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {DeployDeclaration, RainDeploySuitesBase} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {ExternalDeployment} from "rain-deploy-0.1.57/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
@@ -102,6 +102,17 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         );
         declared.externalDeployments = externalDeployments();
         return declared;
+    }
+
+    /// @inheritdoc RainDeploySuitesBase
+    function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        virtual
+        override
+        returns (bytes32)
+    {
+        return LibRainDeployCloneMechanism.expectedBytecodeHash(suite, chainId);
     }
 
     /// Dependencies no suite deploys.
