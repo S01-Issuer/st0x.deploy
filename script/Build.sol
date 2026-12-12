@@ -419,11 +419,20 @@ contract Build is Script, StoxDeploySuites {
     function genReleasedLibs(DeploySuite[] memory suites) internal {
         string[] memory names = contractNames();
         DeploySuite[] memory templates = releasedTemplates(suites);
-        string[] memory released = new string[](names.length);
+        string[] memory found = new string[](names.length);
+        uint256 count = 0;
         DeployDeclaration memory d = declaration();
         for (uint256 i = 0; i < names.length; i++) {
+            if (LibRainDeploySnapshot.recordPathsForContract(vm, RECORD_ROOT, names[i]).length == 0) {
+                continue;
+            }
             LibRainDeploySnapshot.writeReleasedSuitesLib(vm, LIB_DIR, RECORD_ROOT, names[i], templates[i], d);
-            released[i] = names[i];
+            found[count] = names[i];
+            count++;
+        }
+        string[] memory released = new string[](count);
+        for (uint256 i = 0; i < count; i++) {
+            released[i] = found[i];
         }
         LibRainDeploySnapshot.writeReleasedSuitesAggregate(vm, LIB_DIR, released);
     }
