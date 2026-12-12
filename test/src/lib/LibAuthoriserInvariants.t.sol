@@ -18,16 +18,16 @@ import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserInvariantsHarness} from "./LibAuthoriserInvariantsHarness.sol";
 import {LibUsAuthoriserClone} from "../../../src/lib/LibUsAuthoriserClone.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
-import {DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_1} from "rain-factory-deploy-0.2.22/src/generated/0_1_1/CloneFactory.sol";
+import {DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_1} from "rain-factory-deploy-0.2.23/src/generated/0_1_1/CloneFactory.sol";
 import {
     CERTIFY_ADMIN,
     CONFISCATE_RECEIPT_ADMIN,
     CONFISCATE_SHARES_ADMIN,
     DEPOSIT_ADMIN,
     WITHDRAW_ADMIN
-} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 import {
     SCHEDULE_CORPORATE_ACTION_ADMIN,
     CANCEL_CORPORATE_ACTION_ADMIN

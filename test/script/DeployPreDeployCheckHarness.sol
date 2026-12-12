@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -68,8 +68,11 @@ contract DeployPreDeployCheckHarness is Deploy {
         return suites;
     }
 
-    function deployAuthoriserCloneOnChain(DeploySuite memory suite) external {
-        deployLocallyOnChain(declaration(), LibRainDeployDeclaration.emptyIndex(), vm, suite);
+    function deployAuthoriserCloneOnChain(string memory network, DeploySuite memory suite) external {
+        deployLocallyOnChain(
+            LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network}),
+            suite
+        );
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {

@@ -6,7 +6,7 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.36/src/abstract/OffchainAssetReceiptVault.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
 
 import {
     VAULT_DEPLOYER_0_1_1_FIRST_NONCE,
