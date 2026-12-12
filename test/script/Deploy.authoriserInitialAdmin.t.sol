@@ -3,14 +3,14 @@
 pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {BYTECODE_HASH as TIMELOCK_BYTECODE_HASH} from "rain-deploy-0.1.56/src/generated/0_1_18/TimelockController.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
-import {LibTimelockController} from "rain-deploy-0.1.56/src/lib/LibTimelockController.sol";
-import {DEPOSIT_ADMIN} from "rain-vats-0.2.36/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
-import {NonCanonicalInitialAdmin} from "rain-vats-0.2.36/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
+import {DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {BYTECODE_HASH as TIMELOCK_BYTECODE_HASH} from "rain-deploy-0.1.57/src/generated/0_1_18/TimelockController.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {LibTimelockController} from "rain-deploy-0.1.57/src/lib/LibTimelockController.sol";
+import {DEPOSIT_ADMIN} from "rain-vats-0.2.37/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+import {NonCanonicalInitialAdmin} from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
 import {AuthoriserInitialAdminMismatch} from "../../script/Deploy.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserClone} from "../../src/lib/LibAuthoriserClone.sol";
@@ -219,7 +219,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(other);
-            harness.deployAuthoriserCloneOnChain(suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             address timelock = deployProdTimelock(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(
@@ -243,7 +243,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
                 vm.chainId(networks[i].chainId);
                 address timelock = deployProdTimelock(networks[i].chainId);
                 bindAuthoriserInitialAdmin(timelock);
-                harness.deployAuthoriserCloneOnChain(suite);
+                harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
                 vm.prank(timelock);
                 IAccessControl(clone).renounceRole(admins[j], timelock);
                 vm.expectRevert(abi.encodeWithSelector(ExpectedGrantMissing.selector, clone, admins[j], timelock));
@@ -261,7 +261,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            harness.deployAuthoriserCloneOnChain(suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             assertTrue(LibAuthoriserClone.cloneDeployedAddress().code.length > 0, "clone deployed");
             harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);

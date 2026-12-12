@@ -3,11 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
@@ -58,10 +62,13 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         }
         LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, BEACON_OWNER);
-        address[] memory deployed = deployLocally(declared, LibRainDeployDeclaration.emptyIndex(), vm, suite);
-        assertEq(deployed.length, nets.length, "deployed");
-        for (uint256 i = 0; i < deployed.length; i++) {
-            assertEq(deployed[i], instance, nets[i].name);
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        for (uint256 i = 0; i < nets.length; i++) {
+            uint256 preDeploy = vm.snapshotState();
+            address deployed =
+                deployLocally(LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite);
+            assertEq(deployed, instance, nets[i].name);
+            assertTrue(vm.revertToState(preDeploy), nets[i].name);
         }
     }
 

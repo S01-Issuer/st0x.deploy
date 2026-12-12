@@ -4,29 +4,30 @@ pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeploySnapshot} from "rain-deploy-0.1.56/src/lib/LibRainDeploySnapshot.sol";
-import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
+import {LibRainDeploySnapshot} from "rain-deploy-0.1.57/src/lib/LibRainDeploySnapshot.sol";
+import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.56/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.33/src/lib/LibRainDeployClone.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.33/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.34/src/lib/LibRainDeployClone.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.33/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.22/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.23/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.22/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.23/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE
@@ -40,7 +41,7 @@ import {LibST0xOrchestratorProxy} from "../src/generated/LibST0xOrchestratorProx
 import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotCode.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
-import {LibReleasedSuites} from "../src/lib/LibReleasedSuites.sol";
+import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
@@ -68,9 +69,9 @@ import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.so
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.56/src/generated/0_1_29/ConfigRegistry.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.57/src/generated/0_1_29/ConfigRegistry.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
@@ -83,7 +84,7 @@ contract Build is Script, StoxDeploySuites {
     /// a release tag promotes `candidate` (see `script/cut-release.sh`).
     string constant CANDIDATE_TAG = "candidate";
     string constant RECORD_ROOT = "src/generated";
-    string constant LIB_DIR = "src/lib";
+    string constant LIB_DIR = RECORD_ROOT;
 
     /// The newest frozen release: scripts are prod and reference no candidate.
     function deployTag() internal view returns (string memory) {
@@ -115,7 +116,7 @@ contract Build is Script, StoxDeploySuites {
             LibRainDeploy.zoltuAddress(type(StoxWrappedTokenVault).creationCode),
             LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode)
         ];
-        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         LibRainDeploy.etchZoltuFactory(vm);
         for (uint256 i = 0; i < implementations.length; i++) {
             if (implementations[i] == candidates[i]) continue;
@@ -225,7 +226,7 @@ contract Build is Script, StoxDeploySuites {
             CANDIDATE_TAG,
             "UnderlyingSnapshotRoot",
             LibUnderlyingSnapshotCode.ROOT_CREATION_CODE,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
         bytes[] memory shardCodes = LibUnderlyingSnapshotCode.shardCreationCodes();
         for (uint256 i = 0; i < shardCodes.length; i++) {
@@ -235,7 +236,7 @@ contract Build is Script, StoxDeploySuites {
                 CANDIDATE_TAG,
                 string.concat("UnderlyingSnapshotShard", vm.toString(i)),
                 shardCodes[i],
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             );
         }
 
@@ -280,7 +281,11 @@ contract Build is Script, StoxDeploySuites {
         DeployDependency[] memory dependencies
     ) internal {
         bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-                Vm(address(vm)), params, dependencies, LibSafeInvariants.BASE_CHAIN_ID
+                Vm(address(vm)),
+                params,
+                LibRainDeploy.BASE,
+                LibSafeInvariants.BASE_CHAIN_ID,
+                LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())
             );
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
@@ -1046,11 +1051,14 @@ contract Build is Script, StoxDeploySuites {
             initDataPerNetwork: false,
             initData: LibRainDeployClone.noInitDataPerNetwork,
             salt: AUTHORISER_CLONE_SALT,
-            dependencies: two(
-                CLONE_FACTORY_ADDRESS,
-                CLONE_FACTORY_RUNTIME_CODE,
-                LibAuthoriserClone.implementation(),
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
+            dependencies: LibRainDeploy.onNetworks(
+                two(
+                    CLONE_FACTORY_ADDRESS,
+                    CLONE_FACTORY_RUNTIME_CODE,
+                    LibAuthoriserClone.implementation(),
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
+                ),
+                LibStoxDeployNetworks.deploymentNetworks()
             )
         });
         return clones;
@@ -1134,11 +1142,14 @@ contract Build is Script, StoxDeploySuites {
             initDataPerNetwork: true,
             initData: LibEuAuthoriserClone.cloneData,
             salt: salt,
-            dependencies: two(
-                CLONE_FACTORY_ADDRESS,
-                CLONE_FACTORY_RUNTIME_CODE,
-                LibEuAuthoriserClone.implementation(),
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+            dependencies: LibRainDeploy.onNetworks(
+                two(
+                    CLONE_FACTORY_ADDRESS,
+                    CLONE_FACTORY_RUNTIME_CODE,
+                    LibEuAuthoriserClone.implementation(),
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+                ),
+                LibStoxDeployNetworks.deploymentNetworks()
             )
         });
     }
@@ -1156,7 +1167,9 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(),
+                dependencies: LibRainDeploy.onNetworks(
+                    LibProdTokenParams.tokenDependencies(), LibStoxDeployNetworks.deploymentNetworks()
+                ),
                 runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
             });
         }
@@ -1176,7 +1189,10 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                dependencies: LibRainDeploy.onNetworks(
+                    LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                    LibStoxDeployNetworks.deploymentNetworks()
+                ),
                 runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
             });
         }
@@ -1207,7 +1223,7 @@ contract Build is Script, StoxDeploySuites {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
             runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
         });
         return suites;
@@ -1229,7 +1245,7 @@ contract Build is Script, StoxDeploySuites {
             storedBytecodeHash: bytecodeHash,
             storedRuntimeCode: runtimeCode,
             artifactPath: artifactPath,
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""
