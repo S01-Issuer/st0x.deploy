@@ -28,10 +28,10 @@ integrity = "248f995c1ce15aa5d1cd6805d7975ebb05a4db98e5e4cc567dd96b8815f1e012"
 
 [[dependencies]]
 name = "rain-deploy"
-version = "0.1.56"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-deploy/0_1_56_08-12-2026_21:07:54_rain.zip"
-checksum = "4db598bc66470995d0640e656cfc66e783670440dc6259588792abc0b704f742"
-integrity = "968b61a133cf1ac2493ce7e5cfff3a463d769df794fe5e3b7d30051952136583"
+version = "0.1.58"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-deploy/0_1_58_12-12-2026_17:39:49_rain.zip"
+checksum = "58382d4a8eb7b996026ca46de93ad1ec9303f10dba0df017a39d24f96886c323"
+integrity = "61a5f3a08b0c9ac562f8da8e470cccae903714d452f59efcb5360b586eee0e29"
 
 [[dependencies]]
 name = "rain-extrospection"
@@ -49,17 +49,17 @@ integrity = "d73cd56717b85e9a6f5c29d6d6b4857dfa3816238cafbe85c464f9a05e90c406"
 
 [[dependencies]]
 name = "rain-factory"
-version = "0.2.33"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory/0_2_33_08-12-2026_23:05:38_rain.zip"
-checksum = "814d2368c244c17faaa2a12c50b179d3d5a92ba65c4e83f8ff254c05ea6a6acf"
-integrity = "b8b44c28741b0fea2cb5c6b98cd90a0eb297ca6a512b83f89a510db1b43fb68a"
+version = "0.2.35"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory/0_2_35_12-12-2026_18:27:21_rain.zip"
+checksum = "ce371a28a4369aea7e0ab64f65bbac63695bee71c04c311e477a9f0e2756dce2"
+integrity = "145a20ac50face8ef4b96fd799c74e825644085989a99dd1304b4f7f7a0339ed"
 
 [[dependencies]]
 name = "rain-factory-deploy"
-version = "0.2.22"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory-deploy/0_2_22_08-12-2026_23:15:20_rain.factory.zip"
-checksum = "0bd1d54078c4b0049406165b01fc4472fde11a1b77daf2726fe15945ba4ddbc1"
-integrity = "023e77ba1754119c7c467f71e2dcba5ce59d5d7e5c66c881c45a8b21a4bcc2b0"
+version = "0.2.25"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory-deploy/0_2_25_12-12-2026_18:37:02_rain.factory.zip"
+checksum = "e162223863d4bcbb67b805ea50a580f25716901d9bdd7bdfbef5c1d85ffae0eb"
+integrity = "6a3868e74d2e84d3dc04f380fe5fd5ff528fc03f7aac5e7b1522b85fb435a19e"
 
 [[dependencies]]
 name = "rain-intorastring"
@@ -161,10 +161,10 @@ integrity = "d67a0a13e7111af7f350bb98d7b66845e02cc814765cf4cf1180a5de3a8929de"
 
 [[dependencies]]
 name = "rain-vats"
-version = "0.2.36"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-vats/0_2_36_08-12-2026_23:30:41_rain.zip"
-checksum = "1ab9e2d2c36be7ed733380eb2cfba7ccd55b659fd27460f9ee42094ff4ed0ded"
-integrity = "7c21ce9e120658ac9eb3aaf6cd9b5ecb052ed0134e7b537067ecaf94ed319e5d"
+version = "0.2.38"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-vats/0_2_38_12-12-2026_18:41:52_rain.zip"
+checksum = "3ca461189dd302f89a93608c844a4ba560b6bbd10279f7eb9f42823006c08466"
+integrity = "fbefa109bd47cd1601e705aac407d1daf45d2e989896dba74539e198d2908a1e"
 
 [[dependencies]]
 name = "rain-verify-interface"
