@@ -37,6 +37,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LiveBeaconBindingTest} from "../../lib/LiveBeaconBindingTest.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 
 /// @title StoxDeploySuitesTokenSuitesTest
 /// @notice Every token row, production and test alike, is exactly one token suite and one wrapper suite that `Build`
@@ -234,6 +235,29 @@ contract StoxDeploySuitesTokenSuitesTest is LiveBeaconBindingTest, StoxDeploySui
         }
     }
 
+    function testTokenAndWrapperSuitesExpectEachChainsOwnProxyCodeHash() external view {
+        DeployDeclaration memory declared = declaration();
+        DeploySuite[] memory all = build.candidateFactorySuites();
+        string memory key = tokenKey(LibTestTokenRows.allRows()[0]);
+        DeploySuite memory token = suiteNamed(all, key);
+        DeploySuite memory wrapper = suiteNamed(all, string.concat(key, WRAPPER_SUFFIX));
+        RegistryBeaconOnNetwork[] memory tokenBeacons =
+            LibStoxBeaconPerNetwork.live(LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+        RegistryBeaconOnNetwork[] memory wrapperBeacons =
+            LibStoxBeaconPerNetwork.live(LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
+        assertEq(tokenBeacons[0].chainId, LibSafeInvariants.BASE_CHAIN_ID, "base first");
+        for (uint256 i = 1; i < tokenBeacons.length; i++) {
+            uint256 chainId = tokenBeacons[i].chainId;
+            string memory label = vm.toString(chainId);
+            bytes32 tokenHash = expectedBytecodeHash(declared, token, chainId);
+            assertEq(tokenHash, keccak256(tokenBeacons[i].proxyRuntimeCode), label);
+            assertNotEq(tokenHash, keccak256(tokenBeacons[0].proxyRuntimeCode), label);
+            bytes32 wrapperHash = expectedBytecodeHash(declared, wrapper, chainId);
+            assertEq(wrapperHash, keccak256(wrapperBeacons[i].proxyRuntimeCode), label);
+            assertNotEq(wrapperHash, keccak256(wrapperBeacons[0].proxyRuntimeCode), label);
+        }
+    }
+
     function deploySuite(
         DeployDeclaration memory declared,
         DeploySuite[] memory all,
@@ -245,8 +269,7 @@ contract StoxDeploySuitesTokenSuitesTest is LiveBeaconBindingTest, StoxDeploySui
             deployStep(declared, suite)(vm, network.name, DEPLOYER, deployStepData(declared, suite, network.chainId));
         string memory label = string.concat(key, " on ", network.name);
         assertEq(deployed, suite.storedDeployedAddress, label);
-        assertEq(deployed.code, suite.storedRuntimeCode, label);
-        assertEq(deployed.codehash, suite.storedBytecodeHash, label);
+        assertEq(deployed.codehash, expectedBytecodeHash(declared, suite, network.chainId), label);
         return deployed;
     }
 
