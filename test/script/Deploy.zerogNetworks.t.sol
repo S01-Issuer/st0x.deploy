@@ -3,11 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
-import {LibReleasedSuites} from "../../src/lib/LibReleasedSuites.sol";
-import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
+import {LibReleasedSuites} from "../../src/generated/LibReleasedSuites.sol";
+import {DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 
 /// @title DeployZerogNetworksTest
@@ -68,7 +68,7 @@ contract DeployZerogNetworksTest is Test {
     /// @notice Every frozen release runs on every deployment network, 0G
     /// included.
     function testEveryReleaseRunsOnEveryNetwork() external view {
-        DeploySuite[] memory released = LibReleasedSuites.releasedSuites();
+        DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         assertEq(released.length, 183, "every release");
         for (uint256 i = 0; i < released.length; i++) {
             assertRunsOnEveryNetwork(released[i].suite);

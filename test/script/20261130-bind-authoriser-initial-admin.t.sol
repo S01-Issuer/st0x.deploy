@@ -3,14 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.56/src/interface/IMigrationRegistryV5.sol";
-import {LibMigrationRegistry} from "rain-deploy-0.1.56/src/lib/LibMigrationRegistry.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
-import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.56/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.56/src/lib/LibSafeTxBuilderJson.sol";
+import {DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.57/src/interface/IMigrationRegistryV5.sol";
+import {LibMigrationRegistry} from "rain-deploy-0.1.57/src/lib/LibMigrationRegistry.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.57/src/lib/LibSafeFork.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.57/src/lib/LibSafeTxBuilderJson.sol";
 
 import {SafeNotAuthoriserInitialAdminDelegate} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orchestrator-config.s.sol";
@@ -60,7 +60,7 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
         deploy.exposedPreDeployCheck(suite, network);
-        deploy.deployAuthoriserCloneOnChain(suite);
+        deploy.deployAuthoriserCloneOnChain(network.name, suite);
         assertEq(clone.code, suite.storedRuntimeCode, onChain("clone runtime code"));
         assertHoldsEveryAdminRoleOnly(StoxOffchainAssetReceiptVaultAuthorizerV1(clone), admin);
         deploy.exposedPreDeployCheck(suite, network);

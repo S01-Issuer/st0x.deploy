@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.56/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.56/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.56/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.56/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.56/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {ST0xOrchestrator} from "../../../src/concrete/ST0xOrchestrator.sol";
@@ -17,8 +20,15 @@ import {LibStoxConfig, ZeroOrchestratorInitialAdmin} from "../../../src/lib/LibS
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
+import {LiveBeaconBindingTest} from "../../lib/LiveBeaconBindingTest.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
+import {LibST0xOrchestratorProxy} from "../../../src/generated/LibST0xOrchestratorProxy.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 
-contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesOrchestratorProxyTest is LiveBeaconBindingTest, StoxDeploySuites {
     BuildSuitesHarness internal build;
 
     function setUp() public virtual {
@@ -48,6 +58,34 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         assertEq(params, abi.encode(LibProdOrchestratorParams.orchestratorParams()));
     }
 
+    /// Each chain's entry is that chain's live orchestrator beacon; the dependencies are the V8 factory and the
+    /// registry on every network and each chain's live orchestrator implementation on its own network, nothing else.
+    function testProxySuiteBindsEachChainsLiveOrchestratorBeaconAndDependsOnItsImplementation() external view {
+        DeploySuite memory suite = proxySuite();
+        assertBindsLiveBeaconAndDependsOnItsImplementation(
+            suite, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX, V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_30
+        );
+        assertEq(suite.dependencies.length, 3 * LibStoxBeaconPerNetwork.chainIds().length, "dependencies");
+        assertEq(
+            abi.encode(suite.dependencies),
+            abi.encode(LibProdOrchestratorParams.orchestratorDependencies()),
+            "production dependencies"
+        );
+    }
+
+    function testProxySuiteStoresTheProxyOverBasesLiveOrchestratorBeacon() external view {
+        RegistryBeaconOnNetwork[] memory live =
+            LibStoxBeaconPerNetwork.live(LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
+        uint256 matches = 0;
+        for (uint256 i = 0; i < live.length; i++) {
+            if (live[i].chainId != LibSafeInvariants.BASE_CHAIN_ID) continue;
+            matches++;
+            assertEq(proxySuite().storedRuntimeCode, live[i].proxyRuntimeCode, "stored runtime code");
+            assertEq(LibST0xOrchestratorProxy.RUNTIME_CODE, live[i].proxyRuntimeCode, "generated runtime code");
+        }
+        assertEq(matches, 1, "Base");
+    }
+
     function testProxySuiteLandsAtTheInstanceOnEveryNetwork() external {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory suite = proxySuite();
@@ -58,10 +96,14 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         }
         LibTestDeploy.bindBeaconInitialOwner(vm, BEACON_OWNER);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, BEACON_OWNER);
-        address[] memory deployed = deployLocally(declared, LibRainDeployDeclaration.emptyIndex(), vm, suite);
-        assertEq(deployed.length, nets.length, "deployed");
-        for (uint256 i = 0; i < deployed.length; i++) {
-            assertEq(deployed[i], instance, nets[i].name);
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        for (uint256 i = 0; i < nets.length; i++) {
+            uint256 preDeploy = vm.snapshotState();
+            address deployed = deployLocally(
+                LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite
+            );
+            assertEq(deployed, instance, nets[i].name);
+            assertTrue(vm.revertToState(preDeploy), nets[i].name);
         }
     }
 
