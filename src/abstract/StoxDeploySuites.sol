@@ -24,7 +24,7 @@ import {
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
 } from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
-import {LibReleasedSuites} from "../generated/LibReleasedSuites.sol";
+import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
 
 /// @title StoxDeploySuites

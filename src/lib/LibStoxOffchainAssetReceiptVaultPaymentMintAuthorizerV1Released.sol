@@ -13,7 +13,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPENDENCIES
-} from "./0_1_1/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+} from "../generated/0_1_1/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPENDENCIES
-} from "./0_1_31/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+} from "../generated/0_1_31/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
-} from "./0_1_32/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+} from "../generated/0_1_32/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_33_DEPENDENCIES
-} from "./0_1_33/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+} from "../generated/0_1_33/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
 /// @title LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released
 /// @notice Every frozen release of `StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1`: one entry per file in

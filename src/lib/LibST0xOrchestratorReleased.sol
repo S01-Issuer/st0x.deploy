@@ -13,7 +13,7 @@ import {
     CREATION_CODE as ST0xOrchestrator_0_1_30_CREATION_CODE,
     RUNTIME_CODE as ST0xOrchestrator_0_1_30_RUNTIME_CODE,
     DEPENDENCIES as ST0xOrchestrator_0_1_30_DEPENDENCIES
-} from "./0_1_30/ST0xOrchestrator.sol";
+} from "../generated/0_1_30/ST0xOrchestrator.sol";
 
 import {
     DEPLOYED_ADDRESS as ST0xOrchestrator_0_1_31_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as ST0xOrchestrator_0_1_31_CREATION_CODE,
     RUNTIME_CODE as ST0xOrchestrator_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as ST0xOrchestrator_0_1_31_DEPENDENCIES
-} from "./0_1_31/ST0xOrchestrator.sol";
+} from "../generated/0_1_31/ST0xOrchestrator.sol";
 
 import {
     DEPLOYED_ADDRESS as ST0xOrchestrator_0_1_32_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as ST0xOrchestrator_0_1_32_CREATION_CODE,
     RUNTIME_CODE as ST0xOrchestrator_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as ST0xOrchestrator_0_1_32_DEPENDENCIES
-} from "./0_1_32/ST0xOrchestrator.sol";
+} from "../generated/0_1_32/ST0xOrchestrator.sol";
 
 import {
     DEPLOYED_ADDRESS as ST0xOrchestrator_0_1_33_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as ST0xOrchestrator_0_1_33_CREATION_CODE,
     RUNTIME_CODE as ST0xOrchestrator_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as ST0xOrchestrator_0_1_33_DEPENDENCIES
-} from "./0_1_33/ST0xOrchestrator.sol";
+} from "../generated/0_1_33/ST0xOrchestrator.sol";
 
 /// @title LibST0xOrchestratorReleased
 /// @notice Every frozen release of `ST0xOrchestrator`: one entry per file in

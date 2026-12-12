@@ -13,7 +13,7 @@ import {
     CREATION_CODE as StoxReceipt_0_1_1_CREATION_CODE,
     RUNTIME_CODE as StoxReceipt_0_1_1_RUNTIME_CODE,
     DEPENDENCIES as StoxReceipt_0_1_1_DEPENDENCIES
-} from "./0_1_1/StoxReceipt.sol";
+} from "../generated/0_1_1/StoxReceipt.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxReceipt_0_1_30_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as StoxReceipt_0_1_30_CREATION_CODE,
     RUNTIME_CODE as StoxReceipt_0_1_30_RUNTIME_CODE,
     DEPENDENCIES as StoxReceipt_0_1_30_DEPENDENCIES
-} from "./0_1_30/StoxReceipt.sol";
+} from "../generated/0_1_30/StoxReceipt.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxReceipt_0_1_31_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as StoxReceipt_0_1_31_CREATION_CODE,
     RUNTIME_CODE as StoxReceipt_0_1_31_RUNTIME_CODE,
     DEPENDENCIES as StoxReceipt_0_1_31_DEPENDENCIES
-} from "./0_1_31/StoxReceipt.sol";
+} from "../generated/0_1_31/StoxReceipt.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxReceipt_0_1_32_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as StoxReceipt_0_1_32_CREATION_CODE,
     RUNTIME_CODE as StoxReceipt_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as StoxReceipt_0_1_32_DEPENDENCIES
-} from "./0_1_32/StoxReceipt.sol";
+} from "../generated/0_1_32/StoxReceipt.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxReceipt_0_1_33_DEPLOYED_ADDRESS,
@@ -45,7 +45,7 @@ import {
     CREATION_CODE as StoxReceipt_0_1_33_CREATION_CODE,
     RUNTIME_CODE as StoxReceipt_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as StoxReceipt_0_1_33_DEPENDENCIES
-} from "./0_1_33/StoxReceipt.sol";
+} from "../generated/0_1_33/StoxReceipt.sol";
 
 /// @title LibStoxReceiptReleased
 /// @notice Every frozen release of `StoxReceipt`: one entry per file in
