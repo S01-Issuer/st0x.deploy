@@ -1053,11 +1053,11 @@ contract Build is Script, StoxDeploySuites {
             salt: AUTHORISER_CLONE_SALT,
             dependencies: LibRainDeploy.onNetworks(
                 two(
-                CLONE_FACTORY_ADDRESS,
-                CLONE_FACTORY_RUNTIME_CODE,
-                LibAuthoriserClone.implementation(),
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
-            ),
+                    CLONE_FACTORY_ADDRESS,
+                    CLONE_FACTORY_RUNTIME_CODE,
+                    LibAuthoriserClone.implementation(),
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
+                ),
                 LibStoxDeployNetworks.deploymentNetworks()
             )
         });
@@ -1144,11 +1144,11 @@ contract Build is Script, StoxDeploySuites {
             salt: salt,
             dependencies: LibRainDeploy.onNetworks(
                 two(
-                CLONE_FACTORY_ADDRESS,
-                CLONE_FACTORY_RUNTIME_CODE,
-                LibEuAuthoriserClone.implementation(),
-                V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
-            ),
+                    CLONE_FACTORY_ADDRESS,
+                    CLONE_FACTORY_RUNTIME_CODE,
+                    LibEuAuthoriserClone.implementation(),
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+                ),
                 LibStoxDeployNetworks.deploymentNetworks()
             )
         });
