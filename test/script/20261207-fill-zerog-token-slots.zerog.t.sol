@@ -4,9 +4,9 @@ pragma solidity =0.8.25;
 
 import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensions/IERC20Metadata.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.57/src/lib/LibSafeTxBuilderJson.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
+import {SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.58/src/lib/LibSafeTxBuilderJson.sol";
 import {ICloneableV2} from "rain-factory-0.2.34/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
