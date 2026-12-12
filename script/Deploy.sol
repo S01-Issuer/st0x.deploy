@@ -98,8 +98,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
             }
         } else if (isBeaconOwnerSuite(name)) {
             address bound = LibStoxConfig.beaconInitialOwner();
-            if (bound != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
-                revert BeaconInitialOwnerMismatch(bound, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+            address expected = governanceTimelock();
+            if (bound != expected) {
+                revert BeaconInitialOwnerMismatch(bound, expected);
             }
             checkGovernanceTimelock();
         } else if (name == keccak256(bytes(AUTHORISER))) {
@@ -146,7 +147,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            governanceTimelock(),
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
         );
@@ -161,7 +162,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            governanceTimelock(),
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
         );
@@ -174,7 +175,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the receipt beacon upgrades every receipt behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            governanceTimelock(),
             LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
@@ -200,13 +201,17 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         checkGovernanceTimelock();
     }
 
+    function governanceTimelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
+    }
+
     /// @notice Reverts unless the governance timelock that owns the beacons and token RBACs has its pinned code,
     /// delay and roles, with the chain's pinned Safe address as proposer; the Safe's own policy is not checked here.
     /// @dev `AccessControl` cannot list a role's members, so this proves the Safe holds its roles, not that no other
     /// account holds them.
     function checkGovernanceTimelock() internal view {
         LibTimelockInvariants.assertTimelockState(
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
+            governanceTimelock(), LibSafeInvariants.safeForChainId(block.chainid)
         );
     }
 
