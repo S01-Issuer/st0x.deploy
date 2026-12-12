@@ -6,11 +6,11 @@ import {DeployDeclaration, RainDeploySuitesBase} from "rain-deploy-0.1.58/src/ab
 import {ExternalDeployment} from "rain-deploy-0.1.58/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.23/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
@@ -18,7 +18,7 @@ import {
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.23/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.25/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH

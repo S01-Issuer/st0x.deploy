@@ -6,7 +6,7 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
 import {
     LibRainDeployZoltuMechanism,

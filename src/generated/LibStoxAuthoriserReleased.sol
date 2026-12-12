@@ -10,7 +10,7 @@ import {
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {CLONE_MECHANISM} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
+import {CLONE_MECHANISM} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxAuthoriser_0_1_33_DEPLOYED_ADDRESS,

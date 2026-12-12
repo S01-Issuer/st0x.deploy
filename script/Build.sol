@@ -11,23 +11,23 @@ import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.58/s
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
-import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.34/src/lib/LibRainDeployClone.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
+import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.35/src/lib/LibRainDeployClone.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyDeploy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContract.sol";
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.23/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.23/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.25/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE

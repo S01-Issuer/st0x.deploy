@@ -49,17 +49,17 @@ integrity = "d73cd56717b85e9a6f5c29d6d6b4857dfa3816238cafbe85c464f9a05e90c406"
 
 [[dependencies]]
 name = "rain-factory"
-version = "0.2.34"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory/0_2_34_09-12-2026_22:11:30_rain.zip"
-checksum = "f60e258656b23359758946e5aee7fa384958a58cba040eb7b80ecab417f9198d"
-integrity = "1dcebdbcf3621ff7ac658872ed4a0a0d43661a2f4006db3b13cc5e6ba95e6b85"
+version = "0.2.35"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory/0_2_35_12-12-2026_18:27:21_rain.zip"
+checksum = "ce371a28a4369aea7e0ab64f65bbac63695bee71c04c311e477a9f0e2756dce2"
+integrity = "145a20ac50face8ef4b96fd799c74e825644085989a99dd1304b4f7f7a0339ed"
 
 [[dependencies]]
 name = "rain-factory-deploy"
-version = "0.2.23"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory-deploy/0_2_23_10-12-2026_04:53:00_rain.factory.zip"
-checksum = "124ec72b63711c47586132a45a9d790bc36f8da40597490e018e59520ef531a2"
-integrity = "72a7943919253c098054d8447c8cffc3c8de9f94a8aebd13f7f73e3d6638071f"
+version = "0.2.25"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-factory-deploy/0_2_25_12-12-2026_18:37:02_rain.factory.zip"
+checksum = "e162223863d4bcbb67b805ea50a580f25716901d9bdd7bdfbef5c1d85ffae0eb"
+integrity = "6a3868e74d2e84d3dc04f380fe5fd5ff528fc03f7aac5e7b1522b85fb435a19e"
 
 [[dependencies]]
 name = "rain-intorastring"
@@ -161,10 +161,10 @@ integrity = "d67a0a13e7111af7f350bb98d7b66845e02cc814765cf4cf1180a5de3a8929de"
 
 [[dependencies]]
 name = "rain-vats"
-version = "0.2.37"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-vats/0_2_37_10-12-2026_05:03:06_rain.zip"
-checksum = "a0291004661fd754f0741aa6231ff2e4a9b9c40ac1de3125195f9c95102033bf"
-integrity = "900258160ddd02ae8bdccc87574725f566096d0676cd525a80f1b7f4ede8919d"
+version = "0.2.38"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-vats/0_2_38_12-12-2026_18:41:52_rain.zip"
+checksum = "3ca461189dd302f89a93608c844a4ba560b6bbd10279f7eb9f42823006c08466"
+integrity = "fbefa109bd47cd1601e705aac407d1daf45d2e989896dba74539e198d2908a1e"
 
 [[dependencies]]
 name = "rain-verify-interface"

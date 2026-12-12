@@ -7,14 +7,14 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
 import {SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.58/src/lib/LibSafeTxBuilderJson.sol";
-import {ICloneableV2} from "rain-factory-0.2.34/src/interface/ICloneableV2.sol";
+import {ICloneableV2} from "rain-factory-0.2.35/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.37/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.37/src/interface/IReceiptV3.sol";
+} from "rain-vats-0.2.38/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.38/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.38/src/interface/IReceiptV3.sol";
 
 import {bindBeaconInitialOwnerDeclaration} from "../../script/20261022-bind-beacon-initial-owner.s.sol";
 import {orchestratorAdminToTimelockDeclaration} from "../../script/20261006-orchestrator-admin-to-timelock.s.sol";
