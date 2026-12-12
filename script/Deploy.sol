@@ -191,13 +191,17 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
         OffchainAssetReceiptVaultRbacV1 memory rbac =
             LibOffchainAssetReceiptVaultRbac.decodeCanonical(LibRegistryAuthority.ROOT_AUTHORITY, rbacName, value);
-        if (rbac.owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
-            revert RbacOwnerMismatch(rbacName, rbac.owner, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        if (rbac.owner != governanceTimelock()) {
+            revert RbacOwnerMismatch(rbacName, rbac.owner, governanceTimelock());
         }
         if (address(rbac.authorizer) != expectedAuthorizer) {
             revert RbacAuthorizerMismatch(rbacName, address(rbac.authorizer), expectedAuthorizer);
         }
         checkGovernanceTimelock();
+    }
+
+    function governanceTimelock() internal view returns (address) {
+        return LibTimelockInvariants.timelockForChainId(block.chainid);
     }
 
     /// @notice Reverts unless the governance timelock that owns the beacons and token RBACs has its pinned code,
