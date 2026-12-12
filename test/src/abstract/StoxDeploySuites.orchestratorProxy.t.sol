@@ -21,6 +21,7 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 import {LiveBeaconBindingTest} from "../../lib/LiveBeaconBindingTest.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibST0xOrchestratorProxy} from "../../../src/generated/LibST0xOrchestratorProxy.sol";
@@ -49,8 +50,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is LiveBeaconBindingTest, StoxDep
 
     function deployInstance() external returns (address) {
         LibRainDeploy.etchZoltuFactory(vm);
-        LibTestOrchestratorDeploy.deployBeacon();
-        return LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
+        return LibTestOrchestratorDeploy.deployAll(vm, makeAddr("deployer"));
     }
 
     function testProxySuiteDeploysTheProductionParams() external view {
@@ -99,6 +99,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is LiveBeaconBindingTest, StoxDep
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
+            vm.chainId(nets[i].chainId);
+            LibLocalProdState.beacons(vm, nets[i].chainId);
             address deployed = deployLocally(
                 LocalDeployContext({d: declared, index: index, vm: vm, network: nets[i].name}), suite
             );
