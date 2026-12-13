@@ -71,7 +71,9 @@ contract LibProdTokenParamsTest is Test {
                 assertEq(params[i].beaconPerNetwork[j].chainId, ids[j], configs[i].underlying);
                 assertEq(
                     params[i].beaconPerNetwork[j].beacon,
-                    LibBeaconInvariants.prodDerivedBeaconsForChainId(ids[j])[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                    LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                        ids[j]
+                    )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
                     configs[i].underlying
                 );
             }
@@ -122,10 +124,7 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryAndRegistryEverywhereAndEachChainsLiveVaultImplementation()
-        external
-        pure
-    {
+    function testDependenciesAreTheV8FactoryAndRegistryEverywhereAndEachChainsLiveVaultImplementation() external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
@@ -140,7 +139,9 @@ contract LibProdTokenParamsTest is Test {
             assertEq(dep.networks[0], networks[i], networks[i]);
             assertEq(
                 dep.dependency.deployedAddress,
-                LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                    ids[i]
+                )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
                 networks[i]
             );
             assertEq(dep.dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30, networks[i]);

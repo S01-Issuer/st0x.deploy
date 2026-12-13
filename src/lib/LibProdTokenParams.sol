@@ -91,7 +91,9 @@ library LibProdTokenParams {
     /// @notice The V8 factory and the registry on every network, and each chain's live receipt-vault implementation.
     function tokenDependencies() internal pure returns (NetworkDependency[] memory) {
         return LibStoxBeaconPerNetwork.dependencies(
-            factoryAndRegistry(), LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX, V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
+            factoryAndRegistry(),
+            LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX,
+            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
         );
     }
 
@@ -110,9 +112,10 @@ library LibProdTokenParams {
 
     /// @notice The wrapped-token-vault beacon new wrappers deploy behind on this chain.
     function wrapperBeacon() internal view returns (address) {
-        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[
-            LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX
-        ];
+        return
+            LibBeaconInvariants.prodBeaconsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
     }
 
     /// @notice The V8 factory and the registry on every network, each chain's live wrapped-token-vault

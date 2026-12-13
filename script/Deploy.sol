@@ -156,12 +156,12 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[
-                LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX
-            ],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
-                LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX
-            ]
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
         );
         checkGovernanceTimelock();
     }
@@ -175,12 +175,12 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[
-                LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX
-            ],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[
-                LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX
-            ]
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
         );
         address receiptBeacon = boundAddress(LibStoxConfig.RECEIPT_BEACON_NAME);
         address expectedReceiptBeacon =
@@ -192,7 +192,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
         bytes32 rbacName = region == Region.US ? LibStoxConfig.RBAC_US_NAME : LibStoxConfig.RBAC_EU_NAME;
