@@ -90,10 +90,13 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     function testAuthoriserSuiteDeploysTheCloneOnEveryNetwork() external {
         DeploySuite memory suite = authoriserSuite();
         bindAuthoriserInitialAdmin(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
-        SupportedNetwork[] memory nets = networks();
+        LocalDeployContext memory ctx = context("");
+        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(ctx.d.networks);
+        assertTrue(nets.length > 0, "networks");
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
-            address deployed = deployLocally(context(nets[i].name), suite);
+            ctx.network = nets[i].name;
+            address deployed = deployLocally(ctx, suite);
             assertEq(deployed, LibAuthoriserClone.cloneDeployedAddress(), nets[i].name);
             assertEq(deployed.code, suite.storedRuntimeCode, nets[i].name);
             assertEq(deployed.codehash, suite.storedBytecodeHash, nets[i].name);
