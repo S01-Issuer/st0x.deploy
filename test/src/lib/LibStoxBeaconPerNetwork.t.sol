@@ -9,6 +9,7 @@ import {RegistryBeaconOnNetwork} from "rain-factory-0.2.35/src/lib/LibRainDeploy
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibLiveBeaconUpgrade} from "../../../src/lib/LibLiveBeaconUpgrade.sol";
 
 contract LibStoxBeaconPerNetworkTest is Test {
     function testChainIdsAreTheDeploymentNetworksChainIdsInOrder() external pure {
@@ -35,41 +36,28 @@ contract LibStoxBeaconPerNetworkTest is Test {
                 );
                 assertEq(entries[i].proxyRuntimeCode, proxy, "proxy runtime code");
                 assertEq(entries[i].proxyCodeHash, keccak256(proxy), "proxy codehash");
-                assertEq(
-                    entries[i].implementation,
-                    LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[slot],
-                    "implementation"
-                );
+                assertEq(entries[i].implementation, LibLiveBeaconUpgrade.implementations()[slot], "implementation");
             }
         }
     }
 
-    function testFuzzDependenciesAreTheInvariantEverywhereThenEachChainsImplementationOnItsNetworkOnly(
+    function testFuzzDependenciesAreTheInvariantThenTheUpgradeImplementationEverywhere(
         DeployDependency[] memory invariant,
-        uint256 slot,
-        bytes memory runtimeCode
+        uint256 slot
     ) external pure {
         slot = bound(slot, 0, 3);
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
-        uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(names));
-        NetworkDependency[] memory deps = LibStoxBeaconPerNetwork.dependencies(invariant, slot, runtimeCode);
-        assertEq(deps.length, invariant.length + names.length, "dependencies");
+        NetworkDependency[] memory deps = LibStoxBeaconPerNetwork.dependencies(invariant, slot);
+        assertEq(deps.length, invariant.length + 1, "dependencies");
         for (uint256 i = 0; i < invariant.length; i++) {
             assertEq(deps[i].networks, names, "invariant networks");
             assertEq(deps[i].dependency.deployedAddress, invariant[i].deployedAddress, "invariant address");
             assertEq(deps[i].dependency.runtimeCode, invariant[i].runtimeCode, "invariant code");
         }
-        for (uint256 i = 0; i < names.length; i++) {
-            NetworkDependency memory dep = deps[invariant.length + i];
-            assertEq(dep.networks.length, 1, names[i]);
-            assertEq(dep.networks[0], names[i], names[i]);
-            assertEq(
-                dep.dependency.deployedAddress,
-                LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[slot],
-                names[i]
-            );
-            assertEq(dep.dependency.runtimeCode, runtimeCode, names[i]);
-        }
+        NetworkDependency memory upgrade = deps[invariant.length];
+        assertEq(upgrade.networks, names, "upgrade networks");
+        assertEq(upgrade.dependency.deployedAddress, LibLiveBeaconUpgrade.implementations()[slot], "upgrade address");
+        assertEq(upgrade.dependency.runtimeCode, LibLiveBeaconUpgrade.runtimeCodes()[slot], "upgrade code");
     }
 
     function testFuzzOnNetworkRequiresTheDependencyOnThatNetworkOnly(

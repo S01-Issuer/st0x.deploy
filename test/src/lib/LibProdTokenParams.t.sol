@@ -133,28 +133,17 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryAndRegistryEverywhereAndEachChainsLiveVaultImplementation() external pure {
+    function testDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeVaultImplementationEverywhere() external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
-        assertEq(deps.length, 2 + networks.length, "dependencies");
+        assertEq(deps.length, 3, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
-        for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory dep = deps[2 + i];
-            assertEq(dep.networks.length, 1, networks[i]);
-            assertEq(dep.networks[0], networks[i], networks[i]);
-            assertEq(
-                dep.dependency.deployedAddress,
-                LibBeaconInvariants.prodExpectedImplementationsForChainId(
-                    ids[i]
-                )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
-                networks[i]
-            );
-            assertEq(dep.dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30, networks[i]);
-        }
+        assertEq(deps[2].networks, networks, "vault networks");
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_34, "vault address");
+        assertEq(deps[2].dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34, "vault code");
     }
 
     function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {
@@ -166,37 +155,28 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
     }
 
-    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachChainsLiveWrapperImplementationAndItsToken(
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryTheUpgradeWrapperImplementationAndItsToken(
         address token
     ) external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
-        assertEq(deps.length, 2 + 2 * networks.length, "dependencies");
+        assertEq(deps.length, 3 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].dependency.runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE, "factory code");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
+        assertEq(deps[2].networks, networks, "wrapper networks");
+        assertEq(
+            deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_34, "wrapper address"
+        );
+        assertEq(
+            deps[2].dependency.runtimeCode, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34, "wrapper code"
+        );
         for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory implementation = deps[2 + i];
-            assertEq(implementation.networks.length, 1, networks[i]);
-            assertEq(implementation.networks[0], networks[i], networks[i]);
-            assertEq(
-                implementation.dependency.deployedAddress,
-                LibBeaconInvariants.prodExpectedImplementationsForChainId(
-                    ids[i]
-                )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
-                networks[i]
-            );
-            assertEq(
-                implementation.dependency.runtimeCode,
-                LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1,
-                networks[i]
-            );
-
-            NetworkDependency memory tokenDep = deps[2 + networks.length + i];
+            NetworkDependency memory tokenDep = deps[3 + i];
             assertEq(tokenDep.networks.length, 1, networks[i]);
             assertEq(tokenDep.networks[0], networks[i], networks[i]);
             assertEq(tokenDep.dependency.deployedAddress, token, networks[i]);
