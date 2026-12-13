@@ -4,6 +4,8 @@ pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.59/src/interface/IMigrationRegistryV5.sol";
 import {LibMigrationRegistry} from "rain-deploy-0.1.59/src/lib/LibMigrationRegistry.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
@@ -37,25 +39,25 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 /// config record and the root's unscoped approval of the Safe written on the
 /// fork, then the authoriser clone deployed against the binding. The expected
 /// admin is the timelock derived from the chain's Safe.
-contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFixture, StoxAuthorizerInitTest {
-    BuildSuitesHarness internal build;
-    DeployPreDeployCheckHarness internal deploy;
+contract BindAuthoriserInitialAdminTest is
+    RevokeServiceSignerDepositWithdrawFixture,
+    StoxAuthorizerInitTest,
+    DeployPreDeployCheckHarness
+{
     bytes internal sAuthoriserSuite;
+    bytes internal sNetworks;
 
     function setUp() external {
-        build = new BuildSuitesHarness();
-        deploy = new DeployPreDeployCheckHarness();
-        vm.makePersistent(address(build));
-        vm.makePersistent(address(deploy));
-        sAuthoriserSuite = abi.encode(build.authoriserSuite());
+        sAuthoriserSuite = abi.encode(new BuildSuitesHarness().authoriserSuite());
+        sNetworks = abi.encode(this.deployNetworkConfigs());
     }
 
     function onChain(string memory message) internal view returns (string memory) {
         return string.concat(vm.toString(block.chainid), ": ", message);
     }
 
-    function networkConfig(DeployPreDeployCheckHarness deploy) internal view returns (SupportedNetwork memory) {
-        SupportedNetwork[] memory networks = deploy.deployNetworkConfigs();
+    function networkConfig() internal view returns (SupportedNetwork memory) {
+        SupportedNetwork[] memory networks = abi.decode(sNetworks, (SupportedNetwork[]));
         for (uint256 i = 0; i < networks.length; i++) {
             if (networks[i].chainId == block.chainid) return networks[i];
         }
@@ -65,19 +67,20 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
     /// @notice The authoriser clone deploy against the bound admin: the deploy
     /// check accepts it, the clone lands at its one address with the admin
     /// holding every `_ADMIN` role, and the check accepts the landed clone.
-    function assertAuthoriserCloneDeploys(address admin) internal {
+    function assertAuthoriserCloneDeploys(LocalDeployContext memory ctx, address admin) internal {
         DeploySuite memory suite = abi.decode(sAuthoriserSuite, (DeploySuite));
-        SupportedNetwork memory network = networkConfig(deploy);
+        SupportedNetwork memory network = networkConfig();
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
-        deploy.exposedPreDeployCheck(suite, network);
-        deploy.deployAuthoriserCloneOnChain(network.name, suite);
+        this.exposedPreDeployCheck(suite, network);
+        ctx.network = network.name;
+        deployLocallyOnChain(ctx, suite);
         assertEq(clone.code, suite.storedRuntimeCode, onChain("clone runtime code"));
         assertHoldsEveryAdminRoleOnly(StoxOffchainAssetReceiptVaultAuthorizerV1(clone), admin);
-        deploy.exposedPreDeployCheck(suite, network);
+        this.exposedPreDeployCheck(suite, network);
     }
 
-    function assertBundle(string memory network) internal returns (address) {
+    function assertBundle(LocalDeployContext memory ctx, string memory network) internal returns (address) {
         LibTestPreBackfillFork.select(vm, network);
         BindAuthoriserInitialAdminHarness script = new BindAuthoriserInitialAdminHarness(network);
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
@@ -124,7 +127,7 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMigrationLine.selector, id));
         script.callPreflight();
 
-        assertAuthoriserCloneDeploys(timelock);
+        assertAuthoriserCloneDeploys(ctx, timelock);
         return timelock;
     }
 
@@ -170,8 +173,13 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
         string[] memory networks = LibStoxDeployNetworks.networksBeforeZerog();
         address[] memory bound = new address[](networks.length);
         address baseAdmin;
+        LocalDeployContext memory ctx =
+            LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""});
+        LibRainDeployDeclaration.buildIndex(ctx.d, ctx.index);
         for (uint256 i = 0; i < networks.length; i++) {
-            bound[i] = assertBundle(networks[i]);
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+            bound[i] = assertBundle(ctx, networks[i]);
+            LibRainDeployMemory.reclaim(pointer);
             if (block.chainid == LibSafeInvariants.BASE_CHAIN_ID) baseAdmin = bound[i];
         }
         assertTrue(baseAdmin != address(0), "Base bound");
