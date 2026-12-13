@@ -149,7 +149,7 @@ contract LibProdTokenParamsTest is Test {
     function testDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeVaultImplementationEverywhere() external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        assertEq(deps.length, 3, "dependencies");
+        assertEq(deps.length, 3 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[1].networks, networks, "registry networks");
@@ -157,6 +157,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[2].networks, networks, "vault networks");
         assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_34, "vault address");
         assertEq(deps[2].dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34, "vault code");
+        assertBeaconPlacements(deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
     function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {
@@ -175,7 +176,7 @@ contract LibProdTokenParamsTest is Test {
         NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
-        assertEq(deps.length, 3 + networks.length, "dependencies");
+        assertEq(deps.length, 3 + 2 * networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].dependency.runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE, "factory code");
@@ -187,8 +188,9 @@ contract LibProdTokenParamsTest is Test {
         assertEq(
             deps[2].dependency.runtimeCode, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34, "wrapper code"
         );
+        assertBeaconPlacements(deps, 3, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
         for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory tokenDep = deps[3 + i];
+            NetworkDependency memory tokenDep = deps[3 + networks.length + i];
             assertEq(tokenDep.networks.length, 1, networks[i]);
             assertEq(tokenDep.networks[0], networks[i], networks[i]);
             assertEq(tokenDep.dependency.deployedAddress, token, networks[i]);
@@ -233,6 +235,19 @@ contract LibProdTokenParamsTest is Test {
             );
             assertEq(token.owner(), us ? US_OWNER : EU_OWNER, "owner");
             assertEq(address(token.authorizer()), address(us ? usAuthorizer : euAuthorizer), "authorizer");
+        }
+    }
+
+    function assertBeaconPlacements(NetworkDependency[] memory deps, uint256 offset, uint256 slot) internal pure {
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
+        for (uint256 i = 0; i < networks.length; i++) {
+            NetworkDependency memory placement = deps[offset + i];
+            DeployDependency memory expected = LibStoxBeaconPerNetwork.beaconPlacement(ids[i], slot);
+            assertEq(placement.networks.length, 1, networks[i]);
+            assertEq(placement.networks[0], networks[i], networks[i]);
+            assertEq(placement.dependency.deployedAddress, expected.deployedAddress, networks[i]);
+            assertEq(placement.dependency.runtimeCode, expected.runtimeCode, networks[i]);
         }
     }
 }
