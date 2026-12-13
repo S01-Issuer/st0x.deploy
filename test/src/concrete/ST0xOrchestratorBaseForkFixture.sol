@@ -89,7 +89,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, OWNER);
         recipient = new MockMintRecipient(true);
         _makeGuardPass();
-        LibTestOrchestratorDeploy.deployBeacon();
+        LibTestOrchestratorDeploy.deployBeacon(vm);
         orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
 
         _mockToken(TOKEN, tokenSymbol());

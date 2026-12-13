@@ -62,7 +62,7 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         deployKey = LibProdDeployV4.BEACON_INITIAL_OWNER;
 
         LibRainDeploy.etchZoltuFactory(vm);
-        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon();
+        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon(vm);
     }
 
     function deployInstance() internal returns (IAccessControl) {

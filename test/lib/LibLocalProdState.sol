@@ -18,6 +18,7 @@ import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../../src/lib/LibEuAuthoriserClone.sol";
 import {ContractRoles, LibIdealRoles} from "../../src/lib/LibIdealRoles.sol";
+import {LibLiveBeaconUpgrade} from "../../src/lib/LibLiveBeaconUpgrade.sol";
 import {LibOrchestratorInvariants} from "../../src/lib/LibOrchestratorInvariants.sol";
 import {LibProdBeacons0_1_1} from "../../src/lib/LibProdBeacons0_1_1.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -133,6 +134,32 @@ library LibLocalProdState {
                 vm.prank(owner);
                 beacon.transferOwnership(chainTimelock);
             }
+        }
+    }
+
+    /// @notice `beacons`, then `upgradeBeacons`.
+    function upgradedBeacons(Vm vm, uint256 chainId) internal {
+        beacons(vm, chainId);
+        upgradeBeacons(vm, chainId);
+    }
+
+    /// @notice The chain's live beacons, as they stand, upgraded by their owner to the `LibLiveBeaconUpgrade`
+    /// implementations.
+    function upgradeBeacons(Vm vm, uint256 chainId) internal {
+        LibRainDeploy.etchZoltuFactory(vm);
+        address[4] memory impls = LibLiveBeaconUpgrade.implementations();
+        bytes[4] memory creationCodes = [
+            LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_0_1_34,
+            LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_0_1_34,
+            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_0_1_34,
+            LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_0_1_34
+        ];
+        address[4] memory live = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
+        for (uint256 i = 0; i < live.length; i++) {
+            require(deployOnce(creationCodes[i], impls[i]) == impls[i], "upgrade implementation address");
+            UpgradeableBeacon beacon = UpgradeableBeacon(live[i]);
+            vm.prank(beacon.owner());
+            beacon.upgradeTo(impls[i]);
         }
     }
 
