@@ -86,8 +86,9 @@ contract DeployTokenBindingsTest is Test {
         if (implementation.code.length == 0) {
             vm.etch(implementation, hex"00");
         }
+        UpgradeableBeacon beacon = UpgradeableBeacon(liveBeacon(slot));
         vm.prank(chainTimelock());
-        UpgradeableBeacon(liveBeacon(slot)).upgradeTo(implementation);
+        beacon.upgradeTo(implementation);
     }
 
     /// The live beacon at `slot` handed by its owner to `owner`, renounced for the zero address.
