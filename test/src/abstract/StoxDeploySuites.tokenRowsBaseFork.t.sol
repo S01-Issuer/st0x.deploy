@@ -11,6 +11,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthor
 import {ICloneableFactoryV7} from "rain-factory-0.2.35/src/interface/ICloneableFactoryV7.sol";
 import {RegistryBeaconProxyParams} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
+import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
@@ -31,7 +32,10 @@ import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTokenMetadata, TokenMetadataState} from "../../../src/lib/LibTokenMetadata.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarness.sol";
@@ -126,9 +130,9 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         return dispatch(declared, build.candidateSuite(key));
     }
 
-    /// The release a token deploy needs: the timelock, the underlying snapshot, the implementations and the beacons,
-    /// with the root authority's bindings. In its own call frame, because the declaration is large and memory is only
-    /// freed when a frame returns.
+    /// The release a token deploy needs: the timelock, the underlying snapshot and the facet, Base's live beacons
+    /// upgraded to the `LibLiveBeaconUpgrade` implementations and owned by its timelock, with the root authority's
+    /// bindings. In its own call frame, because the declaration is large and memory is only freed when a frame returns.
     function deployRelease() external {
         DeployDeclaration memory declared = declaration();
         bind(
@@ -137,23 +141,26 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
             abi.encode(LibSafeInvariants.safeForChainId(base.chainId))
         );
         assertEq(dispatch(declared, GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
-        bind(
-            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
-            "address",
-            abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
-        );
         dispatch(declared, build.candidateUnderlyingSnapshotRootSuite());
         DeploySuite[] memory shards = build.candidateUnderlyingSnapshotShardSuites();
         for (uint256 i = 0; i < shards.length; i++) {
             dispatch(declared, shards[i]);
         }
         dispatch(declared, FACET);
-        dispatch(declared, RECEIPT);
-        dispatch(declared, RECEIPT_VAULT);
-        address receiptBeacon = dispatch(declared, RECEIPT_BEACON);
-        address vaultBeacon = dispatch(declared, RECEIPT_VAULT_BEACON);
-        bind(LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon));
-        bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(receiptBeacon));
+        LibLocalProdState.upgradeBeacons(vm, base.chainId);
+        address[4] memory live = LibBeaconInvariants.prodDerivedBeaconsForChainId(base.chainId);
+        address timelock = LibTimelockInvariants.timelockForChainId(base.chainId);
+        for (uint256 i = 0; i < live.length; i++) {
+            address owner = UpgradeableBeacon(live[i]).owner();
+            if (owner != timelock) {
+                vm.prank(owner);
+                UpgradeableBeacon(live[i]).transferOwnership(timelock);
+            }
+        }
+        bind(
+            LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(live[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX])
+        );
+        bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(live[LibBeaconInvariants.RECEIPT_BEACON_INDEX]));
         bindRbac(LibStoxConfig.RBAC_US_NAME, LibAuthoriserInvariants.authoriserForChainId(base.chainId));
         bindRbac(LibStoxConfig.RBAC_EU_NAME, LibAuthoriserInvariants.euAuthoriserForChainId(base.chainId));
     }
