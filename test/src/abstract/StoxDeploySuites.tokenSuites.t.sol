@@ -30,6 +30,9 @@ import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConf
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibLiveBeaconUpgrade} from "../../../src/lib/LibLiveBeaconUpgrade.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
@@ -124,23 +127,36 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         return index;
     }
 
+    /// The code hash of the one dependency of `suite` at `dependency` required on `network`.
+    function dependencyCodeHashOn(DeploySuite memory suite, address dependency, string memory network)
+        internal
+        pure
+        returns (bytes32)
+    {
+        uint256 matches = 0;
+        bytes32 codeHash = bytes32(0);
+        for (uint256 i = 0; i < suite.dependencies.length; i++) {
+            if (
+                LibRainDeploy.requiredOn(suite.dependencies[i], network)
+                    && suite.dependencies[i].dependency.deployedAddress == dependency
+            ) {
+                matches++;
+                codeHash = keccak256(suite.dependencies[i].dependency.runtimeCode);
+            }
+        }
+        assertEq(matches, 1, string.concat(suite.suite, " on ", network));
+        return codeHash;
+    }
+
     function dependencyCodeHash(DeploySuite memory suite, address dependency) internal pure returns (bytes32) {
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        bytes32 codeHash = bytes32(0);
-        for (uint256 n = 0; n < networks.length; n++) {
-            uint256 matches = 0;
-            for (uint256 i = 0; i < suite.dependencies.length; i++) {
-                if (
-                    LibRainDeploy.requiredOn(suite.dependencies[i], networks[n])
-                        && suite.dependencies[i].dependency.deployedAddress == dependency
-                ) {
-                    matches++;
-                    bytes32 found = keccak256(suite.dependencies[i].dependency.runtimeCode);
-                    if (codeHash == bytes32(0)) codeHash = found;
-                    assertEq(found, codeHash, string.concat(suite.suite, " on ", networks[n]));
-                }
-            }
-            assertEq(matches, 1, string.concat(suite.suite, " on ", networks[n]));
+        bytes32 codeHash = dependencyCodeHashOn(suite, dependency, networks[0]);
+        for (uint256 n = 1; n < networks.length; n++) {
+            assertEq(
+                dependencyCodeHashOn(suite, dependency, networks[n]),
+                codeHash,
+                string.concat(suite.suite, " on ", networks[n])
+            );
         }
         return codeHash;
     }
@@ -208,44 +224,76 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function testEachTokenSuiteProxiesAndDependsOnTheReceiptVaultBeaconSuite() external view {
-        DeploySuite memory beacon = build.candidateSuite(RECEIPT_VAULT_BEACON);
+    /// `chainId`'s live beacon at `slot`.
+    function liveBeacon(uint256 chainId, uint256 slot) internal pure returns (address) {
+        return LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[slot];
+    }
+
+    /// The implementation the live beacons at `slot` are upgraded to, and the hash of its runtime code.
+    function upgrade(uint256 slot) internal pure returns (address, bytes32) {
+        return (LibLiveBeaconUpgrade.implementations()[slot], keccak256(LibLiveBeaconUpgrade.runtimeCodes()[slot]));
+    }
+
+    function testEachTokenSuiteProxiesEachChainsLiveVaultBeaconAndDependsOnItsUpgradeImplementation() external view {
+        uint256 slot = LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX;
+        (address implementation, bytes32 implementationCodeHash) = upgrade(slot);
         DeploySuite[] memory suites = suitesWhere(build.candidateFactorySuites(), isTokenSuite);
+        uint256[] memory chainIds = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < suites.length; i++) {
             RegistryBeaconOnNetwork[] memory entries =
             LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beaconPerNetwork;
+            assertEq(entries.length, chainIds.length, suites[i].suite);
             for (uint256 j = 0; j < entries.length; j++) {
-                assertEq(entries[j].beacon, beacon.storedDeployedAddress, suites[i].suite);
+                assertEq(entries[j].chainId, chainIds[j], suites[i].suite);
+                assertEq(entries[j].beacon, liveBeacon(chainIds[j], slot), suites[i].suite);
+                assertEq(entries[j].implementation, implementation, suites[i].suite);
             }
-            assertEq(
-                dependencyCodeHash(suites[i], beacon.storedDeployedAddress), beacon.storedBytecodeHash, suites[i].suite
-            );
+            assertEq(dependencyCodeHash(suites[i], implementation), implementationCodeHash, suites[i].suite);
         }
     }
 
-    function testEachWrapperSuiteProxiesAndDependsOnTheWrappedTokenVaultBeaconSuiteAndItsToken() external view {
-        DeploySuite memory beacon = build.candidateSuite(WRAPPED_TOKEN_VAULT_BEACON);
+    function testEachWrapperSuiteProxiesEachChainsLiveWrapperBeaconAndDependsOnItsUpgradeImplementationAndItsToken()
+        external
+        view
+    {
+        uint256 slot = LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
+        (address implementation, bytes32 implementationCodeHash) = upgrade(slot);
         DeploySuite[] memory all = build.candidateFactorySuites();
         DeploySuite[] memory wrappers = suitesWhere(all, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        uint256[] memory chainIds = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
             RegistryBeaconOnNetwork[] memory entries =
             LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]).beaconPerNetwork;
+            assertEq(entries.length, chainIds.length, wrappers[i].suite);
             for (uint256 j = 0; j < entries.length; j++) {
-                assertEq(entries[j].beacon, beacon.storedDeployedAddress, wrappers[i].suite);
+                assertEq(entries[j].chainId, chainIds[j], wrappers[i].suite);
+                assertEq(entries[j].beacon, liveBeacon(chainIds[j], slot), wrappers[i].suite);
+                assertEq(entries[j].implementation, implementation, wrappers[i].suite);
+                assertEq(
+                    dependencyCodeHashOn(wrappers[i], token.storedDeployedAddress, networks[j]),
+                    keccak256(
+                        LibBeaconInvariants.registryBeaconProxyRuntimeCode(
+                            liveBeacon(chainIds[j], LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX)
+                        )
+                    ),
+                    string.concat(wrappers[i].suite, " on ", networks[j])
+                );
             }
-            assertEq(
-                dependencyCodeHash(wrappers[i], beacon.storedDeployedAddress),
-                beacon.storedBytecodeHash,
-                wrappers[i].suite
-            );
-            assertEq(
-                dependencyCodeHash(wrappers[i], token.storedDeployedAddress),
-                token.storedBytecodeHash,
-                wrappers[i].suite
-            );
+            assertEq(dependencyCodeHash(wrappers[i], implementation), implementationCodeHash, wrappers[i].suite);
         }
+    }
+
+    /// The beacon `suite` proxies on `chainId`.
+    function beaconOn(DeploySuite memory suite, uint256 chainId) internal pure returns (address) {
+        RegistryBeaconOnNetwork[] memory entries =
+        LibRainDeployCloneMechanism.registryBeaconProxyParams(suite).beaconPerNetwork;
+        for (uint256 i = 0; i < entries.length; i++) {
+            if (entries[i].chainId == chainId) return entries[i].beacon;
+        }
+        revert("no beacon on chain");
     }
 
     function deploySuite(
@@ -259,8 +307,9 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
             deployStep(declared, suite)(vm, network.name, DEPLOYER, deployStepData(declared, suite, network.chainId));
         string memory label = string.concat(key, " on ", network.name);
         assertEq(deployed, suite.storedDeployedAddress, label);
-        assertEq(deployed.code, suite.storedRuntimeCode, label);
-        assertEq(deployed.codehash, suite.storedBytecodeHash, label);
+        bytes memory expected = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beaconOn(suite, network.chainId));
+        assertEq(deployed.code, expected, label);
+        assertEq(deployed.codehash, expectedBytecodeHash(declared, suite, network.chainId), label);
         return deployed;
     }
 
