@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
@@ -39,31 +40,58 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         return string(tag);
     }
 
-    /// The text of every file in the `tag` record, read once.
-    function recordFiles(string memory tag) internal view returns (string[] memory) {
+    /// The hash of each `NAME = address(0x…)` address constant in the `tag` record.
+    function recordAddressPins(string memory tag) internal view returns (bytes32[] memory) {
         Vm.DirEntry[] memory files = vm.readDir(string.concat(GENERATED, "/", tag));
-        string[] memory texts = new string[](files.length);
+        bytes32[][] memory perFile = new bytes32[][](files.length);
+        uint256 length = 0;
         for (uint256 i = 0; i < files.length; i++) {
-            if (!files[i].isDir) texts[i] = vm.readFile(files[i].path);
+            if (files[i].isDir) continue;
+            perFile[i] = this.addressPinsOf(files[i].path);
+            length += perFile[i].length;
         }
-        return texts;
+        bytes32[] memory pins = new bytes32[](length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < perFile.length; i++) {
+            for (uint256 j = 0; j < perFile[i].length; j++) {
+                pins[cursor++] = perFile[i][j];
+            }
+        }
+        return pins;
     }
 
-    /// Whether one of `texts` pins `deployed` under `constantName`.
-    function recordPins(string[] memory texts, string memory constantName, address deployed)
+    /// The hash of each `NAME = address(0x…)` address constant in the file at `path`, read in its own frame.
+    function addressPinsOf(string memory path) external view returns (bytes32[] memory) {
+        string[] memory parts = vm.split(vm.readFile(path), "address constant ");
+        bytes32[] memory pins = new bytes32[](parts.length - 1);
+        for (uint256 i = 1; i < parts.length; i++) {
+            bytes memory part = bytes(parts[i]);
+            uint256 end = vm.indexOf(parts[i], ";");
+            if (end > part.length) end = part.length;
+            bytes32 pin;
+            assembly ("memory-safe") {
+                pin := keccak256(add(part, 0x20), end)
+            }
+            pins[i - 1] = pin;
+        }
+        return pins;
+    }
+
+    /// Whether `pins` hold `deployed` under `constantName`.
+    function recordPins(bytes32[] memory pins, string memory constantName, address deployed)
         internal
         pure
         returns (bool)
     {
-        string memory pin = string.concat("address constant ", constantName, " = address(", vm.toString(deployed), ");");
-        for (uint256 i = 0; i < texts.length; i++) {
-            if (vm.contains(texts[i], pin)) return true;
+        bytes32 pin = keccak256(bytes(string.concat(constantName, " = address(", vm.toString(deployed), ")")));
+        for (uint256 i = 0; i < pins.length; i++) {
+            if (pins[i] == pin) return true;
         }
         return false;
     }
 
     /// A suite with no single address pins its address on each of its networks.
-    function checkPerNetworkPins(DeployDeclaration memory declared, string[] memory texts, DeploySuite memory suite)
+    function checkPerNetworkPins(DeployDeclaration memory declared, bytes32[] memory pins, DeploySuite memory suite)
         internal
         view
     {
@@ -72,7 +100,7 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         for (uint256 c = 0; c < chainIds.length; c++) {
             assertTrue(
                 recordPins(
-                    texts,
+                    pins,
                     string.concat("DEPLOYED_ADDRESS_", vm.toString(chainIds[c])),
                     deployedAddress(declared, suite, chainIds[c])
                 ),
@@ -87,11 +115,12 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
         assertGt(tags.length, 0, "frozen records");
         assertGt(declared.released.length, 0, "released");
         bool[] memory tagUsed = new bool[](tags.length);
-        string[][] memory records = new string[][](tags.length);
+        bytes32[][] memory records = new bytes32[][](tags.length);
         for (uint256 t = 0; t < tags.length; t++) {
-            records[t] = recordFiles(tags[t]);
+            records[t] = recordAddressPins(tags[t]);
         }
         for (uint256 i = 0; i < declared.released.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             DeploySuite memory suite = declared.released[i];
             string memory name = LibRainDeployDeclaration.suiteKeyName(suite.suite);
             assertLt(bytes(name).length, bytes(suite.suite).length, string.concat("untagged: ", suite.suite));
@@ -117,6 +146,7 @@ contract StoxDeploySuitesReleasedOnlyTest is StoxDeploySuites, Test {
             } else {
                 checkPerNetworkPins(declared, records[tagIndex], suite);
             }
+            LibRainDeployMemory.reclaim(pointer);
         }
         for (uint256 t = 0; t < tags.length; t++) {
             assertTrue(tagUsed[t], string.concat("frozen record not declared: ", tags[t]));
