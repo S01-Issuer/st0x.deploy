@@ -58,7 +58,7 @@ contract LibProdOrchestratorParamsTest is Test {
         LibTestDeploy.bindBeaconInitialOwner(vm, timelock);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, timelock);
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
-        LibLocalProdState.beacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
+        LibLocalProdState.upgradedBeacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
         address beacon = LibBeaconInvariants.prodDerivedBeaconsForChainId(
             LibSafeInvariants.BASE_CHAIN_ID
         )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
