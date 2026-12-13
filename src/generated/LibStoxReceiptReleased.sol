@@ -44,6 +44,14 @@ import {
     DEPENDENCIES as StoxReceipt_0_1_32_DEPENDENCIES
 } from "./0_1_32/StoxReceipt.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceipt_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceipt_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as StoxReceipt_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as StoxReceipt_0_1_34_RUNTIME_CODE,
+    DEPENDENCIES as StoxReceipt_0_1_34_DEPENDENCIES
+} from "./0_1_34/StoxReceipt.sol";
+
 /// @title LibStoxReceiptReleased
 /// @notice Every frozen release of `StoxReceipt`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -65,7 +73,7 @@ library LibStoxReceiptReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](5);
         suites[0] = DeploySuite({
             suite: "stox-receipt@0_1_1",
             creationCode: StoxReceipt_0_1_1_CREATION_CODE,
@@ -110,6 +118,18 @@ library LibStoxReceiptReleased {
             storedRuntimeCode: StoxReceipt_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
             dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_32_DEPENDENCIES),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[4] = DeploySuite({
+            suite: "stox-receipt@0_1_34",
+            creationCode: StoxReceipt_0_1_34_CREATION_CODE,
+            storedDeployedAddress: StoxReceipt_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceipt_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: StoxReceipt_0_1_34_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
+            dependencies: LibRainDeploy.decodedDependencies(StoxReceipt_0_1_34_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

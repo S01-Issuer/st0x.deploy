@@ -36,6 +36,14 @@ import {
     DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_32_DEPENDENCIES
 } from "./0_1_32/StoxWrappedTokenVaultBeacon.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxWrappedTokenVaultBeacon_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxWrappedTokenVaultBeacon_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as StoxWrappedTokenVaultBeacon_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as StoxWrappedTokenVaultBeacon_0_1_34_RUNTIME_CODE,
+    DEPENDENCIES as StoxWrappedTokenVaultBeacon_0_1_34_DEPENDENCIES
+} from "./0_1_34/StoxWrappedTokenVaultBeacon.sol";
+
 /// @title LibStoxWrappedTokenVaultBeaconReleased
 /// @notice Every frozen release of `StoxWrappedTokenVaultBeacon`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -57,7 +65,7 @@ library LibStoxWrappedTokenVaultBeaconReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](3);
+        DeploySuite[] memory suites = new DeploySuite[](4);
         suites[0] = DeploySuite({
             suite: "stox-wrapped-token-vault-beacon@0_1_1",
             creationCode: StoxWrappedTokenVaultBeacon_0_1_1_CREATION_CODE,
@@ -90,6 +98,18 @@ library LibStoxWrappedTokenVaultBeaconReleased {
             storedRuntimeCode: StoxWrappedTokenVaultBeacon_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxWrappedTokenVaultBeacon.sol:StoxWrappedTokenVaultBeacon",
             dependencies: LibRainDeploy.decodedDependencies(StoxWrappedTokenVaultBeacon_0_1_32_DEPENDENCIES),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[3] = DeploySuite({
+            suite: "stox-wrapped-token-vault-beacon@0_1_34",
+            creationCode: StoxWrappedTokenVaultBeacon_0_1_34_CREATION_CODE,
+            storedDeployedAddress: StoxWrappedTokenVaultBeacon_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxWrappedTokenVaultBeacon_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: StoxWrappedTokenVaultBeacon_0_1_34_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxWrappedTokenVaultBeacon.sol:StoxWrappedTokenVaultBeacon",
+            dependencies: LibRainDeploy.decodedDependencies(StoxWrappedTokenVaultBeacon_0_1_34_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

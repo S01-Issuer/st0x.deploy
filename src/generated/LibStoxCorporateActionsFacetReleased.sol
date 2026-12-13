@@ -44,6 +44,14 @@ import {
     DEPENDENCIES as StoxCorporateActionsFacet_0_1_32_DEPENDENCIES
 } from "./0_1_32/StoxCorporateActionsFacet.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxCorporateActionsFacet_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxCorporateActionsFacet_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as StoxCorporateActionsFacet_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as StoxCorporateActionsFacet_0_1_34_RUNTIME_CODE,
+    DEPENDENCIES as StoxCorporateActionsFacet_0_1_34_DEPENDENCIES
+} from "./0_1_34/StoxCorporateActionsFacet.sol";
+
 /// @title LibStoxCorporateActionsFacetReleased
 /// @notice Every frozen release of `StoxCorporateActionsFacet`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -65,7 +73,7 @@ library LibStoxCorporateActionsFacetReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](5);
         suites[0] = DeploySuite({
             suite: "stox-corporate-actions-facet@0_1_1",
             creationCode: StoxCorporateActionsFacet_0_1_1_CREATION_CODE,
@@ -110,6 +118,18 @@ library LibStoxCorporateActionsFacetReleased {
             storedRuntimeCode: StoxCorporateActionsFacet_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
             dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_32_DEPENDENCIES),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[4] = DeploySuite({
+            suite: "stox-corporate-actions-facet@0_1_34",
+            creationCode: StoxCorporateActionsFacet_0_1_34_CREATION_CODE,
+            storedDeployedAddress: StoxCorporateActionsFacet_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxCorporateActionsFacet_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: StoxCorporateActionsFacet_0_1_34_RUNTIME_CODE,
+            artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
+            dependencies: LibRainDeploy.decodedDependencies(StoxCorporateActionsFacet_0_1_34_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

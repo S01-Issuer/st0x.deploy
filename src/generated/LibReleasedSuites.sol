@@ -50,133 +50,15 @@ import {LibStoxReceiptVaultBeaconReleased} from "./LibStoxReceiptVaultBeaconRele
 
 import {LibST0xOrchestratorBeaconReleased} from "./LibST0xOrchestratorBeaconReleased.sol";
 
+import {LibUnderlyingSnapshotRootReleased} from "./LibUnderlyingSnapshotRootReleased.sol";
 
+import {LibUnderlyingSnapshotShard0Released} from "./LibUnderlyingSnapshotShard0Released.sol";
 
+import {LibStoxAuthoriserReleased} from "./LibStoxAuthoriserReleased.sol";
 
+import {LibStoxEuAssetsAuthoriserReleased} from "./LibStoxEuAssetsAuthoriserReleased.sol";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import {LibStoxUsAssetsAuthoriserReleased} from "./LibStoxUsAssetsAuthoriserReleased.sol";
 
 /// @title LibReleasedSuites
 /// @notice Every frozen release this repo has cut, of every contract it
@@ -196,7 +78,7 @@ library LibReleasedSuites {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[][] memory released = new DeploySuite[][](17);
+        DeploySuite[][] memory released = new DeploySuite[][](22);
         released[0] = LibStoxReceiptReleased.releasedSuites(networks);
         released[1] = LibStoxReceiptVaultReleased.releasedSuites(networks);
         released[2] = LibStoxWrappedTokenVaultReleased.releasedSuites(networks);
@@ -214,6 +96,11 @@ library LibReleasedSuites {
         released[14] = LibStoxReceiptBeaconReleased.releasedSuites(networks);
         released[15] = LibStoxReceiptVaultBeaconReleased.releasedSuites(networks);
         released[16] = LibST0xOrchestratorBeaconReleased.releasedSuites(networks);
+        released[17] = LibUnderlyingSnapshotRootReleased.releasedSuites(networks);
+        released[18] = LibUnderlyingSnapshotShard0Released.releasedSuites(networks);
+        released[19] = LibStoxAuthoriserReleased.releasedSuites(networks);
+        released[20] = LibStoxEuAssetsAuthoriserReleased.releasedSuites(networks);
+        released[21] = LibStoxUsAssetsAuthoriserReleased.releasedSuites(networks);
         return LibDeploySuiteConcat.concat(released);
     }
 }

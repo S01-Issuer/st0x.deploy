@@ -36,6 +36,14 @@ import {
     DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
 } from "./0_1_32/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_RUNTIME_CODE,
+    DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCIES
+} from "./0_1_34/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
+
 /// @title LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released
 /// @notice Every frozen release of `StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -57,7 +65,7 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](3);
+        DeploySuite[] memory suites = new DeploySuite[](4);
         suites[0] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1",
             creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_CREATION_CODE,
@@ -95,6 +103,20 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
             dependencies: LibRainDeploy.decodedDependencies(
                 StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
+            ),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[3] = DeploySuite({
+            suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_34",
+            creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_CREATION_CODE,
+            storedDeployedAddress: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_RUNTIME_CODE,
+            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
+            dependencies: LibRainDeploy.decodedDependencies(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
