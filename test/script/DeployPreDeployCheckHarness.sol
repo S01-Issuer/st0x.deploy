@@ -103,9 +103,22 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     /// @dev The networks a run that names `suite` deploys to.
     function deployNetworkConfigsFor(string memory suite) external view returns (SupportedNetwork[] memory) {
+        string[] memory suites = new string[](1);
+        suites[0] = suite;
+        return deployNetworkConfigsForEach(suites)[0];
+    }
+
+    /// @dev The networks a run that names each of `suites` deploys to, from one declaration.
+    function deployNetworkConfigsForEach(string[] memory suites) public view returns (SupportedNetwork[][] memory) {
         DeployDeclaration memory declared = declaration();
-        narrowToSuite(declared, suite);
-        return LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
+        string[] memory unnarrowed = declared.deployNetworks;
+        SupportedNetwork[][] memory configs = new SupportedNetwork[][](suites.length);
+        for (uint256 i = 0; i < suites.length; i++) {
+            declared.deployNetworks = unnarrowed;
+            narrowToSuite(declared, suites[i]);
+            configs[i] = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
+        }
+        return configs;
     }
 
     function exposedPreDeployCheck(DeploySuite memory suite, SupportedNetwork memory network) external view {

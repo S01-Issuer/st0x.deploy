@@ -8,6 +8,7 @@ import {LibSafe} from "rain-deploy-0.1.59/src/lib/LibSafe.sol";
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.36/src/lib/LibRainDeployCloneMechanism.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {
     LibRainDeployZoltuMechanism,
     ZOLTU_MECHANISM_ID
@@ -473,10 +474,12 @@ contract BuildExpectedState is Script {
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         DeploySuite[] memory released = releasedSuites();
         string memory chains;
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 i = 0; i < networks.length; i++) {
             chains = vm.serializeString(
                 "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
             );
+            chains = string(LibRainDeployMemory.reclaimKeeping(pointer, bytes(chains)));
         }
         SupportedNetwork[] memory v2 = LibRainDeploy.declaredNetworkConfigs(LibProdDeployV2.deployedNetworks());
         string memory v2Chains;
