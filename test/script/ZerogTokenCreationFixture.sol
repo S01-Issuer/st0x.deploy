@@ -12,12 +12,12 @@ import {
     DeployDependency,
     DeploySuite,
     NetworkDependency
-} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.58/src/interface/IMigrationRegistryV5.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
-import {LibSafeFork} from "rain-deploy-0.1.58/src/lib/LibSafeFork.sol";
-import {ICloneableFactoryV4} from "rain-factory-0.2.35/src/interface/deprecated/ICloneableFactoryV4.sol";
+} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.59/src/interface/IMigrationRegistryV5.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.59/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.59/src/lib/LibSafeFork.sol";
+import {ICloneableFactoryV4} from "rain-factory-0.2.36/src/interface/deprecated/ICloneableFactoryV4.sol";
 import {
     CREATION_CODE as CLONE_FACTORY_0_1_15_CREATION_CODE,
     DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_15

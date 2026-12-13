@@ -9,8 +9,8 @@ import {
     DeploySuite,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
+} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.59/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPLOYED_ADDRESS,

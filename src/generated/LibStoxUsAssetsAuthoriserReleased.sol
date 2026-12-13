@@ -9,8 +9,8 @@ import {
     DeploySuite,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {CLONE_PER_NETWORK_MECHANISM} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
+import {CLONE_PER_NETWORK_MECHANISM} from "rain-factory-0.2.36/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     BYTECODE_HASH as StoxUsAssetsAuthoriser_0_1_34_BYTECODE_HASH,

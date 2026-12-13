@@ -7,9 +7,9 @@ import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.58/src/abstract/SafeBundleScript.sol";
-import {SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
-import {ICloneableV2} from "rain-factory-0.2.35/src/interface/ICloneableV2.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.59/src/abstract/SafeBundleScript.sol";
+import {SafeTx} from "rain-deploy-0.1.59/src/lib/LibSafeTx.sol";
+import {ICloneableV2} from "rain-factory-0.2.36/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
