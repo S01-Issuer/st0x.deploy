@@ -217,6 +217,7 @@ contract BuildExpectedStateTest is Test {
         root[2] = "chains";
         assertKeys(json, "", root);
         SupportedNetwork[] memory nets = networks();
+        DeploySuite[] memory suitesReleased = allReleased();
         for (uint256 c = 0; c < nets.length; c++) {
             string memory at = chain(nets[c]);
             assertKeys(json, at, chainFields(nets[c].chainId));
@@ -235,7 +236,9 @@ contract BuildExpectedStateTest is Test {
                 LibTokenInvariants.productionTokensForChainId(nets[c].chainId).length,
                 tokenFields()
             );
-            assertRowKeys(json, string.concat(at, ".zoltu"), expectedZoltu(nets[c]).length, deploymentFields());
+            assertRowKeys(
+                json, string.concat(at, ".zoltu"), expectedZoltu(suitesReleased, nets[c]).length, deploymentFields()
+            );
             string memory delegates = string.concat(at, ".registryDelegates");
             assertFalse(vm.keyExistsJson(json, index(delegates, 3)), delegates);
             assertKeys(json, index(delegates, 0), registryDelegateFields(false));
@@ -458,6 +461,7 @@ contract BuildExpectedStateTest is Test {
     function testTokensAreTheChainsTableWithRegionRoutedAuthorisers() external {
         string memory json = build.render();
         SupportedNetwork[] memory nets = networks();
+        TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         for (uint256 c = 0; c < nets.length; c++) {
             uint256 id = nets[c].chainId;
             TokenInstance[] memory tokens = LibTokenInvariants.productionTokensForChainId(id);
@@ -465,7 +469,7 @@ contract BuildExpectedStateTest is Test {
             assertEq(rows.length, tokens.length);
             for (uint256 i = 0; i < tokens.length; i++) {
                 ExpectedToken memory row = rows[i];
-                TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying);
+                TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
                 assertEq(row.underlying, tokens[i].underlying);
                 assertEq(row.assetId, config.assetId.id);
                 assertEq(row.listingTicker, config.listingTicker);
@@ -528,6 +532,7 @@ contract BuildExpectedStateTest is Test {
     function testTokenMetadataIsTheRowsState() external {
         string memory json = build.render();
         SupportedNetwork[] memory nets = networks();
+        TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         for (uint256 c = 0; c < nets.length; c++) {
             TokenInstance[] memory tokens = LibTokenInvariants.productionTokensForChainId(nets[c].chainId);
             ExpectedTokenMetadata[] memory rows = abi.decode(
@@ -535,7 +540,7 @@ contract BuildExpectedStateTest is Test {
                 (ExpectedTokenMetadata[])
             );
             for (uint256 i = 0; i < tokens.length; i++) {
-                TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying);
+                TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
                 TokenMetadataState state = tokens[i].receiptVault == LibProdTokenParams.tokenAddress(config)
                     ? TokenMetadataState.Listed
                     : TokenMetadataState.Initialized;
@@ -834,8 +839,9 @@ contract BuildExpectedStateTest is Test {
     function testZoltuIsEveryReleasedZoltuSuiteOnTheChain() external {
         string memory json = build.render();
         SupportedNetwork[] memory nets = networks();
+        DeploySuite[] memory suitesReleased = allReleased();
         for (uint256 c = 0; c < nets.length; c++) {
-            DeploySuite[] memory suites = expectedZoltu(nets[c]);
+            DeploySuite[] memory suites = expectedZoltu(suitesReleased, nets[c]);
             assertGt(suites.length, 0);
             ExpectedDeployment[] memory rows = deploymentRows(json, string.concat(chain(nets[c]), ".zoltu"));
             assertEq(rows.length, suites.length);
@@ -900,8 +906,16 @@ contract BuildExpectedStateTest is Test {
         assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), rendered);
     }
 
-    function expectedZoltu(SupportedNetwork memory network) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
+    function allReleased() internal pure returns (DeploySuite[] memory) {
+        return LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
+    }
+
+    /// @param released Every released suite, as `released()` returns them.
+    function expectedZoltu(DeploySuite[] memory released, SupportedNetwork memory network)
+        internal
+        pure
+        returns (DeploySuite[] memory)
+    {
         bool[] memory on = new bool[](released.length);
         uint256 count = 0;
         bytes32 zoltu = keccak256(LibRainDeployZoltuMechanism.mechanismData());
