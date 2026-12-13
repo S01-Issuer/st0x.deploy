@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
 import {LibAuthoriserInvariants, UnsupportedChainForAuthoriser} from "../../../src/lib/LibAuthoriserInvariants.sol";
@@ -88,9 +89,11 @@ contract LibTokenInvariantsPerChainTest is Test {
         for (uint256 c = 0; c < nets.length; c++) {
             uint256 id = nets[c].chainId;
             for (uint256 i = 0; i < configs.length; i++) {
+                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
                 address expected =
                     configs[i].region == Region.EU ? LibAuthoriserInvariants.euAuthoriserForChainId(id) : usAuthoriser;
                 assertEq(LibTokenInvariants.expectedAuthoriser(configs[i].underlying, usAuthoriser, id), expected);
+                LibRainDeployMemory.reclaim(pointer);
             }
         }
     }

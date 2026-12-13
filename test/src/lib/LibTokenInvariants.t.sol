@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {
@@ -253,6 +254,7 @@ contract LibTokenInvariantsTest is Test {
     function testAssertUniformAuthoriserTablePassesOnEveryChain() external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             vm.clearMockedCalls();
             vm.chainId(chainIds[i]);
             LibLocalProdState.tokens(vm, chainIds[i]);
@@ -260,6 +262,7 @@ contract LibTokenInvariantsTest is Test {
                 LibTokenInvariants.productionTokensForChainId(chainIds[i]),
                 LibAuthoriserInvariants.authoriserForChainId(chainIds[i])
             );
+            LibRainDeployMemory.reclaim(pointer);
         }
     }
 }
