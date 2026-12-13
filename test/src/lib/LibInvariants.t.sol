@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
@@ -56,7 +55,6 @@ contract LibInvariantsTest is Test {
     function testAssertProductionStatePassesOnEveryChain() external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
-            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             uint256 snapshot = vm.snapshotState();
             LibLocalProdState.build(vm, chainIds[i]);
             LibInvariants.assertProductionState(
@@ -64,7 +62,6 @@ contract LibInvariantsTest is Test {
                 LibAuthoriserInvariants.authoriserForChainId(chainIds[i])
             );
             vm.revertToState(snapshot);
-            LibRainDeployMemory.reclaim(pointer);
         }
     }
 }

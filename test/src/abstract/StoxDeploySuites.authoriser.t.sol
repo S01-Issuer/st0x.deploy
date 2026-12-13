@@ -77,8 +77,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         DeploySuite memory suite = authoriserSuite();
         assertEq(suite.networks, declared.networks, "networks");
         assertEq(suite.storedDeployedAddress, LibAuthoriserClone.cloneDeployedAddress(), "stored address");
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(declared.networks);
-        assertTrue(nets.length > 0, "networks");
+        SupportedNetwork[] memory nets = networks();
         for (uint256 i = 0; i < nets.length; i++) {
             assertEq(
                 deployedAddress(declared, suite, nets[i].chainId),
@@ -91,13 +90,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     function testAuthoriserSuiteDeploysTheCloneOnEveryNetwork() external {
         DeploySuite memory suite = authoriserSuite();
         bindAuthoriserInitialAdmin(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
-        LocalDeployContext memory ctx = context("");
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(ctx.d.networks);
-        assertTrue(nets.length > 0, "networks");
+        SupportedNetwork[] memory nets = networks();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
-            ctx.network = nets[i].name;
-            address deployed = deployLocally(ctx, suite);
+            address deployed = deployLocally(context(nets[i].name), suite);
             assertEq(deployed, LibAuthoriserClone.cloneDeployedAddress(), nets[i].name);
             assertEq(deployed.code, suite.storedRuntimeCode, nets[i].name);
             assertEq(deployed.codehash, suite.storedBytecodeHash, nets[i].name);
@@ -108,18 +104,15 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
 
     /// Base's timelock differs from the other chains', and the clone still lands at one address.
     function testAuthoriserSuiteSeatsEachChainsTimelockAtOneAddress() external {
-        DeploySuite memory suite = authoriserSuite();
-        LocalDeployContext memory ctx = context("");
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(ctx.d.networks);
-        assertTrue(nets.length > 0, "networks");
+        SupportedNetwork[] memory nets = networks();
+        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode;
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(nets[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
-            ctx.network = nets[i].name;
-            deployLocallyOnChain(ctx, suite);
-            assertEq(LibAuthoriserClone.cloneDeployedAddress().code, suite.storedRuntimeCode, nets[i].name);
+            this.deployOnChain(nets[i].name);
+            assertEq(LibAuthoriserClone.cloneDeployedAddress().code, runtimeCode, nets[i].name);
             assertAdminSeated(timelock);
             vm.revertToState(preDeploy);
         }
@@ -154,12 +147,13 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         vm.assume(admin != address(0));
         vm.chainId(chainId);
         bindAuthoriserInitialAdmin(admin);
-        DeploySuite memory suite = authoriserSuite();
-        LocalDeployContext memory ctx = context("");
-        assertEq(deployedAddress(ctx.d, suite, chainId), LibAuthoriserClone.cloneDeployedAddress(), "declared address");
-        ctx.network = ctx.d.networks[bound(networkIndex, 0, ctx.d.networks.length - 1)];
-        deployLocallyOnChain(ctx, suite);
-        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, suite.storedRuntimeCode, "runtime code");
+        assertEq(
+            deployedAddress(declaration(), authoriserSuite(), chainId),
+            LibAuthoriserClone.cloneDeployedAddress(),
+            "declared address"
+        );
+        this.deployOnChain(fuzzedNetwork(networkIndex));
+        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode, "runtime code");
         assertAdminSeated(admin);
     }
 }

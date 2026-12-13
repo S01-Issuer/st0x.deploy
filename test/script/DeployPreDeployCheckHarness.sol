@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -30,14 +30,7 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     /// Every released suite whose key names `name`, whatever its tag.
     function taggedSuites(string memory name) public view returns (DeploySuite[] memory) {
-        return taggedSuitesOf(declaration().released, name);
-    }
-
-    function taggedSuitesOf(DeploySuite[] memory released, string memory name)
-        internal
-        pure
-        returns (DeploySuite[] memory)
-    {
+        DeploySuite[] memory released = declaration().released;
         bytes32 hashed = keccak256(bytes(name));
         DeploySuite[] memory tagged = new DeploySuite[](released.length);
         uint256 count = 0;
@@ -59,11 +52,10 @@ contract DeployPreDeployCheckHarness is Deploy {
     /// Every release of every beacon suite.
     function beaconSuites() external view returns (DeploySuite[] memory) {
         string[] memory names = beaconOwnerSuites();
-        DeploySuite[] memory released = declaration().released;
         DeploySuite[][] memory perName = new DeploySuite[][](names.length);
         uint256 length = 0;
         for (uint256 i = 0; i < names.length; i++) {
-            perName[i] = taggedSuitesOf(released, names[i]);
+            perName[i] = taggedSuites(names[i]);
             length += perName[i].length;
         }
         DeploySuite[] memory suites = new DeploySuite[](length);
@@ -74,6 +66,15 @@ contract DeployPreDeployCheckHarness is Deploy {
             }
         }
         return suites;
+    }
+
+    function deployAuthoriserCloneOnChain(string memory network, DeploySuite memory suite) external {
+        deployLocallyOnChain(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
+            }),
+            suite
+        );
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
@@ -102,23 +103,9 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     /// @dev The networks a run that names `suite` deploys to.
     function deployNetworkConfigsFor(string memory suite) external view returns (SupportedNetwork[] memory) {
-        string[] memory suites = new string[](1);
-        suites[0] = suite;
-        return deployNetworkConfigsForEach(suites)[0];
-    }
-
-    /// @dev The networks a run that names each of `suites` deploys to, from one declaration.
-    function deployNetworkConfigsForEach(string[] memory suites) public view returns (SupportedNetwork[][] memory) {
         DeployDeclaration memory declared = declaration();
-        string[] memory unnarrowed = declared.deployNetworks;
-        DeploySuite[] memory all = allSuites(declared);
-        SupportedNetwork[][] memory configs = new SupportedNetwork[][](suites.length);
-        for (uint256 i = 0; i < suites.length; i++) {
-            declared.deployNetworks = unnarrowed;
-            narrowToSuite(declared, all, suites[i]);
-            configs[i] = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
-        }
-        return configs;
+        narrowToSuite(declared, suite);
+        return LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
     }
 
     function exposedPreDeployCheck(DeploySuite memory suite, SupportedNetwork memory network) external view {

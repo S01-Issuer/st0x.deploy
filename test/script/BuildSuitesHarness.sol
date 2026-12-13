@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
+import {DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.36/src/lib/LibRainDeployCloneMechanism.sol";
 import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.36/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {Build} from "../../script/Build.sol";
@@ -25,23 +25,10 @@ contract BuildSuitesHarness is Build {
     }
 
     function candidateSuite(string memory key) external view returns (DeploySuite memory) {
-        DeployDeclaration memory d = declaration();
-        DeploySuite[] memory zoltus = zoltuSuites();
+        DeploySuite[] memory zoltus = candidateZoltuSuites();
         uint256 index = suiteIndex(zoltus, key);
-        if (index < zoltus.length) {
-            zoltus[index].networks = d.networks;
-            return zoltus[index];
-        }
-        DeploySuite[] memory clones = factoryCloneSuites(d);
-        index = suiteIndex(clones, key);
-        if (index < clones.length) return clones[index];
-        if (keccak256(bytes(key)) == keccak256(bytes(ORCHESTRATOR_PROXY))) {
-            DeploySuite memory proxy =
-                LibRainDeployCloneMechanism.registryBeaconProxySuite(orchestratorProxySuites()[0]);
-            proxy.networks = d.networks;
-            return proxy;
-        }
-        DeploySuite[] memory factory = factorySuites(d);
+        if (index < zoltus.length) return zoltus[index];
+        DeploySuite[] memory factory = candidateFactorySuites();
         index = suiteIndex(factory, key);
         require(index < factory.length, string.concat("no candidate suite: ", key));
         return factory[index];

@@ -42,11 +42,8 @@ contract DeployZerogNetworksTest is Test {
         assertTrue(onZerog(networks), suite);
     }
 
-    function assertEachRunsOnEveryNetwork(string[] memory suites) internal view {
-        SupportedNetwork[][] memory configs = harness.deployNetworkConfigsForEach(suites);
-        for (uint256 i = 0; i < suites.length; i++) {
-            assertEveryNetwork(configs[i], suites[i]);
-        }
+    function assertRunsOnEveryNetwork(string memory suite) internal view {
+        assertEveryNetwork(harness.deployNetworkConfigsFor(suite), suite);
     }
 
     /// @notice `declaration()` itself narrows a run to the networks of the release
@@ -73,11 +70,9 @@ contract DeployZerogNetworksTest is Test {
     function testEveryReleaseRunsOnEveryNetwork() external view {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         assertEq(released.length, 183, "every release");
-        string[] memory suites = new string[](released.length);
         for (uint256 i = 0; i < released.length; i++) {
-            suites[i] = released[i].suite;
+            assertRunsOnEveryNetwork(released[i].suite);
         }
-        assertEachRunsOnEveryNetwork(suites);
     }
 
     /// @notice The releases by name, so a dropped or renamed release fails
@@ -268,10 +263,8 @@ contract DeployZerogNetworksTest is Test {
             "stox-wrapped-token-vault@0_1_34",
             "stox-wrapped-token-vault-beacon@0_1_34"
         ];
-        string[] memory suites = new string[](releases.length);
         for (uint256 i = 0; i < releases.length; i++) {
-            suites[i] = releases[i];
+            assertRunsOnEveryNetwork(releases[i]);
         }
-        assertEachRunsOnEveryNetwork(suites);
     }
 }

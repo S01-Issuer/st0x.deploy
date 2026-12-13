@@ -37,7 +37,6 @@ import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol"
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
-import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarness.sol";
 
@@ -166,6 +165,11 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         bindRbac(LibStoxConfig.RBAC_EU_NAME, LibAuthoriserInvariants.euAuthoriserForChainId(base.chainId));
     }
 
+    /// `suite`, broadcast by `deployer`, in its own call frame.
+    function broadcastSuite(DeploySuite memory suite, address deployer) external returns (address) {
+        return broadcast(declaration(), suite, deployer);
+    }
+
     /// A production token reads its snapshot entry; a test token has none and reads its listing.
     function readState(uint256 index) internal pure returns (TokenMetadataState) {
         return index < LibProdTokenConfig.productionTokenConfigs().length
@@ -220,18 +224,15 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         DeploySuite[] memory suites = build.candidateTokenSuites(configs);
-        DeployDeclaration memory declared = declaration();
         for (uint256 i = 0; i < configs.length; i++) {
-            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             address token = ICloneableFactoryV7(params[i].factory)
                 .predictRegistryBeaconProxyAddress(
                     params[i].registry, params[i].authority, params[i].beaconName, params[i].data, params[i].salt
                 );
             assertEq(token.code.length, 0, configs[i].underlying);
             vm.recordLogs();
-            assertEq(broadcast(declared, suites[i], DEPLOYER), token, configs[i].underlying);
+            assertEq(this.broadcastSuite(suites[i], DEPLOYER), token, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, token, vm.getRecordedLogs());
-            LibRainDeployMemory.reclaim(pointer);
         }
     }
 
@@ -240,18 +241,15 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         DeploySuite[] memory suites = build.candidateTokenSuites(configs);
-        DeployDeclaration memory declared = declaration();
         for (uint256 i = 0; i < configs.length; i++) {
-            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             vm.recordLogs();
             vm.prank(FRONT_RUNNER);
             address frontRun = ICloneableFactoryV7(params[i].factory)
                 .registryBeaconProxy(
                     params[i].registry, params[i].authority, params[i].beaconName, params[i].data, params[i].salt
                 );
-            assertEq(broadcast(declared, suites[i], DEPLOYER), frontRun, configs[i].underlying);
+            assertEq(this.broadcastSuite(suites[i], DEPLOYER), frontRun, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, frontRun, vm.getRecordedLogs());
-            LibRainDeployMemory.reclaim(pointer);
         }
     }
 }

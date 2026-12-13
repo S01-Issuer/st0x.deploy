@@ -781,26 +781,15 @@ contract Build is Script, StoxDeploySuites {
         genCurrent();
     }
 
-    /// The authoriser clones the factory deploys, built for the declared networks.
-    function factoryCloneSuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
+    /// The suites the factory deploys, built for the declared networks: the
+    /// authoriser clones, then every token and wrapper, then the orchestrator proxy.
+    function factorySuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(d.networks));
         CloneDeploy[] memory clones = new CloneDeploy[](3);
         clones[0] = candidateAuthoriserClones()[0];
         CloneDeploy[] memory perNetwork = authoriserClones();
         clones[1] = perNetwork[0];
         clones[2] = perNetwork[1];
-        DeploySuite[] memory suites = new DeploySuite[](clones.length);
-        for (uint256 i = 0; i < clones.length; i++) {
-            suites[i] = LibRainDeployCloneMechanism.cloneSuite(clones[i], chainIds);
-            suites[i].networks = d.networks;
-        }
-        return suites;
-    }
-
-    /// The suites the factory deploys, built for the declared networks: the
-    /// authoriser clones, then every token and wrapper, then the orchestrator proxy.
-    function factorySuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
-        DeploySuite[] memory clones = factoryCloneSuites(d);
         TokenConfig[] memory production = LibProdTokenConfig.productionTokenConfigs();
         TokenConfig[] memory test = LibProdTokenConfig.testTokenConfigs();
         RegistryBeaconProxyDeploy[][] memory proxies = new RegistryBeaconProxyDeploy[][](5);
@@ -816,13 +805,15 @@ contract Build is Script, StoxDeploySuites {
         DeploySuite[] memory suites = new DeploySuite[](length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < clones.length; i++) {
-            suites[cursor++] = clones[i];
+            suites[cursor++] = LibRainDeployCloneMechanism.cloneSuite(clones[i], chainIds);
         }
         for (uint256 i = 0; i < proxies.length; i++) {
             for (uint256 j = 0; j < proxies[i].length; j++) {
-                suites[cursor] = LibRainDeployCloneMechanism.registryBeaconProxySuite(proxies[i][j]);
-                suites[cursor++].networks = d.networks;
+                suites[cursor++] = LibRainDeployCloneMechanism.registryBeaconProxySuite(proxies[i][j]);
             }
+        }
+        for (uint256 i = 0; i < suites.length; i++) {
+            suites[i].networks = d.networks;
         }
         return suites;
     }
@@ -1111,7 +1102,6 @@ contract Build is Script, StoxDeploySuites {
     function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
-        NetworkDependency[] memory dependencies = LibProdTokenParams.tokenDependencies();
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol)),
@@ -1122,7 +1112,7 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: dependencies,
+                dependencies: LibProdTokenParams.tokenDependencies(),
                 runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }
@@ -1132,11 +1122,6 @@ contract Build is Script, StoxDeploySuites {
     function wrapperSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.wrapperParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
-        address[] memory tokens = new address[](params.length);
-        for (uint256 i = 0; i < params.length; i++) {
-            tokens[i] = abi.decode(params[i].data, (address));
-        }
-        NetworkDependency[][] memory dependencies = LibProdTokenParams.wrapperDependencies(tokens);
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol), WRAPPER_SUFFIX),
@@ -1147,7 +1132,7 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: dependencies[i],
+                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
                 runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }

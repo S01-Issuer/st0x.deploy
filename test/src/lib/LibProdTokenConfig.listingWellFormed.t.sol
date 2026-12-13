@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
@@ -47,12 +46,10 @@ contract LibProdTokenConfigListingWellFormedTest is Test {
         for (uint256 netIndex = 0; netIndex < nets.length; netIndex++) {
             TokenInstance[] memory tokens = LibTokenInvariants.productionTokensForChainId(nets[netIndex].chainId);
             for (uint256 rowIndex = 0; rowIndex < tokens.length; rowIndex++) {
-                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
                 assertListingWellFormed(
                     string.concat(nets[netIndex].name, " ", tokens[rowIndex].underlying),
                     LibProdTokenConfig.configOf(tokens[rowIndex].underlying)
                 );
-                LibRainDeployMemory.reclaim(pointer);
             }
         }
     }

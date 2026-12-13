@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {DeploySuite} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
 import {BYTECODE_HASH as TIMELOCK_BYTECODE_HASH} from "rain-deploy-0.1.59/src/generated/0_1_18/TimelockController.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.59/src/interface/IConfigRegistryV5.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
@@ -24,32 +23,15 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 
-contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDeployCheckHarness {
-    bytes internal sAuthoriserSuite;
-    bytes internal sNetworks;
+contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
+    DeployPreDeployCheckHarness internal harness;
+
+    BuildSuitesHarness internal build;
 
     function setUp() external {
-        sAuthoriserSuite = abi.encode(new BuildSuitesHarness().authoriserSuite());
-        sNetworks = abi.encode(this.deployNetworkConfigs());
+        harness = new DeployPreDeployCheckHarness();
+        build = new BuildSuitesHarness();
         LibTestDeploy.etchConfigRegistry(vm);
-    }
-
-    function authoriserSuite() internal view returns (DeploySuite memory) {
-        return abi.decode(sAuthoriserSuite, (DeploySuite));
-    }
-
-    function networks() internal view returns (SupportedNetwork[] memory) {
-        return abi.decode(sNetworks, (SupportedNetwork[]));
-    }
-
-    /// A context for local deploys on `network`, built once per test.
-    function cloneContext() internal view returns (LocalDeployContext memory) {
-        return LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""});
-    }
-
-    function deployCloneOn(LocalDeployContext memory ctx, string memory network, DeploySuite memory suite) internal {
-        ctx.network = network;
-        deployLocallyOnChain(ctx, suite);
     }
 
     function bindAuthoriserInitialAdminValue(bytes memory value) internal {
@@ -91,22 +73,22 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
     }
 
     function testAuthoriserAcceptsEachChainsProdTimelock() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assertTrue(networks.length > 0, "networks");
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
 
     /// The binding check runs first: with the timelock missing too, an unbound admin is what the operator sees.
     function testAuthoriserRefusesUnboundInitialAdmin() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             vm.expectRevert(
@@ -116,26 +98,26 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
                     LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME
                 )
             );
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     /// The timelock is not deployed, so the binding refusal comes first.
     function testAuthoriserRefusesTheCandidateGovernanceTimelock() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindAuthoriserInitialAdmin(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             expectMismatch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, networks[i].chainId);
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     /// Base's timelock differs from the other chains', so a constant expectation would pass one of them here.
     function testAuthoriserRefusesAnotherChainsProdTimelock() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         uint256 refused = 0;
         for (uint256 i = 0; i < networks.length; i++) {
             for (uint256 j = 0; j < networks.length; j++) {
@@ -146,7 +128,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
                 vm.chainId(networks[i].chainId);
                 bindAuthoriserInitialAdmin(other);
                 expectMismatch(other, networks[i].chainId);
-                this.exposedPreDeployCheck(suite, networks[i]);
+                harness.exposedPreDeployCheck(suite, networks[i]);
                 refused++;
             }
         }
@@ -154,8 +136,8 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
     }
 
     function testFuzzAuthoriserRefusesAnyOtherBoundAdmin(address bound) external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.assume(bound != LibTimelockInvariants.timelockForChainId(networks[i].chainId));
         }
@@ -163,27 +145,27 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             expectMismatch(bound, networks[i].chainId);
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     function testAuthoriserRefusesAnUndeployedTimelock() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, timelock));
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     function testAuthoriserRefusesATimelockWithOtherCode(bytes memory code) external {
         vm.assume(code.length > 0 && code[0] != 0xef);
         vm.assume(keccak256(code) != TIMELOCK_BYTECODE_HASH);
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
@@ -197,13 +179,13 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
                     keccak256(code)
                 )
             );
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     function testAuthoriserRefusesATimelockWithoutTheSafeAsProposer() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
@@ -220,7 +202,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
                     safe
                 )
             );
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
@@ -228,9 +210,8 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
     /// The open-salt clone takes whatever admin is bound when anyone deploys it, and is then skipped.
     function testFuzzAuthoriserRefusesAnExistingCloneWithAnotherAdmin(address other) external {
         vm.assume(other != address(0));
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
-        LocalDeployContext memory ctx = cloneContext();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.assume(other != LibTimelockInvariants.timelockForChainId(networks[i].chainId));
         }
@@ -238,7 +219,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(other);
-            deployCloneOn(ctx, networks[i].name, suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             address timelock = deployProdTimelock(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(
@@ -246,75 +227,71 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, DeployPreDe
                     ExpectedGrantMissing.selector, LibAuthoriserClone.cloneDeployedAddress(), DEPOSIT_ADMIN, timelock
                 )
             );
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
 
     function testAuthoriserRefusesAnExistingCloneMissingAnyAdminRole() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
-        LocalDeployContext memory ctx = cloneContext();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bytes32[7] memory admins = adminRoles();
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         for (uint256 i = 0; i < networks.length; i++) {
-            uint256 preDeploy = vm.snapshotState();
-            vm.chainId(networks[i].chainId);
-            address timelock = deployProdTimelock(networks[i].chainId);
-            bindAuthoriserInitialAdmin(timelock);
-            deployCloneOn(ctx, networks[i].name, suite);
             for (uint256 j = 0; j < admins.length; j++) {
                 uint256 snapshot = vm.snapshotState();
+                vm.chainId(networks[i].chainId);
+                address timelock = deployProdTimelock(networks[i].chainId);
+                bindAuthoriserInitialAdmin(timelock);
+                harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
                 vm.prank(timelock);
                 IAccessControl(clone).renounceRole(admins[j], timelock);
                 vm.expectRevert(abi.encodeWithSelector(ExpectedGrantMissing.selector, clone, admins[j], timelock));
-                this.exposedPreDeployCheck(suite, networks[i]);
+                harness.exposedPreDeployCheck(suite, networks[i]);
                 vm.revertToState(snapshot);
             }
-            vm.revertToState(preDeploy);
         }
     }
 
     /// A rerun after the clone's own deploy is not refused.
     function testAuthoriserAcceptsAnExistingCloneWithTheTimelockAdmin() external {
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
-        LocalDeployContext memory ctx = cloneContext();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            deployCloneOn(ctx, networks[i].name, suite);
+            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
             assertTrue(LibAuthoriserClone.cloneDeployedAddress().code.length > 0, "clone deployed");
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
 
     function testFuzzAuthoriserRefusesTrailingBytesAfterTheTimelock(bytes memory extra) external {
         vm.assume(extra.length > 0);
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdminValue(
                 abi.encodePacked(abi.encode(LibTimelockInvariants.timelockForChainId(networks[i].chainId)), extra)
             );
             expectNonCanonical();
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 
     function testFuzzAuthoriserRefusesDirtyUpperBitsOverTheTimelock(uint96 dirty) external {
         vm.assume(dirty != 0);
-        DeploySuite memory suite = authoriserSuite();
-        SupportedNetwork[] memory networks = networks();
+        DeploySuite memory suite = build.authoriserSuite();
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
             bindAuthoriserInitialAdminValue(abi.encode(uint256(uint160(timelock)) | (uint256(dirty) << 160)));
             expectNonCanonical();
-            this.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite, networks[i]);
         }
     }
 }
