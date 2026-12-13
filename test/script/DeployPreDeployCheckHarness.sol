@@ -111,10 +111,11 @@ contract DeployPreDeployCheckHarness is Deploy {
     function deployNetworkConfigsForEach(string[] memory suites) public view returns (SupportedNetwork[][] memory) {
         DeployDeclaration memory declared = declaration();
         string[] memory unnarrowed = declared.deployNetworks;
+        DeploySuite[] memory all = allSuites(declared);
         SupportedNetwork[][] memory configs = new SupportedNetwork[][](suites.length);
         for (uint256 i = 0; i < suites.length; i++) {
             declared.deployNetworks = unnarrowed;
-            narrowToSuite(declared, suites[i]);
+            narrowToSuite(declared, all, suites[i]);
             configs[i] = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
         }
         return configs;

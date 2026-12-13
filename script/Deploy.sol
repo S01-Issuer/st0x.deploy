@@ -87,7 +87,14 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     /// @param d The declaration, mutated.
     /// @param requested The suite key.
     function narrowToSuite(DeployDeclaration memory d, string memory requested) internal pure {
-        DeploySuite[] memory suites = allSuites(d);
+        narrowToSuite(d, allSuites(d), requested);
+    }
+
+    /// @notice `narrowToSuite` against `suites`, which MUST be `allSuites(d)`.
+    function narrowToSuite(DeployDeclaration memory d, DeploySuite[] memory suites, string memory requested)
+        internal
+        pure
+    {
         uint256 index = suiteIndex(suites, requested);
         if (index < suites.length) {
             LibRainDeployDeclaration.setDeployNetworks(d, suites[index].networks);
