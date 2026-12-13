@@ -36,9 +36,6 @@ import {
 import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
 import {US_AUTHORISER_SALT} from "../src/lib/LibUsAuthoriserClone.sol";
-import {LibStoxTokenProxy} from "../src/generated/LibStoxTokenProxy.sol";
-import {LibStoxWrapperProxy} from "../src/generated/LibStoxWrapperProxy.sol";
-import {LibST0xOrchestratorProxy} from "../src/generated/LibST0xOrchestratorProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotCode.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
@@ -264,39 +261,7 @@ contract Build is Script, StoxDeploySuites {
 
         genProdLibs();
         genReleasedLibs(suites);
-        genTokenProxy();
-        genWrapperProxy();
-        genOrchestratorProxy();
         genUnderlyingSnapshot();
-    }
-
-    function genTokenProxy() internal {
-        RegistryBeaconProxyParams memory params =
-            LibProdTokenParams.tokenParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        genProxyLib(GEN_TOKEN_PROXY_PATH, "LibStoxTokenProxy", params, LibProdTokenParams.tokenDependencies());
-    }
-
-    /// @notice Writes a proxy's runtime code. Every network's entry holds the same beacon, so one code serves all.
-    function genProxyLib(
-        string memory path,
-        string memory libName,
-        RegistryBeaconProxyParams memory params,
-        DeployDependency[] memory dependencies
-    ) internal {
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCodeOnNetwork(
-                Vm(address(vm)),
-                params,
-                LibRainDeploy.BASE,
-                LibSafeInvariants.BASE_CHAIN_ID,
-                LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())
-            );
-        writeGeneratedHeader(path);
-        vm.writeLine(path, "");
-        vm.writeLine(path, string.concat("library ", libName, " {"));
-        vm.writeLine(
-            path, string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
-        );
-        vm.writeLine(path, "}");
     }
 
     function genUnderlyingSnapshot() internal {
@@ -342,35 +307,6 @@ contract Build is Script, StoxDeploySuites {
         vm.writeLine(path, "        return codes;");
         vm.writeLine(path, "    }");
         vm.writeLine(path, "}");
-    }
-
-    function genWrapperProxy() internal {
-        RegistryBeaconProxyParams memory params =
-            LibProdTokenParams.wrapperParams(LibProdTokenConfig.productionTokenConfigs())[0];
-        genProxyLib(
-            GEN_WRAPPER_PROXY_PATH,
-            "LibStoxWrapperProxy",
-            params,
-            LibProdTokenParams.wrapperDependencies(abi.decode(params.data, (address)))
-        );
-    }
-
-    function genOrchestratorProxy() internal {
-        bytes memory code = LibRainDeployRegistryBeaconProxy.registryBeaconProxyRuntimeCode(
-            Vm(address(vm)),
-            LibProdOrchestratorParams.orchestratorParams(),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestratorBeacon).creationCode),
-            LibRainDeploy.zoltuAddress(type(ST0xOrchestrator).creationCode),
-            address(new ST0xOrchestrator()).code
-        );
-        writeGeneratedHeader(GEN_ORCHESTRATOR_PROXY_PATH);
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "");
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "library LibST0xOrchestratorProxy {");
-        vm.writeLine(
-            GEN_ORCHESTRATOR_PROXY_PATH,
-            string.concat('    bytes constant RUNTIME_CODE = hex"', vm.replace(vm.toString(code), "0x", ""), '";')
-        );
-        vm.writeLine(GEN_ORCHESTRATOR_PROXY_PATH, "}");
     }
 
     /// @notice Writes `src/generated/St0xAttestSubParserPointers.sol`. The
@@ -466,10 +402,7 @@ contract Build is Script, StoxDeploySuites {
 
     string constant GEN_V4_PATH = "src/generated/LibProdDeployV4.sol";
     string constant GEN_CURRENT_PATH = "src/generated/LibProdDeployCurrent.sol";
-    string constant GEN_TOKEN_PROXY_PATH = "src/generated/LibStoxTokenProxy.sol";
     string constant GEN_UNDERLYING_SNAPSHOT_PATH = "src/generated/LibUnderlyingSnapshotCode.sol";
-    string constant GEN_WRAPPER_PROXY_PATH = "src/generated/LibStoxWrapperProxy.sol";
-    string constant GEN_ORCHESTRATOR_PROXY_PATH = "src/generated/LibST0xOrchestratorProxy.sol";
     string constant GEN_OWNER = "0x8E4bdeec7CEB9570D440676345dA1dCe10329f5b";
 
     // REUSE-IgnoreStart  (the two SPDX lines below are the header EMITTED into
@@ -1179,10 +1112,8 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibRainDeploy.onNetworks(
-                    LibProdTokenParams.tokenDependencies(), LibStoxDeployNetworks.deploymentNetworks()
-                ),
-                runtimeCode: LibStoxTokenProxy.RUNTIME_CODE
+                dependencies: LibProdTokenParams.tokenDependencies(),
+                runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }
         return suites;
@@ -1201,11 +1132,8 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibRainDeploy.onNetworks(
-                    LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
-                    LibStoxDeployNetworks.deploymentNetworks()
-                ),
-                runtimeCode: LibStoxWrapperProxy.RUNTIME_CODE
+                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }
         return suites;
@@ -1213,18 +1141,6 @@ contract Build is Script, StoxDeploySuites {
 
     function orchestratorProxySuites() internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
-        DeployDependency[] memory dependencies = new DeployDependency[](4);
-        dependencies[0] =
-            DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
-        dependencies[1] =
-            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
-        dependencies[2] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_0_1_32,
-            runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_RUNTIME_CODE_0_1_32
-        });
-        dependencies[3] = DeployDependency({
-            deployedAddress: V4.ST0X_ORCHESTRATOR_0_1_32, runtimeCode: V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_32
-        });
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](1);
         suites[0] = RegistryBeaconProxyDeploy({
             suite: ORCHESTRATOR_PROXY,
@@ -1235,8 +1151,8 @@ contract Build is Script, StoxDeploySuites {
             beaconPerNetwork: params.beaconPerNetwork,
             data: params.data,
             salt: params.salt,
-            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
-            runtimeCode: LibST0xOrchestratorProxy.RUNTIME_CODE
+            dependencies: LibProdOrchestratorParams.orchestratorDependencies(),
+            runtimeCode: params.beaconPerNetwork[0].proxyRuntimeCode
         });
         return suites;
     }
