@@ -12,16 +12,21 @@ import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
 } from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {
+    LibRainDeployRegistryBeaconProxy,
+    RegistryBeaconOnNetwork,
+    RegistryBeaconProxyParams
+} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
 
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
-import {LibOrchestratorInvariants} from "../../../src/lib/LibOrchestratorInvariants.sol";
+import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibProdOrchestratorParams} from "../../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
-import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 
 contract LibProdOrchestratorParamsTest is Test {
     function deploymentChainIds() internal pure returns (uint256[] memory) {
@@ -55,20 +60,27 @@ contract LibProdOrchestratorParamsTest is Test {
         address timelock = makeAddr("timelock");
         LibTestDeploy.bindBeaconInitialOwner(vm, timelock);
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, timelock);
-        address instance = LibTestOrchestratorDeploy.deployAll(vm, makeAddr("deployer"));
-        assertEq(instance, LibOrchestratorInvariants.mintCapsInstance(), "instance");
-        bytes memory expected = LibBeaconInvariants.registryBeaconProxyRuntimeCode(
-            LibBeaconInvariants.prodDerivedBeaconsForChainId(
-                LibSafeInvariants.BASE_CHAIN_ID
-            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
+        LibLocalProdState.beacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
+        address beacon = LibBeaconInvariants.prodDerivedBeaconsForChainId(
+            LibSafeInvariants.BASE_CHAIN_ID
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
+        RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
+        vm.etch(params.factory, CLONE_FACTORY_V8_RUNTIME_CODE);
+        LibTestDeploy.bind(
+            vm,
+            LibRegistryAuthority.ROOT_AUTHORITY,
+            LibStoxConfig.ORCHESTRATOR_BEACON_NAME,
+            "address",
+            abi.encode(beacon)
         );
+        address instance = LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployStep(
+            vm, "base", makeAddr("deployer"), abi.encode(params)
+        );
+        bytes memory expected = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beacon);
         assertEq(instance.code, expected, "runtime code");
         assertEq(instance.codehash, keccak256(expected), "codehash");
-        assertEq(
-            LibProdOrchestratorParams.orchestratorParams().beaconPerNetwork[0].proxyRuntimeCode,
-            instance.code,
-            "params proxy runtime code"
-        );
+        assertEq(params.beaconPerNetwork[0].proxyRuntimeCode, instance.code, "params proxy runtime code");
     }
 
     function testOrchestratorDependenciesAreTheV8FactoryAndRegistryEverywhereAndEachChainsLiveOrchestrator()
