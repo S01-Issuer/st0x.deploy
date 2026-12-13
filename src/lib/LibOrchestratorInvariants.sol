@@ -7,6 +7,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
+import {LibLiveBeaconUpgrade} from "./LibLiveBeaconUpgrade.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
 import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
@@ -159,9 +160,9 @@ library LibOrchestratorInvariants {
         }
     }
 
-    /// @return The mint-caps orchestrator beacon.
-    function mintCapsBeacon() internal pure returns (address) {
-        return LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON;
+    /// @return The mint-caps orchestrator beacon: the chain's live orchestrator beacon.
+    function mintCapsBeacon() internal view returns (address) {
+        return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// @notice The mint-caps orchestrator instance: the registry beacon proxy
@@ -175,14 +176,16 @@ library LibOrchestratorInvariants {
 
     /// @notice Assert the mint-caps orchestrator beacon on the active chain:
     /// it has the `ST0xOrchestratorBeacon` codehash, points at the
-    /// current-release orchestrator and is owned by the chain's prod
+    /// orchestrator the live beacons are upgraded to and is owned by the chain's prod
     /// governance timelock.
     function assertMintCapsBeaconSet() internal view {
         LibBeaconInvariants.assertBeaconInvariants(
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
-            LibProdDeployCurrent.ST0X_ORCHESTRATOR,
-            LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH
+            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
         );
     }
 

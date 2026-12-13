@@ -156,7 +156,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibTimelockInvariants.timelockForChainId(block.chainid),
             LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(
                 block.chainid
@@ -173,7 +173,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibTimelockInvariants.timelockForChainId(block.chainid),
             LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(
                 block.chainid
@@ -188,7 +188,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the receipt beacon upgrades every receipt behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+            LibTimelockInvariants.timelockForChainId(block.chainid),
             LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
