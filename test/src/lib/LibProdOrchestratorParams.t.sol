@@ -30,9 +30,10 @@ import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 
 contract LibProdOrchestratorParamsTest is Test {
     function deploymentChainIds() internal pure returns (uint256[] memory) {
-        return LibRainDeploy.networkChainIds(
-            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
-        );
+        return
+            LibRainDeploy.networkChainIds(
+                LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
+            );
     }
 
     function testBeaconPerNetworkIsEachChainsLiveOrchestratorBeaconAndTheProxyOverIt() external pure {
@@ -79,10 +80,7 @@ contract LibProdOrchestratorParamsTest is Test {
         assertEq(params.beaconPerNetwork[0].proxyRuntimeCode, instance.code, "params proxy runtime code");
     }
 
-    function testOrchestratorDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeOrchestratorEverywhere()
-        external
-        pure
-    {
+    function testOrchestratorDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeOrchestratorEverywhere() external pure {
         NetworkDependency[] memory deps = LibProdOrchestratorParams.orchestratorDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         assertEq(deps.length, 3, "dependencies");

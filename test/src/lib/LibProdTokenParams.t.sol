@@ -155,9 +155,10 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
     }
 
-    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryTheUpgradeWrapperImplementationAndItsToken(
-        address token
-    ) external pure {
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryTheUpgradeWrapperImplementationAndItsToken(address token)
+        external
+        pure
+    {
         NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
@@ -169,9 +170,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
         assertEq(deps[2].networks, networks, "wrapper networks");
-        assertEq(
-            deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_34, "wrapper address"
-        );
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_34, "wrapper address");
         assertEq(
             deps[2].dependency.runtimeCode, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34, "wrapper code"
         );
