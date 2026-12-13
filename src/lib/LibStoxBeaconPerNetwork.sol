@@ -8,6 +8,7 @@ import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxDeployNetworks} from "./LibStoxDeployNetworks.sol";
 import {LibLiveBeaconUpgrade} from "./LibLiveBeaconUpgrade.sol";
+import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 
 /// @title LibStoxBeaconPerNetwork
 /// @notice Builds a registry beacon proxy suite's `beaconPerNetwork` and dependencies from each chain's live beacon.
@@ -47,7 +48,8 @@ library LibStoxBeaconPerNetwork {
         return entries;
     }
 
-    /// @notice `invariant`, then the upgrade implementation at `slot`, on every deployment network.
+    /// @notice `invariant`, then the upgrade implementation at `slot`, on every deployment network, then on each
+    /// network what places its live beacon at `slot`.
     /// @param invariant Dependencies identical on every network.
     /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
     /// @return The dependencies.
@@ -64,7 +66,42 @@ library LibStoxBeaconPerNetwork {
             deployedAddress: LibLiveBeaconUpgrade.implementations()[slot],
             runtimeCode: LibLiveBeaconUpgrade.runtimeCodes()[slot]
         });
-        return LibRainDeploy.onNetworks(all, LibStoxDeployNetworks.deploymentNetworks());
+        string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
+        NetworkDependency[] memory shared = LibRainDeploy.onNetworks(all, names);
+        uint256[] memory ids = chainIds();
+        NetworkDependency[] memory out = new NetworkDependency[](shared.length + names.length);
+        for (uint256 i = 0; i < shared.length; i++) {
+            out[i] = shared[i];
+        }
+        for (uint256 i = 0; i < names.length; i++) {
+            out[shared.length + i] = onNetwork(names[i], beaconPlacement(ids[i], slot));
+        }
+        return out;
+    }
+
+    /// @notice What places `chainId`'s live beacon at `slot`: the beacon-set deployer whose constructor created it,
+    /// else the beacon itself.
+    /// @param chainId The chain id.
+    /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
+    /// @return The dependency.
+    function beaconPlacement(uint256 chainId, uint256 slot) internal pure returns (DeployDependency memory) {
+        if (slot == LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX) {
+            return DeployDependency({
+                deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_0_1_30,
+                runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_RUNTIME_CODE_0_1_30
+            });
+        }
+        address deployer = LibBeaconInvariants.prodBeaconSetDeployerForChainId(chainId);
+        if (deployer != address(0) && slot != LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX) {
+            return DeployDependency({
+                deployedAddress: deployer,
+                runtimeCode: V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_RUNTIME_CODE_0_1_1
+            });
+        }
+        return DeployDependency({
+            deployedAddress: LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[slot],
+            runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_0_1_1
+        });
     }
 
     /// @notice `dependency` required on `network` only.
