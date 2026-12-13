@@ -15,6 +15,7 @@ import {
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesBeaconOwnerSuitesTest
@@ -51,6 +52,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
         DeploySuite[] memory candidates = build.candidateZoltuSuites();
         assertTrue(declared.networks.length > 0, "networks");
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        LibRainDeployDeclaration.buildIndex(declared, index);
         for (uint256 n = 0; n < declared.networks.length; n++) {
             uint256 preEtch = vm.snapshotState();
             assertReadersOnNetwork(
@@ -69,6 +71,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
     ) internal {
         uint256 reading = 0;
         for (uint256 i = 0; i < candidates.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             address[] memory own = new address[](1);
             own[0] = deployedAddress(ctx.d, candidates[i], 0);
             LibRainDeployDeclaration.etchDependencyClosure(ctx, candidates[i], own);
@@ -90,6 +93,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
             if (readsOwner) {
                 reading++;
             }
+            LibRainDeployMemory.reclaim(pointer);
         }
         assertEq(
             reading,
