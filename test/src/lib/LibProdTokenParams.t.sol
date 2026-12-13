@@ -56,7 +56,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
     }
 
-    function testEachParamsIsARegistryBeaconProxyOfItsRowOverTheRootVaultBeacon() external pure {
+    function testEachParamsIsARegistryBeaconProxyOfItsRowOverEachChainsLiveVaultBeacon() external pure {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         assertEq(params.length, configs.length, "one params per row");
@@ -65,8 +65,15 @@ contract LibProdTokenParamsTest is Test {
             assertEq(params[i].registry, CONFIG_REGISTRY_ADDRESS, configs[i].underlying);
             assertEq(params[i].authority, LibRegistryAuthority.ROOT_AUTHORITY, configs[i].underlying);
             assertEq(params[i].beaconName, LibStoxConfig.VAULT_BEACON_NAME, configs[i].underlying);
-            for (uint256 j = 0; j < params[i].beaconPerNetwork.length; j++) {
-                assertEq(params[i].beaconPerNetwork[j].beacon, LibProdTokenParams.vaultBeacon(), configs[i].underlying);
+            uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
+            assertEq(params[i].beaconPerNetwork.length, ids.length, configs[i].underlying);
+            for (uint256 j = 0; j < ids.length; j++) {
+                assertEq(params[i].beaconPerNetwork[j].chainId, ids[j], configs[i].underlying);
+                assertEq(
+                    params[i].beaconPerNetwork[j].beacon,
+                    LibBeaconInvariants.prodDerivedBeaconsForChainId(ids[j])[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                    configs[i].underlying
+                );
             }
             assertEq(params[i].salt, bytes32(0), configs[i].underlying);
         }
