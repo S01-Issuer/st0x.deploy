@@ -28,6 +28,9 @@ contract BuildSuitesHarness is Build {
         DeploySuite[] memory zoltus = candidateZoltuSuites();
         uint256 index = suiteIndex(zoltus, key);
         if (index < zoltus.length) return zoltus[index];
+        DeploySuite[] memory clones = factoryCloneSuites(declaration());
+        index = suiteIndex(clones, key);
+        if (index < clones.length) return clones[index];
         DeploySuite[] memory factory = candidateFactorySuites();
         index = suiteIndex(factory, key);
         require(index < factory.length, string.concat("no candidate suite: ", key));

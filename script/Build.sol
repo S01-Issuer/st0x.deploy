@@ -781,15 +781,26 @@ contract Build is Script, StoxDeploySuites {
         genCurrent();
     }
 
-    /// The suites the factory deploys, built for the declared networks: the
-    /// authoriser clones, then every token and wrapper, then the orchestrator proxy.
-    function factorySuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
+    /// The authoriser clones the factory deploys, built for the declared networks.
+    function factoryCloneSuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(d.networks));
         CloneDeploy[] memory clones = new CloneDeploy[](3);
         clones[0] = candidateAuthoriserClones()[0];
         CloneDeploy[] memory perNetwork = authoriserClones();
         clones[1] = perNetwork[0];
         clones[2] = perNetwork[1];
+        DeploySuite[] memory suites = new DeploySuite[](clones.length);
+        for (uint256 i = 0; i < clones.length; i++) {
+            suites[i] = LibRainDeployCloneMechanism.cloneSuite(clones[i], chainIds);
+            suites[i].networks = d.networks;
+        }
+        return suites;
+    }
+
+    /// The suites the factory deploys, built for the declared networks: the
+    /// authoriser clones, then every token and wrapper, then the orchestrator proxy.
+    function factorySuites(DeployDeclaration memory d) internal view returns (DeploySuite[] memory) {
+        DeploySuite[] memory clones = factoryCloneSuites(d);
         TokenConfig[] memory production = LibProdTokenConfig.productionTokenConfigs();
         TokenConfig[] memory test = LibProdTokenConfig.testTokenConfigs();
         RegistryBeaconProxyDeploy[][] memory proxies = new RegistryBeaconProxyDeploy[][](5);
@@ -805,15 +816,13 @@ contract Build is Script, StoxDeploySuites {
         DeploySuite[] memory suites = new DeploySuite[](length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < clones.length; i++) {
-            suites[cursor++] = LibRainDeployCloneMechanism.cloneSuite(clones[i], chainIds);
+            suites[cursor++] = clones[i];
         }
         for (uint256 i = 0; i < proxies.length; i++) {
             for (uint256 j = 0; j < proxies[i].length; j++) {
-                suites[cursor++] = LibRainDeployCloneMechanism.registryBeaconProxySuite(proxies[i][j]);
+                suites[cursor] = LibRainDeployCloneMechanism.registryBeaconProxySuite(proxies[i][j]);
+                suites[cursor++].networks = d.networks;
             }
-        }
-        for (uint256 i = 0; i < suites.length; i++) {
-            suites[i].networks = d.networks;
         }
         return suites;
     }
