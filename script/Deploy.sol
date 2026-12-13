@@ -27,7 +27,6 @@ import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
-import {LibLiveBeaconUpgrade} from "../src/lib/LibLiveBeaconUpgrade.sol";
 
 error TimelockInitialProposerMismatch(address bound, address expected);
 error BeaconInitialOwnerMismatch(address bound, address expected);
@@ -157,7 +156,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(
                 block.chainid
             )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
@@ -174,7 +175,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(
                 block.chainid
             )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
@@ -189,7 +192,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
             LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
+            LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
         bytes32 rbacName = region == Region.US ? LibStoxConfig.RBAC_US_NAME : LibStoxConfig.RBAC_EU_NAME;
