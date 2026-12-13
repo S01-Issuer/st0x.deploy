@@ -7,11 +7,20 @@ import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/Upgr
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
-import {LibRainDeploy, NetworkDependency, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
 import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
+    DeployDependency,
+    LibRainDeploy,
+    NetworkDependency,
+    SupportedNetwork
+} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
+import {
+    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
+    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
+} from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
+import {
+    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
+    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
 } from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
@@ -145,6 +154,61 @@ contract LibProdTokenParamsTest is Test {
                 networks[i]
             );
             assertEq(dep.dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30, networks[i]);
+        }
+    }
+
+    function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {
+        DeployDependency[] memory deps = LibProdTokenParams.factoryAndRegistry();
+        assertEq(deps.length, 2, "dependencies");
+        assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
+        assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE, "factory code");
+        assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
+        assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
+    }
+
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachChainsLiveWrapperImplementationAndItsToken(
+        address token
+    ) external pure {
+        NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
+        assertEq(deps.length, 2 + 2 * networks.length, "dependencies");
+        assertEq(deps[0].networks, networks, "factory networks");
+        assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
+        assertEq(deps[0].dependency.runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE, "factory code");
+        assertEq(deps[1].networks, networks, "registry networks");
+        assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
+        assertEq(deps[1].dependency.runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
+        for (uint256 i = 0; i < networks.length; i++) {
+            NetworkDependency memory implementation = deps[2 + i];
+            assertEq(implementation.networks.length, 1, networks[i]);
+            assertEq(implementation.networks[0], networks[i], networks[i]);
+            assertEq(
+                implementation.dependency.deployedAddress,
+                LibBeaconInvariants.prodExpectedImplementationsForChainId(
+                    ids[i]
+                )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+                networks[i]
+            );
+            assertEq(
+                implementation.dependency.runtimeCode,
+                LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1,
+                networks[i]
+            );
+
+            NetworkDependency memory tokenDep = deps[2 + networks.length + i];
+            assertEq(tokenDep.networks.length, 1, networks[i]);
+            assertEq(tokenDep.networks[0], networks[i], networks[i]);
+            assertEq(tokenDep.dependency.deployedAddress, token, networks[i]);
+            assertEq(
+                tokenDep.dependency.runtimeCode,
+                LibBeaconInvariants.registryBeaconProxyRuntimeCode(
+                    LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                        ids[i]
+                    )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
+                ),
+                networks[i]
+            );
         }
     }
 
