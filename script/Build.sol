@@ -1111,6 +1111,7 @@ contract Build is Script, StoxDeploySuites {
     function tokenSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        NetworkDependency[] memory dependencies = LibProdTokenParams.tokenDependencies();
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol)),
@@ -1121,7 +1122,7 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.tokenDependencies(),
+                dependencies: dependencies,
                 runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }
@@ -1131,6 +1132,11 @@ contract Build is Script, StoxDeploySuites {
     function wrapperSuites(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyDeploy[] memory) {
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.wrapperParams(configs);
         RegistryBeaconProxyDeploy[] memory suites = new RegistryBeaconProxyDeploy[](params.length);
+        address[] memory tokens = new address[](params.length);
+        for (uint256 i = 0; i < params.length; i++) {
+            tokens[i] = abi.decode(params[i].data, (address));
+        }
+        NetworkDependency[][] memory dependencies = LibProdTokenParams.wrapperDependencies(tokens);
         for (uint256 i = 0; i < params.length; i++) {
             suites[i] = RegistryBeaconProxyDeploy({
                 suite: string.concat(TOKEN_PREFIX, lowercase(configs[i].symbol), WRAPPER_SUFFIX),
@@ -1141,7 +1147,7 @@ contract Build is Script, StoxDeploySuites {
                 beaconPerNetwork: params[i].beaconPerNetwork,
                 data: params[i].data,
                 salt: params[i].salt,
-                dependencies: LibProdTokenParams.wrapperDependencies(abi.decode(params[i].data, (address))),
+                dependencies: dependencies[i],
                 runtimeCode: params[i].beaconPerNetwork[0].proxyRuntimeCode
             });
         }

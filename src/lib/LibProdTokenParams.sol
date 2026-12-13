@@ -117,21 +117,33 @@ library LibProdTokenParams {
     /// @notice The V8 factory and the registry on every network, the wrapped-token-vault implementation the live
     /// beacons are upgraded to, and on each chain `token` with that chain's token proxy runtime code.
     function wrapperDependencies(address token) internal pure returns (NetworkDependency[] memory) {
+        address[] memory tokens = new address[](1);
+        tokens[0] = token;
+        return wrapperDependencies(tokens)[0];
+    }
+
+    /// @notice `wrapperDependencies` of each of `tokens`, sharing one copy of every runtime code between them.
+    function wrapperDependencies(address[] memory tokens) internal pure returns (NetworkDependency[][] memory) {
         NetworkDependency[] memory shared = LibStoxBeaconPerNetwork.dependencies(
             factoryAndRegistry(), LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX
         );
         RegistryBeaconOnNetwork[] memory tokenBeacons = tokenBeaconPerNetwork();
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
-        NetworkDependency[] memory out = new NetworkDependency[](shared.length + names.length);
-        for (uint256 i = 0; i < shared.length; i++) {
-            out[i] = shared[i];
+        NetworkDependency[][] memory perToken = new NetworkDependency[][](tokens.length);
+        for (uint256 t = 0; t < tokens.length; t++) {
+            NetworkDependency[] memory out = new NetworkDependency[](shared.length + names.length);
+            for (uint256 i = 0; i < shared.length; i++) {
+                out[i] = shared[i];
+            }
+            for (uint256 i = 0; i < names.length; i++) {
+                out[shared.length + i] = LibStoxBeaconPerNetwork.onNetwork(
+                    names[i],
+                    DeployDependency({deployedAddress: tokens[t], runtimeCode: tokenBeacons[i].proxyRuntimeCode})
+                );
+            }
+            perToken[t] = out;
         }
-        for (uint256 i = 0; i < names.length; i++) {
-            out[shared.length + i] = LibStoxBeaconPerNetwork.onNetwork(
-                names[i], DeployDependency({deployedAddress: token, runtimeCode: tokenBeacons[i].proxyRuntimeCode})
-            );
-        }
-        return out;
+        return perToken;
     }
 
     /// @notice The V8 factory and the registry.
