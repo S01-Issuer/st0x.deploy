@@ -30,9 +30,10 @@ import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 
 contract LibProdOrchestratorParamsTest is Test {
     function deploymentChainIds() internal pure returns (uint256[] memory) {
-        return LibRainDeploy.networkChainIds(
-            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
-        );
+        return
+            LibRainDeploy.networkChainIds(
+                LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
+            );
     }
 
     function testBeaconPerNetworkIsEachChainsLiveOrchestratorBeaconAndTheProxyOverIt() external pure {

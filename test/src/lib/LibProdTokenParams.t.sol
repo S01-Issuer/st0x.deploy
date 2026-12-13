@@ -166,9 +166,10 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
     }
 
-    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachChainsLiveWrapperImplementationAndItsToken(
-        address token
-    ) external pure {
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachChainsLiveWrapperImplementationAndItsToken(address token)
+        external
+        pure
+    {
         NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
