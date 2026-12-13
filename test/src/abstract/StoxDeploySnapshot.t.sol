@@ -14,7 +14,9 @@ import {
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
-import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 
 contract StoxDeploySnapshotTest is StoxDeploySuites, RainDeployVerifySnapshot {
@@ -29,7 +31,8 @@ contract StoxDeploySnapshotTest is StoxDeploySuites, RainDeployVerifySnapshot {
 
     /// The timelock candidate's constructor resolves the governance Safe and
     /// a beacon candidate's constructor its initial owner; values other than
-    /// the build's check the snapshot does not depend on them. The registry
+    /// the build's check the snapshot does not depend on them. Every chain's
+    /// live beacons serve the upgrade implementations. The registry
     /// code goes again so only a suite's declared dependency etches it back.
     function setUp() public {
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, makeAddr("timelock"));
@@ -65,8 +68,16 @@ contract StoxDeploySnapshotTest is StoxDeploySuites, RainDeployVerifySnapshot {
             LibRegistryAuthority.ROOT_AUTHORITY,
             LibStoxConfig.RECEIPT_BEACON_NAME,
             "address",
-            abi.encode(LibProdDeployV4.STOX_RECEIPT_BEACON_0_1_32)
+            abi.encode(
+                LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                    LibSafeInvariants.BASE_CHAIN_ID
+                )[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
+            )
         );
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            LibLocalProdState.upgradedBeacons(vm, chainIds[i]);
+        }
         vm.etch(CONFIG_REGISTRY_ADDRESS, hex"");
     }
 }
