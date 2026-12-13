@@ -185,6 +185,26 @@ contract BuildExpectedState is Script {
             vm.serializeAddress(row, "authoriser", LibTokenInvariants.expectedAuthoriser(region, usAuthoriser, chainId));
     }
 
+    function freeMemoryPointer() internal pure returns (uint256) {
+        uint256 ptr;
+        assembly ("memory-safe") {
+            ptr := mload(0x40)
+        }
+        return ptr;
+    }
+
+    /// Memory from `mark` on is dead once `s` is taken; keeping it makes render quadratic in memory expansion.
+    function reclaimTo(uint256 mark, string memory s) internal pure returns (string memory) {
+        string memory moved;
+        assembly ("memory-safe") {
+            moved := mark
+            let size := add(mload(s), 0x20)
+            mcopy(moved, s, size)
+            mstore(0x40, add(moved, and(add(size, 0x1f), not(0x1f))))
+        }
+        return moved;
+    }
+
     function tokensJson(uint256 chainId, string memory key, TokenConfig[] memory configs)
         internal
         returns (string[] memory)
@@ -195,11 +215,12 @@ contract BuildExpectedState is Script {
         bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(chainId);
         string[] memory rows = new string[](tokens.length);
         for (uint256 i = 0; i < tokens.length; i++) {
+            uint256 mark = freeMemoryPointer();
             string memory row = string.concat(key, ".token.", vm.toString(i));
             TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
             tokenMetadataJson(row, tokens[i], config);
             tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
-            rows[i] = tokenAuthorityJson(chainId, row, config.region, usAuthoriser);
+            rows[i] = reclaimTo(mark, tokenAuthorityJson(chainId, row, config.region, usAuthoriser));
         }
         return rows;
     }
@@ -473,15 +494,20 @@ contract BuildExpectedState is Script {
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         DeploySuite[] memory released = releasedSuites();
         string memory chains;
+        uint256 mark = freeMemoryPointer();
         for (uint256 i = 0; i < networks.length; i++) {
-            chains = vm.serializeString(
-                "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+            chains = reclaimTo(
+                mark,
+                vm.serializeString(
+                    "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+                )
             );
         }
         SupportedNetwork[] memory v2 = LibRainDeploy.declaredNetworkConfigs(LibProdDeployV2.deployedNetworks());
         string memory v2Chains;
+        mark = freeMemoryPointer();
         for (uint256 i = 0; i < v2.length; i++) {
-            v2Chains = vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i]));
+            v2Chains = reclaimTo(mark, vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i])));
         }
         vm.serializeUint("root", "version", 1);
         vm.serializeString("root", "v2", v2Chains);
