@@ -30,7 +30,14 @@ contract DeployPreDeployCheckHarness is Deploy {
 
     /// Every released suite whose key names `name`, whatever its tag.
     function taggedSuites(string memory name) public view returns (DeploySuite[] memory) {
-        DeploySuite[] memory released = declaration().released;
+        return taggedSuitesOf(declaration().released, name);
+    }
+
+    function taggedSuitesOf(DeploySuite[] memory released, string memory name)
+        internal
+        pure
+        returns (DeploySuite[] memory)
+    {
         bytes32 hashed = keccak256(bytes(name));
         DeploySuite[] memory tagged = new DeploySuite[](released.length);
         uint256 count = 0;
@@ -52,10 +59,11 @@ contract DeployPreDeployCheckHarness is Deploy {
     /// Every release of every beacon suite.
     function beaconSuites() external view returns (DeploySuite[] memory) {
         string[] memory names = beaconOwnerSuites();
+        DeploySuite[] memory released = declaration().released;
         DeploySuite[][] memory perName = new DeploySuite[][](names.length);
         uint256 length = 0;
         for (uint256 i = 0; i < names.length; i++) {
-            perName[i] = taggedSuites(names[i]);
+            perName[i] = taggedSuitesOf(released, names[i]);
             length += perName[i].length;
         }
         DeploySuite[] memory suites = new DeploySuite[](length);
