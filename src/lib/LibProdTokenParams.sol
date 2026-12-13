@@ -118,12 +118,12 @@ library LibProdTokenParams {
             deployedAddress: V4.STOX_RECEIPT_0_1_32, runtimeCode: V4.STOX_RECEIPT_RUNTIME_CODE_0_1_32
         });
         dependencies[7] = DeployDependency({
-            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_33,
-            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_33
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_34,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_34
         });
         dependencies[8] = DeployDependency({
-            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_33,
-            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_33
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_34,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_34
         });
         return dependencies;
     }
@@ -166,12 +166,12 @@ library LibProdTokenParams {
             runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_32
         });
         dependencies[5] = DeployDependency({
-            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_33,
-            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_33
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_0_1_34,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_ROOT_RUNTIME_CODE_0_1_34
         });
         dependencies[6] = DeployDependency({
-            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_33,
-            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_33
+            deployedAddress: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_0_1_34,
+            runtimeCode: V4.STOX_UNDERLYING_SNAPSHOT_SHARD_0_RUNTIME_CODE_0_1_34
         });
         return dependencies;
     }

@@ -28,14 +28,6 @@ import {
     DEPENDENCIES as St0xAttestSubParser_0_1_32_DEPENDENCIES
 } from "./0_1_32/St0xAttestSubParser.sol";
 
-import {
-    DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_33_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as St0xAttestSubParser_0_1_33_BYTECODE_HASH,
-    CREATION_CODE as St0xAttestSubParser_0_1_33_CREATION_CODE,
-    RUNTIME_CODE as St0xAttestSubParser_0_1_33_RUNTIME_CODE,
-    DEPENDENCIES as St0xAttestSubParser_0_1_33_DEPENDENCIES
-} from "./0_1_33/St0xAttestSubParser.sol";
-
 /// @title LibSt0xAttestSubParserReleased
 /// @notice Every frozen release of `St0xAttestSubParser`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -57,7 +49,7 @@ library LibSt0xAttestSubParserReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](3);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "stox-attest-sub-parser@0_1_31",
             creationCode: St0xAttestSubParser_0_1_31_CREATION_CODE,
@@ -78,18 +70,6 @@ library LibSt0xAttestSubParserReleased {
             storedRuntimeCode: St0xAttestSubParser_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
             dependencies: LibRainDeploy.decodedDependencies(St0xAttestSubParser_0_1_32_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            networks: networks,
-            describedByMeta: ""
-        });
-        suites[2] = DeploySuite({
-            suite: "stox-attest-sub-parser@0_1_33",
-            creationCode: St0xAttestSubParser_0_1_33_CREATION_CODE,
-            storedDeployedAddress: St0xAttestSubParser_0_1_33_DEPLOYED_ADDRESS,
-            storedBytecodeHash: St0xAttestSubParser_0_1_33_BYTECODE_HASH,
-            storedRuntimeCode: St0xAttestSubParser_0_1_33_RUNTIME_CODE,
-            artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
-            dependencies: LibRainDeploy.decodedDependencies(St0xAttestSubParser_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

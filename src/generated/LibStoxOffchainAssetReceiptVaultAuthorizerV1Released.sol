@@ -36,14 +36,6 @@ import {
     DEPENDENCIES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_32_DEPENDENCIES
 } from "./0_1_32/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
 
-import {
-    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_BYTECODE_HASH,
-    CREATION_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_CREATION_CODE,
-    RUNTIME_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_RUNTIME_CODE,
-    DEPENDENCIES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_DEPENDENCIES
-} from "./0_1_33/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
-
 /// @title LibStoxOffchainAssetReceiptVaultAuthorizerV1Released
 /// @notice Every frozen release of `StoxOffchainAssetReceiptVaultAuthorizerV1`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -65,7 +57,7 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_1",
             creationCode: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_1_CREATION_CODE,
@@ -103,20 +95,6 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
             dependencies: LibRainDeploy.decodedDependencies(
                 StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_32_DEPENDENCIES
-            ),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            networks: networks,
-            describedByMeta: ""
-        });
-        suites[3] = DeploySuite({
-            suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_33",
-            creationCode: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_CREATION_CODE,
-            storedDeployedAddress: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_DEPLOYED_ADDRESS,
-            storedBytecodeHash: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_BYTECODE_HASH,
-            storedRuntimeCode: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_RUNTIME_CODE,
-            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
-            dependencies: LibRainDeploy.decodedDependencies(
-                StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_33_DEPENDENCIES
             ),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
