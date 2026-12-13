@@ -10,6 +10,7 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.59/src/interface/IConfigRegistr
 import {LibRainDeploy} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.59/src/lib/LibRainDeployDeclaration.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.59/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.59/src/lib/LibRainDeployMemory.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
@@ -40,9 +41,20 @@ abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
     }
 
     function deploySuite() external returns (address[] memory) {
-        DeploySuite memory suite = beaconSuite();
+        return deployOnEachNetwork(beaconContext(), beaconSuite());
+    }
+
+    function beaconContext() internal view returns (LocalDeployContext memory) {
         LocalDeployContext memory ctx =
             LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""});
+        LibRainDeployDeclaration.buildIndex(ctx.d, ctx.index);
+        return ctx;
+    }
+
+    function deployOnEachNetwork(LocalDeployContext memory ctx, DeploySuite memory suite)
+        internal
+        returns (address[] memory)
+    {
         address[] memory deployed = new address[](suite.networks.length);
         for (uint256 i = 0; i < deployed.length; i++) {
             ctx.network = suite.networks[i];
@@ -84,7 +96,9 @@ abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
     }
 
     function testBeaconSuiteDeploysOwnedByEachNetworksBoundTimelock() external {
-        uint256[] memory chainIds = suiteChainIds(beaconSuite());
+        DeploySuite memory suite = beaconSuite();
+        LocalDeployContext memory ctx = beaconContext();
+        uint256[] memory chainIds = suiteChainIds(suite);
         assertTrue(chainIds.length > 0, "networks");
         // Deploy.preDeployCheck accepts only this bound owner.
         address timelock = LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK;
@@ -92,7 +106,9 @@ abstract contract RegistryOwnedBeaconSuiteTest is Test, StoxDeploySuites {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(chainIds[i]);
             bindBeaconInitialOwner(timelock);
-            assertDeployedAtThePin(this.deploySuite(), timelock);
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+            assertDeployedAtThePin(deployOnEachNetwork(ctx, suite), timelock);
+            LibRainDeployMemory.reclaim(pointer);
             vm.revertToState(preDeploy);
         }
     }
