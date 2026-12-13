@@ -35,8 +35,8 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
         return build.candidateSuite(ORCHESTRATOR_PROXY);
     }
 
-    function networks() internal view returns (SupportedNetwork[] memory) {
-        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(proxySuite().networks);
+    function networks(DeploySuite memory suite) internal pure returns (SupportedNetwork[] memory) {
+        SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(suite.networks);
         assertTrue(nets.length > 0, "networks");
         return nets;
     }
@@ -55,7 +55,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     function testProxySuiteLandsAtTheInstanceOnEveryNetwork() external {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory suite = proxySuite();
-        SupportedNetwork[] memory nets = networks();
+        SupportedNetwork[] memory nets = networks(suite);
         address instance = LibOrchestratorInvariants.mintCapsInstance();
         for (uint256 i = 0; i < nets.length; i++) {
             assertEq(deployedAddress(declared, suite, nets[i].chainId), instance, nets[i].name);
@@ -75,7 +75,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
     function testFuzzProxySuiteSeatsTheBoundInitialAdminOnEveryNetwork(address admin) external {
         vm.assume(admin != address(0));
         DeploySuite memory suite = proxySuite();
-        SupportedNetwork[] memory nets = networks();
+        SupportedNetwork[] memory nets = networks(suite);
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
