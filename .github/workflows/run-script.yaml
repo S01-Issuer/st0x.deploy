@@ -39,6 +39,11 @@ on:
           - 20261130-bind-authoriser-initial-admin
           - 20261207-fill-zerog-token-slots
           - 20261208-create-zerog-ant-zerostack
+          # Not a migration: authors every pending migration from the live
+          # head in one run, one artifact per Safe nonce, so they can all be
+          # proposed and signed in one sitting. Dispatch with `sig = run()`
+          # per network. See README "Authoring several migrations at once".
+          - 20261213-author-migration-chain
       network:
         description: 'Network to author against (default: base)'
         required: true

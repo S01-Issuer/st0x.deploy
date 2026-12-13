@@ -113,6 +113,76 @@ than as part of CI deploys. Each runs a full on-chain pre-flight, simulates the
 post-state, emits the artifact, and logs the canonical hash that signers must
 verify.
 
+### Authoring several migrations at once
+
+Each migration's pre-flight checks that the root line's head is the migration
+before it. So, one at a time, the next bundle can be authored only after the
+previous one has executed. `script/20261213-author-migration-chain.s.sol`
+removes that wait. It authors every pending migration in one run, so the signers
+can sign all of them in one sitting.
+
+On a fork of the chain, after any queued Safe transactions, it takes the
+migration that follows the head and runs that script's own `run()`. Then it
+applies that bundle to the fork as the Safe and goes on to the next migration.
+Each bundle is hashed at the Safe nonce it will execute at: the live nonce, then
+the next nonce, and so on. The chain stops at the first migration that cannot be
+simulated ahead of time. Two examples are a timelock execute whose delay has not
+passed and a binding the registry root has not allowed yet. Everything before
+the stop is still written.
+
+Dispatch `Actions → run-script` with `script = 20261213-author-migration-chain`,
+`sig = run()`, once per network. The run uploads:
+
+- `<NN>-<script>-<chainId>-nonce<N>.json`, one Safe Transaction Builder JSON per
+  migration. `NN` is its place in the chain and `N` is its Safe nonce.
+- `migration-chain-<chainId>.json`, the summary. It gives each artifact's
+  script, nonce, `safeTxHash` and whether it is only the record. It also gives
+  the migration the chain stopped at and its revert data.
+
+The log prints the same list, marks each bundle record-only or acting, and names
+the stop. Propose the artifacts in order at the nonces in their names. You can
+propose only the first few and leave the rest.
+
+Signatures cannot be withdrawn. So if an artifact fails on chain after later
+artifacts have signatures, do not author new bundles at its nonce. First use up
+that nonce with a Safe rejection transaction. Then the proposer deletes the old
+proposals at the later nonces in Safe{Wallet} or through the Safe Transaction
+Service, before any new artifact is proposed: the run executes the queue first,
+an old proposal would revert it, and two proposals at one nonce make the queue
+fail its checks. Then run the chain again from the next nonce. To author before
+the deletion is done, run it locally with `SAFE_QUEUE` unset. Each old signed
+artifact meets a head other than its `onto`, and the registry refuses it.
+
+To check all the artifacts before signing, put them and the summary in a
+directory under `out/` (Foundry reads files only there) and run:
+
+```shell
+BASE_RPC_URL=<rpc> SAFE_QUEUE=<queue file> forge script \
+  script/20261213-author-migration-chain.s.sol \
+  --rpc-url base \
+  --sig 'verify(string)' \
+  out/<dir>/migration-chain-8453.json
+```
+
+`SAFE_QUEUE` is optional. It is the Safe's queue as the run-script workflow
+fetches it. A queued transaction below the first pending artifact executes on
+the fork first. A queued transaction at an artifact's nonce must be that
+artifact: `verify` hashes its fields and requires that hash to equal both the
+queue's `safeTxHash` and the summary's, so it also checks the proposals the
+signers see. Every queued transaction must run without gaps from the live nonce
+and hash to its `safeTxHash`, or `verify` reverts; those after the last artifact
+are not executed or compared. A `SAFE_QUEUE` that names no file reverts.
+Artifacts whose nonce the live Safe has passed are skipped, but only if the live
+chain records their migrations. If it does not, something else took the nonce,
+and `verify` reverts.
+
+`verify` replays the remaining artifacts in order on a fork. Each artifact is
+checked by its own script's `verify(string)` against the state the earlier ones
+leave. Once the artifacts before artifact k have executed on chain, artifact k
+also passes its own script's `verify(string)` against the live chain, as any
+single-script artifact does. To stop after a given migration, run
+`--sig 'runThrough(string)' <script name>` locally.
+
 ### Worked example: the multisig threshold migration
 
 `script/20260619-migrate-multisig-threshold.s.sol` bumps the

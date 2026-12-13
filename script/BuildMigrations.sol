@@ -8,7 +8,8 @@ import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.58/src/interface/IMigratio
 import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.58/src/generated/LibMigrationRegistryDeploy.sol";
 import {SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {IStoxHistoryMigration, IStoxScript, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
+import {IStoxHistoryMigration, IStoxScript, IStoxScriptTool, ScriptDeclaration} from "../src/interface/IStoxScript.sol";
+import {LibScriptPath} from "../src/lib/LibScriptPath.sol";
 import {LibScriptDeclarations} from "../src/lib/LibScriptDeclarations.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 
@@ -60,16 +61,7 @@ contract BuildMigrations is Script {
     }
 
     function basename(string memory path) internal pure returns (string memory) {
-        bytes memory pathBytes = bytes(path);
-        uint256 start = 0;
-        for (uint256 i = 0; i < pathBytes.length; i++) {
-            if (pathBytes[i] == "/") start = i + 1;
-        }
-        bytes memory nameBytes = new bytes(pathBytes.length - start);
-        for (uint256 i = 0; i < nameBytes.length; i++) {
-            nameBytes[i] = pathBytes[start + i];
-        }
-        return string(nameBytes);
+        return LibScriptPath.basename(path);
     }
 
     function stem(string memory name, uint256 suffixLength) internal pure returns (string memory) {
@@ -122,7 +114,8 @@ contract BuildMigrations is Script {
         return sorted(names);
     }
 
-    /// @dev The one contract in `name`'s artifacts that declares itself on `chainId`.
+    /// @dev The one contract in `name`'s artifacts that declares itself on `chainId`; the zero address for a tool,
+    /// a file whose contracts declare nothing and one of which is an `IStoxScriptTool`.
     function declaring(string memory path, string memory name, uint256 chainId)
         internal
         returns (address, ScriptDeclaration memory)
@@ -132,6 +125,7 @@ contract BuildMigrations is Script {
         Vm.DirEntry[] memory artifacts = vm.readDir(built, 1);
         address found;
         ScriptDeclaration memory declared;
+        bool tool;
         for (uint256 index = 0; index < artifacts.length; index++) {
             string memory artifact = basename(artifacts[index].path);
             if (!endsWith(artifact, ".json")) continue;
@@ -142,14 +136,18 @@ contract BuildMigrations is Script {
                 if (found != address(0)) revert ManyDeclarations(path);
                 found = instance;
                 declared = candidate;
-            } catch {}
+            } catch {
+                try IStoxScriptTool(instance).stoxScriptTool() returns (bool isTool) {
+                    tool = tool || isTool;
+                } catch {}
+            }
         }
-        if (found == address(0)) revert NoDeclaration(path);
+        if (found == address(0) && !tool) revert NoDeclaration(path);
         return (found, declared);
     }
 
     /// @notice Every script in `dir` with its declaration on `chainId`, in
-    /// path order; reverts on a script that does not declare itself, or on
+    /// path order, tools skipped; reverts on a script that does not declare itself, or on
     /// any rule `LibScriptDeclarations` holds one chain's declarations to.
     /// @param dir The directory.
     /// @param chainId The chain id.
@@ -164,9 +162,18 @@ contract BuildMigrations is Script {
         string[] memory paths = new string[](names.length);
         ScriptDeclaration[] memory declarations = new ScriptDeclaration[](names.length);
         address[] memory instances = new address[](names.length);
+        uint256 count = 0;
         for (uint256 i = 0; i < names.length; i++) {
-            paths[i] = string.concat(dir, "/", names[i]);
-            (instances[i], declarations[i]) = declaring(paths[i], names[i], chainId);
+            string memory path = string.concat(dir, "/", names[i]);
+            (address instance, ScriptDeclaration memory declared) = declaring(path, names[i], chainId);
+            if (instance == address(0)) continue;
+            (paths[count], declarations[count], instances[count]) = (path, declared, instance);
+            count++;
+        }
+        assembly ("memory-safe") {
+            mstore(paths, count)
+            mstore(declarations, count)
+            mstore(instances, count)
         }
         LibScriptDeclarations.validate(paths, declarations);
         return (paths, declarations, instances);

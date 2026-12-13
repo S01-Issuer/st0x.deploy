@@ -11,6 +11,10 @@ import {ALineGenesisFixture} from "../fixture/declarations/line/ALineGenesisFixt
 import {BLineBaseHistoryFixture} from "../fixture/declarations/line/BLineBaseHistoryFixture.s.sol";
 import {CLineHistoryEverywhereFixture} from "../fixture/declarations/line/CLineHistoryEverywhereFixture.s.sol";
 import {ManyDeclarationsFixture} from "../fixture/declarations/many/ManyDeclarationsFixture.s.sol";
+import {ANotAToolFixture} from "../fixture/declarations/nottool/ANotAToolFixture.s.sol";
+import {AuthorMigrationChain} from "../../script/20261213-author-migration-chain.s.sol";
+import {AToolScriptFixture} from "../fixture/declarations/tool/AToolScriptFixture.s.sol";
+import {BDeclaredBesideToolFixture} from "../fixture/declarations/tool/BDeclaredBesideToolFixture.s.sol";
 import {UndeclaredScriptFixture} from "../fixture/declarations/undeclared/UndeclaredScriptFixture.s.sol";
 import {ValidDeclarationFixture} from "../fixture/declarations/valid/ValidDeclarationFixture.s.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -215,6 +219,34 @@ contract BuildMigrationsTest is Test {
             abi.encodeWithSelector(NoDeclaration.selector, string.concat(dir, "/UndeclaredScriptFixture.s.sol"))
         );
         build.discover(dir, LibSafeInvariants.BASE_CHAIN_ID);
+    }
+
+    /// A script file whose contracts declare nothing and one of which is a tool is skipped, not refused.
+    function testAToolScriptIsSkipped() external {
+        string memory dir = string.concat(FIXTURES, "/tool");
+        (string[] memory paths, ScriptDeclaration[] memory declarations, address[] memory instances) =
+            build.discover(dir, LibSafeInvariants.BASE_CHAIN_ID);
+        assertEq(paths.length, 1, "only the declaring script");
+        assertEq(paths[0], string.concat(dir, "/BDeclaredBesideToolFixture.s.sol"), "the declaring script");
+        assertEq(declarations.length, 1, "one declaration");
+        assertEq(declarations[0].id, keccak256(bytes(paths[0])), "its declaration");
+        assertEq(instances.length, 1, "one instance");
+    }
+
+    /// A script file whose only contract answers false to the tool question is refused like any undeclared script.
+    function testAScriptWhoseToolAnswerIsFalseFails() external {
+        string memory dir = string.concat(FIXTURES, "/nottool");
+        vm.expectRevert(abi.encodeWithSelector(NoDeclaration.selector, string.concat(dir, "/ANotAToolFixture.s.sol")));
+        build.discover(dir, LibSafeInvariants.BASE_CHAIN_ID);
+    }
+
+    /// The migration chain script is a tool: discovery skips it rather than refusing `script/`.
+    function testTheMigrationChainScriptIsSkipped() external {
+        string memory path = "script/20261213-author-migration-chain.s.sol";
+        (address instance,) =
+            build.callDeclaring(path, "20261213-author-migration-chain.s.sol", LibSafeInvariants.BASE_CHAIN_ID);
+        assertEq(instance, address(0), "skipped as a tool");
+        assertEq(type(AuthorMigrationChain).name, "AuthorMigrationChain", "built by this test");
     }
 
     function testTwoDeclaringContractsInOneFileFail() external {

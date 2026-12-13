@@ -17,17 +17,14 @@ import {
     ZEROG_NEW_TOKEN_COUNT,
     ZEROG_NEW_TOKENS_FIRST_SLOT
 } from "../../../script/20261208-create-zerog-ant-zerostack.s.sol";
-import {
-    SafeQueueHashMismatch,
-    SafeQueueMalformed,
-    SafeQueueNonceMismatch
-} from "../../../src/abstract/StoxSafeBundleScript.sol";
+import {SafeQueueHashMismatch, SafeQueueMalformed, SafeQueueNonceMismatch} from "../../../src/lib/LibStoxSafeQueue.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
 import {StoxSafeBundleScriptHarness} from "../../concrete/StoxSafeBundleScriptHarness.sol";
 import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
+import {AuthorMigrationChainQueuePath} from "../../script/AuthorMigrationChainQueuePath.sol";
 import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
 import {FillZerogTokenSlotsHarness} from "../../script/FillZerogTokenSlotsHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "../../script/ScheduleZerogOrchestratorRolesHarness.sol";
@@ -104,19 +101,24 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         sScript.setUp();
         assertEq(ethereumSafe().nonce(), live, "unset: nonce");
 
+        AuthorMigrationChainQueuePath chain = new AuthorMigrationChainQueuePath();
         vm.setEnv("SAFE_QUEUE", "");
         sScript.setUp();
         assertEq(ethereumSafe().nonce(), live, "empty: nonce");
+        assertEq(chain.callQueuePath(), "", "empty: the chain reads SAFE_QUEUE");
 
         string memory missing = "out/stox-safe-bundle-script-missing.json";
         if (vm.exists(missing)) vm.removeFile(missing);
         vm.setEnv("SAFE_QUEUE", missing);
         sScript.setUp();
         assertEq(ethereumSafe().nonce(), live, "missing file: nonce");
+        assertEq(chain.callQueuePath(), missing, "missing file: the chain reads SAFE_QUEUE");
 
-        vm.setEnv("SAFE_QUEUE", writeQueue("no-entries", queueFile(new QueueEntry[](0))));
+        string memory empty = writeQueue("no-entries", queueFile(new QueueEntry[](0)));
+        vm.setEnv("SAFE_QUEUE", empty);
         sScript.setUp();
         assertEq(ethereumSafe().nonce(), live, "no entries: nonce");
+        assertEq(chain.callQueuePath(), empty, "no entries: the chain reads SAFE_QUEUE");
     }
 
     function checkOneTxQueueExecutes() internal {
@@ -126,8 +128,10 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         QueueEntry[] memory entries = new QueueEntry[](1);
         entries[0] = entry(transferTx(), live);
 
-        vm.setEnv("SAFE_QUEUE", writeQueue("one-tx", queueFile(entries)));
+        string memory queue = writeQueue("one-tx", queueFile(entries));
+        vm.setEnv("SAFE_QUEUE", queue);
         sScript.setUp();
+        assertEq(new AuthorMigrationChainQueuePath().callQueuePath(), queue, "one tx: the chain reads SAFE_QUEUE");
 
         assertEq(ethereumSafe().nonce(), live + 1, "one tx: nonce");
         assertEq(recipient().balance, TRANSFER_VALUE, "one tx: transferred");

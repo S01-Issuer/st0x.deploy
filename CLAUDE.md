@@ -57,6 +57,7 @@ from the repo and are deliberately absent — do not re-add them.
   before the inserting PR merges, prove nothing recorded, queued or approved it
   or anything after it: `LibStoxMigrations.head()`, the Safe Transaction Service
   queue at or above the live nonce, and `approvedHashes(owner, safeTxHash)` for
-  every owner and authored artifact at that nonce (an on-chain `approveHash`
-  skips the service). Until the inserted record lands on a chain, nobody signs
-  there an artifact of the moved migration authored before the change.
+  every owner and authored artifact from that nonce through the last chained one
+  (an on-chain `approveHash` skips the service). Until the inserted record lands
+  on a chain, nobody signs there an artifact of the moved migration authored
+  before the change.

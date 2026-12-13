@@ -11,8 +11,9 @@ struct ScriptDeclaration {
     bool history;
 }
 
-/// @notice Every `script/*.s.sol` implements this; `BuildMigrations` reads it
-/// and reverts on a script that does not, or whose declaration is invalid.
+/// @notice Every `script/*.s.sol` implements this, except a tool file (see
+/// `IStoxScriptTool`); `BuildMigrations` reads it and reverts on a script that
+/// does not, or whose declaration is invalid.
 interface IStoxScript {
     /// @param chainId The chain id; history order differs per chain.
     /// @return The script's declaration on `chainId`.
@@ -24,4 +25,11 @@ interface IStoxHistoryMigration {
     /// @param chainId The chain id.
     /// @return When the migration executed on `chainId`, unix seconds.
     function executedAt(uint256 chainId) external pure returns (uint256);
+}
+
+/// @notice A `script/*.s.sol` that records no migration of its own, such as a tool that drives other scripts.
+/// `BuildMigrations` skips a script file whose contracts declare nothing and one of which is a tool.
+interface IStoxScriptTool {
+    /// @return True.
+    function stoxScriptTool() external pure returns (bool);
 }
