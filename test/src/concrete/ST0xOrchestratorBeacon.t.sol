@@ -64,15 +64,19 @@ contract ST0xOrchestratorBeaconTest is Test {
         new ST0xOrchestratorBeacon();
     }
 
-    function testBeaconUpgradeRedirectsSingleton() external {
+    function testBeaconLandsAtItsPinnedZoltuAddress() external {
         LibTestDeploy.bindBeaconInitialOwner(vm, TIMELOCK);
-        LibTestDeploy.bindOrchestratorInitialAdmin(vm, TIMELOCK);
         address beacon = LibRainDeploy.deployZoltu(type(ST0xOrchestratorBeacon).creationCode);
         assertEq(beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON, "beacon address");
+    }
+
+    function testBeaconUpgradeRedirectsSingleton() external {
+        LibTestDeploy.bindOrchestratorInitialAdmin(vm, TIMELOCK);
+        address beacon = LibTestOrchestratorDeploy.deployBeacon(vm);
         address orchestrator = LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"));
 
         UpgradedImpl newImpl = new UpgradedImpl();
-        vm.prank(TIMELOCK);
+        vm.prank(Ownable(beacon).owner());
         UpgradeableBeacon(beacon).upgradeTo(address(newImpl));
 
         assertEq(UpgradedImpl(orchestrator).TAG(), newImpl.TAG(), "delegates to upgraded impl");

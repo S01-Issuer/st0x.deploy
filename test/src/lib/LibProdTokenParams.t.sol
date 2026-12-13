@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -56,13 +57,25 @@ contract LibProdTokenParamsTest is Test {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-params.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-params.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-params.timelock"))));
 
-    function testVaultBeaconServesTheCurrentReceiptVaultOwnedByTheBoundTimelock() external {
-        (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
-        assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
-        assertEq(Ownable(vaultBeacon).owner(), TIMELOCK, "owner");
+    function testVaultBeaconIsTheLiveBeaconServingTheCurrentReceiptVaultOwnedByTheChainTimelock() external {
+        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
+        for (uint256 i = 0; i < ids.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            vm.chainId(ids[i]);
+            (, address vaultBeacon) = LibTestTokenEnvironment.deployBeacons(vm);
+            assertEq(
+                vaultBeacon,
+                LibBeaconInvariants.prodDerivedBeaconsForChainId(
+                    ids[i]
+                )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                "live beacon"
+            );
+            assertEq(LibProdTokenParams.vaultBeacon(), vaultBeacon, "vault beacon");
+            assertEq(IBeacon(vaultBeacon).implementation(), LibProdDeployCurrent.STOX_RECEIPT_VAULT, "implementation");
+            assertEq(Ownable(vaultBeacon).owner(), LibTimelockInvariants.timelockForChainId(ids[i]), "owner");
+            assertTrue(vm.revertToState(snapshot), "revert");
+        }
     }
 
     function testEachParamsIsARegistryBeaconProxyOfItsRowOverEachChainsLiveVaultBeacon() external pure {
@@ -193,8 +206,7 @@ contract LibProdTokenParamsTest is Test {
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
-        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
+        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
 
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         uint256 productionTokenCount = LibProdTokenConfig.productionTokenConfigs().length;
