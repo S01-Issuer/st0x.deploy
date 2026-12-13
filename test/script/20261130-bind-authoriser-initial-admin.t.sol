@@ -38,6 +38,18 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 /// fork, then the authoriser clone deployed against the binding. The expected
 /// admin is the timelock derived from the chain's Safe.
 contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFixture, StoxAuthorizerInitTest {
+    BuildSuitesHarness internal build;
+    DeployPreDeployCheckHarness internal deploy;
+    bytes internal sAuthoriserSuite;
+
+    function setUp() external {
+        build = new BuildSuitesHarness();
+        deploy = new DeployPreDeployCheckHarness();
+        vm.makePersistent(address(build));
+        vm.makePersistent(address(deploy));
+        sAuthoriserSuite = abi.encode(build.authoriserSuite());
+    }
+
     function onChain(string memory message) internal view returns (string memory) {
         return string.concat(vm.toString(block.chainid), ": ", message);
     }
@@ -54,8 +66,7 @@ contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFix
     /// check accepts it, the clone lands at its one address with the admin
     /// holding every `_ADMIN` role, and the check accepts the landed clone.
     function assertAuthoriserCloneDeploys(address admin) internal {
-        DeployPreDeployCheckHarness deploy = new DeployPreDeployCheckHarness();
-        DeploySuite memory suite = new BuildSuitesHarness().authoriserSuite();
+        DeploySuite memory suite = abi.decode(sAuthoriserSuite, (DeploySuite));
         SupportedNetwork memory network = networkConfig(deploy);
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
