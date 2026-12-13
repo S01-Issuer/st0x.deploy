@@ -17,7 +17,6 @@ import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
 } from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibProdDeployV4 as V4} from "../generated/LibProdDeployV4.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
@@ -88,13 +87,10 @@ library LibProdTokenParams {
         return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
     }
 
-    /// @notice The V8 factory and the registry on every network, and each chain's live receipt-vault implementation.
+    /// @notice The V8 factory and the registry on every network, and the receipt-vault implementation the live beacons are upgraded to.
     function tokenDependencies() internal pure returns (NetworkDependency[] memory) {
-        return LibStoxBeaconPerNetwork.dependencies(
-            factoryAndRegistry(),
-            LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX,
-            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30
-        );
+        return
+            LibStoxBeaconPerNetwork.dependencies(factoryAndRegistry(), LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
@@ -118,13 +114,11 @@ library LibProdTokenParams {
             )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
     }
 
-    /// @notice The V8 factory and the registry on every network, each chain's live wrapped-token-vault
-    /// implementation, and on each chain `token` with that chain's token proxy runtime code.
+    /// @notice The V8 factory and the registry on every network, the wrapped-token-vault implementation the live
+    /// beacons are upgraded to, and on each chain `token` with that chain's token proxy runtime code.
     function wrapperDependencies(address token) internal pure returns (NetworkDependency[] memory) {
         NetworkDependency[] memory shared = LibStoxBeaconPerNetwork.dependencies(
-            factoryAndRegistry(),
-            LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX,
-            V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_1
+            factoryAndRegistry(), LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX
         );
         RegistryBeaconOnNetwork[] memory tokenBeacons = tokenBeaconPerNetwork();
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
