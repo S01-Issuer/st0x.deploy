@@ -17,6 +17,15 @@ import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 /// @title StoxDeployDeclarationTest
 /// @notice The suite fields only a dispatch, a verifier or a broadcast reads.
 contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclaration {
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return super.expectedBytecodeHash(d, suite, chainId);
+    }
+
     function declaration()
         internal
         view

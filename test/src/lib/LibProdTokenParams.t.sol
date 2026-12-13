@@ -7,7 +7,7 @@ import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/Upgr
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
-import {DeployDependency, LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, NetworkDependency, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
 import {
@@ -22,7 +22,6 @@ import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
 import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
-import {LibStoxTokenProxy} from "../../../src/generated/LibStoxTokenProxy.sol";
 import {LibUnderlyingSnapshotCode} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
@@ -35,6 +34,9 @@ import {
 } from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 
@@ -113,32 +115,29 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryRegistryVaultBeaconAndWhatInitializeReachesAsDeployed() external {
-        (address receiptBeacon, address beacon) = LibTestTokenEnvironment.deployBeacons(vm, TIMELOCK);
-        DeployDependency[] memory deps = LibProdTokenParams.tokenDependencies();
-        assertEq(deps.length, 9, "dependencies");
-        assertEq(deps[0].deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
-        assertEq(deps[0].runtimeCode, CLONE_FACTORY_V8_ADDRESS.code, "factory code");
-        assertEq(deps[1].deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
-        assertEq(deps[1].runtimeCode, CONFIG_REGISTRY_ADDRESS.code, "registry code");
-        assertEq(deps[2].deployedAddress, beacon, "beacon address");
-        assertEq(deps[2].runtimeCode, beacon.code, "beacon code");
-        assertEq(deps[3].deployedAddress, UpgradeableBeacon(beacon).implementation(), "implementation address");
-        assertEq(deps[3].runtimeCode, UpgradeableBeacon(beacon).implementation().code, "implementation code");
-        address facet = LibRainDeploy.deployZoltu(type(StoxCorporateActionsFacet).creationCode);
-        assertEq(deps[4].deployedAddress, facet, "facet address");
-        assertEq(deps[4].runtimeCode, facet.code, "facet code");
-        assertEq(deps[5].deployedAddress, receiptBeacon, "receipt beacon address");
-        assertEq(deps[5].runtimeCode, receiptBeacon.code, "receipt beacon code");
-        address receipt = UpgradeableBeacon(receiptBeacon).implementation();
-        assertEq(deps[6].deployedAddress, receipt, "receipt address");
-        assertEq(deps[6].runtimeCode, receipt.code, "receipt code");
-        address root = LibRainDeploy.deployZoltu(LibUnderlyingSnapshotCode.ROOT_CREATION_CODE);
-        assertEq(deps[7].deployedAddress, root, "snapshot root address");
-        assertEq(deps[7].runtimeCode, root.code, "snapshot root code");
-        address shard = LibRainDeploy.deployZoltu(LibUnderlyingSnapshotCode.shardCreationCodes()[0]);
-        assertEq(deps[8].deployedAddress, shard, "snapshot shard address");
-        assertEq(deps[8].runtimeCode, shard.code, "snapshot shard code");
+    function testDependenciesAreTheV8FactoryAndRegistryEverywhereAndEachChainsLiveVaultImplementation()
+        external
+        pure
+    {
+        NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
+        assertEq(deps.length, 2 + networks.length, "dependencies");
+        assertEq(deps[0].networks, networks, "factory networks");
+        assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
+        assertEq(deps[1].networks, networks, "registry networks");
+        assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
+        for (uint256 i = 0; i < networks.length; i++) {
+            NetworkDependency memory dep = deps[2 + i];
+            assertEq(dep.networks.length, 1, networks[i]);
+            assertEq(dep.networks[0], networks[i], networks[i]);
+            assertEq(
+                dep.dependency.deployedAddress,
+                LibBeaconInvariants.prodExpectedImplementationsForChainId(ids[i])[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+                networks[i]
+            );
+            assertEq(dep.dependency.runtimeCode, LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_30, networks[i]);
+        }
     }
 
     function testEachRowsDeployStepLandsItsTokenAtItsAddress() external {
@@ -156,7 +155,7 @@ contract LibProdTokenParamsTest is Test {
             assertEq(
                 deployed, LibRainDeployRegistryBeaconProxy.registryBeaconProxyDeployedAddress(params[i]), "address"
             );
-            assertEq(deployed.code, LibStoxTokenProxy.RUNTIME_CODE, "runtime code");
+            assertEq(deployed.code, params[i].beaconPerNetwork[0].proxyRuntimeCode, "runtime code");
 
             StoxReceiptVault token = StoxReceiptVault(payable(deployed));
             bool us = configs[i].region == Region.US;
