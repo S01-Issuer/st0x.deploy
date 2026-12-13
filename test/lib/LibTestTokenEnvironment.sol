@@ -35,7 +35,8 @@ import {LibTestDeploy} from "./LibTestDeploy.sol";
 /// owned by the chain's timelock, the V8 clone factory and ConfigRegistry, and
 /// the root authority's beacon and RBAC bindings.
 library LibTestTokenEnvironment {
-    function deployFactoryAndRegistry() internal {
+    function deployFactoryAndRegistry(Vm vm) internal {
+        LibRainDeploy.etchZoltuFactory(vm);
         require(LibRainDeploy.deployZoltu(CLONE_FACTORY_V8_CREATION_CODE) == CLONE_FACTORY_V8_ADDRESS, "factory");
         require(LibRainDeploy.deployZoltu(CONFIG_REGISTRY_CREATION_CODE) == CONFIG_REGISTRY_ADDRESS, "registry");
     }
@@ -43,7 +44,7 @@ library LibTestTokenEnvironment {
     /// The V8 clone factory and ConfigRegistry, then `liveBeacons`.
     /// @return The receipt beacon and the vault beacon.
     function deployBeacons(Vm vm) internal returns (address, address) {
-        deployFactoryAndRegistry();
+        deployFactoryAndRegistry(vm);
         return liveBeacons(vm);
     }
 
