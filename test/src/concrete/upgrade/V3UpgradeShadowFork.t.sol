@@ -21,12 +21,12 @@ import {
 } from "../../../../src/interface/ICorporateActionsV1.sol";
 import {CompletionFilter} from "../../../../src/lib/LibCorporateActionNode.sol";
 import {LibTestDeploy} from "../../../lib/LibTestDeploy.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.38/src/interface/IReceiptVaultV3.sol";
-import {IReceiptV3} from "rain-vats-0.2.38/src/interface/IReceiptV3.sol";
-import {IAuthorizableV1} from "rain-vats-0.2.38/src/interface/IAuthorizableV1.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
-import {ICertifiableV1} from "rain-vats-0.2.38/src/interface/ICertifiableV1.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.39/src/interface/IReceiptVaultV3.sol";
+import {IReceiptV3} from "rain-vats-0.2.39/src/interface/IReceiptV3.sol";
+import {IAuthorizableV1} from "rain-vats-0.2.39/src/interface/IAuthorizableV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.39/src/interface/IAuthorizeV1.sol";
+import {ICertifiableV1} from "rain-vats-0.2.39/src/interface/ICertifiableV1.sol";
 import {IStoxAssetIdV1} from "../../../../src/interface/IStoxAssetIdV1.sol";
 import {ERC1967_BEACON_SLOT} from "rain-extrospection-0.1.33/src/lib/LibExtrospectERC1967BeaconProxy.sol";
 

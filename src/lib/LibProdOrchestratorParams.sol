@@ -2,17 +2,17 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {DeployDependency, NetworkDependency} from "rain-deploy-0.1.59/src/lib/LibRainDeploy.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.36/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {DeployDependency, NetworkDependency} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.37/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.26/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.59/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.59/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
 import {LibStoxConfig} from "./LibStoxConfig.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";

@@ -9,8 +9,8 @@ import {
     DeploySuite,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.59/src/abstract/RainDeploySuitesBase.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.36/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxTokenTfgi_0_1_34_DEPLOYED_ADDRESS,
