@@ -26,7 +26,6 @@ import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuitesHarness {
     DeployPreDeployCheckHarness internal harness;
 
-
     function setUp() external {
         harness = new DeployPreDeployCheckHarness();
         LibTestDeploy.etchConfigRegistry(vm);

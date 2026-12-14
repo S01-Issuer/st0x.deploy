@@ -20,9 +20,7 @@ import {StoxAuthorizerInitTest} from "../../lib/StoxAuthorizerInitTest.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHarness {
-
-    function setUp() external {
-    }
+    function setUp() external {}
 
     function networks() internal view returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(declaration().networks);

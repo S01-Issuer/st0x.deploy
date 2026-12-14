@@ -40,10 +40,14 @@ library LibStoxExternalDeployments {
             ExternalDeployment(CLONE_FACTORY_V8_ADDRESS, CLONE_FACTORY_V8_CODEHASH, LazyBytes(runtimeCode, 2));
         externals[3] = ExternalDeployment(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_CODEHASH, LazyBytes(runtimeCode, 3));
         externals[4] = ExternalDeployment(
-            LibProdDeployV1.STOX_RECEIPT_BEACON_V1, LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH, LazyBytes(runtimeCode, 4)
+            LibProdDeployV1.STOX_RECEIPT_BEACON_V1,
+            LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH,
+            LazyBytes(runtimeCode, 4)
         );
         externals[5] = ExternalDeployment(
-            LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1, LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH, LazyBytes(runtimeCode, 5)
+            LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1,
+            LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH,
+            LazyBytes(runtimeCode, 5)
         );
         externals[6] = ExternalDeployment(
             LibProdDeployV1.STOX_WRAPPED_TOKEN_VAULT_BEACON_V1,

@@ -37,8 +37,7 @@ library LibProdOrchestratorParams {
         DeployDependency[] memory invariant = new DeployDependency[](2);
         invariant[0] =
             DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
-        invariant[1] =
-            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
+        invariant[1] = DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
         return LibStoxBeaconPerNetwork.dependencies(invariant, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
     }
 }

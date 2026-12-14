@@ -48,7 +48,6 @@ import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
     DeployPreDeployCheckHarness internal harness;
 
-
     function setUp() external {
         harness = new DeployPreDeployCheckHarness();
         LibTestDeploy.etchConfigRegistry(vm);

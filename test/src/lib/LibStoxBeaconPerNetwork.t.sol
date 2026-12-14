@@ -91,20 +91,20 @@ contract LibStoxBeaconPerNetworkTest is Test {
             address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(ids[i]);
             assertEq(
                 LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX)
-                    .deployedAddress,
+                .deployedAddress,
                 V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_0_1_30,
                 "orchestrator"
             );
             assertEq(
                 LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX)
-                    .deployedAddress,
+                .deployedAddress,
                 beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
                 "wrapper"
             );
             address deployer = LibBeaconInvariants.prodBeaconSetDeployerForChainId(ids[i]);
             assertEq(
                 LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX)
-                    .deployedAddress,
+                .deployedAddress,
                 ids[i] == LibSafeInvariants.BASE_CHAIN_ID
                     ? beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
                     : deployer,

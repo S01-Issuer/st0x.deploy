@@ -37,7 +37,11 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 /// config record and the root's unscoped approval of the Safe written on the
 /// fork, then the authoriser clone deployed against the binding. The expected
 /// admin is the timelock derived from the chain's Safe.
-contract BindAuthoriserInitialAdminTest is RevokeServiceSignerDepositWithdrawFixture, StoxAuthorizerInitTest, BuildSuitesHarness {
+contract BindAuthoriserInitialAdminTest is
+    RevokeServiceSignerDepositWithdrawFixture,
+    StoxAuthorizerInitTest,
+    BuildSuitesHarness
+{
     function onChain(string memory message) internal view returns (string memory) {
         return string.concat(vm.toString(block.chainid), ": ", message);
     }

@@ -1175,7 +1175,9 @@ contract Build is Script, StoxDeploySuites {
             storedBytecodeHash: bytecodeHash,
             storedRuntimeCode: LibLazyBytes.inlined(runtimeCode),
             artifactPath: artifactPath,
-            dependencies: LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())),
+            dependencies: LibLazyBytes.inlined(
+                LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())
+            ),
             mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             networks: new string[](0),
             describedByMeta: LibLazyBytes.empty()
@@ -1199,14 +1201,11 @@ contract Build is Script, StoxDeploySuites {
         return deps;
     }
 
-    function three(
-        address a,
-        bytes32 aCodeHash,
-        address b,
-        bytes32 bCodeHash,
-        address c,
-        bytes32 cCodeHash
-    ) internal pure returns (DeployDependency[] memory) {
+    function three(address a, bytes32 aCodeHash, address b, bytes32 bCodeHash, address c, bytes32 cCodeHash)
+        internal
+        pure
+        returns (DeployDependency[] memory)
+    {
         DeployDependency[] memory deps = new DeployDependency[](3);
         deps[0] = DeployDependency({deployedAddress: a, codeHash: aCodeHash});
         deps[1] = DeployDependency({deployedAddress: b, codeHash: bCodeHash});

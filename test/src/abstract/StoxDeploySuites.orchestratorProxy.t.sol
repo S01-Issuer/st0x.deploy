@@ -23,9 +23,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
 contract StoxDeploySuitesOrchestratorProxyTest is Test, BuildSuitesHarness {
-
-    function setUp() public virtual {
-    }
+    function setUp() public virtual {}
 
     address internal constant BEACON_OWNER = address(uint160(uint256(keccak256("BEACON_OWNER"))));
 

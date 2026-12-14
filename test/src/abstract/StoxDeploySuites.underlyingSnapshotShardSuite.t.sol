@@ -9,9 +9,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @notice Shard suite keys number the shards in base 26, a to z.
 contract StoxDeploySuitesUnderlyingSnapshotShardSuiteTest is Test, BuildSuitesHarness {
-
-    function setUp() external {
-    }
+    function setUp() external {}
 
     function testShardSuiteKeysCountInBase26() external view {
         assertEq(underlyingSnapshotShardSuiteKey(0), string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, "a"));

@@ -48,9 +48,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-suites.deployer"))));
 
-
-    function setUp() external {
-    }
+    function setUp() external {}
 
     function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal pure returns (bool) keep)
         internal

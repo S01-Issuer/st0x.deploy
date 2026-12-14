@@ -21,9 +21,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 /// beacon initial owner and serving the current implementation, and refuses
 /// where the initial owner is unbound or bound to zero.
 abstract contract RegistryOwnedBeaconSuiteTest is Test, BuildSuitesHarness {
-
-    function setUp() public virtual {
-    }
+    function setUp() public virtual {}
 
     function suiteKey() internal pure virtual returns (string memory);
 

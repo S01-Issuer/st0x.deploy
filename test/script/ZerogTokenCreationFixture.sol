@@ -189,7 +189,9 @@ abstract contract ZerogTokenCreationFixture is Test {
                 }
             }
             assertEq(
-                LibRainDeploy.deployZoltu(LibLazyBytes.get(suites[i].creationCode)), suites[i].storedDeployedAddress, name
+                LibRainDeploy.deployZoltu(LibLazyBytes.get(suites[i].creationCode)),
+                suites[i].storedDeployedAddress,
+                name
             );
             assertEq(suites[i].storedDeployedAddress.codehash, suites[i].storedBytecodeHash, name);
             return;
