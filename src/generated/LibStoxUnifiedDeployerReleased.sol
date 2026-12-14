@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -44,16 +48,40 @@ library LibStoxUnifiedDeployerReleased {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
             suite: "stox-unified-deployer@0_1_1",
-            creationCode: StoxUnifiedDeployer_0_1_1_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: StoxUnifiedDeployer_0_1_1_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxUnifiedDeployer_0_1_1_BYTECODE_HASH,
-            storedRuntimeCode: StoxUnifiedDeployer_0_1_1_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "src/concrete/deploy/StoxUnifiedDeployer.sol:StoxUnifiedDeployer",
-            dependencies: LibRainDeploy.decodedDependencies(StoxUnifiedDeployer_0_1_1_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxUnifiedDeployer_0_1_1_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxUnifiedDeployer_0_1_1_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencies(StoxUnifiedDeployer_0_1_1_DEPENDENCIES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -16,7 +20,7 @@ import {
     BYTECODE_HASH as StoxUsAssetsAuthoriser_0_1_34_BYTECODE_HASH,
     CREATION_CODE as StoxUsAssetsAuthoriser_0_1_34_CREATION_CODE,
     RUNTIME_CODE as StoxUsAssetsAuthoriser_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as StoxUsAssetsAuthoriser_0_1_34_DEPENDENCIES,
+    DEPENDENCY_HASHES as StoxUsAssetsAuthoriser_0_1_34_DEPENDENCY_HASHES,
     MECHANISM_DATA as StoxUsAssetsAuthoriser_0_1_34_MECHANISM_DATA
 } from "./0_1_34/StoxUsAssetsAuthoriser.sol";
 
@@ -44,16 +48,40 @@ library LibStoxUsAssetsAuthoriserReleased {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
             suite: "stox-us-assets-authoriser@0_1_34",
-            creationCode: StoxUsAssetsAuthoriser_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: address(0),
             storedBytecodeHash: StoxUsAssetsAuthoriser_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: StoxUsAssetsAuthoriser_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "rain-factory/EIP1167Clone.sol:EIP1167Clone",
-            dependencies: LibRainDeploy.decodedDependencies(StoxUsAssetsAuthoriser_0_1_34_DEPENDENCIES),
-            mechanismData: StoxUsAssetsAuthoriser_0_1_34_MECHANISM_DATA,
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxUsAssetsAuthoriser_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxUsAssetsAuthoriser_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencyHashes(StoxUsAssetsAuthoriser_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxUsAssetsAuthoriser_0_1_34_MECHANISM_DATA;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

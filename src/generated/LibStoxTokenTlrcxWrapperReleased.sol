@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -17,7 +21,7 @@ import {
     BYTECODE_HASH as StoxTokenTlrcxWrapper_0_1_34_BYTECODE_HASH,
     CREATION_CODE as StoxTokenTlrcxWrapper_0_1_34_CREATION_CODE,
     RUNTIME_CODE as StoxTokenTlrcxWrapper_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as StoxTokenTlrcxWrapper_0_1_34_DEPENDENCIES,
+    DEPENDENCY_HASHES as StoxTokenTlrcxWrapper_0_1_34_DEPENDENCY_HASHES,
     MECHANISM_DATA as StoxTokenTlrcxWrapper_0_1_34_MECHANISM_DATA
 } from "./0_1_34/StoxTokenTlrcxWrapper.sol";
 
@@ -45,16 +49,40 @@ library LibStoxTokenTlrcxWrapperReleased {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
             suite: "stox-token-tlrcx-wrapper@0_1_34",
-            creationCode: StoxTokenTlrcxWrapper_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: StoxTokenTlrcxWrapper_0_1_34_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxTokenTlrcxWrapper_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: StoxTokenTlrcxWrapper_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
-            dependencies: LibRainDeploy.decodedDependencies(StoxTokenTlrcxWrapper_0_1_34_DEPENDENCIES),
-            mechanismData: StoxTokenTlrcxWrapper_0_1_34_MECHANISM_DATA,
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTlrcxWrapper_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTlrcxWrapper_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencyHashes(StoxTokenTlrcxWrapper_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTlrcxWrapper_0_1_34_MECHANISM_DATA;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

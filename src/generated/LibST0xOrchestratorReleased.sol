@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -41,7 +45,7 @@ import {
     BYTECODE_HASH as ST0xOrchestrator_0_1_34_BYTECODE_HASH,
     CREATION_CODE as ST0xOrchestrator_0_1_34_CREATION_CODE,
     RUNTIME_CODE as ST0xOrchestrator_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as ST0xOrchestrator_0_1_34_DEPENDENCIES
+    DEPENDENCY_HASHES as ST0xOrchestrator_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/ST0xOrchestrator.sol";
 
 /// @title LibST0xOrchestratorReleased
@@ -68,52 +72,88 @@ library LibST0xOrchestratorReleased {
         DeploySuite[] memory suites = new DeploySuite[](4);
         suites[0] = DeploySuite({
             suite: "stox-orchestrator@0_1_30",
-            creationCode: ST0xOrchestrator_0_1_30_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: ST0xOrchestrator_0_1_30_DEPLOYED_ADDRESS,
             storedBytecodeHash: ST0xOrchestrator_0_1_30_BYTECODE_HASH,
-            storedRuntimeCode: ST0xOrchestrator_0_1_30_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
-            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_30_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[1] = DeploySuite({
             suite: "stox-orchestrator@0_1_31",
-            creationCode: ST0xOrchestrator_0_1_31_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 1),
             storedDeployedAddress: ST0xOrchestrator_0_1_31_DEPLOYED_ADDRESS,
             storedBytecodeHash: ST0xOrchestrator_0_1_31_BYTECODE_HASH,
-            storedRuntimeCode: ST0xOrchestrator_0_1_31_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 1),
             artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
-            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_31_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 1),
+            mechanismData: LazyBytes(mechanismData, 1),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[2] = DeploySuite({
             suite: "stox-orchestrator@0_1_32",
-            creationCode: ST0xOrchestrator_0_1_32_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 2),
             storedDeployedAddress: ST0xOrchestrator_0_1_32_DEPLOYED_ADDRESS,
             storedBytecodeHash: ST0xOrchestrator_0_1_32_BYTECODE_HASH,
-            storedRuntimeCode: ST0xOrchestrator_0_1_32_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 2),
             artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
-            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_32_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 2),
+            mechanismData: LazyBytes(mechanismData, 2),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[3] = DeploySuite({
             suite: "stox-orchestrator@0_1_34",
-            creationCode: ST0xOrchestrator_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 3),
             storedDeployedAddress: ST0xOrchestrator_0_1_34_DEPLOYED_ADDRESS,
             storedBytecodeHash: ST0xOrchestrator_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: ST0xOrchestrator_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 3),
             artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
-            dependencies: LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_34_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 3),
+            mechanismData: LazyBytes(mechanismData, 3),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return ST0xOrchestrator_0_1_30_CREATION_CODE;
+        if (i == 1) return ST0xOrchestrator_0_1_31_CREATION_CODE;
+        if (i == 2) return ST0xOrchestrator_0_1_32_CREATION_CODE;
+        if (i == 3) return ST0xOrchestrator_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return ST0xOrchestrator_0_1_30_RUNTIME_CODE;
+        if (i == 1) return ST0xOrchestrator_0_1_31_RUNTIME_CODE;
+        if (i == 2) return ST0xOrchestrator_0_1_32_RUNTIME_CODE;
+        if (i == 3) return ST0xOrchestrator_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_30_DEPENDENCIES);
+        if (i == 1) return LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_31_DEPENDENCIES);
+        if (i == 2) return LibRainDeploy.decodedDependencies(ST0xOrchestrator_0_1_32_DEPENDENCIES);
+        if (i == 3) return LibRainDeploy.decodedDependencyHashes(ST0xOrchestrator_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

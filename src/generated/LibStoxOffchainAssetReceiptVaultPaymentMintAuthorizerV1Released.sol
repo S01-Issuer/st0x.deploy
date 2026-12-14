@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -41,7 +45,7 @@ import {
     BYTECODE_HASH as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_BYTECODE_HASH,
     CREATION_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_CREATION_CODE,
     RUNTIME_CODE as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCIES
+    DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol";
 
 /// @title LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released
@@ -68,60 +72,107 @@ library LibStoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1Released {
         DeploySuite[] memory suites = new DeploySuite[](4);
         suites[0] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1",
-            creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_BYTECODE_HASH,
-            storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.decodedDependencies(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPENDENCIES
-            ),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[1] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_31",
-            creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 1),
             storedDeployedAddress: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_BYTECODE_HASH,
-            storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 1),
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.decodedDependencies(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPENDENCIES
-            ),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 1),
+            mechanismData: LazyBytes(mechanismData, 1),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[2] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_32",
-            creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 2),
             storedDeployedAddress: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_BYTECODE_HASH,
-            storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 2),
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.decodedDependencies(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
-            ),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 2),
+            mechanismData: LazyBytes(mechanismData, 2),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[3] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_34",
-            creationCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 3),
             storedDeployedAddress: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 3),
             artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1.sol:StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-            dependencies: LibRainDeploy.decodedDependencies(
-                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCIES
-            ),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 3),
+            mechanismData: LazyBytes(mechanismData, 3),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_CREATION_CODE;
+        if (i == 1) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_CREATION_CODE;
+        if (i == 2) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_CREATION_CODE;
+        if (i == 3) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_RUNTIME_CODE;
+        if (i == 1) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_RUNTIME_CODE;
+        if (i == 2) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_RUNTIME_CODE;
+        if (i == 3) return StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) {
+            return
+                LibRainDeploy.decodedDependencies(
+                    StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_1_DEPENDENCIES
+                );
+        }
+        if (i == 1) {
+            return
+                LibRainDeploy.decodedDependencies(
+                    StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_31_DEPENDENCIES
+                );
+        }
+        if (i == 2) {
+            return
+                LibRainDeploy.decodedDependencies(
+                    StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_32_DEPENDENCIES
+                );
+        }
+        if (i == 3) {
+            return LibRainDeploy.decodedDependencyHashes(
+                StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1_0_1_34_DEPENDENCY_HASHES
+            );
+        }
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

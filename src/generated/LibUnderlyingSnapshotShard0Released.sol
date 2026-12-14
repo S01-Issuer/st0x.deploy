@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -17,7 +21,7 @@ import {
     BYTECODE_HASH as UnderlyingSnapshotShard0_0_1_34_BYTECODE_HASH,
     CREATION_CODE as UnderlyingSnapshotShard0_0_1_34_CREATION_CODE,
     RUNTIME_CODE as UnderlyingSnapshotShard0_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as UnderlyingSnapshotShard0_0_1_34_DEPENDENCIES
+    DEPENDENCY_HASHES as UnderlyingSnapshotShard0_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/UnderlyingSnapshotShard0.sol";
 
 /// @title LibUnderlyingSnapshotShard0Released
@@ -44,16 +48,40 @@ library LibUnderlyingSnapshotShard0Released {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
             suite: "stox-underlying-snapshot-shard-a@0_1_34",
-            creationCode: UnderlyingSnapshotShard0_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: UnderlyingSnapshotShard0_0_1_34_DEPLOYED_ADDRESS,
             storedBytecodeHash: UnderlyingSnapshotShard0_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: UnderlyingSnapshotShard0_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotShard",
-            dependencies: LibRainDeploy.decodedDependencies(UnderlyingSnapshotShard0_0_1_34_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return UnderlyingSnapshotShard0_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return UnderlyingSnapshotShard0_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotShard0_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }

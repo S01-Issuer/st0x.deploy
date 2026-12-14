@@ -7,6 +7,10 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
@@ -33,7 +37,7 @@ import {
     BYTECODE_HASH as StoxReceiptBeacon_0_1_34_BYTECODE_HASH,
     CREATION_CODE as StoxReceiptBeacon_0_1_34_CREATION_CODE,
     RUNTIME_CODE as StoxReceiptBeacon_0_1_34_RUNTIME_CODE,
-    DEPENDENCIES as StoxReceiptBeacon_0_1_34_DEPENDENCIES
+    DEPENDENCY_HASHES as StoxReceiptBeacon_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/StoxReceiptBeacon.sol";
 
 /// @title LibStoxReceiptBeaconReleased
@@ -60,40 +64,72 @@ library LibStoxReceiptBeaconReleased {
         DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = DeploySuite({
             suite: "stox-receipt-beacon@0_1_31",
-            creationCode: StoxReceiptBeacon_0_1_31_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 0),
             storedDeployedAddress: StoxReceiptBeacon_0_1_31_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxReceiptBeacon_0_1_31_BYTECODE_HASH,
-            storedRuntimeCode: StoxReceiptBeacon_0_1_31_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "src/concrete/StoxReceiptBeacon.sol:StoxReceiptBeacon",
-            dependencies: LibRainDeploy.decodedDependencies(StoxReceiptBeacon_0_1_31_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[1] = DeploySuite({
             suite: "stox-receipt-beacon@0_1_32",
-            creationCode: StoxReceiptBeacon_0_1_32_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 1),
             storedDeployedAddress: StoxReceiptBeacon_0_1_32_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxReceiptBeacon_0_1_32_BYTECODE_HASH,
-            storedRuntimeCode: StoxReceiptBeacon_0_1_32_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 1),
             artifactPath: "src/concrete/StoxReceiptBeacon.sol:StoxReceiptBeacon",
-            dependencies: LibRainDeploy.decodedDependencies(StoxReceiptBeacon_0_1_32_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 1),
+            mechanismData: LazyBytes(mechanismData, 1),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         suites[2] = DeploySuite({
             suite: "stox-receipt-beacon@0_1_34",
-            creationCode: StoxReceiptBeacon_0_1_34_CREATION_CODE,
+            creationCode: LazyBytes(creationCode, 2),
             storedDeployedAddress: StoxReceiptBeacon_0_1_34_DEPLOYED_ADDRESS,
             storedBytecodeHash: StoxReceiptBeacon_0_1_34_BYTECODE_HASH,
-            storedRuntimeCode: StoxReceiptBeacon_0_1_34_RUNTIME_CODE,
+            storedRuntimeCode: LazyBytes(runtimeCode, 2),
             artifactPath: "src/concrete/StoxReceiptBeacon.sol:StoxReceiptBeacon",
-            dependencies: LibRainDeploy.decodedDependencies(StoxReceiptBeacon_0_1_34_DEPENDENCIES),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LazyDependencies(dependencies, 2),
+            mechanismData: LazyBytes(mechanismData, 2),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxReceiptBeacon_0_1_31_CREATION_CODE;
+        if (i == 1) return StoxReceiptBeacon_0_1_32_CREATION_CODE;
+        if (i == 2) return StoxReceiptBeacon_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxReceiptBeacon_0_1_31_RUNTIME_CODE;
+        if (i == 1) return StoxReceiptBeacon_0_1_32_RUNTIME_CODE;
+        if (i == 2) return StoxReceiptBeacon_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencies(StoxReceiptBeacon_0_1_31_DEPENDENCIES);
+        if (i == 1) return LibRainDeploy.decodedDependencies(StoxReceiptBeacon_0_1_32_DEPENDENCIES);
+        if (i == 2) return LibRainDeploy.decodedDependencyHashes(StoxReceiptBeacon_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }
