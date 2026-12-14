@@ -81,7 +81,7 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     /// @inheritdoc RainDeploySuitesBase
     function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         virtual
         override
         returns (bytes32)

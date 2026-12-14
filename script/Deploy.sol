@@ -51,7 +51,7 @@ error AuthoriserInitialAdminMismatch(address bound, address expected);
 contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         override(StoxDeploySuites, RainDeploySuitesBase)
         returns (bytes32)
     {

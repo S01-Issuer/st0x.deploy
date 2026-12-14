@@ -19,7 +19,7 @@ import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclaration {
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         override(StoxDeploySuites, RainDeploySuitesBase)
         returns (bytes32)
     {

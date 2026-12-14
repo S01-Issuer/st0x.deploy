@@ -21,7 +21,7 @@ import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 contract StoxDeploySnapshotTest is StoxDeploySuites, RainDeployVerifySnapshot {
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         override(StoxDeploySuites, RainDeploySuitesBase)
         returns (bytes32)
     {

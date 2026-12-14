@@ -24,18 +24,32 @@ import {
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH,
     RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE
 } from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
+import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
+import {LibProdDeployV1} from "./LibProdDeployV1.sol";
+import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 
 /// @title LibStoxExternalDeployments
-/// @notice Dependencies no suite deploys.
+/// @notice Dependencies no suite deploys: Base's V1 beacons were created by a constructor outside every suite.
 library LibStoxExternalDeployments {
     /// @return The external deployments.
     function deployments() internal pure returns (ExternalDeployment[] memory) {
-        ExternalDeployment[] memory externals = new ExternalDeployment[](4);
+        ExternalDeployment[] memory externals = new ExternalDeployment[](7);
         externals[0] = ExternalDeployment(CLONE_FACTORY_ADDRESS, CLONE_FACTORY_CODEHASH, LazyBytes(runtimeCode, 0));
         externals[1] = ExternalDeployment(TOFU_DECIMALS_ADDRESS, TOFU_DECIMALS_CODEHASH, LazyBytes(runtimeCode, 1));
         externals[2] =
             ExternalDeployment(CLONE_FACTORY_V8_ADDRESS, CLONE_FACTORY_V8_CODEHASH, LazyBytes(runtimeCode, 2));
         externals[3] = ExternalDeployment(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_CODEHASH, LazyBytes(runtimeCode, 3));
+        externals[4] = ExternalDeployment(
+            LibProdDeployV1.STOX_RECEIPT_BEACON_V1, LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH, LazyBytes(runtimeCode, 4)
+        );
+        externals[5] = ExternalDeployment(
+            LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1, LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH, LazyBytes(runtimeCode, 5)
+        );
+        externals[6] = ExternalDeployment(
+            LibProdDeployV1.STOX_WRAPPED_TOKEN_VAULT_BEACON_V1,
+            LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH,
+            LazyBytes(runtimeCode, 6)
+        );
         return externals;
     }
 
@@ -46,6 +60,7 @@ library LibStoxExternalDeployments {
         if (i == 1) return TOFU_DECIMALS_RUNTIME_CODE;
         if (i == 2) return CLONE_FACTORY_V8_RUNTIME_CODE;
         if (i == 3) return CONFIG_REGISTRY_RUNTIME_CODE;
+        if (i < 7) return LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_0_1_1;
         revert LazyKeyOutOfRange(i);
     }
 }

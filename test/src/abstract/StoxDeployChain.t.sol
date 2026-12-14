@@ -18,7 +18,7 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 contract StoxDeployChainTest is StoxDeploySuites, RainDeployVerifyChain {
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         override(StoxDeploySuites, RainDeploySuitesBase)
         returns (bytes32)
     {
