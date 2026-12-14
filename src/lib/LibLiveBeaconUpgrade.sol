@@ -18,13 +18,13 @@ library LibLiveBeaconUpgrade {
         ];
     }
 
-    /// @return The four implementations' runtime code, index-aligned with `implementations`.
-    function runtimeCodes() internal pure returns (bytes[4] memory) {
+    /// @return The four implementations' code hashes, index-aligned with `implementations`.
+    function codeHashes() internal pure returns (bytes32[4] memory) {
         return [
-            V4.STOX_RECEIPT_RUNTIME_CODE_0_1_34,
-            V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34,
-            V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34,
-            V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_34
+            V4.STOX_RECEIPT_CODEHASH_0_1_34,
+            V4.STOX_RECEIPT_VAULT_CODEHASH_0_1_34,
+            V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_0_1_34,
+            V4.ST0X_ORCHESTRATOR_CODEHASH_0_1_34
         ];
     }
 }

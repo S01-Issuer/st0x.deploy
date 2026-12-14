@@ -19,15 +19,9 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {StoxAuthorizerInitTest} from "../../lib/StoxAuthorizerInitTest.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
-contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySuites {
-    BuildSuitesHarness internal build;
+contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHarness {
 
     function setUp() external {
-        build = new BuildSuitesHarness();
-    }
-
-    function authoriserSuite() internal view returns (DeploySuite memory) {
-        return build.candidateSuite(AUTHORISER);
     }
 
     function networks() internal view returns (SupportedNetwork[] memory) {

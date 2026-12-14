@@ -22,17 +22,15 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {LibTestOrchestratorDeploy} from "../../lib/LibTestOrchestratorDeploy.sol";
 
-contract StoxDeploySuitesOrchestratorProxyTest is Test, StoxDeploySuites {
-    BuildSuitesHarness internal build;
+contract StoxDeploySuitesOrchestratorProxyTest is Test, BuildSuitesHarness {
 
     function setUp() public virtual {
-        build = new BuildSuitesHarness();
     }
 
     address internal constant BEACON_OWNER = address(uint160(uint256(keccak256("BEACON_OWNER"))));
 
     function proxySuite() internal view returns (DeploySuite memory) {
-        return build.candidateSuite(ORCHESTRATOR_PROXY);
+        return candidateSuite(ORCHESTRATOR_PROXY);
     }
 
     function networks() internal view returns (SupportedNetwork[] memory) {

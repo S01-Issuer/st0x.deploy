@@ -19,7 +19,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesBeaconOwnerSuitesTest
 /// @notice `beaconOwnerSuites()` is exactly the candidates whose constructors read the beacon initial owner binding.
-contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, BuildSuitesHarness {
     /// With every other address name bound and each candidate's dependencies on a network in place, a candidate is in the
     /// list exactly when its creation code reverts on the unbound beacon initial owner, and every other candidate deploys,
     /// on every declared network.
@@ -42,7 +42,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME
         );
         DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory candidates = new BuildSuitesHarness().candidateZoltuSuites();
+        DeploySuite[] memory candidates = candidateZoltuSuites();
         assertTrue(declared.networks.length > 0, "networks");
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 n = 0; n < declared.networks.length; n++) {

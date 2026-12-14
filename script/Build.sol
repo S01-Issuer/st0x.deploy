@@ -23,15 +23,15 @@ import {PREFIX_BYTES_LENGTH} from "rain-datacontract-0.2.1/src/lib/LibDataContra
 import {Bytes} from "@openzeppelin-contracts-5.7.0/utils/Bytes.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
+    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
 } from "rain-factory-deploy-0.2.26/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
+    BYTECODE_HASH as CLONE_FACTORY_CODEHASH
 } from "rain-factory-deploy-0.2.26/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    RUNTIME_CODE as TOFU_DECIMALS_RUNTIME_CODE
+    BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
 } from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
 import {AUTHORISER_CLONE_SALT, LibAuthoriserClone} from "../src/lib/LibAuthoriserClone.sol";
 import {EU_AUTHORISER_SALT, LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
@@ -66,8 +66,10 @@ import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibProdOrchestratorParams} from "../src/lib/LibProdOrchestratorParams.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
+    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
 } from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
+import {LibLazyBytes} from "rain-deploy-0.1.60/src/lib/LibLazyBytes.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.60/src/interface/IConfigRegistryV5.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
@@ -121,7 +123,7 @@ contract Build is Script, StoxDeploySuites {
             bool found = false;
             for (uint256 j = 0; j < released.length; j++) {
                 if (released[j].storedDeployedAddress == implementations[i]) {
-                    LibRainDeploy.deployZoltu(released[j].creationCode);
+                    LibRainDeploy.deployZoltu(LibLazyBytes.get(released[j].creationCode));
                     found = true;
                     break;
                 }
@@ -216,7 +218,7 @@ contract Build is Script, StoxDeploySuites {
         bytes[13] memory codes = candidateCreationCodes();
         for (uint256 i = 0; i < names.length; i++) {
             LibRainDeploySnapshot.writeSnapshot(
-                vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], suites[i].dependencies
+                vm, RECORD_ROOT, CANDIDATE_TAG, names[i], codes[i], LibLazyBytes.get(suites[i].dependencies)
             );
         }
 
@@ -830,9 +832,9 @@ contract Build is Script, StoxDeploySuites {
             FACET_PATH,
             two(
                 TOFU_DECIMALS_ADDRESS,
-                TOFU_DECIMALS_RUNTIME_CODE,
+                TOFU_DECIMALS_CODEHASH,
                 snapshotRoot.storedDeployedAddress,
-                snapshotRoot.storedRuntimeCode
+                snapshotRoot.storedBytecodeHash
             )
         );
         suites[1] = zoltu(
@@ -853,11 +855,11 @@ contract Build is Script, StoxDeploySuites {
             RECEIPT_VAULT_PATH,
             three(
                 V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE,
-                V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE,
+                V4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_CANDIDATE,
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
+                CONFIG_REGISTRY_CODEHASH,
                 CLONE_FACTORY_V8_ADDRESS,
-                CLONE_FACTORY_V8_RUNTIME_CODE
+                CLONE_FACTORY_V8_CODEHASH
             )
         );
         suites[3] = zoltu(
@@ -878,9 +880,9 @@ contract Build is Script, StoxDeploySuites {
             WRAPPED_TOKEN_VAULT_BEACON_PATH,
             two(
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
+                CONFIG_REGISTRY_CODEHASH,
                 V4.STOX_WRAPPED_TOKEN_VAULT_CANDIDATE,
-                V4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_CANDIDATE
+                V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_CANDIDATE
             )
         );
         suites[5] = zoltu(
@@ -890,7 +892,7 @@ contract Build is Script, StoxDeploySuites {
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_CANDIDATE,
             V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_CANDIDATE,
             AUTHORIZER_PATH,
-            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_CODEHASH)
         );
         suites[6] = zoltu(
             PAYMENT_MINT_AUTHORIZER,
@@ -910,13 +912,13 @@ contract Build is Script, StoxDeploySuites {
             ORCHESTRATOR_PATH,
             four(
                 V4.STOX_RECEIPT_CANDIDATE,
-                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_CODEHASH_CANDIDATE,
                 V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE,
+                V4.STOX_RECEIPT_VAULT_CODEHASH_CANDIDATE,
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
+                CONFIG_REGISTRY_CODEHASH,
                 TOFU_DECIMALS_ADDRESS,
-                TOFU_DECIMALS_RUNTIME_CODE
+                TOFU_DECIMALS_CODEHASH
             )
         );
         suites[8] = zoltu(
@@ -935,7 +937,7 @@ contract Build is Script, StoxDeploySuites {
             V4.STOX_GOVERNANCE_TIMELOCK_CODEHASH_CANDIDATE,
             V4.STOX_GOVERNANCE_TIMELOCK_RUNTIME_CODE_CANDIDATE,
             GOVERNANCE_TIMELOCK_PATH,
-            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_RUNTIME_CODE)
+            one(CONFIG_REGISTRY_ADDRESS, CONFIG_REGISTRY_CODEHASH)
         );
         suites[10] = zoltu(
             RECEIPT_BEACON,
@@ -946,9 +948,9 @@ contract Build is Script, StoxDeploySuites {
             RECEIPT_BEACON_PATH,
             two(
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
+                CONFIG_REGISTRY_CODEHASH,
                 V4.STOX_RECEIPT_CANDIDATE,
-                V4.STOX_RECEIPT_RUNTIME_CODE_CANDIDATE
+                V4.STOX_RECEIPT_CODEHASH_CANDIDATE
             )
         );
         suites[11] = zoltu(
@@ -960,9 +962,9 @@ contract Build is Script, StoxDeploySuites {
             RECEIPT_VAULT_BEACON_PATH,
             two(
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE,
+                CONFIG_REGISTRY_CODEHASH,
                 V4.STOX_RECEIPT_VAULT_CANDIDATE,
-                V4.STOX_RECEIPT_VAULT_RUNTIME_CODE_CANDIDATE
+                V4.STOX_RECEIPT_VAULT_CODEHASH_CANDIDATE
             )
         );
         suites[12] = zoltu(
@@ -974,9 +976,9 @@ contract Build is Script, StoxDeploySuites {
             ORCHESTRATOR_BEACON_PATH,
             two(
                 V4.ST0X_ORCHESTRATOR_CANDIDATE,
-                V4.ST0X_ORCHESTRATOR_RUNTIME_CODE_CANDIDATE,
+                V4.ST0X_ORCHESTRATOR_CODEHASH_CANDIDATE,
                 CONFIG_REGISTRY_ADDRESS,
-                CONFIG_REGISTRY_RUNTIME_CODE
+                CONFIG_REGISTRY_CODEHASH
             )
         );
         return suites;
@@ -999,9 +1001,9 @@ contract Build is Script, StoxDeploySuites {
             dependencies: LibRainDeploy.onNetworks(
                 two(
                     CLONE_FACTORY_ADDRESS,
-                    CLONE_FACTORY_RUNTIME_CODE,
+                    CLONE_FACTORY_CODEHASH,
                     LibAuthoriserClone.implementation(),
-                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_32
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_0_1_32
                 ),
                 LibStoxDeployNetworks.deploymentNetworks()
             )
@@ -1090,9 +1092,9 @@ contract Build is Script, StoxDeploySuites {
             dependencies: LibRainDeploy.onNetworks(
                 two(
                     CLONE_FACTORY_ADDRESS,
-                    CLONE_FACTORY_RUNTIME_CODE,
+                    CLONE_FACTORY_CODEHASH,
                     LibEuAuthoriserClone.implementation(),
-                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_RUNTIME_CODE_0_1_1
+                    V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_AUTHORIZER_V1_CODEHASH_0_1_1
                 ),
                 LibStoxDeployNetworks.deploymentNetworks()
             )
@@ -1168,65 +1170,65 @@ contract Build is Script, StoxDeploySuites {
     ) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             suite: suite,
-            creationCode: creationCode,
+            creationCode: LibLazyBytes.inlined(creationCode),
             storedDeployedAddress: deployedAddress,
             storedBytecodeHash: bytecodeHash,
-            storedRuntimeCode: runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(runtimeCode),
             artifactPath: artifactPath,
-            dependencies: LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks()),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, LibStoxDeployNetworks.deploymentNetworks())),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
-    function one(address deployedAddress, bytes memory runtimeCode) internal pure returns (DeployDependency[] memory) {
+    function one(address deployedAddress, bytes32 codeHash) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory deps = new DeployDependency[](1);
-        deps[0] = DeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode});
+        deps[0] = DeployDependency({deployedAddress: deployedAddress, codeHash: codeHash});
         return deps;
     }
 
-    function two(address a, bytes memory aRuntimeCode, address b, bytes memory bRuntimeCode)
+    function two(address a, bytes32 aCodeHash, address b, bytes32 bCodeHash)
         internal
         pure
         returns (DeployDependency[] memory)
     {
         DeployDependency[] memory deps = new DeployDependency[](2);
-        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
-        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
+        deps[0] = DeployDependency({deployedAddress: a, codeHash: aCodeHash});
+        deps[1] = DeployDependency({deployedAddress: b, codeHash: bCodeHash});
         return deps;
     }
 
     function three(
         address a,
-        bytes memory aRuntimeCode,
+        bytes32 aCodeHash,
         address b,
-        bytes memory bRuntimeCode,
+        bytes32 bCodeHash,
         address c,
-        bytes memory cRuntimeCode
+        bytes32 cCodeHash
     ) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory deps = new DeployDependency[](3);
-        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
-        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
-        deps[2] = DeployDependency({deployedAddress: c, runtimeCode: cRuntimeCode});
+        deps[0] = DeployDependency({deployedAddress: a, codeHash: aCodeHash});
+        deps[1] = DeployDependency({deployedAddress: b, codeHash: bCodeHash});
+        deps[2] = DeployDependency({deployedAddress: c, codeHash: cCodeHash});
         return deps;
     }
 
     function four(
         address a,
-        bytes memory aRuntimeCode,
+        bytes32 aCodeHash,
         address b,
-        bytes memory bRuntimeCode,
+        bytes32 bCodeHash,
         address c,
-        bytes memory cRuntimeCode,
+        bytes32 cCodeHash,
         address d,
-        bytes memory dRuntimeCode
+        bytes32 dCodeHash
     ) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory deps = new DeployDependency[](4);
-        deps[0] = DeployDependency({deployedAddress: a, runtimeCode: aRuntimeCode});
-        deps[1] = DeployDependency({deployedAddress: b, runtimeCode: bRuntimeCode});
-        deps[2] = DeployDependency({deployedAddress: c, runtimeCode: cRuntimeCode});
-        deps[3] = DeployDependency({deployedAddress: d, runtimeCode: dRuntimeCode});
+        deps[0] = DeployDependency({deployedAddress: a, codeHash: aCodeHash});
+        deps[1] = DeployDependency({deployedAddress: b, codeHash: bCodeHash});
+        deps[2] = DeployDependency({deployedAddress: c, codeHash: cCodeHash});
+        deps[3] = DeployDependency({deployedAddress: d, codeHash: dCodeHash});
         return deps;
     }
 }

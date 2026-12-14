@@ -11,11 +11,11 @@ import {
 } from "rain-factory-0.2.37/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
+    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
 } from "rain-factory-deploy-0.2.26/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
+    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
 } from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
@@ -128,7 +128,7 @@ library LibProdTokenParams {
         }
         for (uint256 i = 0; i < names.length; i++) {
             out[shared.length + i] = LibStoxBeaconPerNetwork.onNetwork(
-                names[i], DeployDependency({deployedAddress: token, runtimeCode: tokenBeacons[i].proxyRuntimeCode})
+                names[i], DeployDependency({deployedAddress: token, codeHash: tokenBeacons[i].proxyCodeHash})
             );
         }
         return out;
@@ -138,9 +138,9 @@ library LibProdTokenParams {
     function factoryAndRegistry() internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] =
-            DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, runtimeCode: CLONE_FACTORY_V8_RUNTIME_CODE});
+            DeployDependency({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
         dependencies[1] =
-            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, runtimeCode: CONFIG_REGISTRY_RUNTIME_CODE});
+            DeployDependency({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
         return dependencies;
     }
 }

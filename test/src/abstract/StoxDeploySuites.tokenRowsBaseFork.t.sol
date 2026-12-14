@@ -47,7 +47,7 @@ import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarn
 /// else is the same token at the same address.
 /// @dev Each suite runs the broadcaster's address, chain id and dependency checks and `preDeployCheck`, not its seat
 /// checks.
-contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
     /// No release name is bound and no release suite is deployed at this block.
     uint256 internal constant BASE_BLOCK = 57530000;
 
@@ -57,13 +57,11 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         address(uint160(uint256(keccak256("st0x.test.token-rows-base-fork.front-runner"))));
 
     DeployPreDeployCheckHarness internal harness;
-    BuildSuitesHarness internal build;
     SupportedNetwork internal base;
 
     function setUp() external {
         vm.createSelectFork(LibRainDeploy.BASE, BASE_BLOCK);
         harness = new DeployPreDeployCheckHarness();
-        build = new BuildSuitesHarness();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             if (networks[i].chainId == block.chainid) {
@@ -127,7 +125,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
 
     /// The suite `Build` builds under `key`, dispatched.
     function dispatch(DeployDeclaration memory declared, string memory key) internal returns (address) {
-        return dispatch(declared, build.candidateSuite(key));
+        return dispatch(declared, candidateSuite(key));
     }
 
     /// The release a token deploy needs: the timelock, the underlying snapshot and the facet, Base's live beacons
@@ -141,8 +139,8 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
             abi.encode(LibSafeInvariants.safeForChainId(base.chainId))
         );
         assertEq(dispatch(declared, GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
-        dispatch(declared, build.candidateUnderlyingSnapshotRootSuite());
-        DeploySuite[] memory shards = build.candidateUnderlyingSnapshotShardSuites();
+        dispatch(declared, candidateUnderlyingSnapshotRootSuite());
+        DeploySuite[] memory shards = candidateUnderlyingSnapshotShardSuites();
         for (uint256 i = 0; i < shards.length; i++) {
             dispatch(declared, shards[i]);
         }
@@ -223,7 +221,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
     function testEveryTokenDeploysKeylessAndReadsItsSnapshotEntryElseItsListing() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = build.candidateTokenSuites(configs);
+        DeploySuite[] memory suites = candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             address token = ICloneableFactoryV7(params[i].factory)
                 .predictRegistryBeaconProxyAddress(
@@ -240,7 +238,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
     function testAFrontRunDeployIsTheSameTokenAtTheSameAddress() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = build.candidateTokenSuites(configs);
+        DeploySuite[] memory suites = candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             vm.recordLogs();
             vm.prank(FRONT_RUNNER);

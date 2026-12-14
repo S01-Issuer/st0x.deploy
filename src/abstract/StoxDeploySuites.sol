@@ -7,26 +7,10 @@ import {
     DeploySuite,
     RainDeploySuitesBase
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {ExternalDeployment} from "rain-deploy-0.1.60/src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.60/src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
-import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.26/src/generated/0_2_5/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
-import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.26/src/generated/0_1_15/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
+import {LibStoxExternalDeployments} from "../lib/LibStoxExternalDeployments.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../generated/LibReleasedSuites.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
@@ -115,20 +99,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(
             declared, LibReleasedSuites.releasedSuites(LibRainDeployDeclaration.everyNetwork(declared))
         );
-        declared.externalDeployments = externalDeployments();
+        declared.externalDeployments = LibStoxExternalDeployments.deployments();
         return declared;
-    }
-
-    /// Dependencies no suite deploys.
-    function externalDeployments() internal pure returns (ExternalDeployment[] memory) {
-        ExternalDeployment[] memory externals = new ExternalDeployment[](4);
-        externals[0] = ExternalDeployment({deployedAddress: CLONE_FACTORY_ADDRESS, codeHash: CLONE_FACTORY_CODEHASH});
-        externals[1] = ExternalDeployment({deployedAddress: TOFU_DECIMALS_ADDRESS, codeHash: TOFU_DECIMALS_CODEHASH});
-        externals[2] =
-            ExternalDeployment({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
-        externals[3] =
-            ExternalDeployment({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
-        return externals;
     }
 
     /// Suite keys allow only lowercase letters and hyphens; token symbols carry uppercase.

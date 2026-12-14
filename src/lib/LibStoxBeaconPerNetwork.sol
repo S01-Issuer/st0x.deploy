@@ -64,7 +64,7 @@ library LibStoxBeaconPerNetwork {
         }
         all[invariant.length] = DeployDependency({
             deployedAddress: LibLiveBeaconUpgrade.implementations()[slot],
-            runtimeCode: LibLiveBeaconUpgrade.runtimeCodes()[slot]
+            codeHash: LibLiveBeaconUpgrade.codeHashes()[slot]
         });
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
         NetworkDependency[] memory shared = LibRainDeploy.onNetworks(all, names);
@@ -88,19 +88,19 @@ library LibStoxBeaconPerNetwork {
         if (slot == LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX) {
             return DeployDependency({
                 deployedAddress: V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_0_1_30,
-                runtimeCode: V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_RUNTIME_CODE_0_1_30
+                codeHash: V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_CODEHASH_0_1_30
             });
         }
         address deployer = LibBeaconInvariants.prodBeaconSetDeployerForChainId(chainId);
         if (deployer != address(0) && slot != LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX) {
             return DeployDependency({
                 deployedAddress: deployer,
-                runtimeCode: V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_RUNTIME_CODE_0_1_1
+                codeHash: V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1
             });
         }
         return DeployDependency({
             deployedAddress: LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[slot],
-            runtimeCode: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_RUNTIME_CODE_0_1_1
+            codeHash: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_0_1_1
         });
     }
 

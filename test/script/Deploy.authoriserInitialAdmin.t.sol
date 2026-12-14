@@ -23,14 +23,12 @@ import {StoxAuthorizerInitTest} from "../lib/StoxAuthorizerInitTest.sol";
 import {DeployPreDeployCheckHarness} from "./DeployPreDeployCheckHarness.sol";
 import {BuildSuitesHarness} from "./BuildSuitesHarness.sol";
 
-contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
+contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuitesHarness {
     DeployPreDeployCheckHarness internal harness;
 
-    BuildSuitesHarness internal build;
 
     function setUp() external {
         harness = new DeployPreDeployCheckHarness();
-        build = new BuildSuitesHarness();
         LibTestDeploy.etchConfigRegistry(vm);
     }
 
@@ -73,7 +71,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     }
 
     function testAuthoriserAcceptsEachChainsProdTimelock() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assertTrue(networks.length > 0, "networks");
         for (uint256 i = 0; i < networks.length; i++) {
@@ -87,7 +85,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     /// The binding check runs first: with the timelock missing too, an unbound admin is what the operator sees.
     function testAuthoriserRefusesUnboundInitialAdmin() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -104,7 +102,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     /// The timelock is not deployed, so the binding refusal comes first.
     function testAuthoriserRefusesTheCandidateGovernanceTimelock() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindAuthoriserInitialAdmin(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         for (uint256 i = 0; i < networks.length; i++) {
@@ -116,7 +114,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     /// Base's timelock differs from the other chains', so a constant expectation would pass one of them here.
     function testAuthoriserRefusesAnotherChainsProdTimelock() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         uint256 refused = 0;
         for (uint256 i = 0; i < networks.length; i++) {
@@ -136,7 +134,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     }
 
     function testFuzzAuthoriserRefusesAnyOtherBoundAdmin(address bound) external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.assume(bound != LibTimelockInvariants.timelockForChainId(networks[i].chainId));
@@ -150,7 +148,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     }
 
     function testAuthoriserRefusesAnUndeployedTimelock() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -164,7 +162,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     function testAuthoriserRefusesATimelockWithOtherCode(bytes memory code) external {
         vm.assume(code.length > 0 && code[0] != 0xef);
         vm.assume(keccak256(code) != TIMELOCK_BYTECODE_HASH);
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -184,7 +182,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     }
 
     function testAuthoriserRefusesATimelockWithoutTheSafeAsProposer() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
@@ -210,7 +208,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     /// The open-salt clone takes whatever admin is bound when anyone deploys it, and is then skipped.
     function testFuzzAuthoriserRefusesAnExistingCloneWithAnotherAdmin(address other) external {
         vm.assume(other != address(0));
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.assume(other != LibTimelockInvariants.timelockForChainId(networks[i].chainId));
@@ -233,7 +231,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
     }
 
     function testAuthoriserRefusesAnExistingCloneMissingAnyAdminRole() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bytes32[7] memory admins = adminRoles();
         address clone = LibAuthoriserClone.cloneDeployedAddress();
@@ -255,7 +253,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     /// A rerun after the clone's own deploy is not refused.
     function testAuthoriserAcceptsAnExistingCloneWithTheTimelockAdmin() external {
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 snapshot = vm.snapshotState();
@@ -270,7 +268,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     function testFuzzAuthoriserRefusesTrailingBytesAfterTheTimelock(bytes memory extra) external {
         vm.assume(extra.length > 0);
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -284,7 +282,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest {
 
     function testFuzzAuthoriserRefusesDirtyUpperBitsOverTheTimelock(uint96 dirty) external {
         vm.assume(dirty != 0);
-        DeploySuite memory suite = build.authoriserSuite();
+        DeploySuite memory suite = authoriserSuite();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);

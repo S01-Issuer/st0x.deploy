@@ -14,6 +14,8 @@ import {
     NetworkDependency
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.60/src/interface/IMigrationRegistryV5.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {LibLazyBytes} from "rain-deploy-0.1.60/src/lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.60/src/lib/LibSafe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.60/src/lib/LibSafeFork.sol";
@@ -36,6 +38,7 @@ import {EU_AUTHORISER_SALT} from "../../src/lib/LibEuAuthoriserClone.sol";
 import {LibReleasedSuites} from "../../src/generated/LibReleasedSuites.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxExternalDeployments} from "../../src/lib/LibStoxExternalDeployments.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {US_AUTHORISER_SALT} from "../../src/lib/LibUsAuthoriserClone.sol";
@@ -175,21 +178,43 @@ abstract contract ZerogTokenCreationFixture is Test {
         DeploySuite[] memory suites = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         for (uint256 i = 0; i < suites.length; i++) {
             if (keccak256(bytes(suites[i].suite)) != keccak256(bytes(name))) continue;
-            NetworkDependency[] memory dependencies = suites[i].dependencies;
+            NetworkDependency[] memory dependencies = LibLazyBytes.get(suites[i].dependencies);
             for (uint256 d = 0; d < dependencies.length; d++) {
                 if (!LibRainDeploy.requiredOn(dependencies[d], LibStoxDeployNetworks.ZEROG)) {
                     continue;
                 }
                 DeployDependency memory dependency = dependencies[d].dependency;
                 if (dependency.deployedAddress.code.length == 0) {
-                    vm.etch(dependency.deployedAddress, dependency.runtimeCode);
+                    place(dependency, suites);
                 }
             }
-            assertEq(LibRainDeploy.deployZoltu(suites[i].creationCode), suites[i].storedDeployedAddress, name);
+            assertEq(
+                LibRainDeploy.deployZoltu(LibLazyBytes.get(suites[i].creationCode)), suites[i].storedDeployedAddress, name
+            );
             assertEq(suites[i].storedDeployedAddress.codehash, suites[i].storedBytecodeHash, name);
             return;
         }
         revert(string.concat("no released suite ", name));
+    }
+
+    /// @notice Places `dependency` from the external deployments, else by Zoltu-deploying the released suite at its address.
+    function place(DeployDependency memory dependency, DeploySuite[] memory released) internal {
+        ExternalDeployment[] memory externals = LibStoxExternalDeployments.deployments();
+        for (uint256 e = 0; e < externals.length; e++) {
+            if (externals[e].deployedAddress == dependency.deployedAddress) {
+                vm.etch(dependency.deployedAddress, LibLazyBytes.get(externals[e].runtimeCode));
+                assertEq(dependency.deployedAddress.codehash, dependency.codeHash, "external code hash");
+                return;
+            }
+        }
+        for (uint256 r = 0; r < released.length; r++) {
+            if (released[r].storedDeployedAddress == dependency.deployedAddress) {
+                LibRainDeploy.deployZoltu(LibLazyBytes.get(released[r].creationCode));
+                assertEq(dependency.deployedAddress.codehash, dependency.codeHash, "released code hash");
+                return;
+            }
+        }
+        revert("dependency neither external nor released");
     }
 
     /// @notice The V5 backfill as the 0G Safe executes it before the token creation: 0G ran none of the history, so

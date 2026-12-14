@@ -18,7 +18,7 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
-contract StoxDeploySuitesTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesTest is Test, BuildSuitesHarness {
     function testTofuPinIsTheDeploymentSourceReaches() external pure {
         assertEq(TOFU_DECIMALS_ADDRESS, address(LibTOFUTokenDecimals.TOFU_DECIMALS_DEPLOYMENT));
         assertEq(TOFU_DECIMALS_CODEHASH, LibTOFUTokenDecimals.TOFU_DECIMALS_EXPECTED_CODE_HASH);
@@ -34,7 +34,7 @@ contract StoxDeploySuitesTest is Test, StoxDeploySuites {
     /// the open-salt clone `LibUsAuthoriserClone` derives over the 0G Safe.
     function testUsAuthoriserCloneDeploysToTheZerogPin() external {
         DeployDeclaration memory declared = declaration();
-        DeploySuite memory clone = new BuildSuitesHarness().candidateSuite(US_AUTHORISER);
+        DeploySuite memory clone = candidateSuite(US_AUTHORISER);
         assertEq(
             deployedAddress(declared, clone, LibSafeInvariants.ZEROG_CHAIN_ID),
             LibAuthoriserInvariants.authoriserForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)
@@ -43,7 +43,7 @@ contract StoxDeploySuitesTest is Test, StoxDeploySuites {
 
     function testEuAuthoriserCloneDeploysToThePinnedCloneOnEveryNetwork() external {
         DeployDeclaration memory declared = declaration();
-        DeploySuite memory clone = new BuildSuitesHarness().candidateSuite(EU_AUTHORISER);
+        DeploySuite memory clone = candidateSuite(EU_AUTHORISER);
         SupportedNetwork[] memory networks =
             LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks());
         for (uint256 i = 0; i < networks.length; i++) {
