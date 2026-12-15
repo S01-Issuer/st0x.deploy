@@ -97,7 +97,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHa
     /// Base's timelock differs from the other chains', and the clone still lands at one address.
     function testAuthoriserSuiteSeatsEachChainsTimelockAtOneAddress() external {
         SupportedNetwork[] memory nets = networks();
-        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode;
+        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode.get();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
@@ -145,7 +145,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHa
             "declared address"
         );
         this.deployOnChain(fuzzedNetwork(networkIndex));
-        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode, "runtime code");
+        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode.get(), "runtime code");
         assertAdminSeated(admin);
     }
 }
