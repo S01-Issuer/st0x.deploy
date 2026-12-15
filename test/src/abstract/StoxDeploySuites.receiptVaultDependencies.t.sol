@@ -24,7 +24,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 contract StoxDeploySuitesReceiptVaultDependenciesTest is Test, BuildSuitesHarness {
     function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external {
         DeploySuite memory suite = candidateSuite(RECEIPT_VAULT);
-        NetworkDependency[] memory deps = suite.dependencies;
+        NetworkDependency[] memory deps = suite.dependencies.get();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         assertTrue(networks.length > 0, "networks");
         assertEq(deps.length, 3, "dependencies");

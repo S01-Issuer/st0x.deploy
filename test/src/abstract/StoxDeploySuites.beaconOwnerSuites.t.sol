@@ -66,7 +66,7 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, BuildSuitesHarness {
             address[] memory own = new address[](1);
             own[0] = deployedAddress(ctx.d, candidates[i], 0);
             LibRainDeployDeclaration.etchDependencyClosure(ctx, candidates[i], own);
-            bytes memory creationCode = candidates[i].creationCode;
+            bytes memory creationCode = candidates[i].creationCode.get();
             bytes memory reverted;
             bool deployed;
             assembly ("memory-safe") {

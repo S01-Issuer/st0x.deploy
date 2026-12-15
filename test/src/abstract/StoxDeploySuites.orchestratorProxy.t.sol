@@ -44,7 +44,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, BuildSuitesHarness {
     }
 
     function testProxySuiteDeploysTheProductionParams() external view {
-        (, bytes memory params) = abi.decode(proxySuite().mechanismData, (bytes32, bytes));
+        (, bytes memory params) = abi.decode(proxySuite().mechanismData.get(), (bytes32, bytes));
         assertEq(params, abi.encode(LibProdOrchestratorParams.orchestratorParams()));
     }
 
@@ -79,7 +79,7 @@ contract StoxDeploySuitesOrchestratorProxyTest is Test, BuildSuitesHarness {
             LibTestDeploy.bindOrchestratorInitialAdmin(vm, admin);
             ST0xOrchestrator instance = ST0xOrchestrator(payable(this.deployInstance()));
             assertEq(address(instance), suite.storedDeployedAddress, nets[i].name);
-            assertEq(address(instance).code, suite.storedRuntimeCode, nets[i].name);
+            assertEq(address(instance).code, suite.storedRuntimeCode.get(), nets[i].name);
             assertEq(address(instance).codehash, suite.storedBytecodeHash, nets[i].name);
             assertTrue(instance.hasRole(instance.DEFAULT_ADMIN_ROLE(), admin), "DEFAULT_ADMIN_ROLE");
             assertTrue(instance.hasRole(instance.MINT_ADMIN_ROLE(), admin), "MINT_ADMIN_ROLE");

@@ -103,7 +103,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
     {
         address recorded = recordedAddress(declared, suite, base.chainId);
         assertEq(deployedAddress(declared, suite, base.chainId), recorded, suite.suite);
-        LibRainDeploy.selectCheckedFork(vm, base, vm.activeFork(), suite.dependencies);
+        LibRainDeploy.selectCheckedFork(vm, base, vm.activeFork(), suite.dependencies.get());
         harness.exposedPreDeployCheck(suite.suite, base);
         LibRainDeploy.deployStepToSelectedFork(
             vm,

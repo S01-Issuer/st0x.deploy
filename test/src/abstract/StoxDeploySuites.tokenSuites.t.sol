@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, NetworkDependency} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
@@ -126,18 +126,19 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
     /// The code hash of the one dependency of `suite` at `dependency` required on `network`.
     function dependencyCodeHashOn(DeploySuite memory suite, address dependency, string memory network)
         internal
-        pure
+        view
         returns (bytes32)
     {
+        NetworkDependency[] memory dependencies = suite.dependencies.get();
         uint256 matches = 0;
         bytes32 codeHash = bytes32(0);
-        for (uint256 i = 0; i < suite.dependencies.length; i++) {
+        for (uint256 i = 0; i < dependencies.length; i++) {
             if (
-                LibRainDeploy.requiredOn(suite.dependencies[i], network)
-                    && suite.dependencies[i].dependency.deployedAddress == dependency
+                LibRainDeploy.requiredOn(dependencies[i], network)
+                    && dependencies[i].dependency.deployedAddress == dependency
             ) {
                 matches++;
-                codeHash = keccak256(suite.dependencies[i].dependency.runtimeCode);
+                codeHash = keccak256(dependencies[i].dependency.runtimeCode);
             }
         }
         assertEq(matches, 1, string.concat(suite.suite, " on ", network));
