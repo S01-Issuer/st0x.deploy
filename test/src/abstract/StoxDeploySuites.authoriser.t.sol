@@ -87,7 +87,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHa
             uint256 preDeploy = vm.snapshotState();
             address deployed = deployLocally(context(nets[i].name), suite);
             assertEq(deployed, LibAuthoriserClone.cloneDeployedAddress(), nets[i].name);
-            assertEq(deployed.code, suite.storedRuntimeCode, nets[i].name);
+            assertEq(deployed.code, suite.storedRuntimeCode.get(), nets[i].name);
             assertEq(deployed.codehash, suite.storedBytecodeHash, nets[i].name);
             assertAdminSeated(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
             vm.revertToState(preDeploy);

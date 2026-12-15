@@ -10,6 +10,7 @@ import {
     DeploySuite,
     RainDeploySuitesBase
 } from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {LibLazyBytes} from "rain-deploy-0.1.60/src/lib/LibLazyBytes.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
@@ -65,7 +66,7 @@ contract StoxDeployDeclarationTest is StoxDeploySuites, RainDeployVerifyDeclarat
     function checkDeclarationWithoutTheFirstTimelockReleasesDependencies() external view {
         DeployDeclaration memory d = declaration();
         (, uint256 index) = firstTimelockRelease();
-        d.released[index].dependencies = new NetworkDependency[](0);
+        d.released[index].dependencies = LibLazyBytes.inlined(new NetworkDependency[](0));
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 }
