@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
 import {SupportedNetwork} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {IConfigRegistryV5} from "rain-deploy-0.1.60/src/interface/IConfigRegistryV5.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
@@ -40,25 +39,23 @@ contract DeployGovernanceTimelockSafeTest is Test {
         }
     }
 
-    function otherSuite(string memory key) internal view returns (DeploySuite memory) {
+    function otherSuite(string memory key) internal view returns (string memory) {
         string[] memory checked = harness.checkedSuiteNames(LibTestTokenRows.allRows());
         for (uint256 i = 0; i < checked.length; i++) {
             vm.assume(keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(key))) != keccak256(bytes(checked[i])));
         }
-        DeploySuite memory suite = timelocks()[0];
-        suite.suite = key;
-        return suite;
+        return key;
     }
 
     /// Every release of the governance timelock.
-    function timelocks() internal view returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = harness.governanceTimelockSuites();
+    function timelocks() internal view returns (string[] memory) {
+        string[] memory suites = harness.governanceTimelockSuiteKeys();
         assertGt(suites.length, 0, "timelock releases");
         return suites;
     }
 
     function testGovernanceTimelockRefusesUnboundTimelockInitialProposer() external {
-        DeploySuite[] memory suites = timelocks();
+        string[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -76,7 +73,7 @@ contract DeployGovernanceTimelockSafeTest is Test {
     }
 
     function testGovernanceTimelockRefusesOtherBoundAddress(address bound) external {
-        DeploySuite[] memory suites = timelocks();
+        string[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assumeNoChainSafe(bound, networks);
         bindTimelockInitialProposer(bound);
@@ -96,7 +93,7 @@ contract DeployGovernanceTimelockSafeTest is Test {
     }
 
     function testGovernanceTimelockAcceptsChainSafe() external {
-        DeploySuite[] memory suites = timelocks();
+        string[] memory suites = timelocks();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -108,8 +105,8 @@ contract DeployGovernanceTimelockSafeTest is Test {
     }
 
     function testOtherSuitesIgnoreBoundAddressTheTimelockRefuses(string memory key, address bound) external {
-        DeploySuite[] memory suites = timelocks();
-        DeploySuite memory other = otherSuite(key);
+        string[] memory suites = timelocks();
+        string memory other = otherSuite(key);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         assumeNoChainSafe(bound, networks);
         bindTimelockInitialProposer(bound);
@@ -130,7 +127,7 @@ contract DeployGovernanceTimelockSafeTest is Test {
     }
 
     function testOtherSuitesNeverReadTheRegistry(string memory key) external {
-        DeploySuite memory other = otherSuite(key);
+        string memory other = otherSuite(key);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.etch(CONFIG_REGISTRY_ADDRESS, hex"");
         for (uint256 i = 0; i < networks.length; i++) {

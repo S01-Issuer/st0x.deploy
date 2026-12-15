@@ -180,7 +180,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         LibStoxConfig.VAULT_BEACON_NAME
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -202,7 +202,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         LibStoxConfig.RECEIPT_BEACON_NAME
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -224,7 +224,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         rbacName(configs[j].region)
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -273,7 +273,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             )
         );
         harness.exposedPreDeployCheck(
-            tokens[0], SupportedNetwork(LibStoxDeployNetworks.ZEROG, LibSafeInvariants.ZEROG_CHAIN_ID, "", "")
+            tokens[0].suite, SupportedNetwork(LibStoxDeployNetworks.ZEROG, LibSafeInvariants.ZEROG_CHAIN_ID, "", "")
         );
     }
 
@@ -290,7 +290,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 vm.expectRevert(
                     abi.encodeWithSelector(VaultBeaconMismatch.selector, wrong, LibProdTokenParams.vaultBeacon())
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -321,7 +321,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         implementation
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -343,7 +343,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         BeaconOwnerMismatch.selector, LibProdTokenParams.vaultBeacon(), timelock, owner
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -369,7 +369,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         keccak256(code)
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -383,7 +383,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         address vaultBeacon = LibProdTokenParams.vaultBeacon();
         vm.etch(vaultBeacon, "");
         vm.expectRevert(abi.encodeWithSelector(BeaconNotDeployed.selector, vaultBeacon));
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     function testTokensRefuseAVaultBeaconServingAnImplementationWithNoCode() external {
@@ -396,7 +396,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         vm.expectRevert(
             abi.encodeWithSelector(BeaconImplNotDeployed.selector, LibProdTokenParams.vaultBeacon(), upgrade(slot))
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     function testTokensRefuseOtherReceiptBeacon(address wrong, uint256 usSeed, uint256 euSeed) external {
@@ -414,7 +414,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         ReceiptBeaconMismatch.selector, wrong, liveBeacon(LibBeaconInvariants.RECEIPT_BEACON_INDEX)
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -441,7 +441,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -471,7 +471,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         pinnedAuthorizer(configs[j].region, chainId)
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -507,7 +507,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         pinnedAuthorizer(region, chainId)
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -526,7 +526,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 bindPinned(chainId);
                 Region other = configs[j].region == Region.US ? Region.EU : Region.US;
                 bindRbac(rbacName(other), address(0), address(0));
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -542,7 +542,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             bindPinned(networks[i].chainId);
             deployTimelock(LibSafeInvariants.safeForChainId(networks[i].chainId));
             for (uint256 j = 0; j < tokens.length; j++) {
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -564,7 +564,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
                     )
                 );
-                harness.exposedPreDeployCheck(tokens[j], networks[i]);
+                harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -587,7 +587,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 keccak256(code)
             )
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     /// A timelock with the pinned code but another proposer than the chain's Safe is refused.
@@ -607,7 +607,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 safe
             )
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     /// The binding checks run first: with the timelock missing too, an unbound vault beacon is what the operator sees.
@@ -623,7 +623,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 LibStoxConfig.VAULT_BEACON_NAME
             )
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     function testWrappersRefuseUnboundWrapperBeacon() external {
@@ -641,7 +641,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                         LibStoxConfig.WRAPPER_BEACON_NAME
                     )
                 );
-                harness.exposedPreDeployCheck(wrappers[j], networks[i]);
+                harness.exposedPreDeployCheck(wrappers[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -660,7 +660,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 vm.expectRevert(
                     abi.encodeWithSelector(WrapperBeaconMismatch.selector, wrong, LibProdTokenParams.wrapperBeacon())
                 );
-                harness.exposedPreDeployCheck(wrappers[j], networks[i]);
+                harness.exposedPreDeployCheck(wrappers[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -676,7 +676,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
             deployTimelock(LibSafeInvariants.safeForChainId(networks[i].chainId));
             for (uint256 j = 0; j < wrappers.length; j++) {
-                harness.exposedPreDeployCheck(wrappers[j], networks[i]);
+                harness.exposedPreDeployCheck(wrappers[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
@@ -693,7 +693,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 LibTimelockController.TimelockNotDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
             )
         );
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     /// A live receipt beacon owned by anyone but the chain's timelock is refused: its owner upgrades every receipt.
@@ -710,7 +710,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 BeaconOwnerMismatch.selector, liveBeacon(LibBeaconInvariants.RECEIPT_BEACON_INDEX), timelock, owner
             )
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     /// A live wrapper beacon owned by anyone but the chain's timelock is refused: its owner upgrades every wrapper.
@@ -725,7 +725,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         vm.expectRevert(
             abi.encodeWithSelector(BeaconOwnerMismatch.selector, LibProdTokenParams.wrapperBeacon(), timelock, owner)
         );
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     /// A live receipt beacon address holding other code is refused: the receipt beacon is not a token-suite
@@ -743,7 +743,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 BeaconCodehashMismatch.selector, receiptBeacon, beaconCodehash(slot), keccak256(hex"00")
             )
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     /// A live receipt beacon address with no code is refused.
@@ -755,7 +755,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         address receiptBeacon = liveBeacon(LibBeaconInvariants.RECEIPT_BEACON_INDEX);
         vm.etch(receiptBeacon, "");
         vm.expectRevert(abi.encodeWithSelector(BeaconNotDeployed.selector, receiptBeacon));
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     /// A live wrapper beacon serving another implementation is refused.
@@ -774,7 +774,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 other
             )
         );
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     /// A live wrapper beacon address holding other code is refused.
@@ -793,7 +793,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
                 keccak256(hex"00")
             )
         );
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     /// A live wrapper beacon address with no code is refused.
@@ -804,7 +804,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
         vm.etch(LibProdTokenParams.wrapperBeacon(), "");
         vm.expectRevert(abi.encodeWithSelector(BeaconNotDeployed.selector, LibProdTokenParams.wrapperBeacon()));
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     function testWrappersRefuseAWrapperBeaconServingAnImplementationWithNoCode() external {
@@ -817,7 +817,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         vm.expectRevert(
             abi.encodeWithSelector(BeaconImplNotDeployed.selector, LibProdTokenParams.wrapperBeacon(), upgrade(slot))
         );
-        harness.exposedPreDeployCheck(wrappers[0], networks[0]);
+        harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
     /// A live receipt beacon serving another implementation is refused.
@@ -832,7 +832,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         vm.expectRevert(
             abi.encodeWithSelector(BeaconImplementationMismatch.selector, liveBeacon(slot), upgrade(slot), other)
         );
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 
     function testTokensRefuseAReceiptBeaconServingAnImplementationWithNoCode() external {
@@ -843,6 +843,6 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         bindPinned(networks[0].chainId);
         vm.etch(upgrade(slot), "");
         vm.expectRevert(abi.encodeWithSelector(BeaconImplNotDeployed.selector, liveBeacon(slot), upgrade(slot)));
-        harness.exposedPreDeployCheck(tokens[0], networks[0]);
+        harness.exposedPreDeployCheck(tokens[0].suite, networks[0]);
     }
 }

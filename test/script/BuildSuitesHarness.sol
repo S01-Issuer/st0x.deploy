@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
 import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.37/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {Build} from "../../script/Build.sol";
@@ -70,5 +71,15 @@ abstract contract BuildSuitesHarness is Build {
             suites[i].networks = networks;
         }
         return suites;
+    }
+
+    /// `suite` deployed on the current chain as `network`'s local deploy does.
+    function deployCandidateOnChain(string memory network, DeploySuite memory suite) internal {
+        deployLocallyOnChain(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
+            }),
+            suite
+        );
     }
 }

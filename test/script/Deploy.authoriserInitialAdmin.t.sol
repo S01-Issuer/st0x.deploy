@@ -77,7 +77,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
@@ -95,7 +95,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                     LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME
                 )
             );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -107,7 +107,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             expectMismatch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, networks[i].chainId);
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -125,7 +125,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                 vm.chainId(networks[i].chainId);
                 bindAuthoriserInitialAdmin(other);
                 expectMismatch(other, networks[i].chainId);
-                harness.exposedPreDeployCheck(suite, networks[i]);
+                harness.exposedPreDeployCheck(suite.suite, networks[i]);
                 refused++;
             }
         }
@@ -142,7 +142,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             expectMismatch(bound, networks[i].chainId);
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -154,7 +154,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, timelock));
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -176,7 +176,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                     keccak256(code)
                 )
             );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -199,7 +199,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                     safe
                 )
             );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
@@ -216,7 +216,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(other);
-            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
+            deployCandidateOnChain(networks[i].name, suite);
             address timelock = deployProdTimelock(networks[i].chainId);
             bindAuthoriserInitialAdmin(timelock);
             vm.expectRevert(
@@ -224,7 +224,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                     ExpectedGrantMissing.selector, LibAuthoriserClone.cloneDeployedAddress(), DEPOSIT_ADMIN, timelock
                 )
             );
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
@@ -240,11 +240,11 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                 vm.chainId(networks[i].chainId);
                 address timelock = deployProdTimelock(networks[i].chainId);
                 bindAuthoriserInitialAdmin(timelock);
-                harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
+                deployCandidateOnChain(networks[i].name, suite);
                 vm.prank(timelock);
                 IAccessControl(clone).renounceRole(admins[j], timelock);
                 vm.expectRevert(abi.encodeWithSelector(ExpectedGrantMissing.selector, clone, admins[j], timelock));
-                harness.exposedPreDeployCheck(suite, networks[i]);
+                harness.exposedPreDeployCheck(suite.suite, networks[i]);
                 vm.revertToState(snapshot);
             }
         }
@@ -258,9 +258,9 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
             uint256 snapshot = vm.snapshotState();
             vm.chainId(networks[i].chainId);
             bindAuthoriserInitialAdmin(deployProdTimelock(networks[i].chainId));
-            harness.deployAuthoriserCloneOnChain(networks[i].name, suite);
+            deployCandidateOnChain(networks[i].name, suite);
             assertTrue(LibAuthoriserClone.cloneDeployedAddress().code.length > 0, "clone deployed");
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
             vm.revertToState(snapshot);
         }
     }
@@ -275,7 +275,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
                 abi.encodePacked(abi.encode(LibTimelockInvariants.timelockForChainId(networks[i].chainId)), extra)
             );
             expectNonCanonical();
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 
@@ -288,7 +288,7 @@ contract DeployAuthoriserInitialAdminTest is StoxAuthorizerInitTest, BuildSuites
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
             bindAuthoriserInitialAdminValue(abi.encode(uint256(uint160(timelock)) | (uint256(dirty) << 160)));
             expectNonCanonical();
-            harness.exposedPreDeployCheck(suite, networks[i]);
+            harness.exposedPreDeployCheck(suite.suite, networks[i]);
         }
     }
 }

@@ -63,11 +63,11 @@ contract BindAuthoriserInitialAdminTest is
         SupportedNetwork memory network = networkConfig(deploy);
         address clone = LibAuthoriserClone.cloneDeployedAddress();
         assertEq(clone.code.length, 0, onChain("clone undeployed"));
-        deploy.exposedPreDeployCheck(suite, network);
-        deploy.deployAuthoriserCloneOnChain(network.name, suite);
-        assertEq(clone.code, suite.storedRuntimeCode, onChain("clone runtime code"));
+        deploy.exposedPreDeployCheck(suite.suite, network);
+        deployCandidateOnChain(network.name, suite);
+        assertEq(clone.code, suite.storedRuntimeCode.get(), onChain("clone runtime code"));
         assertHoldsEveryAdminRoleOnly(StoxOffchainAssetReceiptVaultAuthorizerV1(clone), admin);
-        deploy.exposedPreDeployCheck(suite, network);
+        deploy.exposedPreDeployCheck(suite.suite, network);
     }
 
     function assertBundle(string memory network) internal returns (address) {

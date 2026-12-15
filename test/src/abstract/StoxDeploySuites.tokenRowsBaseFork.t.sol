@@ -104,7 +104,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
         address recorded = recordedAddress(declared, suite, base.chainId);
         assertEq(deployedAddress(declared, suite, base.chainId), recorded, suite.suite);
         LibRainDeploy.selectCheckedFork(vm, base, vm.activeFork(), suite.dependencies);
-        harness.exposedPreDeployCheck(suite, base);
+        harness.exposedPreDeployCheck(suite.suite, base);
         LibRainDeploy.deployStepToSelectedFork(
             vm,
             base.name,
@@ -163,9 +163,12 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
         bindRbac(LibStoxConfig.RBAC_EU_NAME, LibAuthoriserInvariants.euAuthoriserForChainId(base.chainId));
     }
 
-    /// `suite`, broadcast by `deployer`, in its own call frame.
-    function broadcastSuite(DeploySuite memory suite, address deployer) external returns (address) {
-        return broadcast(declaration(), suite, deployer);
+    /// The candidate suite of `configs[index]`, broadcast by `deployer`, in its own call frame.
+    function broadcastTokenSuite(TokenConfig[] memory configs, uint256 index, address deployer)
+        external
+        returns (address)
+    {
+        return broadcast(declaration(), candidateTokenSuites(configs)[index], deployer);
     }
 
     /// A production token reads its snapshot entry; a test token has none and reads its listing.
@@ -221,7 +224,6 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
     function testEveryTokenDeploysKeylessAndReadsItsSnapshotEntryElseItsListing() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             address token = ICloneableFactoryV7(params[i].factory)
                 .predictRegistryBeaconProxyAddress(
@@ -229,7 +231,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
                 );
             assertEq(token.code.length, 0, configs[i].underlying);
             vm.recordLogs();
-            assertEq(this.broadcastSuite(suites[i], DEPLOYER), token, configs[i].underlying);
+            assertEq(this.broadcastTokenSuite(configs, i, DEPLOYER), token, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, token, vm.getRecordedLogs());
         }
     }
@@ -238,7 +240,6 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
     function testAFrontRunDeployIsTheSameTokenAtTheSameAddress() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             vm.recordLogs();
             vm.prank(FRONT_RUNNER);
@@ -246,7 +247,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
                 .registryBeaconProxy(
                     params[i].registry, params[i].authority, params[i].beaconName, params[i].data, params[i].salt
                 );
-            assertEq(this.broadcastSuite(suites[i], DEPLOYER), frontRun, configs[i].underlying);
+            assertEq(this.broadcastTokenSuite(configs, i, DEPLOYER), frontRun, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, frontRun, vm.getRecordedLogs());
         }
     }
