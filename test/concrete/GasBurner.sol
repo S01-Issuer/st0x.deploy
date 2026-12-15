@@ -22,4 +22,10 @@ contract GasBurner {
             sSlots[i] += 1;
         }
     }
+
+    /// @param index The slot to write.
+    /// @param value The value to write.
+    function set(uint256 index, uint256 value) external {
+        sSlots[index] = value;
+    }
 }

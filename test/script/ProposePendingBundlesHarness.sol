@@ -73,6 +73,11 @@ contract ProposePendingBundlesHarness is ProposePendingBundles {
         vm.stopAndReturnStateDiff();
     }
 
+    /// @notice `checkpoint()`: what was changed since state diff recording started counts as written earlier.
+    function markWrittenEarlier() external {
+        checkpoint();
+    }
+
     /// @return What the estimate charges for `accesses`.
     function touchedBy(VmSafe.AccountAccess[] memory accesses) external returns (Touched memory) {
         return touched(accesses);

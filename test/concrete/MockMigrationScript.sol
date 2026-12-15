@@ -46,11 +46,15 @@ enum MockMode {
     /// Executes its bundle without its record, the burn alone, and returns its hash.
     OmitRecord,
     /// Returns its bundle's hash without executing it.
-    NoExecution
+    NoExecution,
+    /// Tries a Safe transaction with no signatures, which reverts, then authors its bundle and returns its hash.
+    TryUnsigned,
+    /// Calls `execTransaction` with a static call, which reverts, then refuses in its pre-flight with a custom error.
+    StaticExecThenRefuse
 }
 
-/// @notice A migration script whose bundle is `burn(slots)` on a `GasBurner`, if `slots` is non-zero, then its record;
-/// its `run()` behaves as its `MockMode` says.
+/// @notice A migration script whose bundle is a Safe `changeThreshold`, if one is set, then `burn(slots)` on a
+/// `GasBurner`, if `slots` is non-zero or padding is set, then its record; its `run()` behaves as its `MockMode` says.
 contract MockMigrationScript is Script, IStoxScript {
     bytes32 internal immutable I_ID;
     bytes32 internal immutable I_ONTO;
@@ -59,6 +63,8 @@ contract MockMigrationScript is Script, IStoxScript {
     uint256 internal immutable I_SLOTS;
     MockMode internal sMode;
     bool internal sRewrite;
+    uint256 internal sThreshold;
+    uint256 internal sPadding;
 
     constructor(bytes32 id, bytes32 onto, bool history, uint256 slots, MockMode mode) {
         I_ID = id;
@@ -77,6 +83,16 @@ contract MockMigrationScript is Script, IStoxScript {
     /// @param rewrite Whether the bundle rewrites the burner's first slots instead of burning fresh ones.
     function setRewrite(bool rewrite) external {
         sRewrite = rewrite;
+    }
+
+    /// @param threshold The threshold the bundle sets first, or zero for none.
+    function setThreshold(uint256 threshold) external {
+        sThreshold = threshold;
+    }
+
+    /// @param padding How many zero bytes the burner call's data carries after its arguments.
+    function setPadding(uint256 padding) external {
+        sPadding = padding;
     }
 
     /// @param newBurner The burner the bundle calls from now on.
@@ -101,18 +117,30 @@ contract MockMigrationScript is Script, IStoxScript {
     /// @return txs The bundle.
     function bundle() public view returns (SafeTx[] memory txs) {
         bool record = sMode != MockMode.OmitRecord;
-        txs = new SafeTx[]((I_SLOTS > 0 ? 1 : 0) + (record ? 1 : 0));
-        if (I_SLOTS > 0) {
-            txs[0] = SafeTx({
-                to: address(sBurner),
+        bool burns = I_SLOTS > 0 || sPadding > 0;
+        txs = new SafeTx[]((sThreshold > 0 ? 1 : 0) + (burns ? 1 : 0) + (record ? 1 : 0));
+        uint256 at = 0;
+        if (sThreshold > 0) {
+            address safe = LibSafeInvariants.safeForChainId(block.chainid);
+            txs[at++] = SafeTx({
+                to: safe,
                 value: 0,
-                data: sRewrite
-                    ? abi.encodeCall(GasBurner.rewrite, (I_SLOTS))
-                    : abi.encodeCall(GasBurner.burn, (I_SLOTS)),
+                data: abi.encodeWithSignature("changeThreshold(uint256)", sThreshold),
                 operation: Enum.Operation.Call
             });
         }
-        if (record) txs[txs.length - 1] = LibStoxMigrations.recordTx(declared());
+        if (burns) {
+            txs[at++] = SafeTx({
+                to: address(sBurner),
+                value: 0,
+                data: abi.encodePacked(
+                    sRewrite ? abi.encodeCall(GasBurner.rewrite, (I_SLOTS)) : abi.encodeCall(GasBurner.burn, (I_SLOTS)),
+                    new bytes(sPadding)
+                ),
+                operation: Enum.Operation.Call
+            });
+        }
+        if (record) txs[at] = LibStoxMigrations.recordTx(declared());
     }
 
     /// @return The bundle's hash at the Safe's nonce.
@@ -123,6 +151,12 @@ contract MockMigrationScript is Script, IStoxScript {
         SafeTx[] memory txs = bundle();
         bytes32 hash = LibSafeTx.bundleSafeTxHash(safe, txs, safe.nonce());
         if (sMode == MockMode.NoExecution) return hash;
+        if (sMode == MockMode.TryUnsigned) {
+            try safe.execTransaction(
+                address(safe), 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), ""
+            ) {}
+                catch {}
+        }
         LibSafeFork.executeBundle(vm, safe, txs);
         if (sMode == MockMode.FailPostState) revert MockPostStateFailed();
         if (sMode != MockMode.OmitRecord) LibStoxMigrations.assertRecorded(declared());
@@ -139,5 +173,14 @@ contract MockMigrationScript is Script, IStoxScript {
         if (mode == MockMode.Panic) assert(false);
         if (mode == MockMode.EmptyRevert) revert();
         if (mode == MockMode.StringRevert) revert("mock refused");
+        if (mode == MockMode.StaticExecThenRefuse) {
+            (bool executed,) = safe.staticcall(
+                abi.encodeCall(
+                    Safe.execTransaction,
+                    (safe, 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), "")
+                )
+            );
+            if (!executed) revert MockRefused();
+        }
     }
 }

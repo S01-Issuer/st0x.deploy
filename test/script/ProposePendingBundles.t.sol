@@ -19,6 +19,7 @@ import {
     NoBundleExecuted,
     ProposalMismatch,
     QueueBelowProposalsMissing,
+    ProposePendingBundles,
     RunHashMismatch,
     SummaryChainMismatch,
     SummarySafeMismatch
@@ -423,6 +424,83 @@ contract ProposePendingBundlesTest is Test {
         assertEq(charged.slots, 1, "only the Safe's slot");
     }
 
+    /// With the execution taken as using no gas and touching nothing, the estimate is the base cost, the calldata of
+    /// the `execTransaction` with one 65-byte signature per owner the threshold needs, and each of those signatures
+    /// charged as ECDSA; the approvals the fork makes before it are not charged.
+    function testTheEstimateChargesTheCalldataAndEverySignature() external {
+        ProposePendingBundlesHarness script = harness("calldata", three(), noSlots(3), type(uint256).max);
+        SafeTx[] memory bundle = new SafeTx[](1);
+        bundle[0] = selfCall("");
+        SafeTx memory outer = LibSafeTx.bundleTx(bundle);
+        uint256 threshold = sSafe.getThreshold();
+        uint256 length =
+            abi.encodeCall(
+            Safe.execTransaction,
+            (
+                outer.to,
+                outer.value,
+                outer.data,
+                outer.operation,
+                0,
+                0,
+                0,
+                address(0),
+                payable(address(0)),
+                new bytes(65 * threshold)
+            )
+        )
+        .length;
+        uint256 standard =
+            length * LibPendingBundles.CALLDATA_BYTE_GAS + threshold * LibPendingBundles.SIGNATURE_SURCHARGE;
+        assertGt(standard, length * LibPendingBundles.CALLDATA_FLOOR_BYTE_GAS, "above the floor");
+        vm.mockCall(
+            address(script), abi.encodeWithSelector(ProposePendingBundles.measureExecution.selector), abi.encode(0)
+        );
+        assertEq(script.estimate(bundle), LibPendingBundles.TX_BASE_GAS + standard, "base, calldata and signatures");
+    }
+
+    /// A storage write to `GasBurner` slot `index`.
+    function slotWrite(GasBurner burner, uint256 index, uint256 previous, uint256 next)
+        internal
+        pure
+        returns (VmSafe.StorageAccess memory)
+    {
+        return VmSafe.StorageAccess({
+            account: address(burner),
+            slot: keccak256(abi.encode(index, uint256(0))),
+            isWrite: true,
+            previousValue: bytes32(previous),
+            newValue: bytes32(next),
+            reverted: false
+        });
+    }
+
+    /// A slot an earlier execution changed is charged once however often the transaction writes it, as set from zero
+    /// when it held zero and as reset otherwise; a slot an earlier execution only wrote with the value it held is not.
+    function testTouchedChargesEachSlotChangedEarlierOnce() external {
+        ProposePendingBundlesHarness script = harness("touched", three(), noSlots(3), type(uint256).max);
+        GasBurner burner = new GasBurner();
+        vm.startStateDiffRecording();
+        burner.burn(2);
+        burner.set(0, 0);
+        burner.set(2, 0);
+        script.markWrittenEarlier();
+        vm.stopAndReturnStateDiff();
+
+        VmSafe.AccountAccess[] memory accesses = new VmSafe.AccountAccess[](1);
+        accesses[0].account = address(burner);
+        accesses[0].storageAccesses = new VmSafe.StorageAccess[](4);
+        accesses[0].storageAccesses[0] = slotWrite(burner, 0, 0, 1);
+        accesses[0].storageAccesses[1] = slotWrite(burner, 1, 1, 2);
+        accesses[0].storageAccesses[2] = slotWrite(burner, 1, 2, 3);
+        accesses[0].storageAccesses[3] = slotWrite(burner, 2, 0, 1);
+        Touched memory charged = script.touchedBy(accesses);
+        assertEq(charged.accounts, 1, "the burner");
+        assertEq(charged.slots, 3, "three slots");
+        assertEq(charged.slotsSetFromZero, 1, "slot 0, cleared earlier, not slot 2");
+        assertEq(charged.slotsReset, 1, "slot 1, once");
+    }
+
     /// The records of the first `count` of `three()`, chained from genesis.
     function records(uint256 count) internal view returns (SafeTx[] memory txs) {
         string[] memory names = three();
@@ -456,6 +534,15 @@ contract ProposePendingBundlesTest is Test {
         bytes[] memory data = vm.parseJsonBytesArray(json, ".partData");
         assertEq(data[0].length, limit, "the first at the limit");
         assertLe(data[1].length, limit, "the second within it");
+        for (uint256 k = 0; k < 2; k++) {
+            assertEq(
+                vm.parseJsonString(
+                    vm.readFile(string.concat(dir("data-split"), "/part-", vm.toString(k), ".json")), ".meta.name"
+                ),
+                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of 2"),
+                "the name a signer sees in the Transaction Builder"
+            );
+        }
         vm.revertToState(before);
         script.verify(dir("data-split"));
     }
@@ -476,6 +563,18 @@ contract ProposePendingBundlesTest is Test {
         script.verify(dir("data-over"));
 
         vm.expectRevert(overDataLimit("script/20990101-a.s.sol", length, length - 1));
+        script.run();
+    }
+
+    /// With no data limit set, a bundle carrying more than 64 KiB of data is refused, as the Safe Queue Service would
+    /// refuse the transaction.
+    function testTheDefaultDataLimitRefusesABundleOverIt() external {
+        string[] memory names = new string[](1);
+        names[0] = "20990101-a";
+        ProposePendingBundlesHarness script = harness("data-default", names, noSlots(1), type(uint256).max);
+        sMocks[0].setPadding(LibPendingBundles.TX_DATA_LIMIT);
+        uint256 length = LibSafeTx.bundleTx(sMocks[0].bundle()).data.length;
+        vm.expectRevert(overDataLimit("script/20990101-a.s.sol", length, 65_536));
         script.run();
     }
 
@@ -588,9 +687,9 @@ contract ProposePendingBundlesTest is Test {
         script.run();
     }
 
-    /// The combined transactions are refused unless every authored migration is recorded and the Safe's nonce is past
-    /// the last of them.
-    function testAssertCombinedRefusesAMissingRecordOrNonce() external {
+    /// The combined transactions are refused unless every authored migration is recorded, the line ends at the last of
+    /// them and the Safe's nonce is past the last transaction.
+    function testAssertCombinedRefusesAMissingRecordAnotherLineHeadOrNonce() external {
         ProposePendingBundlesHarness script = harness("combined", three(), noSlots(3), type(uint256).max);
         uint256 nonce = sSafe.nonce();
         vm.expectRevert(abi.encodeWithSelector(CombinedNonceMismatch.selector, nonce + 1, nonce));
@@ -600,6 +699,14 @@ contract ProposePendingBundlesTest is Test {
         ids[0] = id("20990101-a");
         vm.expectRevert(abi.encodeWithSelector(RecordMismatch.selector, ids[0], block.timestamp, 0));
         script.assertCombinedWith(ids, 0, 0);
+
+        // a and b are recorded in this block, but the line ends at c.
+        script.run();
+        bytes32[] memory leading = new bytes32[](2);
+        leading[0] = id("20990101-a");
+        leading[1] = id("20990102-b");
+        vm.expectRevert(abi.encodeWithSelector(LineHeadMismatch.selector, id("20990103-c")));
+        script.assertCombinedWith(leading, 0, 0);
     }
 
     /// `run()` clears what an earlier run left in its directory, names the chain's token-owner Safe as the queue's
@@ -698,6 +805,55 @@ contract ProposePendingBundlesTest is Test {
         writeQueue(queue, queued, nonce);
         vm.expectPartialRevert(LibSafe.SafeUnexpectedOwner.selector);
         script.run();
+    }
+
+    /// The Safe's policy is checked after the queue and after the combined transactions, each on its own: a pending
+    /// bundle that leaves the threshold off its pin is refused, and so is a queue that leaves it off, by `run()` and by
+    /// `verify`, even though the first pending bundle puts it back.
+    function testThePolicyIsCheckedAfterTheQueueAndAfterTheTransactions() external {
+        uint256 pinned = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD;
+        bytes memory offPin =
+            abi.encodeWithSelector(LibSafe.SafeThresholdMismatch.selector, address(sSafe), pinned, pinned - 1);
+        uint256 clean = vm.snapshotState();
+        ProposePendingBundlesHarness script = harness("policy-last", three(), noSlots(3), type(uint256).max);
+        sMocks[2].setThreshold(pinned - 1);
+        vm.expectRevert(offPin);
+        script.run();
+        vm.revertToState(clean);
+
+        script = harness("policy-queue", three(), noSlots(3), type(uint256).max);
+        sMocks[0].setThreshold(pinned);
+        string memory queue = string.concat(dir("policy-queue"), "-queue.json");
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = selfCall(abi.encodeWithSignature("changeThreshold(uint256)", pinned));
+        uint256 nonce = sSafe.nonce();
+        writeQueue(queue, queued, nonce);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+
+        queued[0] = selfCall(abi.encodeWithSignature("changeThreshold(uint256)", pinned - 1));
+        writeQueue(queue, queued, nonce);
+        vm.expectRevert(offPin);
+        script.verify(dir("policy-queue"));
+        vm.expectRevert(offPin);
+        script.run();
+    }
+
+    /// A Safe transaction that reverted is not the bundle: a script that first tries one without signatures, which the
+    /// Safe refuses, is authored with the one it then executes.
+    function testARevertedExecTransactionIsNotTheBundle() external {
+        harnessWith("unsigned", three(), noSlots(3), 0, MockMode.TryUnsigned).run();
+        SafeTx[] memory inner = partTxs("unsigned", 0);
+        assertEq(inner.length, 3, "the three records");
+        assertEq(keccak256(inner[0].data), keccak256(records(1)[0].data), "a's record first");
+    }
+
+    /// Only a call to `execTransaction` executes a Safe transaction: a pre-flight that reaches it with a static call,
+    /// which reverts, and then refuses with a custom error, is a refusal.
+    function testAStaticCallToExecTransactionIsNotAnExecution() external {
+        harnessWith("static", three(), noSlots(3), 1, MockMode.StaticExecThenRefuse).run();
+        assertEq(vm.parseJsonString(summary("static"), ".stoppedAt"), "script/20990102-b.s.sol", "a refusal");
     }
 
     /// Authoring stops at the first script that refuses; what comes before it is combined, and the summary names

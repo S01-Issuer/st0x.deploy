@@ -194,6 +194,12 @@ contract LibPendingBundlesTest is Test {
         );
     }
 
+    /// The data limit is half of what the Safe Queue Service takes for a proposal's `data`: 262,146 hex characters,
+    /// "0x" and two per byte.
+    function testTheDataLimitIsHalfWhatTheQueueServiceTakes() external pure {
+        assertEq(LibPendingBundles.TX_DATA_LIMIT, (262_146 - 2) / 2 / 2, "64 KiB");
+    }
+
     /// A custom error is a refusal; empty or short revert data, a reason string, a Panic or a failed cheatcode is not.
     function testOnlyACustomErrorIsARefusal() external pure {
         assertTrue(LibPendingBundles.isCustomError(abi.encodeWithSignature("Refused()")), "a custom error");
