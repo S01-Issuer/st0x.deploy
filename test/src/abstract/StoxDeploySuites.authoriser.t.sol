@@ -145,7 +145,9 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHa
             "declared address"
         );
         this.deployOnChain(fuzzedNetwork(networkIndex));
-        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode.get(), "runtime code");
+        assertEq(
+            LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode.get(), "runtime code"
+        );
         assertAdminSeated(admin);
     }
 }

@@ -32,10 +32,10 @@ contract StoxDeploySuitesReceiptVaultDependenciesTest is Test, BuildSuitesHarnes
             assertEq(deps[j].networks, networks, "networks");
         }
         assertEq(deps[0].dependency.deployedAddress, V4.STOX_CORPORATE_ACTIONS_FACET_CANDIDATE);
-        assertEq(deps[0].dependency.runtimeCode, V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE);
+        assertEq(deps[0].dependency.codeHash, keccak256(V4.STOX_CORPORATE_ACTIONS_FACET_RUNTIME_CODE_CANDIDATE));
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS);
-        assertEq(deps[1].dependency.runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE);
+        assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE));
         assertEq(deps[2].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS);
-        assertEq(deps[2].dependency.runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE);
+        assertEq(deps[2].dependency.codeHash, keccak256(CLONE_FACTORY_V8_RUNTIME_CODE));
     }
 }

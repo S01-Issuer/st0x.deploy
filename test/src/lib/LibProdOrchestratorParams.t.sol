@@ -87,14 +87,16 @@ contract LibProdOrchestratorParamsTest is Test {
         assertEq(deps.length, 3 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
-        assertEq(deps[0].dependency.runtimeCode, CLONE_FACTORY_V8_RUNTIME_CODE, "factory code");
+        assertEq(deps[0].dependency.codeHash, keccak256(CLONE_FACTORY_V8_RUNTIME_CODE), "factory code");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
-        assertEq(deps[1].dependency.runtimeCode, CONFIG_REGISTRY_RUNTIME_CODE, "registry code");
+        assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
         assertEq(deps[2].networks, networks, "orchestrator networks");
         assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_34, "orchestrator address");
         assertEq(
-            deps[2].dependency.runtimeCode, LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_34, "orchestrator code"
+            deps[2].dependency.codeHash,
+            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_34),
+            "orchestrator code"
         );
         assertBeaconPlacements(deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
     }
@@ -108,7 +110,7 @@ contract LibProdOrchestratorParamsTest is Test {
             assertEq(placement.networks.length, 1, networks[i]);
             assertEq(placement.networks[0], networks[i], networks[i]);
             assertEq(placement.dependency.deployedAddress, expected.deployedAddress, networks[i]);
-            assertEq(placement.dependency.runtimeCode, expected.runtimeCode, networks[i]);
+            assertEq(placement.dependency.codeHash, expected.codeHash, networks[i]);
         }
     }
 }

@@ -54,12 +54,12 @@ contract LibStoxBeaconPerNetworkTest is Test {
         for (uint256 i = 0; i < invariant.length; i++) {
             assertEq(deps[i].networks, names, "invariant networks");
             assertEq(deps[i].dependency.deployedAddress, invariant[i].deployedAddress, "invariant address");
-            assertEq(deps[i].dependency.runtimeCode, invariant[i].runtimeCode, "invariant code");
+            assertEq(deps[i].dependency.codeHash, invariant[i].codeHash, "invariant code");
         }
         NetworkDependency memory upgrade = deps[invariant.length];
         assertEq(upgrade.networks, names, "upgrade networks");
         assertEq(upgrade.dependency.deployedAddress, LibLiveBeaconUpgrade.implementations()[slot], "upgrade address");
-        assertEq(upgrade.dependency.runtimeCode, LibLiveBeaconUpgrade.runtimeCodes()[slot], "upgrade code");
+        assertEq(upgrade.dependency.codeHash, keccak256(LibLiveBeaconUpgrade.runtimeCodes()[slot]), "upgrade code");
         uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < names.length; i++) {
             NetworkDependency memory placement = deps[invariant.length + 1 + i];
@@ -67,22 +67,22 @@ contract LibStoxBeaconPerNetworkTest is Test {
             assertEq(placement.networks.length, 1, names[i]);
             assertEq(placement.networks[0], names[i], names[i]);
             assertEq(placement.dependency.deployedAddress, expected.deployedAddress, names[i]);
-            assertEq(placement.dependency.runtimeCode, expected.runtimeCode, names[i]);
+            assertEq(placement.dependency.codeHash, expected.codeHash, names[i]);
         }
     }
 
     function testFuzzOnNetworkRequiresTheDependencyOnThatNetworkOnly(
         string memory network,
         address deployedAddress,
-        bytes memory runtimeCode
+        bytes32 codeHash
     ) external pure {
         NetworkDependency memory dep = LibStoxBeaconPerNetwork.onNetwork(
-            network, DeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode})
+            network, DeployDependency({deployedAddress: deployedAddress, codeHash: codeHash})
         );
         assertEq(dep.networks.length, 1, "networks");
         assertEq(dep.networks[0], network, "network");
         assertEq(dep.dependency.deployedAddress, deployedAddress, "address");
-        assertEq(dep.dependency.runtimeCode, runtimeCode, "code");
+        assertEq(dep.dependency.codeHash, codeHash, "code");
     }
 
     function testBeaconPlacementIsTheOrchestratorSetDeployerTheVaultSetDeployerOffBaseElseTheBeacon() external pure {

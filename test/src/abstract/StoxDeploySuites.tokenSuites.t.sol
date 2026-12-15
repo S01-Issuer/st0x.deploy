@@ -3,7 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite, NetworkDependency} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
+import {
+    DeployDeclaration,
+    DeploySuite,
+    NetworkDependency
+} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
 import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
@@ -138,7 +142,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
                     && dependencies[i].dependency.deployedAddress == dependency
             ) {
                 matches++;
-                codeHash = keccak256(dependencies[i].dependency.runtimeCode);
+                codeHash = dependencies[i].dependency.codeHash;
             }
         }
         assertEq(matches, 1, string.concat(suite.suite, " on ", network));
