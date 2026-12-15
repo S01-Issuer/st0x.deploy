@@ -244,15 +244,17 @@ contract ProposePendingBundlesTest is Test {
     }
 
     /// A budget that two bundles burning `SLOTS` slots each fit and three do not, measured on this forge rather than
-    /// assumed, as forge versions charge the recorded accesses differently. The fork is left as it was.
-    function splitBudget() internal returns (uint256 budget) {
+    /// assumed, as forge versions charge the recorded accesses differently, under `dir(name)-one`. The fork is left as
+    /// it was.
+    function splitBudget(string memory name) internal returns (uint256 budget) {
         uint256 clean = vm.snapshotState();
         string[] memory first = new string[](1);
         first[0] = three()[0];
         uint256[] memory slots = new uint256[](1);
         slots[0] = SLOTS;
-        harness("split-one", first, slots, type(uint256).max).run();
-        uint256 firstGas = vm.parseJsonUintArray(summary("split-one"), ".partGas")[0];
+        string memory probe = string.concat(name, "-one");
+        harness(probe, first, slots, type(uint256).max).run();
+        uint256 firstGas = vm.parseJsonUintArray(summary(probe), ".partGas")[0];
         vm.revertToStateAndDelete(clean);
         budget = 2 * firstGas + 100_000;
         assertGt(3 * firstGas - 300_000, budget, "three do not fit");
@@ -265,7 +267,7 @@ contract ProposePendingBundlesTest is Test {
         slots[0] = SLOTS;
         slots[1] = SLOTS;
         slots[2] = SLOTS;
-        uint256 budget = splitBudget();
+        uint256 budget = splitBudget("split");
         ProposePendingBundlesHarness script = harness("split", three(), slots, type(uint256).max);
         script.setBudget(budget);
         uint256 nonce = sSafe.nonce();
@@ -819,7 +821,7 @@ contract ProposePendingBundlesTest is Test {
         slots[0] = SLOTS;
         slots[1] = SLOTS;
         slots[2] = SLOTS;
-        uint256 budget = splitBudget();
+        uint256 budget = splitBudget("verify");
         ProposePendingBundlesHarness script = harness("verify", three(), slots, type(uint256).max);
         script.setBudget(budget);
         uint256 nonce = sSafe.nonce();
