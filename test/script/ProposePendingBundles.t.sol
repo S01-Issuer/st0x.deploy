@@ -41,9 +41,13 @@ import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {BuildMigrations} from "../../script/BuildMigrations.sol";
 import {ProposePendingBundlesHarness} from "./ProposePendingBundlesHarness.sol";
 
-/// @notice A jq filter that edits a summary, and the revert it must cause.
+/// @notice An edit of a summary, the JSON that replaces the value of `key`, and of `otherKey` when it is set, and the
+/// revert it must cause.
 struct SummaryEdit {
-    string filter;
+    string key;
+    string value;
+    string otherKey;
+    string otherValue;
     bytes expected;
 }
 
@@ -578,16 +582,29 @@ contract ProposePendingBundlesTest is Test {
         script.run();
     }
 
-    /// Applies the jq `filter` to the summary under `dir(name)`.
-    function editSummary(string memory name, string memory filter) internal {
+    /// Replaces the value of `key`, which the summary under `dir(name)` must hold, with the JSON `value`.
+    function editSummary(string memory name, string memory key, string memory value) internal {
         string memory path = string.concat(dir(name), "/summary.json");
-        string[] memory command = new string[](3);
-        command[0] = "jq";
-        command[1] = filter;
-        command[2] = path;
-        Vm.FfiResult memory result = vm.tryFfi(command);
-        assertEq(result.exitCode, 0, string(result.stderr));
-        vm.writeFile(path, string(result.stdout));
+        assertTrue(vm.keyExistsJson(vm.readFile(path), key), string.concat("no ", key, " to edit"));
+        vm.writeJson(value, path, key);
+    }
+
+    /// An edit of `key` alone.
+    function edit(string memory key, string memory value, bytes memory expected)
+        internal
+        pure
+        returns (SummaryEdit memory)
+    {
+        return SummaryEdit(key, value, "", "", expected);
+    }
+
+    function quoted(string memory value) internal pure returns (string memory) {
+        return string.concat("\"", value, "\"");
+    }
+
+    /// The JSON list of `first` and `second`.
+    function pair(string memory first, string memory second) internal pure returns (string memory) {
+        return string.concat("[", first, ",", second, "]");
     }
 
     /// A harness over `three()` whose run wrote two transactions, a and b, then c, by the data limit; the fork is
@@ -605,7 +622,7 @@ contract ProposePendingBundlesTest is Test {
         assertEq(vm.parseJsonUintArray(written, ".partNonces").length, 2, "two transactions");
     }
 
-    /// `edits[i].filter` applied to the summary `written`, each alone, makes `verify` revert with
+    /// `edits[i]` applied to the summary `written`, each alone, makes `verify` revert with
     /// `edits[i].expected`.
     function assertEditsRefused(
         ProposePendingBundlesHarness script,
@@ -616,7 +633,8 @@ contract ProposePendingBundlesTest is Test {
         string memory path = string.concat(dir(name), "/summary.json");
         for (uint256 i = 0; i < edits.length; i++) {
             vm.writeFile(path, written);
-            editSummary(name, edits[i].filter);
+            editSummary(name, edits[i].key, edits[i].value);
+            if (bytes(edits[i].otherKey).length > 0) editSummary(name, edits[i].otherKey, edits[i].otherValue);
             vm.expectRevert(edits[i].expected);
             script.verify(dir(name));
         }
@@ -628,38 +646,53 @@ contract ProposePendingBundlesTest is Test {
     function testVerifyRefusesAnEditedSummary() external {
         (ProposePendingBundlesHarness script, string memory written) = twoParts("edited");
         uint256 nonce = sSafe.nonce();
+        string memory next = vm.toString(nonce + 1);
+        bytes32[] memory hashes = vm.parseJsonBytes32Array(written, ".partSafeTxHashes");
+        string memory second = quoted(vm.toString(hashes[1]));
         SummaryEdit[] memory edits = new SummaryEdit[](10);
-        edits[0] = SummaryEdit(".partNonces[0] += 1", abi.encodeWithSelector(ProposalMismatch.selector, 0, "nonce"));
-        edits[1] = SummaryEdit(
-            string.concat(".partSafeTxHashes[0] = \"", vm.toString(keccak256("other")), "\""),
+        edits[0] = edit(".partNonces", pair(next, next), abi.encodeWithSelector(ProposalMismatch.selector, 0, "nonce"));
+        edits[1] = edit(
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(keccak256("other"))), second),
             abi.encodeWithSelector(ProposalMismatch.selector, 0, "safeTxHash")
         );
         edits[2] = SummaryEdit(
-            ".partNonces += [.partNonces[-1] + 1] | .partSafeTxHashes += [.partSafeTxHashes[-1]]",
+            ".partNonces",
+            string.concat("[", vm.toString(nonce), ",", next, ",", vm.toString(nonce + 2), "]"),
+            ".partSafeTxHashes",
+            string.concat("[", quoted(vm.toString(hashes[0])), ",", second, ",", second, "]"),
             abi.encodeWithSelector(ProposalMismatch.selector, 2, "count")
         );
-        edits[3] = SummaryEdit(
-            ".migrationParts = [0, 2, 2]", abi.encodeWithSelector(ProposalMismatch.selector, 1, "grouping")
-        );
-        edits[4] = SummaryEdit(
-            ".firstNonce += 1", abi.encodeWithSelector(QueueBelowProposalsMissing.selector, nonce + 1, nonce)
-        );
-        edits[5] = SummaryEdit(
-            ".migrations[1] = \"script/20990109-x.s.sol\"",
+        edits[3] = edit(".migrationParts", "[0,2,2]", abi.encodeWithSelector(ProposalMismatch.selector, 1, "grouping"));
+        edits[4] =
+            edit(".firstNonce", next, abi.encodeWithSelector(QueueBelowProposalsMissing.selector, nonce + 1, nonce));
+        edits[5] = edit(
+            ".migrations",
+            '["script/20990101-a.s.sol","script/20990109-x.s.sol","script/20990103-c.s.sol"]',
             abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 1)
         );
         edits[6] = SummaryEdit(
-            ".migrations |= .[:2] | .migrationParts |= .[:2]",
+            ".migrations",
+            '["script/20990101-a.s.sol","script/20990102-b.s.sol"]',
+            ".migrationParts",
+            "[0,0]",
             abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 2)
         );
         edits[7] = SummaryEdit(
-            ".migrations += [\"script/20990104-d.s.sol\"] | .migrationParts += [1]",
+            ".migrations",
+            '["script/20990101-a.s.sol","script/20990102-b.s.sol","script/20990103-c.s.sol","script/20990104-d.s.sol"]',
+            ".migrationParts",
+            "[0,0,1,1]",
             abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 3)
         );
-        edits[8] =
-            SummaryEdit(".chainId += 1", abi.encodeWithSelector(SummaryChainMismatch.selector, CHAIN_ID, CHAIN_ID + 1));
-        edits[9] = SummaryEdit(
-            string.concat(".safe = \"", vm.toString(makeAddr("another Safe")), "\""),
+        edits[8] = edit(
+            ".chainId",
+            vm.toString(CHAIN_ID + 1),
+            abi.encodeWithSelector(SummaryChainMismatch.selector, CHAIN_ID, CHAIN_ID + 1)
+        );
+        edits[9] = edit(
+            ".safe",
+            quoted(vm.toString(makeAddr("another Safe"))),
             abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
         );
         assertEditsRefused(script, "edited", written, edits);
