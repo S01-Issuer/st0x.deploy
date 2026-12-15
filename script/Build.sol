@@ -6,12 +6,13 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
-import {LibRainDeploySnapshot} from "rain-deploy-0.1.60/src/lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "rain-deploy-0.1.60/src/lib/LibRainDeploySnapshot.sol";
 import {FrozenDependenciesCanonicaliser} from "rain-deploy-0.1.60/src/abstract/FrozenDependenciesCanonicaliser.sol";
 import {DeployDeclaration, DeploySuite, SnapshotFile} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.60/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.60/src/lib/LibRainDeployMemory.sol";
 import {CloneDeploy, LibRainDeployClone} from "rain-factory-0.2.37/src/lib/LibRainDeployClone.sol";
 import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
 import {
@@ -245,10 +246,11 @@ contract Build is Script, StoxDeploySuites {
         DeployDeclaration memory declared = declaration();
         DeploySuite[] memory factory = factorySuites(declared);
         LibRainDeployDeclaration.addReleased(declared, factory);
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 i = 0; i < factory.length; i++) {
             writeSuiteSnapshot(
                 declared,
-                LibRainDeployDeclaration.emptyIndex(),
+                index,
                 vm,
                 SnapshotFile({
                     root: RECORD_ROOT,
@@ -261,8 +263,11 @@ contract Build is Script, StoxDeploySuites {
             );
         }
 
-        genProdLibs();
-        genReleasedLibs(suites);
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        genProdLibs(factory);
+        LibRainDeployMemory.reclaim(mark);
+        genReleasedLibs(suites, factory);
+        LibRainDeployMemory.reclaim(mark);
         genUnderlyingSnapshot();
     }
 
@@ -335,9 +340,8 @@ contract Build is Script, StoxDeploySuites {
     /// @notice The key and artifact path each released lib is emitted with,
     /// index-aligned with `contractNames()`. Contracts with no candidate carry
     /// only those two fields.
-    function releasedTemplates(DeploySuite[] memory suites) internal view returns (DeploySuite[] memory) {
+    function releasedTemplates(DeploySuite[] memory suites, DeploySuite[] memory factory) internal view returns (DeploySuite[] memory) {
         DeploySuite[] memory shards = underlyingSnapshotShardSuites();
-        DeploySuite[] memory factory = factorySuites(declaration());
         DeploySuite[] memory templates = new DeploySuite[](18 + shards.length + factory.length);
         templates[0] = suites[1];
         templates[1] = suites[2];
@@ -370,19 +374,29 @@ contract Build is Script, StoxDeploySuites {
         return templates;
     }
 
-    function genReleasedLibs(DeploySuite[] memory suites) internal {
-        string[] memory names = contractNames();
-        DeploySuite[] memory templates = releasedTemplates(suites);
+    function genReleasedLibs(DeploySuite[] memory suites, DeploySuite[] memory factory) internal {
+        string[] memory names = contractNames(factory);
+        DeploySuite[] memory templates = releasedTemplates(suites, factory);
+        string[] memory written = LibRainDeploySnapshot.writeReleasedSuitesLibs(
+            vm,
+            ReleasedLibConfig({
+                libDir: LIB_DIR,
+                spdxLicenseIdentifier: RAIN_SPDX_LICENSE_IDENTIFIER,
+                copyrightText: RAIN_COPYRIGHT_TEXT,
+                d: declaration(),
+                suitesImportPath: LibRainDeploySnapshot.derivedSuitesImportPath(vm)
+            }),
+            RECORD_ROOT,
+            names,
+            templates
+        );
         string[] memory found = new string[](names.length);
         uint256 count = 0;
-        DeployDeclaration memory d = declaration();
         for (uint256 i = 0; i < names.length; i++) {
-            if (LibRainDeploySnapshot.recordPathsForContract(vm, RECORD_ROOT, names[i]).length == 0) {
-                continue;
+            if (bytes(written[i]).length > 0) {
+                found[count] = names[i];
+                count++;
             }
-            LibRainDeploySnapshot.writeReleasedSuitesLib(vm, LIB_DIR, RECORD_ROOT, names[i], templates[i], d);
-            found[count] = names[i];
-            count++;
         }
         string[] memory released = new string[](count);
         for (uint256 i = 0; i < count; i++) {
@@ -415,9 +429,8 @@ contract Build is Script, StoxDeploySuites {
     // REUSE-IgnoreEnd
 
     /// @notice Pointer filenames (record file names without `.sol`) in a fixed order.
-    function contractNames() internal view returns (string[] memory names) {
+    function contractNames(DeploySuite[] memory factory) internal view returns (string[] memory names) {
         uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
-        DeploySuite[] memory factory = factorySuites(declaration());
         names = new string[](18 + shardCount + factory.length);
         names[0] = "StoxReceipt";
         names[1] = "StoxReceiptVault";
@@ -446,9 +459,8 @@ contract Build is Script, StoxDeploySuites {
     }
 
     /// @notice The constant BASE for each contract, in the same order.
-    function contractBases() internal view returns (string[] memory bases) {
+    function contractBases(DeploySuite[] memory factory) internal view returns (string[] memory bases) {
         uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
-        DeploySuite[] memory factory = factorySuites(declaration());
         bases = new string[](18 + shardCount + factory.length);
         bases[0] = "STOX_RECEIPT";
         bases[1] = "STOX_RECEIPT_VAULT";
@@ -648,16 +660,18 @@ contract Build is Script, StoxDeploySuites {
     }
 
     /// @notice Generate `LibProdDeployV4.sol`: one versioned alias set per tag.
-    function genV4(string[] memory tags) internal {
-        string[] memory names = contractNames();
-        string[] memory bases = contractBases();
+    function genV4(string[] memory tags, DeploySuite[] memory factory) internal {
+        string[] memory names = contractNames(factory);
+        string[] memory bases = contractBases(factory);
 
         writeGeneratedHeader(GEN_V4_PATH);
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 t = 0; t < tags.length; t++) {
             for (uint256 c = 0; c < pinnedContractCount(); c++) {
                 if (pointerExists(tags[t], names[c])) {
                     vm.writeLine(GEN_V4_PATH, v4ImportLine(names[c], bases[c], tags[t]));
                 }
+                LibRainDeployMemory.reclaim(mark);
             }
         }
         vm.writeLine(GEN_V4_PATH, "");
@@ -733,6 +747,7 @@ contract Build is Script, StoxDeploySuites {
                 if (pointerExists(tags[t], names[c])) {
                     emitV4Constants(tags[t], bases[c]);
                 }
+                LibRainDeployMemory.reclaim(mark);
             }
         }
         vm.writeLine(GEN_V4_PATH, "}");
@@ -740,12 +755,12 @@ contract Build is Script, StoxDeploySuites {
 
     /// @notice Generate `LibProdDeployCurrent.sol`: unversioned aliases of the
     /// current release tag.
-    function genCurrent() internal {
+    function genCurrent(DeploySuite[] memory factory) internal {
         string memory tag = deployTag();
         string memory suffix = tagSuffix(tag);
         require(vm.exists(string.concat("src/generated/", tag)), "Build: current tag dir missing");
-        string[] memory names = contractNames();
-        string[] memory bases = contractBases();
+        string[] memory names = contractNames(factory);
+        string[] memory bases = contractBases(factory);
 
         writeGeneratedHeader(GEN_CURRENT_PATH);
         vm.writeLine(GEN_CURRENT_PATH, 'import {LibProdDeployV4} from "./LibProdDeployV4.sol";');
@@ -760,6 +775,7 @@ contract Build is Script, StoxDeploySuites {
             GEN_CURRENT_PATH,
             "bytes32 constant STOX_PROD_AUTHORISER_V4_CLONE_CODEHASH = LibProdDeployV4.STOX_PROD_AUTHORISER_V4_CLONE_CODEHASH;"
         );
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 c = 0; c < pinnedContractCount(); c++) {
             if (!pointerExists(tag, names[c])) continue;
             string memory base = bases[c];
@@ -773,14 +789,15 @@ contract Build is Script, StoxDeploySuites {
                     "bytes32 constant ", base, "_CODEHASH = LibProdDeployV4.", base, "_CODEHASH_", suffix, ";"
                 )
             );
+            LibRainDeployMemory.reclaim(mark);
         }
         vm.writeLine(GEN_CURRENT_PATH, "}");
     }
 
-    function genProdLibs() internal {
+    function genProdLibs(DeploySuite[] memory factory) internal {
         string[] memory tags = deployTags();
-        genV4(tags);
-        genCurrent();
+        genV4(tags, factory);
+        genCurrent(factory);
     }
 
     /// The suites the factory deploys, built for the declared networks: the
