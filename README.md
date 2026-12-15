@@ -164,6 +164,23 @@ record into the fewest Safe transactions that fit the chain's gas limit, so the
 owners sign once per transaction instead of once per migration. Actions →
 `manual-propose-pending-bundles` runs it for one network or `all`.
 
+With `propose` checked, the workflow also proposes the verified transactions
+to each chain's Safe from the `safe-proposer` environment.
+
+One-time setup, before the first run with `propose` checked:
+
+- the `safe-proposer` environment, restricted to `main` with required reviewers,
+  holding `SAFE_PROPOSER_PRIVATE_KEY` (the proposer key) and `SAFE_API_KEY` (a
+  key from https://developer.safe.global);
+- on each chain's Safe, an owner adds the proposer key's address as a proposer
+  in the Safe web app (Settings → Setup → Proposers). Safe's documentation of
+  the Queue Service's `delegates` endpoint describes the same registration
+  through its API;
+- the `author` and `verify` jobs read the queue without a key. The first dry run
+  confirms the Safe services answer keyless reads from the CI runners. If it
+  fails with "Keyless read refused or rate-limited by the Safe Queue Service",
+  give those jobs a read-only Safe API key held outside `safe-proposer`.
+
 ## License
 
 LicenseRef-DCL-1.0 (DecentraLicense). REUSE-compliant.

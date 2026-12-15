@@ -18,6 +18,16 @@ on:
           - 'robinhood'
           - 'bsc'
           - 'zerog'
+      propose:
+        description: 'Propose the combined transactions to the Safe (default: dry run, artifacts only)'
+        required: true
+        type: boolean
+        default: false
+      allow_partial_at:
+        description: 'Also propose a chain whose authoring stopped after some transactions, only if it stopped at this script (the path the dry run names, e.g. script/<name>.s.sol); empty proposes no partial chain'
+        required: false
+        type: string
+        default: ''
 # Combines every migration still to be recorded on a chain into the fewest Safe
 # transactions that fit the chain's gas limit, so the owners sign once per
 # transaction instead of once per migration.
@@ -29,11 +39,31 @@ on:
 # pre-flight and post-state, the combined transactions simulated and their gas
 # checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
 # which records the commit it ran on and `RAINIX_SHA`. A chain whose authoring
-# stopped at a script that refused gets a warning. Nothing is proposed: signers check the
-# artifact with the script's `verify(string)`. One chain failing does not stop
-# the others; the run ends red if any failed. Do not use `run-script` on a chain
-# while a combined proposal is queued there: it reads the queue from another
-# Safe service and can author the same migration again.
+# stopped at a script that refused gets a warning. A fault in a script can stop
+# authoring as a refusal does, so such a chain is proposed only when
+# `allow_partial_at` names the script it stopped at.
+#
+# `gate`, only with `propose: true`, lists the chains whose artifact holds a
+# transaction to propose, leaving out with an error, as a failed author leg, a
+# chain that stopped at a script `allow_partial_at` does not name.
+#
+# `verify` runs for those chains, with no environment and no secret beyond the
+# RPC: on a fresh runner it downloads the chain's artifact, refuses if the
+# Safe's nonce or queue moved since authoring, re-authors and re-simulates
+# everything against the live chain and queue (`verify`, which runs every
+# pending script with `ffi` on), and outputs a sha256 over the summary and part
+# files it verified. `verified` lists the chains with a digest. `propose` runs
+# for those chains only, on another fresh runner, in the `safe-proposer`
+# environment, which holds the proposer key and the Safe API key: it downloads
+# the same artifact, refuses unless its files have that digest, reads the queue
+# again, checks the nonce, line head and queue have not moved since authoring
+# (`checkProposal`, which runs no pending script), and only then proposes. A
+# dry run reaches neither job, and only `propose` asks the environment's
+# reviewers. `verify` runs before that wait: what the wait can change outside
+# the Safe's nonce, queue and line head is not simulated again. One chain
+# failing does not stop the others; the run ends red if any failed. Do not use
+# `run-script` on a chain while a combined proposal is queued there: it reads
+# the queue from another Safe service and can author the same migration again.
 permissions: {}
 env:
   # For the queue reader only: the dev shell's rainix in flake.lock has no
@@ -147,3 +177,225 @@ jobs:
           name: pending-bundles-${{ matrix.network }}
           path: out/pending-bundles/
           if-no-files-found: error
+  gate:
+    name: Chains to propose
+    needs: [plan, author]
+    # Runs whatever the author legs did: a leg that failed uploaded nothing and
+    # is not listed.
+    if: ${{ !cancelled() && inputs.propose && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      networks: ${{ steps.networks.outputs.networks }}
+    # The runner's own jq reads the summaries.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pending-bundles-*
+          path: ${{ runner.temp }}/authored
+      # A chain whose authoring stopped after some transactions is listed only
+      # when `allow_partial_at` names the script it stopped at; any other is
+      # left out with an error, as a failed author leg is, and fails the run
+      # once the list is written, so the other chains still go on.
+      - name: Networks with a transaction to propose
+        id: networks
+        env:
+          AUTHORED: ${{ runner.temp }}/authored
+          ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+        run: |
+          set -euo pipefail
+          NETWORKS='[]'
+          REFUSED=''
+          for SUMMARY in "${AUTHORED}"/pending-bundles-*/*/summary.json; do
+            [[ -f "${SUMMARY}" ]] || continue
+            NETWORK=$(basename "$(dirname "$(dirname "${SUMMARY}")")")
+            NETWORK=${NETWORK#pending-bundles-}
+            PARTS=$(jq -e '.partNonces | arrays | length' "${SUMMARY}")
+            STOPPED=$(jq -r '.stoppedAt' "${SUMMARY}")
+            if [[ "${PARTS}" == "0" ]]; then
+              continue
+            fi
+            if [[ -n "${STOPPED}" && "${STOPPED}" != "${ALLOW_PARTIAL_AT}" ]]; then
+              echo "::error title=${NETWORK}: not proposed::Authoring stopped at ${STOPPED} after ${PARTS} transaction(s), and allow_partial_at does not name it. Read the stop on this run's page, then rerun with allow_partial_at set to it to propose the transactions before it."
+              REFUSED+=" ${NETWORK}"
+              continue
+            fi
+            NETWORKS=$(jq -c --arg network "${NETWORK}" '. + [$network]' <<<"${NETWORKS}")
+          done
+          echo "Networks to propose: ${NETWORKS}"
+          {
+            echo "networks=${NETWORKS}"
+            echo "refused=${REFUSED# }"
+          } >>"${GITHUB_OUTPUT}"
+      - name: Fail for the chains left out
+        if: ${{ steps.networks.outputs.refused != '' }}
+        env:
+          REFUSED: ${{ steps.networks.outputs.refused }}
+        run: |
+          echo "::error::Not proposed, authoring stopped at a script allow_partial_at does not name: ${REFUSED}."
+          exit 1
+  verify:
+    name: Verify (${{ matrix.network }})
+    needs: [plan, gate]
+    # Only the chains `gate` lists, also when it failed for a chain it left
+    # out: a chain whose authoring failed, that has nothing to propose, or
+    # that stopped at a script `allow_partial_at` does not name, is never
+    # verified or proposed.
+    if: ${{ !cancelled() && inputs.propose && needs.gate.outputs.networks != '' && needs.gate.outputs.networks != '[]' }}
+    runs-on: ubuntu-latest
+    # Reads the repo and public chain and Safe service data; no environment,
+    # so no secret but the RPC ones.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        network: ${{ fromJSON(needs.gate.outputs.networks) }}
+    # Matrix legs share one set of job outputs, and an empty output does not
+    # overwrite another leg's, so each network has its own. `WorkflowChoicesTest`
+    # holds this list to `ALL_NETWORKS`.
+    outputs:
+      digest-base: ${{ steps.verify.outputs.digest-base }}
+      digest-ethereum: ${{ steps.verify.outputs.digest-ethereum }}
+      digest-hyperevm: ${{ steps.verify.outputs.digest-hyperevm }}
+      digest-robinhood: ${{ steps.verify.outputs.digest-robinhood }}
+      digest-bsc: ${{ steps.verify.outputs.digest-bsc }}
+      digest-zerog: ${{ steps.verify.outputs.digest-zerog }}
+    env:
+      NETWORK: ${{ matrix.network }}
+      BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
+      ETHEREUM_RPC_URL: ${{ secrets.RPC_URL_ETHEREUM_FORK }}
+      HYPEREVM_RPC_URL: ${{ secrets.RPC_URL_HYPEREVM_FORK }}
+      ROBINHOOD_RPC_URL: ${{ secrets.RPC_URL_ROBINHOOD_FORK }}
+      BSC_RPC_URL: ${{ secrets.RPC_URL_BSC_FORK }}
+      ZEROG_RPC_URL: ${{ secrets.RPC_URL_ZEROG_FORK }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      - name: Install Soldeer dependencies
+        run: nix develop --command forge soldeer install
+      # `verify` re-authors every pending script from its build artifacts.
+      - name: Build the scripts
+        run: nix develop --command forge build script
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pending-bundles-${{ matrix.network }}
+          path: out/pending-bundles/
+      - name: Locate the summary
+        run: |
+          set -euo pipefail
+          CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
+          echo "DIR=out/pending-bundles/${CHAIN_ID}" >>"${GITHUB_ENV}"
+      - name: Re-simulate
+        id: verify
+        env:
+          ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
+            FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
+          fi
+          nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" --verify-only "${NETWORK}" "${DIR}" \
+            | tee "${RUNNER_TEMP}/verify.log"
+          DIGEST=$(tail -n 1 "${RUNNER_TEMP}/verify.log" | sed -n 's/^Digest: \([0-9a-f]\{64\}\)$/\1/p')
+          if [[ -z "${DIGEST}" ]]; then
+            echo "::error::Verification printed no digest."
+            exit 1
+          fi
+          echo "digest-${NETWORK}=${DIGEST}" >>"${GITHUB_OUTPUT}"
+  verified:
+    name: Chains verified
+    needs: verify
+    if: ${{ !cancelled() && inputs.propose && needs.verify.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      networks: ${{ steps.networks.outputs.networks }}
+    steps:
+      # A chain whose verify leg failed set no digest and is not listed.
+      - name: Networks with a digest
+        id: networks
+        env:
+          OUTPUTS: ${{ toJSON(needs.verify.outputs) }}
+        run: |
+          set -euo pipefail
+          NETWORKS=$(jq -c '[to_entries[] | select(.key | startswith("digest-"))
+            | select(.value | type == "string" and test("^[0-9a-f]{64}$")) | .key | ltrimstr("digest-")]' <<<"${OUTPUTS}")
+          echo "Networks verified: ${NETWORKS}"
+          echo "networks=${NETWORKS}" >>"${GITHUB_OUTPUT}"
+  propose:
+    name: Propose (${{ matrix.network }})
+    needs: [verify, verified]
+    # Only the chains `verified` lists: a chain that `gate` left out or whose
+    # verification failed never asks the environment's reviewers.
+    if: ${{ !cancelled() && inputs.propose && needs.verified.result == 'success' && needs.verified.outputs.networks != '[]' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    # The proposer key and the Safe API key live in this environment only.
+    environment: safe-proposer
+    # One proposing run per chain at a time; authoring, read-only, is not
+    # grouped, and a run waiting for the reviewers holds no other chain.
+    concurrency:
+      group: manual-propose-pending-bundles-${{ matrix.network }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        network: ${{ fromJSON(needs.verified.outputs.networks) }}
+    env:
+      NETWORK: ${{ matrix.network }}
+      BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
+      ETHEREUM_RPC_URL: ${{ secrets.RPC_URL_ETHEREUM_FORK }}
+      HYPEREVM_RPC_URL: ${{ secrets.RPC_URL_HYPEREVM_FORK }}
+      ROBINHOOD_RPC_URL: ${{ secrets.RPC_URL_ROBINHOOD_FORK }}
+      BSC_RPC_URL: ${{ secrets.RPC_URL_BSC_FORK }}
+      ZEROG_RPC_URL: ${{ secrets.RPC_URL_ZEROG_FORK }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      - name: Install Soldeer dependencies
+        run: nix develop --command forge soldeer install
+      # `checkProposal` reads the combiner's build artifacts.
+      - name: Build the scripts
+        run: nix develop --command forge build script
+      # The artifact `author` uploaded, as `verify` downloaded it; the
+      # proposing step refuses it unless it has the digest `verify` output.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pending-bundles-${{ matrix.network }}
+          path: out/pending-bundles/
+      - name: Locate the summary
+        run: |
+          set -euo pipefail
+          CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
+          echo "DIR=out/pending-bundles/${CHAIN_ID}" >>"${GITHUB_ENV}"
+      # Checks the files are the ones `verify` verified, reads the queue
+      # again, checks nothing moved since authoring (`checkProposal`, which
+      # runs no pending script), and only then uses the key.
+      - name: Check and propose
+        env:
+          # Only this step sees the keys.
+          PROPOSER_PRIVATE_KEY: ${{ secrets.SAFE_PROPOSER_PRIVATE_KEY }}
+          SAFE_API_KEY: ${{ secrets.SAFE_API_KEY }}
+          PROPOSAL_ORIGIN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+          EXPECTED_DIGEST: ${{ needs.verify.outputs[format('digest-{0}', matrix.network)] }}
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
+            FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
+          fi
+          nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
+            --verified --expect-digest "${EXPECTED_DIGEST}" "${NETWORK}" "${DIR}"
+      # Also after a failure, to show what was proposed before it.
+      - name: Summary
+        if: ${{ always() && env.DIR != '' }}
+        run: nix develop --command script/pending-bundles-summary.sh "${NETWORK}" "${DIR}" Propose >>"${GITHUB_STEP_SUMMARY}"

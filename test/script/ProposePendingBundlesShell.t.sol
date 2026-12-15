@@ -8,14 +8,24 @@ import {ZerogOrchestratorRolesNotReady} from "../../script/20261123-execute-zero
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 
 /// @title ProposePendingBundlesShellTest
-/// @notice `script/pending-bundles-summary.sh` against a stub Safe config service: the summary names each transaction,
-/// where authoring stopped, and the commands that check the transactions before signing.
+/// @notice `script/propose-pending-bundles.sh` and `script/pending-bundles-summary.sh` against a stub Safe Queue Service
+/// and stub chain reads, with a throwaway proposer key: proposals go out in nonce order, signed over their hash by the
+/// proposer, only while the nonce, queue and delegation hold, and stop at the first the service refuses; the summary
+/// names each transaction, where authoring stopped, and the commands that check the transactions before signing.
 contract ProposePendingBundlesShellTest is Test {
     string internal constant ROOT = "out/test-propose-shell/";
     address internal constant SAFE = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG;
     bytes32 internal constant QUEUED = keccak256("queued at 8");
     bytes32 internal constant FIRST = keccak256("proposal at 9");
     bytes32 internal constant SECOND = keccak256("proposal at 10");
+
+    Vm.Wallet internal sProposer;
+    /// `GITHUB_ACTIONS` in the scripts' environment, empty outside a workflow run.
+    string internal sGithubActions;
+
+    function setUp() public {
+        sProposer = vm.createWallet("proposer");
+    }
 
     function stub(string memory name) internal pure returns (string memory) {
         return string.concat(ROOT, name, "/stub");
@@ -25,8 +35,99 @@ contract ProposePendingBundlesShellTest is Test {
         return string.concat(ROOT, name);
     }
 
-    /// A summary authored at nonce 8 over one queued transaction, with two transactions at 9 and 10, or none;
-    /// the Safe config service names the chain.
+    /// A queue page of the Safe Queue Service holding `nonces`, each with `hashes[i]`, as it answers them: a decimal
+    /// string nonce, a null `data` for a call without data.
+    function page(uint256[] memory nonces, bytes32[] memory hashes, bool more) internal pure returns (string memory) {
+        string memory results = "";
+        for (uint256 i = 0; i < nonces.length; i++) {
+            results = string.concat(
+                results,
+                i == 0 ? "" : ",",
+                '{"safe":"',
+                vm.toString(SAFE),
+                '","chainId":"16661","nonce":"',
+                vm.toString(nonces[i]),
+                '","to":"',
+                vm.toString(QUEUED_TO),
+                '","value":"0","data":null,"operation":0,"safeTxHash":"',
+                vm.toString(hashes[i]),
+                '"}'
+            );
+        }
+        return string.concat(
+            '{"count":',
+            vm.toString(nonces.length),
+            ',"next":',
+            more ? '"https://queue.test/next"' : "null",
+            ',"previous":null,"results":[',
+            results,
+            "]}"
+        );
+    }
+
+    /// The queued address every stub transaction calls.
+    address internal constant QUEUED_TO = 0x9641d764fc13c8B624c04430C7356C1C7C8102e2;
+
+    /// A page of the Safe Transaction Service's multisig transactions holding `nonces`, each with `hashes[i]`, as it
+    /// answers them: an integer nonce, a null `data` for a call without data.
+    function txPage(uint256[] memory nonces, bytes32[] memory hashes, bool more) internal pure returns (string memory) {
+        string memory results = "";
+        for (uint256 i = 0; i < nonces.length; i++) {
+            results = string.concat(
+                results,
+                i == 0 ? "" : ",",
+                '{"safe":"',
+                vm.toString(SAFE),
+                '","to":"',
+                vm.toString(QUEUED_TO),
+                '","value":"0","data":null,"operation":0,"nonce":',
+                vm.toString(nonces[i]),
+                ',"safeTxHash":"',
+                vm.toString(hashes[i]),
+                '","isExecuted":false}'
+            );
+        }
+        return string.concat(
+            '{"count":',
+            vm.toString(nonces.length),
+            ',"next":',
+            more ? '"https://tx.test/next"' : "null",
+            ',"previous":null,"results":[',
+            results,
+            "]}"
+        );
+    }
+
+    /// Both services' queues holding `nonces`, each with `hashes[i]`.
+    function writeQueues(string memory name, uint256[] memory nonces, bytes32[] memory hashes, bool more) internal {
+        vm.writeFile(string.concat(stub(name), "/queue.json"), page(nonces, hashes, more));
+        vm.writeFile(string.concat(stub(name), "/tx-queue.json"), txPage(nonces, hashes, more));
+    }
+
+    function one(uint256 value) internal pure returns (uint256[] memory list) {
+        list = new uint256[](1);
+        list[0] = value;
+    }
+
+    function oneHash(bytes32 value) internal pure returns (bytes32[] memory list) {
+        list = new bytes32[](1);
+        list[0] = value;
+    }
+
+    function delegation(address safe, string memory chainId) internal view returns (string memory) {
+        return string.concat(
+            '{"count":1,"next":null,"previous":null,"results":[{"safe":"',
+            vm.toString(safe),
+            '","chainId":',
+            chainId,
+            ',"delegate":"',
+            vm.toString(sProposer.addr),
+            '","delegator":"0x000000000000000000000000000000000000dEaD"}]}'
+        );
+    }
+
+    /// A summary authored at nonce 8 over one queued transaction, proposing two transactions at 9 and 10, or none;
+    /// stub reads that still hold.
     function prepare(string memory name, bool pending) internal {
         prepareStopped(name, pending, "", "");
     }
@@ -66,27 +167,490 @@ contract ProposePendingBundlesShellTest is Test {
                 "}"
             )
         );
-        vm.writeFile(string.concat(stub(name), "/config.json"), '{"shortName":"0g"}');
+        if (pending) {
+            vm.writeFile(string.concat(dir(name), "/part-0.json"), '{"transactions":["first"]}');
+            vm.writeFile(string.concat(dir(name), "/part-1.json"), '{"transactions":["second"]}');
+        }
+        vm.writeFile(string.concat(stub(name), "/chain-id"), "16661\n");
+        vm.writeFile(string.concat(stub(name), "/nonce"), "8\n");
+        writeQueues(name, one(8), oneHash(QUEUED), false);
+        vm.writeFile(
+            string.concat(stub(name), "/config.json"), '{"shortName":"0g","transactionService":"https://tx.test/"}'
+        );
+        vm.writeFile(
+            string.concat(stub(name), "/tx-safe.json"), string.concat('{"address":"', vm.toString(SAFE), '","nonce":8}')
+        );
+        vm.writeFile(string.concat(stub(name), "/delegates.json"), delegation(SAFE, "16661"));
+        vm.writeFile(string.concat(stub(name), "/hash-9"), string.concat(vm.toString(FIRST), "\n"));
+        vm.writeFile(string.concat(stub(name), "/hash-10"), string.concat(vm.toString(SECOND), "\n"));
     }
 
-    /// The summary's environment, with the stand-in for curl.
-    function env(string memory name) internal pure returns (string[] memory command) {
-        command = new string[](4);
+    /// The scripts' environment, with the stand-in for `env` first on the PATH. The proposer key is not in it: only
+    /// `proposeWith` passes it, from a file, so no `env` argument holds it.
+    function env(string memory name) internal view returns (string[] memory command) {
+        command = new string[](11);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
-        command[2] = string.concat("STUB_DIR=", stub(name));
-        command[3] = "SAFE_CONFIG_URL=https://safe-config.test";
+        command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
+        command[3] = "FORGE=test/fixture/pending-bundles/forge.sh";
+        command[4] = string.concat("STUB_DIR=", stub(name));
+        command[5] = "SAFE_API_URL=https://queue.test";
+        command[6] =
+            string.concat("PATH=", vm.projectRoot(), "/test/fixture/pending-bundles/bin:", vm.envString("PATH"));
+        command[7] = "SAFE_API_KEY=test-key";
+        command[8] = "SAFE_CONFIG_URL=https://safe-config.test";
+        command[9] = string.concat("GITHUB_ACTIONS=", sGithubActions);
+        command[10] = "READ_BACK_DELAY=0";
     }
 
-    /// A summary without a `partNonces` array is malformed, not one with nothing pending: the summary fails on it.
+    function propose(string memory name) internal returns (Vm.FfiResult memory) {
+        return proposeWith(name, new string[](0));
+    }
+
+    /// `propose` with `flags` before the arguments. The proposer key reaches the script's environment from a file
+    /// through a shell assignment, never as a command argument.
+    function proposeWith(string memory name, string[] memory flags) internal returns (Vm.FfiResult memory) {
+        string memory keyFile = string.concat(stub(name), "/proposer-key");
+        vm.writeFile(keyFile, vm.toString(bytes32(sProposer.privateKey)));
+        string[] memory base = env(name);
+        string[] memory command = new string[](base.length + flags.length + 8);
+        for (uint256 i = 0; i < base.length; i++) {
+            command[i] = base[i];
+        }
+        uint256 at = base.length;
+        command[at++] = "bash";
+        command[at++] = "-c";
+        command[at++] = 'PROPOSER_PRIVATE_KEY=$(<"$1") exec bash "${@:2}"';
+        command[at++] = "with-key";
+        command[at++] = keyFile;
+        command[at++] = "script/propose-pending-bundles.sh";
+        for (uint256 i = 0; i < flags.length; i++) {
+            command[at++] = flags[i];
+        }
+        command[at++] = "stub-rpc";
+        command[at++] = dir(name);
+        return vm.tryFfi(command);
+    }
+
+    function flag(string memory value) internal pure returns (string[] memory flags) {
+        flags = new string[](1);
+        flags[0] = value;
+    }
+
+    function posted(string memory name, uint256 n) internal view returns (bool) {
+        return vm.exists(string.concat(stub(name), "/posted-", vm.toString(n), ".json"));
+    }
+
+    function assertSignedBy(string memory proposal, bytes32 hash) internal view {
+        bytes memory signature = vm.parseJsonBytes(proposal, ".signatures[0]");
+        assertEq(signature.length, 65, "one ECDSA signature");
+        bytes32 r;
+        bytes32 s;
+        assembly ("memory-safe") {
+            r := mload(add(signature, 0x20))
+            s := mload(add(signature, 0x40))
+        }
+        assertEq(ecrecover(hash, uint8(signature[64]), r, s), sProposer.addr, "signed over the hash by the proposer");
+    }
+
+    /// Each transaction is proposed in nonce order, at its nonce, with its fields, no gas refund, and the proposer's
+    /// signature over its hash.
+    function testProposesEachTransactionInNonceOrder() external {
+        prepare("ok", true);
+        Vm.FfiResult memory result = propose("ok");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory first = vm.readFile(string.concat(stub("ok"), "/posted-0.json"));
+        assertEq(vm.parseJsonUint(first, ".nonce"), 9, "first at 9");
+        assertEq(vm.parseJsonUint(first, ".chainId"), 16661, "chain");
+        assertEq(vm.parseJsonAddress(first, ".safe"), SAFE, "Safe");
+        assertEq(vm.parseJsonAddress(first, ".to"), 0x9641d764fc13c8B624c04430C7356C1C7C8102e2, "to");
+        assertEq(vm.parseJsonUint(first, ".operation"), 1, "delegatecall");
+        assertEq(vm.parseJsonBytes(first, ".data"), hex"8d80ff0a", "data");
+        assertEq(vm.parseJsonUint(first, ".safeTxGas"), 0, "no safeTxGas");
+        assertJson(string.concat(stub("ok"), "/posted-0.json"), ".value | type == \"number\" and . == 0");
+        assertJson(
+            string.concat(stub("ok"), "/posted-0.json"),
+            "keys - [\"baseGas\",\"chainId\",\"data\",\"gasPrice\",\"gasToken\",\"nonce\",\"notes\","
+            "\"operation\",\"originName\",\"originUrl\",\"refundReceiver\",\"safe\",\"safeTxGas\",\"signatures\","
+            "\"to\",\"value\"] == []"
+        );
+        assertEq(vm.parseJsonUint(first, ".gasPrice"), 0, "no refund");
+        assertEq(vm.parseJsonString(first, ".notes"), "ST0x pending migrations 1 of 2", "notes");
+        assertSignedBy(first, FIRST);
+        string memory second = vm.readFile(string.concat(stub("ok"), "/posted-1.json"));
+        assertEq(vm.parseJsonUint(second, ".nonce"), 10, "second at 10");
+        assertSignedBy(second, SECOND);
+    }
+
+    /// `verify` and then `checkProposal` run before anything touches the proposer key, with the live queue and
+    /// without either key in their environment; when either fails, the key is never used and nothing is proposed.
+    function testVerifyAndCheckProposalRunBeforeTheKey() external {
+        prepare("checks", true);
+        Vm.FfiResult memory result = propose("checks");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory argv = vm.readFile(string.concat(stub("checks"), "/argv.log"));
+        string[] memory afterVerify = vm.split(argv, "verify(string)");
+        assertEq(afterVerify.length, 2, "verify once");
+        string[] memory afterCheck = vm.split(afterVerify[1], "checkProposal(string)");
+        assertEq(afterCheck.length, 2, "checkProposal once, after verify");
+        assertFalse(vm.contains(afterVerify[0], "proposer()"), "the key is not used before verify");
+        assertFalse(vm.contains(afterCheck[0], "proposer()"), "nor before checkProposal");
+        assertTrue(vm.contains(afterCheck[1], "proposer()"), "but after both");
+
+        string[2] memory names = ["verify", "checkProposal"];
+        for (uint256 i = 0; i < names.length; i++) {
+            prepare("checks", true);
+            vm.writeFile(string.concat(stub("checks"), "/forge-", names[i], "-status"), "1");
+            result = propose("checks");
+            assertEq(result.exitCode, 1, names[i]);
+            assertFalse(
+                vm.contains(vm.readFile(string.concat(stub("checks"), "/argv.log")), "proposer()"), "the key unused"
+            );
+            assertFalse(posted("checks", 0), "nothing proposed");
+        }
+    }
+
+    /// The proposer key reaches no command line, no output and no request: the stand-ins for cast, forge and `env`
+    /// log their arguments, and the key's hex is in none of them. The forge runs that hold it get no `SAFE_API_KEY`:
+    /// the stand-in for forge fails if one does.
+    function testTheProposerKeyReachesNoCommandLine() external {
+        prepare("argv", true);
+        Vm.FfiResult memory result = propose("argv");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory key = vm.replace(vm.toString(bytes32(sProposer.privateKey)), "0x", "");
+        string memory argv = vm.toLowercase(vm.readFile(string.concat(stub("argv"), "/argv.log")));
+        assertFalse(vm.contains(argv, key), "not in any argv");
+        assertFalse(vm.contains(vm.readFile(string.concat(stub("argv"), "/requests.log")), key), "not in a request");
+        assertFalse(vm.contains(vm.toLowercase(string(result.stdout)), key), "not in the output");
+        assertFalse(vm.contains(vm.toLowercase(string(result.stderr)), key), "not in the error output");
+        assertSignedBy(vm.readFile(string.concat(stub("argv"), "/posted-0.json")), FIRST);
+    }
+
+    /// `SAFE_API_KEY` goes to the Safe Queue Service only: every request to it carries the key, and none to the Safe
+    /// config service or the Transaction Service does.
+    function testTheApiKeyGoesOnlyToTheQueueService() external {
+        prepare("auth", true);
+        Vm.FfiResult memory result = propose("auth");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string[] memory requests = vm.split(vm.readFile(string.concat(stub("auth"), "/requests.log")), "\n");
+        uint256 toQueue = 0;
+        uint256 elsewhere = 0;
+        for (uint256 i = 0; i < requests.length; i++) {
+            if (bytes(requests[i]).length == 0) continue;
+            bool queueService = vm.contains(requests[i], " https://queue.test/");
+            bool withKey = vm.contains(requests[i], " auth");
+            assertEq(withKey, queueService, requests[i]);
+            if (queueService) toQueue++;
+            else elsewhere++;
+        }
+        assertGt(toQueue, 0, "requests to the Queue Service");
+        assertGt(elsewhere, 0, "requests elsewhere");
+    }
+
+    /// Reverts unless `filter` holds on the JSON file at `path`.
+    function assertJson(string memory path, string memory filter) internal {
+        string[] memory command = new string[](4);
+        command[0] = "jq";
+        command[1] = "-e";
+        command[2] = filter;
+        command[3] = path;
+        Vm.FfiResult memory result = vm.tryFfi(command);
+        assertEq(result.exitCode, 0, string.concat(filter, ": ", string(result.stdout), string(result.stderr)));
+    }
+
+    /// A transaction that sends value is not proposed: the service takes `value` as a JSON integer, which `jq`
+    /// cannot carry exactly beyond 2^53, and a combined transaction never sends any.
+    function testATransactionWithValueIsNotProposed() external {
+        prepare("value", true);
+        string memory path = string.concat(dir("value"), "/summary.json");
+        vm.writeFile(path, vm.replace(vm.readFile(path), '"partValue":[0,0]', '"partValue":[1,0]'));
+        Vm.FfiResult memory result = propose("value");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "sends value"), string(result.stderr));
+        assertFalse(posted("value", 0), "nothing proposed");
+    }
+
+    /// A transaction's data reaches the service from the summary without passing through a command argument, which
+    /// Linux caps at 128 KiB: a proposal with 70,000 bytes of data is proposed whole.
+    function testDataLargerThanAnArgumentIsProposed() external {
+        prepare("large", true);
+        bytes memory data = new bytes(70_000);
+        for (uint256 i = 0; i < data.length; i++) {
+            data[i] = keccak256(abi.encode(i))[0] | 0x01;
+        }
+        string memory path = string.concat(dir("large"), "/summary.json");
+        vm.writeFile(path, vm.replace(vm.readFile(path), '"0x8d80ff0a"', string.concat('"', vm.toString(data), '"')));
+        Vm.FfiResult memory result = propose("large");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(
+            keccak256(vm.parseJsonBytes(vm.readFile(string.concat(stub("large"), "/posted-0.json")), ".data")),
+            keccak256(data),
+            "the data whole"
+        );
+    }
+
+    /// A queue that changed since authoring stops everything.
+    function testAChangedQueueProposesNothing() external {
+        prepare("queue", true);
+        uint256[] memory nonces = new uint256[](2);
+        nonces[0] = 8;
+        nonces[1] = 9;
+        bytes32[] memory hashes = new bytes32[](2);
+        hashes[0] = QUEUED;
+        hashes[1] = keccak256("someone else's");
+        writeQueues("queue", nonces, hashes, false);
+        Vm.FfiResult memory result = propose("queue");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
+        assertFalse(posted("queue", 0), "nothing proposed");
+    }
+
+    /// The queue is read again once `verify` has run, which takes minutes, and `checkProposal` runs on that read: a
+    /// proposal made at the first proposal's nonce while `verify` ran stops everything.
+    function testAQueueThatChangesDuringVerifyProposesNothing() external {
+        prepare("during", true);
+        uint256[] memory nonces = new uint256[](2);
+        nonces[0] = 8;
+        nonces[1] = 9;
+        bytes32[] memory hashes = new bytes32[](2);
+        hashes[0] = QUEUED;
+        hashes[1] = keccak256("proposed meanwhile");
+        vm.writeFile(string.concat(stub("during"), "/queue-after-verify.json"), page(nonces, hashes, false));
+        vm.writeFile(string.concat(stub("during"), "/tx-queue-after-verify.json"), txPage(nonces, hashes, false));
+        Vm.FfiResult memory result = propose("during");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
+        assertFalse(posted("during", 0), "nothing proposed");
+        string memory requests = vm.readFile(string.concat(stub("during"), "/requests.log"));
+        assertEq(
+            vm.split(requests, "/multisig-transactions/queue?").length, 3, "the queue read before and after verify"
+        );
+    }
+
+    /// `script/propose-pending-bundles.sh --verify-only` on `name`'s directory, with neither key in its environment.
+    function verifyOnly(string memory name) internal returns (Vm.FfiResult memory) {
+        string[] memory base = env(name);
+        base[7] = "SAFE_API_KEY=";
+        string[] memory command = new string[](base.length + 5);
+        for (uint256 i = 0; i < base.length; i++) {
+            command[i] = base[i];
+        }
+        command[base.length] = "bash";
+        command[base.length + 1] = "script/propose-pending-bundles.sh";
+        command[base.length + 2] = "--verify-only";
+        command[base.length + 3] = "stub-rpc";
+        command[base.length + 4] = dir(name);
+        return vm.tryFfi(command);
+    }
+
+    /// The digest on the `Digest: ` line of `--verify-only`'s output.
+    function digestOf(Vm.FfiResult memory result) internal pure returns (string memory) {
+        string[] memory parts = vm.split(string(result.stdout), "Digest: ");
+        assertEq(parts.length, 2, string(result.stdout));
+        string memory digest = vm.split(parts[1], "\n")[0];
+        assertEq(bytes(digest).length, 64, digest);
+        return digest;
+    }
+
+    /// `--verified --expect-digest digest`.
+    function verified(string memory digest) internal pure returns (string[] memory flags) {
+        flags = new string[](3);
+        flags[0] = "--verified";
+        flags[1] = "--expect-digest";
+        flags[2] = digest;
+    }
+
+    /// `--verify-only` runs `verify` and nothing after it, with neither key in its environment, as the workflow's
+    /// job without the secrets does, and prints the digest of the summary and part files it verified; `--verified`
+    /// then skips `verify`, reads the queue, runs `checkProposal` and proposes. Without either flag one run does
+    /// both; with both it refuses.
+    function testVerifyOnlyAndVerifiedSplitTheRun() external {
+        prepare("split", true);
+        Vm.FfiResult memory result = verifyOnly("split");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory argv = vm.readFile(string.concat(stub("split"), "/argv.log"));
+        assertTrue(vm.contains(argv, "verify(string)"), "verify ran");
+        assertFalse(vm.contains(argv, "checkProposal(string)"), "nothing after it");
+        assertFalse(vm.contains(argv, "proposer()"), "no key");
+        assertFalse(posted("split", 0), "nothing proposed");
+
+        vm.removeFile(string.concat(stub("split"), "/argv.log"));
+        result = proposeWith("split", verified(digestOf(result)));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        argv = vm.readFile(string.concat(stub("split"), "/argv.log"));
+        assertFalse(vm.contains(argv, "verify(string)"), "verify not run again");
+        assertTrue(vm.contains(argv, "checkProposal(string)"), "checkProposal ran");
+        assertTrue(posted("split", 1), "both proposed");
+
+        string[] memory both = new string[](2);
+        both[0] = "--verify-only";
+        both[1] = "--verified";
+        prepare("split", true);
+        assertEq(proposeWith("split", both).exitCode, 2, "one mode only");
+    }
+
+    /// `--verified` proposes only the files `--verify-only` verified: a summary or part file that differs from the
+    /// digest it is given is refused before the key is used, and so is `--verified` without a digest. A file that
+    /// changes while `verify` runs is refused by `--verify-only`, which then prints no digest.
+    function testVerifiedProposesOnlyTheVerifiedFiles() external {
+        string[2] memory files = ["/summary.json", "/part-1.json"];
+        for (uint256 i = 0; i < files.length; i++) {
+            prepare("digest", true);
+            string memory digest = digestOf(verifyOnly("digest"));
+            string memory path = string.concat(dir("digest"), files[i]);
+            vm.writeFile(path, string.concat(vm.readFile(path), " "));
+            vm.removeFile(string.concat(stub("digest"), "/argv.log"));
+            Vm.FfiResult memory result = proposeWith("digest", verified(digest));
+            assertEq(result.exitCode, 1, files[i]);
+            assertTrue(vm.contains(string(result.stderr), "not the ones verified"), string(result.stderr));
+            assertFalse(vm.exists(string.concat(stub("digest"), "/argv.log")), "no check and no key");
+            assertFalse(posted("digest", 0), "nothing proposed");
+        }
+
+        prepare("digest", true);
+        Vm.FfiResult memory unbound = proposeWith("digest", flag("--verified"));
+        assertTrue(unbound.exitCode != 0, string(unbound.stderr));
+        assertTrue(vm.contains(string(unbound.stderr), "--expect-digest"), string(unbound.stderr));
+        assertFalse(posted("digest", 0), "nothing proposed without a digest");
+
+        prepare("digest", true);
+        vm.writeFile(string.concat(stub("digest"), "/rewrite-during-verify"), "");
+        Vm.FfiResult memory rewritten = verifyOnly("digest");
+        assertEq(rewritten.exitCode, 1, string(rewritten.stderr));
+        assertTrue(vm.contains(string(rewritten.stderr), "changed while verify ran"), string(rewritten.stderr));
+        assertFalse(vm.contains(string(rewritten.stdout), "Digest: "), string(rewritten.stdout));
+    }
+
+    /// A nonce that moved since authoring stops everything.
+    function testAMovedNonceProposesNothing() external {
+        prepare("nonce", true);
+        vm.writeFile(string.concat(stub("nonce"), "/nonce"), "9\n");
+        Vm.FfiResult memory result = propose("nonce");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "nonce moved"), string(result.stderr));
+        assertFalse(posted("nonce", 0), "nothing proposed");
+    }
+
+    /// A proposer that is no delegate for this Safe on this chain proposes nothing.
+    function testAProposerThatIsNoDelegateProposesNothing() external {
+        prepare("delegate", true);
+        vm.writeFile(
+            string.concat(stub("delegate"), "/delegates.json"),
+            delegation(0x000000000000000000000000000000000000bEEF, "16661")
+        );
+        Vm.FfiResult memory result = propose("delegate");
+        assertEq(result.exitCode, 1, "another Safe");
+        assertTrue(vm.contains(string(result.stderr), "is not a delegate"), string(result.stderr));
+        vm.writeFile(string.concat(stub("delegate"), "/delegates.json"), delegation(SAFE, "1"));
+        assertEq(propose("delegate").exitCode, 1, "another chain");
+        assertFalse(posted("delegate", 0), "nothing proposed");
+        vm.writeFile(string.concat(stub("delegate"), "/delegates.json"), delegation(SAFE, "null"));
+        assertEq(propose("delegate").exitCode, 0, "every chain");
+    }
+
+    /// A proposal that reads back from the service under another hash stops everything after it.
+    function testAProposalThatReadsBackOtherwiseStops() external {
+        prepare("readback", true);
+        vm.writeFile(
+            string.concat(stub("readback"), "/readback.json"),
+            string.concat('{"safeTxHash":"', vm.toString(SECOND), '","nonce":"9","safe":"', vm.toString(SAFE), '"}')
+        );
+        Vm.FfiResult memory result = propose("readback");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "does not read back"), string(result.stderr));
+        assertFalse(posted("readback", 1), "nothing after it");
+    }
+
+    /// A proposal the service refuses with a 4xx other than 409, and that does not read back, is refused, not of
+    /// unknown state: the run says so with the status, records it as refused, which the summary shows, and proposes
+    /// nothing after it. A 409, a 5xx or a failed transfer that does not read back stays of unknown state.
+    function testStopsAtTheFirstRefusedProposal() external {
+        prepare("refused", true);
+        vm.writeFile(string.concat(stub("refused"), "/post-status-0"), "422");
+        Vm.FfiResult memory result = propose("refused");
+        assertEq(result.exitCode, 1, "refused");
+        string memory log = vm.readFile(string.concat(stub("refused"), "/requests.log"));
+        assertEq(vm.split(log, "POST ").length, 2, "one POST");
+        assertFalse(posted("refused", 0), "nothing kept");
+        assertTrue(vm.contains(string(result.stderr), "HTTP 422"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "refused, not proposed"), string(result.stderr));
+        assertFalse(vm.contains(string(result.stderr), "state unknown"), string(result.stderr));
+        assertEq(vm.parseJsonString(proposals("refused"), "[0].state"), "refused", "recorded refused");
+        string memory summaryOut = string(summarize("refused", "zerog", dir("refused")).stdout);
+        assertTrue(vm.contains(summaryOut, string.concat("| 9 | `", vm.toString(FIRST), "` | refused |")), summaryOut);
+
+        string[2] memory unknown = ["409", "503"];
+        for (uint256 i = 0; i < unknown.length; i++) {
+            prepare("refused", true);
+            vm.writeFile(string.concat(stub("refused"), "/post-status-0"), unknown[i]);
+            result = propose("refused");
+            assertEq(result.exitCode, 1, unknown[i]);
+            assertTrue(vm.contains(string(result.stderr), "state unknown"), string(result.stderr));
+            assertEq(vm.parseJsonString(proposals("refused"), "[0].state"), "unknown", unknown[i]);
+        }
+    }
+
+    /// The record of what was proposed: each transaction's nonce, hash and state.
+    function proposals(string memory name) internal view returns (string memory) {
+        return vm.readFile(string.concat(dir(name), "/proposals.json"));
+    }
+
+    /// A POST the service answers with an error, or that fails in transit, may still have stored the proposal: the
+    /// proposal is read back, reported proposed when it reads back and of unknown state when it does not, and the run
+    /// fails either way with nothing after it proposed. What was proposed is recorded, also when a later part fails,
+    /// and the summary shows it.
+    function testAFailedPostIsReadBackBeforeItIsReported() external {
+        prepare("stored", true);
+        vm.writeFile(string.concat(stub("stored"), "/post-status-1"), "502");
+        vm.writeFile(string.concat(stub("stored"), "/post-stored-1"), "");
+        Vm.FfiResult memory result = propose("stored");
+        assertEq(result.exitCode, 1, "fails");
+        assertTrue(vm.contains(string(result.stderr), "Nonce 10: the service answered HTTP 502"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "reads back: proposed"), string(result.stderr));
+        string memory record = proposals("stored");
+        assertEq(vm.parseJsonUint(record, "[0].nonce"), 9, "the first");
+        assertEq(vm.parseJsonString(record, "[0].state"), "proposed", "proposed");
+        assertEq(vm.parseJsonUint(record, "[1].nonce"), 10, "the second");
+        assertEq(vm.parseJsonString(record, "[1].state"), "proposed", "proposed despite the error");
+        string memory summaryOut = string(summarize("stored", "zerog", dir("stored")).stdout);
+        assertTrue(
+            vm.contains(summaryOut, string.concat("| 10 | `", vm.toString(SECOND), "` | proposed |")), summaryOut
+        );
+
+        prepare("lost", true);
+        vm.writeFile(string.concat(stub("lost"), "/post-curl-exit-0"), "28");
+        result = propose("lost");
+        assertEq(result.exitCode, 1, "fails");
+        assertTrue(vm.contains(string(result.stderr), "Nonce 9: curl failed"), string(result.stderr));
+        assertTrue(
+            vm.contains(string(result.stderr), "state unknown, check the queue before rerunning"), string(result.stderr)
+        );
+        assertEq(vm.parseJsonString(proposals("lost"), "[0].state"), "unknown", "unknown");
+        assertEq(vm.split(vm.readFile(string.concat(stub("lost"), "/requests.log")), "POST ").length, 2, "one POST");
+    }
+
+    /// A summary without a `partNonces` array is malformed, not one with nothing to propose: proposing and the
+    /// summary both fail on it.
     function testASummaryWithoutPartNoncesFails() external {
         prepare("malformed", true);
         string memory path = string.concat(dir("malformed"), "/summary.json");
         vm.writeFile(path, vm.replace(vm.readFile(path), '"partNonces":[9,10],', ""));
+        Vm.FfiResult memory result = propose("malformed");
+        assertTrue(result.exitCode != 0, "proposing fails");
+        assertFalse(vm.contains(string(result.stdout), "nothing to propose"), string(result.stdout));
         assertTrue(summarize("malformed", "zerog", dir("malformed")).exitCode != 0, "the summary fails");
 
         vm.writeFile(path, vm.replace(vm.readFile(path), '{"chainId"', '{"partNonces":null,"chainId"'));
-        assertTrue(summarize("malformed", "zerog", dir("malformed")).exitCode != 0, "a null partNonces fails too");
+        assertTrue(propose("malformed").exitCode != 0, "a null partNonces fails too");
+    }
+
+    /// With nothing pending, no request is made and nothing is proposed.
+    function testNothingPendingProposesNothing() external {
+        prepare("none", false);
+        Vm.FfiResult memory result = propose("none");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(vm.contains(string(result.stdout), "nothing to propose"), string(result.stdout));
+        assertFalse(vm.exists(string.concat(stub("none"), "/requests.log")), "no request");
     }
 
     function summarize(string memory name, string memory first, string memory second)
@@ -120,7 +684,7 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// Authoring that stopped at the first pending script is reported as stopped, with the script and its decoded
-    /// error, never as nothing pending.
+    /// error, never as nothing pending; proposing then proposes nothing and says why.
     function testAStopAtTheFirstScriptIsReportedAsStopped() external {
         string memory script = "script/20261123-execute-zerog-orchestrator-roles.s.sol";
         bytes memory reason = abi.encodeWithSelector(ZerogOrchestratorRolesNotReady.selector, FIRST, true, false);
@@ -138,6 +702,12 @@ contract ProposePendingBundlesShellTest is Test {
         result = stopLine("stopped");
         assertEq(result.exitCode, 0, string(result.stderr));
         assertTrue(vm.contains(string(result.stdout), expected), string(result.stdout));
+
+        result = propose("stopped");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(vm.contains(string(result.stdout), "Stopped at"), string(result.stdout));
+        assertFalse(vm.contains(string(result.stdout), "Nothing pending"), string(result.stdout));
+        assertFalse(posted("stopped", 0), "nothing proposed");
     }
 
     /// Authoring that stopped after proposals lists them and names where it stopped; with nothing pending and no
@@ -167,6 +737,72 @@ contract ProposePendingBundlesShellTest is Test {
         result = stopLine("pending-none");
         assertEq(result.exitCode, 0, string(result.stderr));
         assertEq(result.stdout.length, 0, string(result.stdout));
+    }
+
+    /// `--allow-partial-at` with `path`.
+    function allowPartialAt(string memory path) internal pure returns (string[] memory flags) {
+        flags = new string[](2);
+        flags[0] = "--allow-partial-at";
+        flags[1] = path;
+    }
+
+    /// Authoring that stopped after some transactions proposes nothing unless `--allow-partial-at` names the script
+    /// it stopped at: a fault in a script can stop authoring as a pre-flight refusal does, and a run that stops
+    /// elsewhere than the one the operator read is not the one accepted. The refusal names the stop with its decoded
+    /// error, as an error annotation in a workflow run, before any check or key is used. With the stop named, the
+    /// transactions before it are proposed.
+    function testAPartialSummaryIsProposedOnlyAtTheAcceptedStop() external {
+        string memory script = "script/20261123-execute-zerog-orchestrator-roles.s.sol";
+        bytes memory reason = abi.encodeWithSelector(ZerogOrchestratorRolesNotReady.selector, FIRST, true, false);
+        prepareStopped("partial-refused", true, script, reason);
+        Vm.FfiResult memory result = propose("partial-refused");
+        assertEq(result.exitCode, 1, string(result.stderr));
+        assertTrue(
+            vm.contains(string(result.stderr), string.concat("--allow-partial-at ", script)), string(result.stderr)
+        );
+        assertTrue(
+            vm.contains(
+                string(result.stderr), string.concat("Stopped at `", script, "`: ZerogOrchestratorRolesNotReady(")
+            ),
+            string(result.stderr)
+        );
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("partial-refused"), "/argv.log")), "forge "),
+            "no check and no key"
+        );
+        assertFalse(posted("partial-refused", 0), "nothing proposed");
+
+        result = proposeWith("partial-refused", allowPartialAt("script/20990103-c.s.sol"));
+        assertEq(result.exitCode, 1, string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "not at script/20990103-c.s.sol"), string(result.stderr));
+        assertFalse(posted("partial-refused", 0), "nothing proposed at another stop");
+
+        sGithubActions = "true";
+        result = propose("partial-refused");
+        sGithubActions = "";
+        assertEq(result.exitCode, 1, string(result.stderr));
+        assertTrue(vm.contains(string(result.stdout), "::error title="), string(result.stdout));
+
+        prepareStopped("partial-allowed", true, script, reason);
+        result = proposeWith("partial-allowed", allowPartialAt(script));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("partial-allowed", 1), "both proposed");
+
+        prepare("partial-unstopped", true);
+        result = proposeWith("partial-unstopped", allowPartialAt(script));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("partial-unstopped", 1), "a chain that did not stop is proposed whole");
+    }
+
+    /// The summary says which stop to accept to propose the transactions before it.
+    function testTheSummaryNamesTheStopToAccept() external {
+        prepareStopped("accept", true, "script/20990103-c.s.sol", abi.encodeWithSelector(bytes4(0x12345678)));
+        Vm.FfiResult memory result = summarize("accept", "zerog", dir("accept"));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(
+            vm.contains(string(result.stdout), "only with `allow_partial_at` set to `script/20990103-c.s.sol`"),
+            string(result.stdout)
+        );
     }
 
     /// The summary names the commit the run was on and, with it, the variables the network alias and the queue read
