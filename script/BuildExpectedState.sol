@@ -250,7 +250,7 @@ contract BuildExpectedState is Script {
         return declared.released;
     }
 
-    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal pure returns (bool) {
+    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal view returns (bool) {
         return LibRainDeployDeclaration.mechanismIdOf(suite) == ZOLTU_MECHANISM_ID
             && LibRainDeploy.hasChainId(LibRainDeploy.declaredNetworkConfigs(suite.networks), chainId);
     }
