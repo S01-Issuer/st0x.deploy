@@ -72,14 +72,14 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
         return found;
     }
 
-    function isWrapperSuite(DeploySuite memory suite) internal pure returns (bool) {
+    function isWrapperSuite(DeploySuite memory suite) internal view returns (bool) {
         return mechanismIdOf(suite) == REGISTRY_BEACON_PROXY_MECHANISM
             && LibRainDeployCloneMechanism.registryBeaconProxyParams(suite).beaconName
                 == LibStoxConfig.WRAPPER_BEACON_NAME;
     }
 
     /// Every registry beacon proxy suite but the orchestrator instance and the wrappers.
-    function isTokenSuite(DeploySuite memory suite) internal pure returns (bool) {
+    function isTokenSuite(DeploySuite memory suite) internal view returns (bool) {
         return mechanismIdOf(suite) == REGISTRY_BEACON_PROXY_MECHANISM
             && keccak256(bytes(suite.suite)) != keccak256(bytes(ORCHESTRATOR_PROXY)) && !isWrapperSuite(suite);
     }
@@ -96,7 +96,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
 
     /// @return The index of the one config whose listing facts `suite`'s token params carry; a wrapper suite's
     /// config is its token's.
-    function configIndexOf(TokenConfig[] memory configs, DeploySuite memory suite) internal pure returns (uint256) {
+    function configIndexOf(TokenConfig[] memory configs, DeploySuite memory suite) internal view returns (uint256) {
         RegistryBeaconProxyParams memory params = LibRainDeployCloneMechanism.registryBeaconProxyParams(suite);
         bool wrapper = isWrapperSuite(suite);
         RegistryBeaconProxyParams[] memory tokens;
@@ -149,7 +149,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
         return codeHash;
     }
 
-    function dependencyCodeHash(DeploySuite memory suite, address dependency) internal pure returns (bytes32) {
+    function dependencyCodeHash(DeploySuite memory suite, address dependency) internal view returns (bytes32) {
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         bytes32 codeHash = dependencyCodeHashOn(suite, dependency, networks[0]);
         for (uint256 n = 1; n < networks.length; n++) {
@@ -288,7 +288,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
     }
 
     /// The beacon `suite` proxies on `chainId`.
-    function beaconOn(DeploySuite memory suite, uint256 chainId) internal pure returns (address) {
+    function beaconOn(DeploySuite memory suite, uint256 chainId) internal view returns (address) {
         RegistryBeaconOnNetwork[] memory entries =
         LibRainDeployCloneMechanism.registryBeaconProxyParams(suite).beaconPerNetwork;
         for (uint256 i = 0; i < entries.length; i++) {

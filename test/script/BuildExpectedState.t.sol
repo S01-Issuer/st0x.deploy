@@ -900,7 +900,7 @@ contract BuildExpectedStateTest is Test {
         assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), rendered);
     }
 
-    function expectedZoltu(SupportedNetwork memory network) internal pure returns (DeploySuite[] memory) {
+    function expectedZoltu(SupportedNetwork memory network) internal view returns (DeploySuite[] memory) {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         bool[] memory on = new bool[](released.length);
         uint256 count = 0;
