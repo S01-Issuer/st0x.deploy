@@ -843,7 +843,7 @@ contract BuildExpectedStateTest is Test {
                 assertEq(rows[i].key, suites[i].suite);
                 assertEq(rows[i].addr, suites[i].storedDeployedAddress);
                 assertEq(rows[i].codehash, suites[i].storedBytecodeHash);
-                assertEq(rows[i].codehash, keccak256(suites[i].storedRuntimeCode));
+                assertEq(rows[i].codehash, suites[i].storedRuntimeCode.hash());
             }
         }
     }
@@ -906,7 +906,7 @@ contract BuildExpectedStateTest is Test {
         uint256 count = 0;
         bytes32 zoltu = keccak256(LibRainDeployZoltuMechanism.mechanismData());
         for (uint256 i = 0; i < released.length; i++) {
-            on[i] = keccak256(released[i].mechanismData) == zoltu && names(released[i].networks, network.name);
+            on[i] = released[i].mechanismData.hash() == zoltu && names(released[i].networks, network.name);
             if (on[i]) {
                 count++;
             }
