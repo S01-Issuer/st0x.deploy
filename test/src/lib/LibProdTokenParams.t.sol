@@ -49,6 +49,7 @@ import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
+import {LibTestBeaconPlacement} from "../../lib/LibTestBeaconPlacement.sol";
 
 /// @title LibProdTokenParamsTest
 /// @notice One V8 registry beacon proxy per token row, production and test alike; each row's deploy step lands its
@@ -159,7 +160,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(
             deps[2].dependency.codeHash, keccak256(LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34), "vault code"
         );
-        assertBeaconPlacements(deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
     function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {
@@ -192,7 +193,7 @@ contract LibProdTokenParamsTest is Test {
             keccak256(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34),
             "wrapper code"
         );
-        assertBeaconPlacements(deps, 3, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
         for (uint256 i = 0; i < networks.length; i++) {
             NetworkDependency memory tokenDep = deps[3 + networks.length + i];
             assertEq(tokenDep.networks.length, 1, networks[i]);
@@ -241,19 +242,6 @@ contract LibProdTokenParamsTest is Test {
             );
             assertEq(token.owner(), us ? US_OWNER : EU_OWNER, "owner");
             assertEq(address(token.authorizer()), address(us ? usAuthorizer : euAuthorizer), "authorizer");
-        }
-    }
-
-    function assertBeaconPlacements(NetworkDependency[] memory deps, uint256 offset, uint256 slot) internal pure {
-        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
-        for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory placement = deps[offset + i];
-            DeployDependency memory expected = LibStoxBeaconPerNetwork.beaconPlacement(ids[i], slot);
-            assertEq(placement.networks.length, 1, networks[i]);
-            assertEq(placement.networks[0], networks[i], networks[i]);
-            assertEq(placement.dependency.deployedAddress, expected.deployedAddress, networks[i]);
-            assertEq(placement.dependency.codeHash, expected.codeHash, networks[i]);
         }
     }
 }
