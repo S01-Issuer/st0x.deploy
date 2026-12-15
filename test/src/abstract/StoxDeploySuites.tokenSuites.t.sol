@@ -162,7 +162,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
         return codeHash;
     }
 
-    function assertOneSuitePerRow(DeploySuite[] memory suites) internal pure {
+    function assertOneSuitePerRow(DeploySuite[] memory suites) internal view {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         assertEq(suites.length, configs.length, "one suite per row");
         uint256[] memory hits = new uint256[](configs.length);
