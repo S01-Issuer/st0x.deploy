@@ -17,13 +17,15 @@ import {
     ZEROG_NEW_TOKEN_COUNT,
     ZEROG_NEW_TOKENS_FIRST_SLOT
 } from "../../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {
+    LibSafeQueue,
+    SafeQueue,
     SafeQueueHashMismatch,
     SafeQueueMalformed,
     SafeQueueNonceMismatch
-} from "../../../src/abstract/StoxSafeBundleScript.sol";
-import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
-import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+} from "../../../src/lib/LibSafeQueue.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
 import {StoxSafeBundleScriptHarness} from "../../concrete/StoxSafeBundleScriptHarness.sol";
@@ -95,6 +97,40 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         checkZerogTokensAuthorOnTheQueuedFill();
 
         vm.setEnv("SAFE_QUEUE", "");
+    }
+
+    function externalRead(string memory path) external view returns (SafeQueue memory) {
+        return LibSafeQueue.read(vm, path);
+    }
+
+    /// An operation above DELEGATECALL is refused, also one that a narrowing to `uint8` would read as a CALL.
+    function testReadRefusesAnOperationAboveDelegateCall() external {
+        QueueFile memory file = QueueFile({
+            to: new string[](1),
+            value: new string[](1),
+            data: new string[](1),
+            operation: new string[](1),
+            nonce: new string[](1),
+            safeTxHash: new string[](1)
+        });
+        file.to[0] = quoted(vm.toString(recipient()));
+        file.value[0] = quoted("0");
+        file.data[0] = quoted("0x");
+        file.nonce[0] = "0";
+        file.safeTxHash[0] = quoted(vm.toString(bytes32(0)));
+        string[2] memory operations = ["2", "256"];
+        for (uint256 i = 0; i < operations.length; i++) {
+            file.operation[0] = operations[i];
+            string memory path = writeQueue(string.concat("operation-", operations[i]), file);
+            vm.expectRevert(abi.encodeWithSelector(SafeQueueMalformed.selector));
+            this.externalRead(path);
+        }
+        file.operation[0] = "1";
+        assertEq(
+            uint256(this.externalRead(writeQueue("operation-1", file)).txs[0].operation),
+            uint256(Enum.Operation.DelegateCall),
+            "DELEGATECALL read"
+        );
     }
 
     function checkNoQueueExecutesNothing() internal {

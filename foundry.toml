@@ -36,6 +36,7 @@ fs_permissions = [
   { access = "read", path = ".github/workflows/manual-sol-artifacts.yaml" },
   { access = "read", path = ".github/workflows/run-script.yaml" },
   { access = "read", path = ".github/workflows/manual-broadcast.yaml" },
+  { access = "read", path = ".github/workflows/manual-propose-pending-bundles.yaml" },
   # `out` is needed by the RAI-296 multisig migration script and its tests:
   # the script writes the Safe Tx Builder JSON artifact under `out/`, and
   # the LibSafeOps round-trip tests round-trip the JSON through disk.

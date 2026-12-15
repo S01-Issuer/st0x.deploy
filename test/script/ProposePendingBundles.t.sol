@@ -1,0 +1,924 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
+pragma solidity =0.8.25;
+
+import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
+import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.61/src/interface/IMigrationRegistryV5.sol";
+import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
+
+import {
+    AuthoredMigrationsMismatch,
+    BundleOverGasBudget,
+    CombinedNonceMismatch,
+    CompetingProposal,
+    NoBundleExecuted,
+    ProposalMismatch,
+    QueueBelowProposalsMissing,
+    RunHashMismatch,
+    SummaryChainMismatch,
+    SummarySafeMismatch
+} from "../../script/ProposePendingBundles.sol";
+import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
+import {HeadNotDeclared, LibPendingBundles, Touched} from "../../src/lib/LibPendingBundles.sol";
+import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
+import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../../src/lib/LibStoxMigrations.sol";
+import {GasBurner} from "../concrete/GasBurner.sol";
+import {
+    MOCK_LEAK_SLOT,
+    MockMigrationScript,
+    MockMode,
+    MockPostStateFailed,
+    MockRefused
+} from "../concrete/MockMigrationScript.sol";
+import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
+import {BuildMigrations} from "../../script/BuildMigrations.sol";
+import {ProposePendingBundlesHarness} from "./ProposePendingBundlesHarness.sol";
+
+/// @notice A jq filter that edits a summary, and the revert it must cause.
+struct SummaryEdit {
+    string filter;
+    bytes expected;
+}
+
+/// @title ProposePendingBundlesTest
+/// @notice On a local token-owner Safe and registry, the combiner authors every migration after the line's head once
+/// the queue has executed, each on top of the one before, combines them into the fewest transactions that fit the gas
+/// budget from the Safe's next free nonce, and writes what a signer checks; `verify` refuses what differs.
+contract ProposePendingBundlesTest is Test {
+    uint256 internal constant CHAIN_ID = LibSafeInvariants.ZEROG_CHAIN_ID;
+    /// Slots one burning bundle writes, each a cold first write from zero: millions of gas, so that two such bundles
+    /// fit `splitBudget()` and three do not.
+    uint256 internal constant SLOTS = 200;
+
+    Safe internal sSafe;
+    MockMigrationScript[] internal sMocks;
+
+    function setUp() public {
+        vm.chainId(CHAIN_ID);
+        sSafe = LibLocalProdState.safe(vm, CHAIN_ID, LibSafeInvariants.expectedOwners());
+        vm.etch(LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY, LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY_RUNTIME_CODE);
+        LibTestRootLine.etchRegistry(vm);
+        LibTestRootLine.approve(vm, address(sSafe));
+    }
+
+    function id(string memory name) internal pure returns (bytes32) {
+        return keccak256(bytes(string.concat("script/", name, ".s.sol")));
+    }
+
+    function dir(string memory name) internal pure returns (string memory) {
+        return string.concat("out/test-pending-bundles/", name);
+    }
+
+    /// A harness writing under `dir(name)` with an empty queue, over `names` chained from genesis, each burning
+    /// `slots[i]` slots, the one at `refuseAt` refusing.
+    function harness(string memory name, string[] memory names, uint256[] memory slots, uint256 refuseAt)
+        internal
+        returns (ProposePendingBundlesHarness)
+    {
+        return harnessWith(name, names, slots, refuseAt, MockMode.Refuse);
+    }
+
+    /// `harness` with the script at `at` in `mode`.
+    function harnessWith(string memory name, string[] memory names, uint256[] memory slots, uint256 at, MockMode mode)
+        internal
+        returns (ProposePendingBundlesHarness)
+    {
+        vm.createDir(dir(name), true);
+        string memory queue = string.concat(dir(name), "-queue.json");
+        writeQueue(queue, new SafeTx[](0), 0);
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir(name), queue, 0);
+        bytes32 onto = MIGRATION_HEAD_GENESIS;
+        for (uint256 i = 0; i < names.length; i++) {
+            ScriptDeclaration memory declared = ScriptDeclaration({id: id(names[i]), onto: onto, history: false});
+            MockMigrationScript instance =
+                new MockMigrationScript(declared.id, onto, false, slots[i], i == at ? mode : MockMode.Author);
+            sMocks.push(instance);
+            script.addScript(string.concat("script/", names[i], ".s.sol"), declared, address(instance));
+            onto = declared.id;
+        }
+        return script;
+    }
+
+    function three() internal pure returns (string[] memory names) {
+        names = new string[](3);
+        names[0] = "20990101-a";
+        names[1] = "20990102-b";
+        names[2] = "20990103-c";
+    }
+
+    /// A queue file holding `txs` from `nonce` on, with their hashes on the Safe.
+    function writeQueue(string memory path, SafeTx[] memory txs, uint256 nonce) internal {
+        address[] memory to = new address[](txs.length);
+        uint256[] memory value = new uint256[](txs.length);
+        bytes[] memory data = new bytes[](txs.length);
+        uint256[] memory operation = new uint256[](txs.length);
+        uint256[] memory nonces = new uint256[](txs.length);
+        bytes32[] memory hashes = new bytes32[](txs.length);
+        for (uint256 i = 0; i < txs.length; i++) {
+            to[i] = txs[i].to;
+            value[i] = txs[i].value;
+            data[i] = txs[i].data;
+            operation[i] = uint256(txs[i].operation);
+            nonces[i] = nonce + i;
+            hashes[i] = LibSafeTx.safeTxHash(sSafe, txs[i], nonce + i);
+        }
+        vm.serializeAddress("queue", "to", to);
+        vm.serializeUint("queue", "value", value);
+        vm.serializeBytes("queue", "data", data);
+        vm.serializeUint("queue", "operation", operation);
+        vm.serializeUint("queue", "nonce", nonces);
+        vm.writeJson(vm.serializeBytes32("queue", "safeTxHash", hashes), path);
+    }
+
+    function summary(string memory name) internal view returns (string memory) {
+        return vm.readFile(string.concat(dir(name), "/summary.json"));
+    }
+
+    function partTxs(string memory name, uint256 k) internal view returns (SafeTx[] memory txs) {
+        (,, txs) =
+            LibSafeTxBuilderJson.fromJson(vm, vm.readFile(string.concat(dir(name), "/part-", vm.toString(k), ".json")));
+    }
+
+    function noSlots(uint256 count) internal pure returns (uint256[] memory) {
+        return new uint256[](count);
+    }
+
+    /// Three pending migrations become one MultiSend at the Safe's nonce, holding the three records in line order;
+    /// none of the mock scripts replays a queue, and each is authored on top of the one before.
+    function testCombinesThePendingMigrationsIntoOneTransaction() external {
+        string[] memory names = three();
+        ProposePendingBundlesHarness script = harness("one", names, noSlots(3), type(uint256).max);
+        uint256 nonce = sSafe.nonce();
+        script.run();
+
+        string memory json = summary("one");
+        assertEq(vm.parseJsonUintArray(json, ".partNonces").length, 1, "one transaction");
+        assertEq(vm.parseJsonUint(json, ".firstNonce"), nonce, "at the live nonce");
+        string[] memory migrations = vm.parseJsonStringArray(json, ".migrations");
+        assertEq(migrations.length, 3, "three migrations");
+        assertEq(migrations[2], "script/20990103-c.s.sol", "in line order");
+
+        SafeTx[] memory inner = partTxs("one", 0);
+        assertEq(inner.length, 3, "three records");
+        SafeTx[] memory expected = new SafeTx[](3);
+        bytes32 onto = MIGRATION_HEAD_GENESIS;
+        for (uint256 i = 0; i < 3; i++) {
+            ScriptDeclaration memory declared = ScriptDeclaration({id: id(names[i]), onto: onto, history: false});
+            expected[i] = LibStoxMigrations.recordTx(declared);
+            assertEq(keccak256(inner[i].data), keccak256(expected[i].data), "the record");
+            onto = declared.id;
+        }
+        SafeTx memory outer = LibSafeTx.bundleTx(expected);
+        assertEq(outer.to, LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY, "MultiSendCallOnly");
+        assertEq(uint256(outer.operation), uint256(Enum.Operation.DelegateCall), "delegatecall");
+        assertEq(vm.parseJsonAddressArray(json, ".partTo")[0], outer.to, "summary to");
+        assertEq(keccak256(vm.parseJsonBytesArray(json, ".partData")[0]), keccak256(outer.data), "summary data");
+        assertEq(
+            vm.parseJsonBytes32Array(json, ".partSafeTxHashes")[0],
+            LibSafeTx.multiSendSafeTxHash(sSafe, expected, nonce),
+            "the hash a signer signs"
+        );
+        assertEq(LibStoxMigrations.head(), id(names[2]), "the line ends at the last");
+        assertEq(sSafe.nonce(), nonce + 1, "one Safe transaction");
+    }
+
+    /// A recorded migration and a queued one are not pending; the proposal goes after the queue.
+    function testSkipsWhatIsRecordedOrQueued() external {
+        string[] memory names = three();
+        ProposePendingBundlesHarness script = harness("queued", names, noSlots(3), type(uint256).max);
+        LibTestRootLine.write(vm, address(sSafe), id(names[0]), MIGRATION_HEAD_GENESIS);
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] =
+            LibStoxMigrations.recordTx(ScriptDeclaration({id: id(names[1]), onto: id(names[0]), history: false}));
+        string memory queue = string.concat(dir("queued"), "-queue.json");
+        uint256 nonce = sSafe.nonce();
+        writeQueue(queue, queued, nonce);
+        script.run();
+
+        string memory json = summary("queued");
+        string[] memory migrations = vm.parseJsonStringArray(json, ".migrations");
+        assertEq(migrations.length, 1, "only the last is pending");
+        assertEq(migrations[0], "script/20990103-c.s.sol", "the last");
+        assertEq(vm.parseJsonUintArray(json, ".partNonces")[0], nonce + 1, "after the queue");
+        assertEq(vm.parseJsonUintArray(json, ".queueNonces").length, 1, "the queue is in the summary");
+        // A one-transaction bundle is the record called directly.
+        assertEq(vm.parseJsonUintArray(json, ".partOperation")[0], uint256(Enum.Operation.Call), "a direct call");
+    }
+
+    /// With every migration recorded, nothing is proposed.
+    function testNothingPendingProposesNothing() external {
+        string[] memory names = three();
+        ProposePendingBundlesHarness script = harness("none", names, noSlots(3), type(uint256).max);
+        LibTestRootLine.write(vm, address(sSafe), id(names[0]), MIGRATION_HEAD_GENESIS);
+        LibTestRootLine.write(vm, address(sSafe), id(names[1]), id(names[0]));
+        LibTestRootLine.write(vm, address(sSafe), id(names[2]), id(names[1]));
+        uint256 nonce = sSafe.nonce();
+        script.run();
+        string memory json = summary("none");
+        assertEq(vm.parseJsonUintArray(json, ".partNonces").length, 0, "no transaction");
+        assertEq(vm.parseJsonStringArray(json, ".migrations").length, 0, "no migration");
+        assertFalse(vm.exists(string.concat(dir("none"), "/part-0.json")), "no artifact");
+        assertEq(sSafe.nonce(), nonce, "nothing executed");
+    }
+
+    /// Running again with the proposal queued proposes nothing.
+    function testRunningTwiceProposesNothingTheSecondTime() external {
+        ProposePendingBundlesHarness script = harness("twice", three(), noSlots(3), type(uint256).max);
+        uint256 nonce = sSafe.nonce();
+        uint256 before = vm.snapshotState();
+        script.run();
+        SafeTx[] memory proposed = new SafeTx[](1);
+        proposed[0] = LibSafeTx.bundleTx(partTxs("twice", 0));
+        vm.revertToState(before);
+
+        string memory queue = string.concat(dir("twice"), "-queue.json");
+        writeQueue(queue, proposed, nonce);
+        script.run();
+        assertEq(vm.parseJsonUintArray(summary("twice"), ".partNonces").length, 0, "nothing new");
+    }
+
+    /// A budget that two bundles burning `SLOTS` slots each fit and three do not, measured on this forge rather than
+    /// assumed, as forge versions charge the recorded accesses differently. The fork is left as it was.
+    function splitBudget() internal returns (uint256 budget) {
+        uint256 clean = vm.snapshotState();
+        string[] memory first = new string[](1);
+        first[0] = three()[0];
+        uint256[] memory slots = new uint256[](1);
+        slots[0] = SLOTS;
+        harness("split-one", first, slots, type(uint256).max).run();
+        uint256 firstGas = vm.parseJsonUintArray(summary("split-one"), ".partGas")[0];
+        vm.revertToStateAndDelete(clean);
+        budget = 2 * firstGas + 100_000;
+        assertGt(3 * firstGas - 300_000, budget, "three do not fit");
+    }
+
+    /// Bundles too heavy to share one transaction are split between bundles, never inside one, at consecutive
+    /// nonces, each transaction within the budget.
+    function testSplitsWhereTheGasBudgetEnds() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+        uint256 budget = splitBudget();
+        ProposePendingBundlesHarness script = harness("split", three(), slots, type(uint256).max);
+        script.setBudget(budget);
+        uint256 nonce = sSafe.nonce();
+        script.run();
+
+        string memory json = summary("split");
+        uint256[] memory nonces = vm.parseJsonUintArray(json, ".partNonces");
+        assertEq(nonces.length, 2, "two transactions");
+        assertEq(nonces[0], nonce, "first at the live nonce");
+        assertEq(nonces[1], nonce + 1, "second right after");
+        uint256[] memory migrationParts = vm.parseJsonUintArray(json, ".migrationParts");
+        assertEq(migrationParts[0], 0, "a in the first");
+        assertEq(migrationParts[1], 0, "b in the first");
+        assertEq(migrationParts[2], 1, "c in the second");
+        uint256[] memory gas = vm.parseJsonUintArray(json, ".partGas");
+        assertLe(gas[0], budget, "first fits");
+        assertGt(gas[0], budget / 2, "first carries two bundles");
+        assertEq(partTxs("split", 0).length, 4, "two burns and two records");
+        assertEq(partTxs("split", 1).length, 2, "a burn and a record");
+        assertEq(sSafe.nonce(), nonce + 2, "two Safe transactions");
+        assertEq(LibStoxMigrations.head(), id("20990103-c"), "the line ends at the last");
+    }
+
+    /// A slot an earlier transaction of the same run wrote, dirty on the fork, is charged as the chain charges it,
+    /// where that transaction executes on its own: a cold read and a write of a clean non-zero slot, not the warm write
+    /// of a slot already written in the same forge transaction.
+    function testTheEstimateChargesSlotsWrittenEarlierAtTheirChainCost() external {
+        uint256[] memory slots = new uint256[](2);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        string[] memory names = new string[](2);
+        names[0] = "20990101-a";
+        names[1] = "20990102-b";
+
+        // The first bundle alone, to set a budget it fits and both together do not.
+        uint256 clean = vm.snapshotState();
+        string[] memory first = new string[](1);
+        first[0] = names[0];
+        ProposePendingBundlesHarness alone = harness("rewrite-alone", first, slots, type(uint256).max);
+        sMocks[0].setRewrite(true);
+        alone.run();
+        uint256 firstGas = vm.parseJsonUintArray(summary("rewrite-alone"), ".partGas")[0];
+        vm.revertToState(clean);
+
+        ProposePendingBundlesHarness script = harness("rewrite", names, slots, type(uint256).max);
+        sMocks[0].setRewrite(true);
+        sMocks[1].setRewrite(true);
+        sMocks[1].setBurner(sMocks[0].burner());
+        script.setBudget(firstGas + 50_000);
+        script.run();
+
+        uint256[] memory gas = vm.parseJsonUintArray(summary("rewrite"), ".partGas");
+        assertEq(gas.length, 2, "split between the two");
+        // Per slot on chain: a cold SLOAD (2,100), then an SSTORE of a clean non-zero slot (2,900).
+        assertGe(gas[1], LibPendingBundles.TX_BASE_GAS + SLOTS * (2_100 + 2_900), "at least the chain's cost");
+    }
+
+    /// The written-earlier slots outlast every measurement, not only the first after the part that wrote them: with
+    /// three bundles rewriting the same slots, each estimate after the first part still charges them at their chain
+    /// cost, a cold read and a write of a clean non-zero slot.
+    function testEveryLaterEstimateChargesSlotsWrittenEarlier() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+
+        // The first bundle alone, to set a budget it fits and it with the second does not.
+        uint256 clean = vm.snapshotState();
+        string[] memory first = new string[](1);
+        first[0] = three()[0];
+        ProposePendingBundlesHarness alone = harness("rewrite-three-alone", first, slots, type(uint256).max);
+        sMocks[0].setRewrite(true);
+        alone.run();
+        uint256 firstGas = vm.parseJsonUintArray(summary("rewrite-three-alone"), ".partGas")[0];
+        vm.revertToState(clean);
+
+        ProposePendingBundlesHarness script = harness("rewrite-three", three(), slots, type(uint256).max);
+        for (uint256 i = 0; i < 3; i++) {
+            sMocks[i].setRewrite(true);
+            sMocks[i].setBurner(sMocks[0].burner());
+        }
+        script.setBudget(firstGas + 50_000);
+        script.run();
+
+        uint256[] memory gas = vm.parseJsonUintArray(summary("rewrite-three"), ".partGas");
+        assertGt(gas.length, 1, "split after the first");
+        for (uint256 k = 1; k < gas.length; k++) {
+            assertGe(gas[k], LibPendingBundles.TX_BASE_GAS + SLOTS * (2_100 + 2_900), "at least the chain's cost");
+        }
+    }
+
+    /// The slots the queue writes are written earlier too: a pending bundle that rewrites the slots a queued bundle
+    /// wrote is charged for them at their chain cost.
+    function testTheEstimateChargesSlotsTheQueueWrote() external {
+        uint256[] memory slots = new uint256[](2);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        string[] memory names = new string[](2);
+        names[0] = "20990101-a";
+        names[1] = "20990102-b";
+        ProposePendingBundlesHarness script = harness("rewrite-queued", names, slots, type(uint256).max);
+        sMocks[0].setRewrite(true);
+        sMocks[1].setRewrite(true);
+        sMocks[1].setBurner(sMocks[0].burner());
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = LibSafeTx.bundleTx(sMocks[0].bundle());
+        writeQueue(string.concat(dir("rewrite-queued"), "-queue.json"), queued, sSafe.nonce());
+        script.run();
+
+        string memory json = summary("rewrite-queued");
+        assertEq(vm.parseJsonStringArray(json, ".migrations")[0], "script/20990102-b.s.sol", "only b is pending");
+        uint256 gas = vm.parseJsonUintArray(json, ".partGas")[0];
+        assertGe(gas, LibPendingBundles.TX_BASE_GAS + SLOTS * (2_100 + 2_900), "at least the chain's cost");
+    }
+
+    /// A slot first touched in the measured transaction is charged once, what the fork charged it: its cold access
+    /// and its first write from zero (22,100), not that again as a surcharge.
+    function testAFreshSlotIsNotChargedTwice() external {
+        uint256[] memory slots = new uint256[](1);
+        slots[0] = SLOTS;
+        string[] memory names = new string[](1);
+        names[0] = "20990101-a";
+        harness("fresh", names, slots, type(uint256).max).run();
+
+        uint256 gas = vm.parseJsonUintArray(summary("fresh"), ".partGas")[0];
+        assertGe(gas, LibPendingBundles.TX_BASE_GAS + SLOTS * 22_100, "at least the chain's cost of the fresh slots");
+        assertLt(gas, LibPendingBundles.TX_BASE_GAS + SLOTS * (22_100 + 19_900), "each fresh slot charged once");
+    }
+
+    /// One account's access that writes a fresh slot of its own.
+    function freshWrite(address account) internal pure returns (VmSafe.AccountAccess memory access) {
+        access.account = account;
+        access.storageAccesses = new VmSafe.StorageAccess[](1);
+        access.storageAccesses[0] = VmSafe.StorageAccess({
+            account: account,
+            slot: bytes32(uint256(7)),
+            isWrite: true,
+            previousValue: 0,
+            newValue: bytes32(uint256(1)),
+            reverted: false
+        });
+    }
+
+    /// The combiner's own account and storage, which it writes while it measures and which the measured transaction
+    /// never touches on chain, are not charged.
+    function testTheCombinersOwnStorageIsNotCharged() external {
+        ProposePendingBundlesHarness script = harness("own", three(), noSlots(3), type(uint256).max);
+        VmSafe.AccountAccess[] memory accesses = new VmSafe.AccountAccess[](2);
+        accesses[0] = freshWrite(address(script));
+        accesses[1] = freshWrite(address(sSafe));
+        Touched memory charged = script.touchedBy(accesses);
+        assertEq(charged.accounts, 1, "only the Safe's account");
+        assertEq(charged.slots, 1, "only the Safe's slot");
+    }
+
+    /// The records of the first `count` of `three()`, chained from genesis.
+    function records(uint256 count) internal view returns (SafeTx[] memory txs) {
+        string[] memory names = three();
+        txs = new SafeTx[](count);
+        bytes32 onto = MIGRATION_HEAD_GENESIS;
+        for (uint256 i = 0; i < count; i++) {
+            txs[i] = LibStoxMigrations.recordTx(ScriptDeclaration({id: id(names[i]), onto: onto, history: false}));
+            onto = id(names[i]);
+        }
+    }
+
+    /// `BundleOverDataLimit(script, length, limit)`.
+    function overDataLimit(string memory path, uint256 length, uint256 limit) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("BundleOverDataLimit(string,uint256,uint256)", path, length, limit);
+    }
+
+    /// Bundles whose data together exceeds the data limit, which keeps each transaction within what the Safe Queue
+    /// Service takes, are split between bundles, as over the gas budget; `verify` rebuilds that grouping.
+    function testSplitsWhereTheDataLimitEnds() external {
+        ProposePendingBundlesHarness script = harness("data-split", three(), noSlots(3), type(uint256).max);
+        uint256 limit = LibSafeTx.bundleTx(records(2)).data.length;
+        script.setDataLimit(limit);
+        uint256 before = vm.snapshotState();
+        script.run();
+
+        string memory json = summary("data-split");
+        uint256[] memory migrationParts = vm.parseJsonUintArray(json, ".migrationParts");
+        assertEq(migrationParts.length, 3, "three migrations");
+        assertEq(migrationParts[1], 0, "a and b in the first");
+        assertEq(migrationParts[2], 1, "c in the second");
+        bytes[] memory data = vm.parseJsonBytesArray(json, ".partData");
+        assertEq(data[0].length, limit, "the first at the limit");
+        assertLe(data[1].length, limit, "the second within it");
+        vm.revertToState(before);
+        script.verify(dir("data-split"));
+    }
+
+    /// A bundle whose data alone exceeds the data limit is refused, as one over the gas budget is, and so is a
+    /// summary whose grouping `verify` rebuilds over it.
+    function testRefusesABundleOverTheDataLimit() external {
+        ProposePendingBundlesHarness script = harness("data-over", three(), noSlots(3), type(uint256).max);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+
+        uint256 length = records(1)[0].data.length;
+        script.setDataLimit(length - 1);
+        vm.expectRevert(
+            overDataLimit("script/20990101-a.s.sol", LibSafeTx.bundleTx(records(3)).data.length, length - 1)
+        );
+        script.verify(dir("data-over"));
+
+        vm.expectRevert(overDataLimit("script/20990101-a.s.sol", length, length - 1));
+        script.run();
+    }
+
+    /// Applies the jq `filter` to the summary under `dir(name)`.
+    function editSummary(string memory name, string memory filter) internal {
+        string memory path = string.concat(dir(name), "/summary.json");
+        string[] memory command = new string[](3);
+        command[0] = "jq";
+        command[1] = filter;
+        command[2] = path;
+        Vm.FfiResult memory result = vm.tryFfi(command);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        vm.writeFile(path, string(result.stdout));
+    }
+
+    /// A harness over `three()` whose run wrote two transactions, a and b, then c, by the data limit; the fork is
+    /// back at the state before the run, and the summary as the run wrote it is returned.
+    function twoParts(string memory name)
+        internal
+        returns (ProposePendingBundlesHarness script, string memory written)
+    {
+        script = harness(name, three(), noSlots(3), type(uint256).max);
+        script.setDataLimit(LibSafeTx.bundleTx(records(2)).data.length);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        written = summary(name);
+        assertEq(vm.parseJsonUintArray(written, ".partNonces").length, 2, "two transactions");
+    }
+
+    /// `edits[i].filter` applied to the summary `written`, each alone, makes `verify` revert with
+    /// `edits[i].expected`.
+    function assertEditsRefused(
+        ProposePendingBundlesHarness script,
+        string memory name,
+        string memory written,
+        SummaryEdit[] memory edits
+    ) internal {
+        string memory path = string.concat(dir(name), "/summary.json");
+        for (uint256 i = 0; i < edits.length; i++) {
+            vm.writeFile(path, written);
+            editSummary(name, edits[i].filter);
+            vm.expectRevert(edits[i].expected);
+            script.verify(dir(name));
+        }
+        vm.writeFile(path, written);
+    }
+
+    /// `verify` refuses a summary with any one field edited, each with its own error, and a grouping it rebuilds over
+    /// the budget.
+    function testVerifyRefusesAnEditedSummary() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("edited");
+        uint256 nonce = sSafe.nonce();
+        SummaryEdit[] memory edits = new SummaryEdit[](10);
+        edits[0] = SummaryEdit(".partNonces[0] += 1", abi.encodeWithSelector(ProposalMismatch.selector, 0, "nonce"));
+        edits[1] = SummaryEdit(
+            string.concat(".partSafeTxHashes[0] = \"", vm.toString(keccak256("other")), "\""),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "safeTxHash")
+        );
+        edits[2] = SummaryEdit(
+            ".partNonces += [.partNonces[-1] + 1] | .partSafeTxHashes += [.partSafeTxHashes[-1]]",
+            abi.encodeWithSelector(ProposalMismatch.selector, 2, "count")
+        );
+        edits[3] = SummaryEdit(
+            ".migrationParts = [0, 2, 2]", abi.encodeWithSelector(ProposalMismatch.selector, 1, "grouping")
+        );
+        edits[4] = SummaryEdit(
+            ".firstNonce += 1", abi.encodeWithSelector(QueueBelowProposalsMissing.selector, nonce + 1, nonce)
+        );
+        edits[5] = SummaryEdit(
+            ".migrations[1] = \"script/20990109-x.s.sol\"",
+            abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 1)
+        );
+        edits[6] = SummaryEdit(
+            ".migrations |= .[:2] | .migrationParts |= .[:2]",
+            abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 2)
+        );
+        edits[7] = SummaryEdit(
+            ".migrations += [\"script/20990104-d.s.sol\"] | .migrationParts += [1]",
+            abi.encodeWithSelector(AuthoredMigrationsMismatch.selector, 3)
+        );
+        edits[8] =
+            SummaryEdit(".chainId += 1", abi.encodeWithSelector(SummaryChainMismatch.selector, CHAIN_ID, CHAIN_ID + 1));
+        edits[9] = SummaryEdit(
+            string.concat(".safe = \"", vm.toString(makeAddr("another Safe")), "\""),
+            abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
+        );
+        assertEditsRefused(script, "edited", written, edits);
+
+        uint256 firstGas = vm.parseJsonUintArray(written, ".partGas")[0];
+        script.setBudget(firstGas - 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(BundleOverGasBudget.selector, "script/20990101-a.s.sol", firstGas, firstGas - 1)
+        );
+        script.verify(dir("edited"));
+    }
+
+    /// A script whose `run()` executes a bundle that does not record its migration, or executes nothing, is refused.
+    function testRefusesARunThatDoesNotRecordOrExecute() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = 1;
+        uint256 clean = vm.snapshotState();
+        ProposePendingBundlesHarness script = harnessWith("omit", three(), slots, 0, MockMode.OmitRecord);
+        vm.expectRevert(abi.encodeWithSelector(LineHeadMismatch.selector, MIGRATION_HEAD_GENESIS));
+        script.run();
+        vm.revertToState(clean);
+
+        script = harnessWith("no-exec", three(), noSlots(3), 0, MockMode.NoExecution);
+        vm.expectRevert(abi.encodeWithSelector(NoBundleExecuted.selector, "script/20990101-a.s.sol"));
+        script.run();
+    }
+
+    /// The combined transactions are refused unless every authored migration is recorded and the Safe's nonce is past
+    /// the last of them.
+    function testAssertCombinedRefusesAMissingRecordOrNonce() external {
+        ProposePendingBundlesHarness script = harness("combined", three(), noSlots(3), type(uint256).max);
+        uint256 nonce = sSafe.nonce();
+        vm.expectRevert(abi.encodeWithSelector(CombinedNonceMismatch.selector, nonce + 1, nonce));
+        script.assertCombinedWith(new bytes32[](0), 1, nonce);
+
+        bytes32[] memory ids = new bytes32[](1);
+        ids[0] = id("20990101-a");
+        vm.expectRevert(abi.encodeWithSelector(RecordMismatch.selector, ids[0], block.timestamp, 0));
+        script.assertCombinedWith(ids, 0, 0);
+    }
+
+    /// `run()` clears what an earlier run left in its directory, names the chain's token-owner Safe as the queue's
+    /// Safe, and records the calls each migration adds; `verify` accepts a queue that holds the proposals and an
+    /// unrelated transaction after them.
+    function testRunWritesAFreshDirectoryAndVerifyIgnoresTheQueueAfterIt() external {
+        ProposePendingBundlesHarness script = harness("fresh-dir", three(), noSlots(3), type(uint256).max);
+        assertEq(script.queueSafe(), LibSafeInvariants.safeForChainId(CHAIN_ID), "the token-owner Safe");
+        string memory stale = string.concat(dir("fresh-dir"), "/part-5.json");
+        vm.writeFile(stale, "{}");
+        uint256 nonce = sSafe.nonce();
+        uint256 before = vm.snapshotState();
+        script.run();
+        assertFalse(vm.exists(stale), "the stale part is gone");
+        uint256[] memory calls = vm.parseJsonUintArray(summary("fresh-dir"), ".migrationCalls");
+        assertEq(calls.length, 3, "three migrations");
+        for (uint256 i = 0; i < calls.length; i++) {
+            assertEq(calls[i], 1, "one record each");
+        }
+        SafeTx[] memory queued = new SafeTx[](2);
+        queued[0] = LibSafeTx.bundleTx(partTxs("fresh-dir", 0));
+        queued[1] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        vm.revertToState(before);
+        writeQueue(string.concat(dir("fresh-dir"), "-queue.json"), queued, nonce);
+        script.verify(dir("fresh-dir"));
+    }
+
+    /// A bundle that alone exceeds the budget is refused.
+    function testRefusesABundleOverTheBudget() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[1] = SLOTS;
+        ProposePendingBundlesHarness script = harness("over", three(), slots, type(uint256).max);
+        script.setBudget(1_000_000);
+        vm.expectPartialRevert(BundleOverGasBudget.selector);
+        script.run();
+    }
+
+    /// A Safe whose owners are not the pinned set, with nothing queued to change them, is refused.
+    function testRefusesASafeOffItsPinnedOwners() external {
+        ProposePendingBundlesHarness script = harness("owners", three(), noSlots(3), type(uint256).max);
+        address[] memory owners = sSafe.getOwners();
+        vm.prank(address(sSafe));
+        sSafe.swapOwner(address(1), owners[0], makeAddr("stranger"));
+        vm.expectPartialRevert(LibSafe.SafeUnexpectedOwner.selector);
+        script.run();
+    }
+
+    /// Each script authors on what the bundles before it leave on chain, not on what their `run()` left behind: a
+    /// script that writes state outside its Safe transaction does not leak it into the next script's pre-flight or the
+    /// combined transaction.
+    function testAScriptsLeftoverStateDoesNotReachTheNext() external {
+        ProposePendingBundlesHarness script = harnessWith("leak", three(), noSlots(3), 0, MockMode.Leak);
+        script.run();
+        string memory json = summary("leak");
+        assertEq(vm.parseJsonStringArray(json, ".migrations").length, 3, "all three authored");
+        assertEq(vm.parseJsonString(json, ".stoppedAt"), "", "none stopped");
+        assertEq(vm.load(address(sSafe), MOCK_LEAK_SLOT), bytes32(0), "nothing left behind");
+    }
+
+    /// A Safe self-call.
+    function selfCall(bytes memory data) internal view returns (SafeTx memory) {
+        return SafeTx({to: address(sSafe), value: 0, data: data, operation: Enum.Operation.Call});
+    }
+
+    /// The owner policy holds once the queue has executed, not before it: a queued addition of the pinned newest
+    /// owner on a Safe without it authors and verifies; a queued addition of an owner off the pin is refused.
+    function testAQueuedOwnerChangeIsCheckedAfterTheQueue() external {
+        ProposePendingBundlesHarness script = harness("owner-queued", three(), noSlots(3), type(uint256).max);
+        address added = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7;
+        vm.prank(address(sSafe));
+        sSafe.removeOwner(address(1), added, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD);
+        uint256 nonce = sSafe.nonce();
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = selfCall(
+            abi.encodeWithSignature(
+                "addOwnerWithThreshold(address,uint256)", added, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD
+            )
+        );
+        string memory queue = string.concat(dir("owner-queued"), "-queue.json");
+        writeQueue(queue, queued, nonce);
+
+        uint256 before = vm.snapshotState();
+        script.run();
+        assertEq(vm.parseJsonUintArray(summary("owner-queued"), ".partNonces")[0], nonce + 1, "after the queue");
+        vm.revertToState(before);
+        script.verify(dir("owner-queued"));
+        vm.revertToState(before);
+
+        queued[0] = selfCall(
+            abi.encodeWithSignature(
+                "addOwnerWithThreshold(address,uint256)",
+                makeAddr("stranger"),
+                LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD
+            )
+        );
+        writeQueue(queue, queued, nonce);
+        vm.expectPartialRevert(LibSafe.SafeUnexpectedOwner.selector);
+        script.run();
+    }
+
+    /// Authoring stops at the first script that refuses; what comes before it is combined, and the summary names
+    /// where it stopped and why.
+    function testStopsAtTheFirstScriptThatRefuses() external {
+        ProposePendingBundlesHarness script = harness("refuse", three(), noSlots(3), 1);
+        script.run();
+        string memory json = summary("refuse");
+        string[] memory migrations = vm.parseJsonStringArray(json, ".migrations");
+        assertEq(migrations.length, 1, "only the first");
+        assertEq(vm.parseJsonString(json, ".stoppedAt"), "script/20990102-b.s.sol", "stopped at the second");
+        assertEq(
+            keccak256(vm.parseJsonBytes(json, ".stopReason")),
+            keccak256(abi.encodeWithSelector(MockRefused.selector)),
+            "its reason"
+        );
+        assertEq(LibStoxMigrations.head(), id("20990101-a"), "the line ends at the first");
+    }
+
+    /// The revert of a script that failed rather than refused.
+    function scriptFailed(string memory path, bytes memory reason) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("ScriptFailed(string,bytes)", path, reason);
+    }
+
+    /// A refusal at the first pending script authors nothing: no transaction, and the summary names where it stopped
+    /// and why.
+    function testARefusalAtTheFirstScriptProposesNothing() external {
+        ProposePendingBundlesHarness script = harness("refuse-first", three(), noSlots(3), 0);
+        uint256 nonce = sSafe.nonce();
+        script.run();
+        string memory json = summary("refuse-first");
+        assertEq(vm.parseJsonStringArray(json, ".migrations").length, 0, "no migration");
+        assertEq(vm.parseJsonUintArray(json, ".partNonces").length, 0, "no transaction");
+        assertEq(vm.parseJsonString(json, ".stoppedAt"), "script/20990101-a.s.sol", "stopped at the first");
+        assertEq(
+            keccak256(vm.parseJsonBytes(json, ".stopReason")),
+            keccak256(abi.encodeWithSelector(MockRefused.selector)),
+            "its reason"
+        );
+        assertEq(sSafe.nonce(), nonce, "nothing executed");
+    }
+
+    /// A script whose `run()` fails other than by a custom error from its pre-flight stops the whole chain: a failed
+    /// post-state after its bundle executed, a Panic, a reason string, or no revert data.
+    function testAFailureThatIsNotAPreflightRefusalStopsTheChain() external {
+        MockMode[4] memory modes = [MockMode.FailPostState, MockMode.Panic, MockMode.StringRevert, MockMode.EmptyRevert];
+        bytes[4] memory reasons = [
+            abi.encodeWithSelector(MockPostStateFailed.selector),
+            abi.encodeWithSignature("Panic(uint256)", 1),
+            abi.encodeWithSignature("Error(string)", "mock refused"),
+            bytes("")
+        ];
+        for (uint256 i = 0; i < modes.length; i++) {
+            uint256 clean = vm.snapshotState();
+            string memory name = string.concat("fatal-", vm.toString(i));
+            ProposePendingBundlesHarness script = harnessWith(name, three(), noSlots(3), 1, modes[i]);
+            vm.expectRevert(scriptFailed("script/20990102-b.s.sol", reasons[i]));
+            script.run();
+            vm.revertToState(clean);
+        }
+    }
+
+    /// A pending script without a `run()` stops the whole chain.
+    function testAScriptWithoutRunStopsTheChain() external {
+        vm.createDir(dir("no-run"), true);
+        string memory queue = string.concat(dir("no-run"), "-queue.json");
+        writeQueue(queue, new SafeTx[](0), 0);
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("no-run"), queue, 0);
+        bytes32 first = id("20990101-a");
+        script.addScript(
+            "script/20990101-a.s.sol",
+            ScriptDeclaration({id: first, onto: MIGRATION_HEAD_GENESIS, history: false}),
+            address(new GasBurner())
+        );
+        vm.expectRevert(scriptFailed("script/20990101-a.s.sol", ""));
+        script.run();
+    }
+
+    /// A summary that stopped at a script that refused still verifies once that script no longer refuses: its
+    /// transactions are the ones before it.
+    function testVerifyAcceptsAStopThatSinceCleared() external {
+        ProposePendingBundlesHarness script = harness("cleared", three(), noSlots(3), 1);
+        uint256 nonce = sSafe.nonce();
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        sMocks[1].setMode(MockMode.Author);
+        script.verify(dir("cleared"));
+        assertEq(sSafe.nonce(), nonce + 1, "the one transaction");
+        assertEq(LibStoxMigrations.head(), id("20990101-a"), "the line at the first");
+    }
+
+    /// A script whose `run()` returns another hash than the one the Safe executed is refused.
+    function testRefusesARunThatMisreportsItsHash() external {
+        vm.createDir(dir("hash"), true);
+        string memory queue = string.concat(dir("hash"), "-queue.json");
+        writeQueue(queue, new SafeTx[](0), 0);
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("hash"), queue, 0);
+        bytes32 first = id("20990101-a");
+        script.addScript(
+            "script/20990101-a.s.sol",
+            ScriptDeclaration({id: first, onto: MIGRATION_HEAD_GENESIS, history: false}),
+            address(new MockMigrationScript(first, MIGRATION_HEAD_GENESIS, false, 0, MockMode.WrongHash))
+        );
+        vm.expectPartialRevert(RunHashMismatch.selector);
+        script.run();
+    }
+
+    /// A line head no script declares is refused.
+    function testRefusesAnUndeclaredHead() external {
+        ProposePendingBundlesHarness script = harness("undeclared", three(), noSlots(3), type(uint256).max);
+        LibTestRootLine.write(vm, address(sSafe), keccak256("elsewhere"), MIGRATION_HEAD_GENESIS);
+        vm.expectRevert(abi.encodeWithSelector(HeadNotDeclared.selector, keccak256("elsewhere")));
+        script.run();
+    }
+
+    /// `verify` accepts what `run()` wrote, against the live chain, and refuses a tampered artifact or a competing
+    /// proposal at the proposal's nonce.
+    function testVerifyRederivesTheTransactions() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+        uint256 budget = splitBudget();
+        ProposePendingBundlesHarness script = harness("verify", three(), slots, type(uint256).max);
+        script.setBudget(budget);
+        uint256 nonce = sSafe.nonce();
+        uint256 before = vm.snapshotState();
+        script.run();
+        SafeTx[] memory proposals = new SafeTx[](2);
+        proposals[0] = LibSafeTx.bundleTx(partTxs("verify", 0));
+        proposals[1] = LibSafeTx.bundleTx(partTxs("verify", 1));
+        vm.revertToState(before);
+
+        // The signer's queue holds the proposals themselves.
+        string memory queue = string.concat(dir("verify"), "-queue.json");
+        writeQueue(queue, proposals, nonce);
+        uint256 atLive = vm.snapshotState();
+        script.verify(dir("verify"));
+        vm.revertToState(atLive);
+
+        SafeTx[] memory competing = new SafeTx[](1);
+        competing[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        writeQueue(queue, competing, nonce);
+        vm.expectPartialRevert(CompetingProposal.selector);
+        script.verify(dir("verify"));
+
+        writeQueue(queue, new SafeTx[](0), nonce);
+        string memory part = string.concat(dir("verify"), "/part-1.json");
+        (uint256 chainId, address safe, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(part));
+        txs[0].data = abi.encodeWithSignature("burn(uint256)", SLOTS + 1);
+        vm.writeFile(part, LibSafeTxBuilderJson.toJson(vm, safe, chainId, "tampered", txs));
+        vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.ArtifactMismatch.selector, "data"));
+        script.verify(dir("verify"));
+    }
+
+    /// The default budget is the least of the EIP-7825 cap, the block gas limit and, on HyperEVM, its small blocks'
+    /// limit, less the headroom.
+    function testTheBudgetFollowsTheBlockGasLimit() external pure {
+        assertEq(LibPendingBundles.txGasBudget(CHAIN_ID, 36_000_000), 15_099_494, "the cap binds");
+        assertEq(LibPendingBundles.txGasBudget(CHAIN_ID, 2_000_000), 1_800_000, "a small block binds");
+        assertEq(
+            LibPendingBundles.txGasBudget(LibSafeInvariants.HYPEREVM_CHAIN_ID, 30_000_000),
+            2_700_000,
+            "a HyperEVM big block does not"
+        );
+    }
+
+    /// The build artifact under `out/` of the contract deployed at `instance`, which `BuildMigrations.discover`
+    /// selected as `path`'s declaring contract: the one artifact whose deployment has its code.
+    function declaringArtifact(string memory path, address instance) internal returns (string memory found) {
+        string memory name = vm.replace(path, "script/", "");
+        Vm.DirEntry[] memory entries = vm.readDir(string.concat("out/", name), 1);
+        uint256 matches = 0;
+        for (uint256 e = 0; e < entries.length; e++) {
+            string[] memory segments = vm.split(entries[e].path, "/");
+            string[] memory stem = vm.split(segments[segments.length - 1], ".json");
+            if (stem.length != 2 || bytes(stem[1]).length != 0) continue;
+            if (vm.parseJsonBytes(vm.readFile(entries[e].path), ".bytecode.object").length == 0) continue;
+            if (vm.deployCode(string.concat(name, ":", stem[0])).codehash != instance.codehash) continue;
+            found = entries[e].path;
+            matches++;
+        }
+        assertEq(matches, 1, string.concat(path, ": one artifact is the declaring contract's"));
+    }
+
+    /// Every migration a chain declares after the V5 backfill, the ones the combiner may find pending, is a script it
+    /// can author: its declaring contract, the one the combiner calls, is a `SafeBundleScript`, whose `run()` takes
+    /// nothing and returns the `safeTxHash` of the Safe transaction it executes, and whose `verify(string)` signers
+    /// run. Nothing else registers a script with the combiner. The backfill records every migration before it on every
+    /// chain.
+    function testEveryMigrationToRunIsACombinableScript() external {
+        uint256[6] memory chains = [
+            LibSafeInvariants.BASE_CHAIN_ID,
+            LibSafeInvariants.ETHEREUM_CHAIN_ID,
+            LibSafeInvariants.HYPEREVM_CHAIN_ID,
+            LibSafeInvariants.ROBINHOOD_CHAIN_ID,
+            LibSafeInvariants.BSC_CHAIN_ID,
+            LibSafeInvariants.ZEROG_CHAIN_ID
+        ];
+        BuildMigrations build = new BuildMigrations();
+        uint256 checked = 0;
+        for (uint256 c = 0; c < chains.length; c++) {
+            (string[] memory paths, ScriptDeclaration[] memory declared, address[] memory instances) =
+                build.discover("script", chains[c]);
+            uint256[] memory pendingAfterBackfill =
+                LibPendingBundles.pendingAfter(declared, LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5);
+            for (uint256 j = 0; j < pendingAfterBackfill.length; j++) {
+                uint256 i = pendingAfterBackfill[j];
+                string[] memory command = new string[](4);
+                command[0] = "jq";
+                command[1] = "-e";
+                command[2] = string.concat(
+                    "[.abi[] | select(.type == \"function\")] as $f",
+                    " | ($f | any(.name == \"run\" and (.inputs | length) == 0 and [.outputs[].type] == [\"bytes32\"]",
+                    " and .stateMutability == \"nonpayable\"))",
+                    " and ($f | any(.name == \"verify\" and [.inputs[].type] == [\"string\"]))"
+                );
+                command[3] = declaringArtifact(paths[i], instances[i]);
+                assertEq(vm.tryFfi(command).exitCode, 0, paths[i]);
+                checked++;
+            }
+        }
+        assertGt(checked, 0, "some migration to run");
+    }
+}

@@ -9,10 +9,12 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 
 /// @title WorkflowChoicesTest
 /// @notice The `run-script` and `manual-broadcast` dispatch choices name existing scripts and the deploy networks, and
-/// every script is offered by one of them unless it is history-only.
+/// every script is offered by one of them unless it is history-only; `manual-propose-pending-bundles` offers every
+/// deploy network and all of them.
 contract WorkflowChoicesTest is Test {
     string internal constant RUN_SCRIPT = ".github/workflows/run-script.yaml";
     string internal constant MANUAL_BROADCAST = ".github/workflows/manual-broadcast.yaml";
+    string internal constant PROPOSE_PENDING = ".github/workflows/manual-propose-pending-bundles.yaml";
 
     /// The scripts whose `run()` refuses because the V5 backfill writes their root-line record.
     function historyOnly() internal pure returns (string[] memory) {
@@ -199,6 +201,43 @@ contract WorkflowChoicesTest is Test {
     function testNetworkChoicesAreTheDeployNetworks() external view {
         assertNetworkChoices(RUN_SCRIPT);
         assertNetworkChoices(MANUAL_BROADCAST);
+    }
+
+    /// The pending-bundles workflow offers `all`, then exactly the deploy networks, and `all` runs exactly the deploy
+    /// networks.
+    function testProposePendingNetworksAreTheDeployNetworks() external view {
+        string[] memory offered = choices(PROPOSE_PENDING, "network");
+        assertEq(offered[0], "all", "all first");
+        string[] memory networks = new string[](offered.length - 1);
+        for (uint256 i = 0; i < networks.length; i++) {
+            networks[i] = offered[i + 1];
+        }
+        assertNetworks(PROPOSE_PENDING, networks);
+        assertNetworks(PROPOSE_PENDING, allNetworks(vm.readFile(PROPOSE_PENDING)));
+    }
+
+    /// The JSON list on the workflow's `ALL_NETWORKS:` line.
+    function allNetworks(string memory text) internal pure returns (string[] memory) {
+        string[] memory lines = vm.split(text, "\n");
+        for (uint256 i = 0; i < lines.length; i++) {
+            string memory line = vm.trim(lines[i]);
+            if (vm.contains(line, "ALL_NETWORKS: '")) return vm.parseJsonStringArray(vm.split(line, "'")[1], ".");
+        }
+        revert("no ALL_NETWORKS");
+    }
+
+    function externalAllNetworks(string memory text) external pure returns (string[] memory) {
+        return allNetworks(text);
+    }
+
+    /// The `ALL_NETWORKS` list is read from its line, and a workflow without one is refused.
+    function testAllNetworksReadsItsLine() external {
+        string[] memory found =
+            this.externalAllNetworks("env:\n  NETWORK: x\n  ALL_NETWORKS: '[\"base\",\"bsc\"]'\nrun: |\n");
+        assertEq(found.length, 2, "two networks");
+        assertEq(found[1], "bsc", "in order");
+        vm.expectRevert(bytes("no ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  NETWORK: x\n");
     }
 
     /// Every script under `script/` is offered by a workflow, or is history-only and exists.
