@@ -8,6 +8,7 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.61/src/interface/IMigrationRegistryV5.sol";
 import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.61/src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
 
@@ -16,10 +17,13 @@ import {
     BundleOverGasBudget,
     CombinedNonceMismatch,
     CompetingProposal,
+    LiveHeadMoved,
+    LiveNonceMoved,
     NoBundleExecuted,
     ProposalMismatch,
     QueueBelowProposalsMissing,
     ProposePendingBundles,
+    QueueChanged,
     RunHashMismatch,
     SummaryChainMismatch,
     SummarySafeMismatch
@@ -54,7 +58,8 @@ struct SummaryEdit {
 /// @title ProposePendingBundlesTest
 /// @notice On a local token-owner Safe and registry, the combiner authors every migration after the line's head once
 /// the queue has executed, each on top of the one before, combines them into the fewest transactions that fit the gas
-/// budget from the Safe's next free nonce, and writes what a signer checks; `verify` refuses what differs.
+/// budget from the Safe's next free nonce, and writes what a signer and the proposer check; `verify` and
+/// `checkProposal` refuse what moved.
 contract ProposePendingBundlesTest is Test {
     uint256 internal constant CHAIN_ID = LibSafeInvariants.ZEROG_CHAIN_ID;
     /// Slots one burning bundle writes, each a cold first write from zero: millions of gas, so that two such bundles
@@ -667,13 +672,14 @@ contract ProposePendingBundlesTest is Test {
         assertEq(vm.parseJsonUintArray(written, ".partNonces").length, 2, "two transactions");
     }
 
-    /// `edits[i]` applied to the summary `written`, each alone, makes `verify` revert with
+    /// `edits[i]` applied to the summary `written`, each alone, makes `verify` (or `checkProposal`) revert with
     /// `edits[i].expected`.
     function assertEditsRefused(
         ProposePendingBundlesHarness script,
         string memory name,
         string memory written,
-        SummaryEdit[] memory edits
+        SummaryEdit[] memory edits,
+        bool check
     ) internal {
         string memory path = string.concat(dir(name), "/summary.json");
         for (uint256 i = 0; i < edits.length; i++) {
@@ -681,7 +687,8 @@ contract ProposePendingBundlesTest is Test {
             editSummary(name, edits[i].key, edits[i].value);
             if (bytes(edits[i].otherKey).length > 0) editSummary(name, edits[i].otherKey, edits[i].otherValue);
             vm.expectRevert(edits[i].expected);
-            script.verify(dir(name));
+            if (check) script.checkProposal(dir(name));
+            else script.verify(dir(name));
         }
         vm.writeFile(path, written);
     }
@@ -740,7 +747,7 @@ contract ProposePendingBundlesTest is Test {
             quoted(vm.toString(makeAddr("another Safe"))),
             abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
         );
-        assertEditsRefused(script, "edited", written, edits);
+        assertEditsRefused(script, "edited", written, edits, false);
 
         uint256 firstGas = vm.parseJsonUintArray(written, ".partGas")[0];
         script.setBudget(firstGas - 1);
@@ -748,6 +755,75 @@ contract ProposePendingBundlesTest is Test {
             abi.encodeWithSelector(BundleOverGasBudget.selector, "script/20990101-a.s.sol", firstGas, firstGas - 1)
         );
         script.verify(dir("edited"));
+    }
+
+    /// `checkProposal` refuses a summary with any one field of a proposal edited, or for another chain or Safe, or
+    /// authored on a queue with another transaction at the same nonce.
+    function testCheckProposalRefusesAnEditedPart() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("edited-part");
+        uint256 nonce = sSafe.nonce();
+        string memory next = vm.toString(nonce + 1);
+        address to = vm.parseJsonAddressArray(written, ".partTo")[0];
+        bytes[] memory data = vm.parseJsonBytesArray(written, ".partData");
+        string memory second = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[1]));
+        string memory secondOperation = vm.toString(vm.parseJsonUintArray(written, ".partOperation")[1]);
+        bytes32 asCall = LibSafeTx.safeTxHash(
+            sSafe, SafeTx({to: to, value: 0, data: data[0], operation: Enum.Operation.Call}), nonce
+        );
+        bytes32 otherData = LibSafeTx.safeTxHash(
+            sSafe, SafeTx({to: to, value: 0, data: hex"1234", operation: Enum.Operation.DelegateCall}), nonce
+        );
+        SummaryEdit[] memory edits = new SummaryEdit[](7);
+        edits[0] = edit(".partNonces", pair(next, next), abi.encodeWithSelector(ProposalMismatch.selector, 0, "nonce"));
+        edits[1] = edit(
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(keccak256("other"))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "safeTxHash")
+        );
+        edits[2] = edit(
+            ".partOperation",
+            pair("2", secondOperation),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "operation")
+        );
+        edits[3] = SummaryEdit(
+            ".partOperation",
+            pair("0", secondOperation),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(asCall)), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        edits[4] = SummaryEdit(
+            ".partData",
+            pair(quoted("0x1234"), quoted(vm.toString(data[1]))),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(otherData)), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "data")
+        );
+        edits[5] = edit(
+            ".chainId",
+            vm.toString(CHAIN_ID + 1),
+            abi.encodeWithSelector(SummaryChainMismatch.selector, CHAIN_ID, CHAIN_ID + 1)
+        );
+        edits[6] = edit(
+            ".safe",
+            quoted(vm.toString(makeAddr("another Safe"))),
+            abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
+        );
+        assertEditsRefused(script, "edited-part", written, edits, true);
+
+        // A queue as long as the one the summary names, with another transaction at the same nonce.
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        writeQueue(string.concat(dir("edited-part"), "-queue.json"), queued, nonce);
+        edits = new SummaryEdit[](1);
+        edits[0] = SummaryEdit(
+            ".queueNonces",
+            string.concat("[", vm.toString(nonce), "]"),
+            ".queueSafeTxHashes",
+            string.concat("[", quoted(vm.toString(keccak256("other"))), "]"),
+            abi.encodeWithSelector(QueueChanged.selector, 0)
+        );
+        assertEditsRefused(script, "edited-part", written, edits, true);
     }
 
     /// A script whose `run()` executes a bundle that does not record its migration, or executes nothing, is refused.
@@ -850,7 +926,8 @@ contract ProposePendingBundlesTest is Test {
     }
 
     /// The owner policy holds once the queue has executed, not before it: a queued addition of the pinned newest
-    /// owner on a Safe without it authors and verifies; a queued addition of an owner off the pin is refused.
+    /// owner on a Safe without it authors, verifies and passes the proposal check; a queued addition of an owner off
+    /// the pin is refused.
     function testAQueuedOwnerChangeIsCheckedAfterTheQueue() external {
         ProposePendingBundlesHarness script = harness("owner-queued", three(), noSlots(3), type(uint256).max);
         address added = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_8;
@@ -870,6 +947,7 @@ contract ProposePendingBundlesTest is Test {
         script.run();
         assertEq(vm.parseJsonUintArray(summary("owner-queued"), ".partNonces")[0], nonce + 1, "after the queue");
         vm.revertToState(before);
+        script.checkProposal(dir("owner-queued"));
         script.verify(dir("owner-queued"));
         vm.revertToState(before);
 
@@ -1088,6 +1166,51 @@ contract ProposePendingBundlesTest is Test {
         script.verify(dir("verify"));
     }
 
+    /// `checkProposal` accepts a summary that still holds and refuses one whose queue, nonce or line head moved.
+    function testCheckProposalRefusesWhatMoved() external {
+        ProposePendingBundlesHarness script = harness("check", three(), noSlots(3), type(uint256).max);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        script.checkProposal(dir("check"));
+
+        string memory queue = string.concat(dir("check"), "-queue.json");
+        SafeTx[] memory other = new SafeTx[](1);
+        other[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        writeQueue(queue, other, sSafe.nonce());
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 0));
+        script.checkProposal(dir("check"));
+        writeQueue(queue, new SafeTx[](0), 0);
+
+        uint256 atLive = vm.snapshotState();
+        LibSafeFork.execute(vm, sSafe, other[0]);
+        vm.expectPartialRevert(LiveNonceMoved.selector);
+        script.checkProposal(dir("check"));
+        vm.revertToState(atLive);
+
+        LibTestRootLine.write(vm, address(sSafe), id("20990101-a"), MIGRATION_HEAD_GENESIS);
+        vm.expectPartialRevert(LiveHeadMoved.selector);
+        script.checkProposal(dir("check"));
+    }
+
+    /// `checkProposal` refuses a part whose Transaction Builder JSON is for another chain or another Safe.
+    function testCheckProposalRefusesAPartForAnotherChainOrSafe() external {
+        ProposePendingBundlesHarness script = harness("part", three(), noSlots(3), type(uint256).max);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        string memory part = string.concat(dir("part"), "/part-0.json");
+        (uint256 chainId, address safe, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(part));
+
+        vm.writeFile(part, LibSafeTxBuilderJson.toJson(vm, safe, chainId + 1, "another chain", txs));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "chainId"));
+        script.checkProposal(dir("part"));
+
+        vm.writeFile(part, LibSafeTxBuilderJson.toJson(vm, makeAddr("another Safe"), chainId, "another Safe", txs));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "safe"));
+        script.checkProposal(dir("part"));
+    }
+
     /// The default budget is the least of the EIP-7825 cap, the block gas limit and, on HyperEVM, its small blocks'
     /// limit, less the headroom.
     function testTheBudgetFollowsTheBlockGasLimit() external pure {
@@ -1098,6 +1221,29 @@ contract ProposePendingBundlesTest is Test {
             2_700_000,
             "a HyperEVM big block does not"
         );
+    }
+
+    /// The proposer's address and signature come from the key in `PROPOSER_PRIVATE_KEY`: ECDSA over the hash itself,
+    /// `r || s || v`, recovering to that address. `vm.setEnv` is process-wide; no other test reads this variable.
+    function testTheProposerSignsTheHashWithTheKeyFromTheEnvironment() external {
+        Vm.Wallet memory wallet = vm.createWallet("proposer");
+        vm.setEnv("PROPOSER_PRIVATE_KEY", vm.toString(bytes32(wallet.privateKey)));
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness("", "", 0);
+        assertEq(script.proposer(), wallet.addr, "the key's address");
+
+        bytes32 hash = keccak256("a proposal");
+        bytes memory signature = script.proposerSignature(hash);
+        assertEq(signature.length, 65, "r, s and v");
+        bytes32 r;
+        bytes32 sigS;
+        assembly ("memory-safe") {
+            r := mload(add(signature, 0x20))
+            sigS := mload(add(signature, 0x40))
+        }
+        uint8 v = uint8(signature[64]);
+        assertTrue(v == 27 || v == 28, "v as 27 or 28");
+        assertEq(ecrecover(hash, v, r, sigS), wallet.addr, "signed over the hash itself");
+        vm.setEnv("PROPOSER_PRIVATE_KEY", "");
     }
 
     /// The build artifact under `out/` of the contract deployed at `instance`, which `BuildMigrations.discover`

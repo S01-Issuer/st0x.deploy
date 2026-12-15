@@ -6,8 +6,10 @@
 # per Safe transaction its nonce, the `safeTxHash` signers compare on their
 # device, the gas estimate and the migrations inside, the commit the run was
 # on (`commit`, when the workflow recorded it) with the commands that check the
-# transactions before signing, plus where authoring stopped, with the script's
-# decoded error, and the Safe's queue in the Safe web app.
+# transactions before signing, plus where authoring
+# stopped, with the script's decoded error, the Safe's queue in the Safe web
+# app, and, once `script/propose-pending-bundles.sh` has run on <dir>, the state
+# of each transaction it proposed (`proposals.json`).
 #
 # Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
 #        script/pending-bundles-summary.sh --stop-line <dir>
@@ -127,7 +129,9 @@ else
     echo
     echo "${stop}"
     echo
-    echo "The scripts from there on are not included: rerun once its condition clears."
+    echo "The scripts from there on are not included: rerun once its condition clears. A fault in a script can stop" \
+      "authoring as a refusal does, so these transactions are proposed only with \`allow_partial_at\` set to" \
+      "\`$(jq -r .stoppedAt "${summary}")\`."
   fi
   if [[ -n "${commit}" ]]; then
     out="out/pending-bundles/${chain_id}"
@@ -144,5 +148,10 @@ else
     echo "A local \`run()\` rewrites \`${out}\`: unzip again after one. Do not use \`run-script\` on this" \
       "chain while these are queued: it reads the queue from another Safe service and can author a migration again."
   fi
+fi
+if [[ -f "${dir}/proposals.json" ]]; then
+  echo
+  jq -r '"| Nonce | SafeTxHash | Proposal |", "| --- | --- | --- |",
+    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(.state) |")' "${dir}/proposals.json"
 fi
 echo

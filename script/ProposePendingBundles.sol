@@ -6,6 +6,7 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.61/src/abstract/SafeBundleScript.sol";
 import {LibSafeFork} from "rain-deploy-0.1.61/src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
@@ -62,6 +63,20 @@ error SummaryChainMismatch(uint256 expected, uint256 actual);
 /// @param expected The chain's token-owner Safe.
 /// @param actual The summary's Safe.
 error SummarySafeMismatch(address expected, address actual);
+
+/// @notice The Safe's nonce moved since the summary was authored.
+/// @param expected The nonce at authoring.
+/// @param actual The live nonce.
+error LiveNonceMoved(uint256 expected, uint256 actual);
+
+/// @notice The root line's head moved since the summary was authored.
+/// @param expected The head at authoring.
+/// @param actual The live head.
+error LiveHeadMoved(bytes32 expected, bytes32 actual);
+
+/// @notice The Safe's queue differs from the one the summary was authored on.
+/// @param index The first differing entry, or the shorter length.
+error QueueChanged(uint256 index);
 
 /// @notice A proposal in the summary does not match what it is derived from.
 /// @param part The proposal's index.
@@ -125,7 +140,8 @@ struct Part {
 /// `summary.json`.
 ///
 /// `verify(dir)` re-derives the same transactions from the scripts at this commit, the live chain and the queue
-/// below the first proposal, and refuses any difference.
+/// below the first proposal, and refuses any difference. `checkProposal(dir)` refuses a summary whose chain, Safe,
+/// nonce, line head or queue moved since it was authored; it is the last check before proposing, after `verify`.
 ///
 /// Do not run `run-script` on a chain while these transactions are queued there: it reads the queue from another Safe
 /// service and can author the same migration again.
@@ -206,6 +222,54 @@ contract ProposePendingBundles is Script {
         logParts(chainSafe, authored, parts);
     }
 
+    /// @notice Reverts unless the summary in `dir` still holds on the live chain: the chain and its Safe, the Safe's
+    /// nonce and the root line's head as they were at authoring, the queue at `SAFE_QUEUE` the one the summary was
+    /// authored on, and each proposal at the next nonce after the queue, hashed by the Safe as the summary says,
+    /// carrying its Transaction Builder JSON's transactions. Run right before proposing, after `verify`, which
+    /// re-executes the proposals and checks the Safe's policy.
+    /// @param dir The directory `run()` wrote.
+    function checkProposal(string calldata dir) external view {
+        string memory summary = vm.readFile(string.concat(dir, "/summary.json"));
+        Safe chainSafe = summarySafe(summary);
+        uint256 liveNonce = vm.parseJsonUint(summary, ".liveNonce");
+        if (chainSafe.nonce() != liveNonce) revert LiveNonceMoved(liveNonce, chainSafe.nonce());
+        bytes32 liveHead = vm.parseJsonBytes32(summary, ".liveHead");
+        if (LibStoxMigrations.head() != liveHead) revert LiveHeadMoved(liveHead, LibStoxMigrations.head());
+        assertSameQueue(summary, LibSafeQueue.read(vm, queueFile()));
+
+        uint256[] memory partNonces = vm.parseJsonUintArray(summary, ".partNonces");
+        bytes32[] memory partHashes = vm.parseJsonBytes32Array(summary, ".partSafeTxHashes");
+        uint256 queueLength = vm.parseJsonUintArray(summary, ".queueNonces").length;
+        for (uint256 k = 0; k < partNonces.length; k++) {
+            if (partNonces[k] != liveNonce + queueLength + k) revert ProposalMismatch(k, "nonce");
+            checkPart(chainSafe, summary, dir, k, partNonces[k], partHashes[k]);
+        }
+        console2.log("Proposals still hold on the live chain:", partNonces.length);
+    }
+
+    /// @notice Reverts unless the summary's proposal `k` hashes to `safeTxHash` at `nonce` on the Safe and carries
+    /// its Transaction Builder JSON's transactions, and that JSON is for this chain and this Safe.
+    function checkPart(
+        Safe chainSafe,
+        string memory summary,
+        string memory dir,
+        uint256 k,
+        uint256 nonce,
+        bytes32 safeTxHash
+    ) internal view {
+        SafeTx memory outer = summaryOuter(summary, k);
+        if (LibSafeTx.safeTxHash(chainSafe, outer, nonce) != safeTxHash) revert ProposalMismatch(k, "safeTxHash");
+        (uint256 chainId, address partSafe, SafeTx[] memory inner) =
+            LibSafeTxBuilderJson.fromJson(vm, vm.readFile(partPath(dir, k)));
+        if (chainId != block.chainid) revert ProposalMismatch(k, "chainId");
+        if (partSafe != address(chainSafe)) revert ProposalMismatch(k, "safe");
+        SafeTx memory bundled = LibSafeTx.bundleTx(inner);
+        if (bundled.to != outer.to || bundled.value != outer.value || bundled.operation != outer.operation) {
+            revert ProposalMismatch(k, "outer");
+        }
+        if (keccak256(bundled.data) != keccak256(outer.data)) revert ProposalMismatch(k, "data");
+    }
+
     /// @notice Executes `outer` through `chainSafe` with `signatures` and measures it. This contract calls it on
     /// itself, so that the measured call starts from a frame whose memory is empty, as a transaction's first frame
     /// does, and not from the caller's grown memory.
@@ -223,6 +287,20 @@ contract ProposePendingBundles is Script {
         bool ok = LibSafeFork.exec(chainSafe, txn, sigs);
         used = before - gasleft();
         if (!ok) revert LibSafeFork.ExecFailed(address(chainSafe));
+    }
+
+    /// @return The address of the proposer key in `PROPOSER_PRIVATE_KEY`.
+    function proposer() external view returns (address) {
+        return vm.addr(vm.envUint("PROPOSER_PRIVATE_KEY"));
+    }
+
+    /// @notice The proposer's signature of `safeTxHash` as the Safe Queue Service takes a delegate's: ECDSA over the
+    /// hash itself, `r || s || v`. The key is read from `PROPOSER_PRIVATE_KEY`, so it is never on a command line.
+    /// @param safeTxHash The proposal's hash.
+    /// @return The signature.
+    function proposerSignature(bytes32 safeTxHash) external view returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(vm.envUint("PROPOSER_PRIVATE_KEY"), safeTxHash);
+        return abi.encodePacked(r, s, v);
     }
 
     /// @notice Every script under `script/` with its declaration on `chainId` and its declaring contract, deployed.
@@ -581,6 +659,17 @@ contract ProposePendingBundles is Script {
         }
     }
 
+    /// @notice Reverts unless `queue` holds the nonces and hashes the summary was authored on.
+    function assertSameQueue(string memory summary, SafeQueue memory queue) internal pure {
+        uint256[] memory nonces = vm.parseJsonUintArray(summary, ".queueNonces");
+        bytes32[] memory hashes = vm.parseJsonBytes32Array(summary, ".queueSafeTxHashes");
+        uint256 shorter = nonces.length < queue.nonces.length ? nonces.length : queue.nonces.length;
+        for (uint256 i = 0; i < shorter; i++) {
+            if (nonces[i] != queue.nonces[i] || hashes[i] != queue.safeTxHashes[i]) revert QueueChanged(i);
+        }
+        if (nonces.length != queue.nonces.length) revert QueueChanged(shorter);
+    }
+
     /// @notice `authored` cut to the summary's migrations, after checking that they lead it in order. Where the
     /// summary stopped at a script that refused, the line may since have moved past it, so `authored` may go further;
     /// otherwise it must hold exactly the summary's migrations.
@@ -621,6 +710,18 @@ contract ProposePendingBundles is Script {
         address safe = vm.parseJsonAddress(summary, ".safe");
         if (safe != pinned) revert SummarySafeMismatch(pinned, safe);
         return Safe(payable(safe));
+    }
+
+    /// @notice The summary's proposal `k`, after checking that its operation is a CALL or a DELEGATECALL.
+    function summaryOuter(string memory summary, uint256 k) internal pure returns (SafeTx memory) {
+        uint256 operation = vm.parseJsonUintArray(summary, ".partOperation")[k];
+        if (operation > uint256(Enum.Operation.DelegateCall)) revert ProposalMismatch(k, "operation");
+        return SafeTx({
+            to: vm.parseJsonAddressArray(summary, ".partTo")[k],
+            value: vm.parseJsonUintArray(summary, ".partValue")[k],
+            data: vm.parseJsonBytesArray(summary, ".partData")[k],
+            operation: Enum.Operation(operation)
+        });
     }
 
     function partPath(string memory dir, uint256 k) internal pure returns (string memory) {

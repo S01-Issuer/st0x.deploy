@@ -4,9 +4,11 @@
 
 # Stands in for cast's chain reads in tests: the chain id and the Safe's nonce
 # come from STUB_DIR/chain-id and STUB_DIR/nonce. `sig` and `decode-error` run
-# the real cast.
+# the real cast. Its arguments are logged to STUB_DIR/argv.log.
 
 set -euo pipefail
+
+echo "cast $*" >>"${STUB_DIR}/argv.log"
 
 case "$1" in
   chain-id) cat "${STUB_DIR}/chain-id" ;;
