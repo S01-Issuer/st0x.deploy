@@ -12,6 +12,7 @@ import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol"
 import {LibLiveBeaconUpgrade} from "../../../src/lib/LibLiveBeaconUpgrade.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
+import {LibTestBeaconPlacement} from "../../lib/LibTestBeaconPlacement.sol";
 
 contract LibStoxBeaconPerNetworkTest is Test {
     function testChainIdsAreTheDeploymentNetworksChainIdsInOrder() external pure {
@@ -60,15 +61,7 @@ contract LibStoxBeaconPerNetworkTest is Test {
         assertEq(upgrade.networks, names, "upgrade networks");
         assertEq(upgrade.dependency.deployedAddress, LibLiveBeaconUpgrade.implementations()[slot], "upgrade address");
         assertEq(upgrade.dependency.codeHash, LibLiveBeaconUpgrade.codeHashes()[slot], "upgrade code");
-        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
-        for (uint256 i = 0; i < names.length; i++) {
-            NetworkDependency memory placement = deps[invariant.length + 1 + i];
-            DeployDependency memory expected = LibStoxBeaconPerNetwork.beaconPlacement(ids[i], slot);
-            assertEq(placement.networks.length, 1, names[i]);
-            assertEq(placement.networks[0], names[i], names[i]);
-            assertEq(placement.dependency.deployedAddress, expected.deployedAddress, names[i]);
-            assertEq(placement.dependency.codeHash, expected.codeHash, names[i]);
-        }
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, invariant.length + 1, slot);
     }
 
     function testFuzzOnNetworkRequiresTheDependencyOnThatNetworkOnly(
@@ -89,27 +82,22 @@ contract LibStoxBeaconPerNetworkTest is Test {
         uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < ids.length; i++) {
             address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(ids[i]);
-            assertEq(
-                LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX)
-                .deployedAddress,
-                V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_0_1_30,
-                "orchestrator"
-            );
-            assertEq(
-                LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX)
-                .deployedAddress,
-                beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
-                "wrapper"
-            );
-            address deployer = LibBeaconInvariants.prodBeaconSetDeployerForChainId(ids[i]);
-            assertEq(
-                LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX)
-                .deployedAddress,
-                ids[i] == LibSafeInvariants.BASE_CHAIN_ID
-                    ? beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
-                    : deployer,
-                "vault"
-            );
+            bytes32[4] memory beaconCodeHashes = LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i]);
+            bool base = ids[i] == LibSafeInvariants.BASE_CHAIN_ID;
+            for (uint256 slot = 0; slot < 4; slot++) {
+                DeployDependency memory placement = LibStoxBeaconPerNetwork.beaconPlacement(ids[i], slot);
+                address expectedAddress = beacons[slot];
+                bytes32 expectedCodeHash = beaconCodeHashes[slot];
+                if (slot == LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX) {
+                    expectedAddress = V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_0_1_30;
+                    expectedCodeHash = V4.ST0X_ORCHESTRATOR_BEACON_SET_DEPLOYER_CODEHASH_0_1_30;
+                } else if (!base && slot != LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX) {
+                    expectedAddress = LibBeaconInvariants.prodBeaconSetDeployerForChainId(ids[i]);
+                    expectedCodeHash = V4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_CODEHASH_0_1_1;
+                }
+                assertEq(placement.deployedAddress, expectedAddress, "address");
+                assertEq(placement.codeHash, expectedCodeHash, "codehash");
+            }
         }
     }
 }

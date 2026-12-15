@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
@@ -25,9 +25,9 @@ import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibProdOrchestratorParams} from "../../../src/lib/LibProdOrchestratorParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
-import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
+import {LibTestBeaconPlacement} from "../../lib/LibTestBeaconPlacement.sol";
 
 contract LibProdOrchestratorParamsTest is Test {
     function deploymentChainIds() internal pure returns (uint256[] memory) {
@@ -98,19 +98,6 @@ contract LibProdOrchestratorParamsTest is Test {
             keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_34),
             "orchestrator code"
         );
-        assertBeaconPlacements(deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
-    }
-
-    function assertBeaconPlacements(NetworkDependency[] memory deps, uint256 offset, uint256 slot) internal pure {
-        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
-        for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory placement = deps[offset + i];
-            DeployDependency memory expected = LibStoxBeaconPerNetwork.beaconPlacement(ids[i], slot);
-            assertEq(placement.networks.length, 1, networks[i]);
-            assertEq(placement.networks[0], networks[i], networks[i]);
-            assertEq(placement.dependency.deployedAddress, expected.deployedAddress, networks[i]);
-            assertEq(placement.dependency.codeHash, expected.codeHash, networks[i]);
-        }
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
     }
 }
