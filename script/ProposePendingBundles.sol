@@ -465,7 +465,8 @@ contract ProposePendingBundles is Script {
     }
 
     /// @notice The distinct accounts and storage slots among `accesses`, all charged their cold access on top: with
-    /// state diff recording on, the fork charges an account or slot first touched as warm. And the slots they change
+    /// state diff recording on, the fork may charge an account or slot first touched as warm, depending on the forge
+    /// version, and this covers the warm case and errs high in the cold one. And the slots they change
     /// that an earlier execution in this forge transaction changed (`checkpoint`), dirty on the fork, split by whether
     /// the slot held zero before; a slot first changed in `accesses` is clean on the fork as on chain, and its first
     /// write was charged in full. A slot that any access saw at zero counts as set from zero, the dearer write, as the
