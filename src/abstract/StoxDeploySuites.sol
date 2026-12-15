@@ -6,10 +6,10 @@ import {
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.60/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
 import {LibStoxExternalDeployments} from "../lib/LibStoxExternalDeployments.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../generated/LibReleasedSuites.sol";

@@ -3,14 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.60/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.61/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
 import {
     DeploySuiteIndex,
     LibRainDeployDeclaration,
     LocalDeployContext
-} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
+} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";

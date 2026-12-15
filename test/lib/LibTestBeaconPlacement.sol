@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, NetworkDependency} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
+import {DeployDependency, NetworkDependency} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
 
 import {LibStoxBeaconPerNetwork} from "../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";

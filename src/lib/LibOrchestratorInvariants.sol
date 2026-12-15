@@ -9,7 +9,7 @@ import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibLiveBeaconUpgrade} from "./LibLiveBeaconUpgrade.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
-import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.37/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibAuthoriserInvariants} from "./LibAuthoriserInvariants.sol";
 import {RoleGrant} from "./RoleGrant.sol";

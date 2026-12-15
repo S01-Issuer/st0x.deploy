@@ -2,23 +2,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {ExternalDeployment} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {LazyBytes, LazyKeyOutOfRange} from "rain-deploy-0.1.60/src/lib/LibLazyBytes.sol";
+import {ExternalDeployment} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LazyBytes, LazyKeyOutOfRange} from "rain-deploy-0.1.61/src/lib/LibLazyBytes.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.26/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.28/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.60/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.61/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_CODEHASH,
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.26/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.28/src/generated/0_1_15/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH,

@@ -13,8 +13,8 @@ import {
     LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {CLONE_PER_NETWORK_MECHANISM} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {CLONE_PER_NETWORK_MECHANISM} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     BYTECODE_HASH as StoxEuAssetsAuthoriser_0_1_34_BYTECODE_HASH,

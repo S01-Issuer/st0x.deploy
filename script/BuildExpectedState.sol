@@ -3,19 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.60/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.60/src/lib/LibSafe.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
 import {
     LibRainDeployZoltuMechanism,
     ZOLTU_MECHANISM_ID
-} from "rain-deploy-0.1.60/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
-import {LibRainDeployMemory} from "rain-deploy-0.1.60/src/lib/LibRainDeployMemory.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.60/src/generated/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.60/src/generated/LibConfigRegistryDeploy.sol";
+} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.61/src/lib/LibRainDeployMemory.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibConfigRegistryDeploy.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";

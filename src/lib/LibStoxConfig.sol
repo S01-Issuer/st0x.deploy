@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {LibConfigRegistry} from "rain-deploy-0.1.60/src/lib/LibConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.60/src/lib/LibRegistryAuthority.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.61/src/lib/LibConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
 import {
     INITIAL_ADMIN_VALUE_TYPE_HASH,
     LibOffchainAssetReceiptVaultInitialAdmin
-} from "rain-vats-0.2.39/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
+} from "rain-vats-0.2.41/src/lib/LibOffchainAssetReceiptVaultInitialAdmin.sol";
 
 error ZeroOrchestratorInitialAdmin();
 

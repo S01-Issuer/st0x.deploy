@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {DeploySuite} from "rain-deploy-0.1.60/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.60/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.37/src/lib/LibRainDeployCloneMechanism.sol";
-import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.37/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {Build} from "../../script/Build.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
