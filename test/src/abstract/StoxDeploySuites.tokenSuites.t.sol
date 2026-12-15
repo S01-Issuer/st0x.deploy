@@ -232,7 +232,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
 
     /// The implementation the live beacons at `slot` are upgraded to, and the hash of its runtime code.
     function upgrade(uint256 slot) internal pure returns (address, bytes32) {
-        return (LibLiveBeaconUpgrade.implementations()[slot], keccak256(LibLiveBeaconUpgrade.runtimeCodes()[slot]));
+        return (LibLiveBeaconUpgrade.implementations()[slot], LibLiveBeaconUpgrade.codeHashes()[slot]);
     }
 
     function testEachTokenSuiteProxiesEachChainsLiveVaultBeaconAndDependsOnItsUpgradeImplementation() external view {

@@ -59,7 +59,7 @@ contract LibStoxBeaconPerNetworkTest is Test {
         NetworkDependency memory upgrade = deps[invariant.length];
         assertEq(upgrade.networks, names, "upgrade networks");
         assertEq(upgrade.dependency.deployedAddress, LibLiveBeaconUpgrade.implementations()[slot], "upgrade address");
-        assertEq(upgrade.dependency.codeHash, keccak256(LibLiveBeaconUpgrade.runtimeCodes()[slot]), "upgrade code");
+        assertEq(upgrade.dependency.codeHash, LibLiveBeaconUpgrade.codeHashes()[slot], "upgrade code");
         uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < names.length; i++) {
             NetworkDependency memory placement = deps[invariant.length + 1 + i];
