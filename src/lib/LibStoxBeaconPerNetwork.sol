@@ -100,7 +100,7 @@ library LibStoxBeaconPerNetwork {
         }
         return DeployDependency({
             deployedAddress: LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[slot],
-            codeHash: V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CODEHASH_0_1_1
+            codeHash: LibBeaconInvariants.prodBeaconCodehashesForChainId(chainId)[slot]
         });
     }
 
