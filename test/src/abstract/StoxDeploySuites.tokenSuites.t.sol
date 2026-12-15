@@ -54,9 +54,9 @@ contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
 
     function setUp() external {}
 
-    function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal pure returns (bool) keep)
+    function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal view returns (bool) keep)
         internal
-        pure
+        view
         returns (DeploySuite[] memory)
     {
         DeploySuite[] memory found = new DeploySuite[](suites.length);
