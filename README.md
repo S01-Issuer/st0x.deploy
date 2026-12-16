@@ -166,7 +166,10 @@ transaction makes send a notice instead of a page.
 4. Propose, sign and execute.
 
 An execution before step 3, or one whose fields differ from the entry, pages as
-an unplanned admin change. Entries stay in the file after execution.
+an unplanned admin change. Entries stay in the file after execution. Only one
+transaction per chain and nonce can be declared: when a declared transaction is
+replaced or rejected at its nonce instead of executed, the PR that declares the
+replacement removes its entry.
 
 ### Receipt vault V3 upgrade
 
