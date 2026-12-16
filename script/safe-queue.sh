@@ -73,7 +73,7 @@ get() {
     if [[ "${status}" =~ ^(401|403|429)$ ]]; then
       if [[ "$1" == "${queue_service_name}" ]] && ! grep -q '^Authorization:' "${headers}"; then
         echo "Keyless read refused or rate-limited by $1: rerun later, or give the run a read-only Safe" \
-          "API key: SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI (README)." >&2
+          "API key: SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI." >&2
       else
         echo "Read refused or rate-limited by $1: rerun later." >&2
       fi
@@ -99,7 +99,7 @@ def whole_queue($nonce):
   | [.results[] | nonce_of] as $nonces
   | if ($nonces | length) != ($nonces | unique | length) then
       error("two proposals at one nonce (\([$nonces | group_by(.)[] | select(length > 1) | .[0]])): \($nonces)."
-        + " Delete one or execute one (README), then rerun")
+        + " Its proposer deletes one, or the owners execute one, then rerun")
     elif $nonces != [range($nonce; $nonce + ($nonces | length))] then
       error("the queue \($nonces) is not one proposal per nonce from the Safe nonce \($nonce), without a gap")
     else . end;
@@ -166,7 +166,7 @@ if [[ "${only_transaction_service}" != "[]" ]]; then
   echo "Queue Service                   (nonce:safeTxHash): ${queue_service}" >&2
   echo "Rerun in a minute: the services copy each other's writes within seconds. If it stays, the proposal can" \
     "still be executed: its proposer deletes it from the Transaction Service, or the owners execute a" \
-    "transaction at its nonce (README)." >&2
+    "transaction at its nonce." >&2
   exit 1
 fi
 

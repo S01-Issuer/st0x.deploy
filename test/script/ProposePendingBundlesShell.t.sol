@@ -399,7 +399,7 @@ contract ProposePendingBundlesShellTest is Test {
             assertTrue(
                 vm.contains(
                     string(result.stderr),
-                    "SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI (README)."
+                    "SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI."
                 ),
                 string(result.stderr)
             );

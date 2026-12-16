@@ -20,19 +20,18 @@ on:
           - 'zerog'
 # Combines every migration still to be recorded on a chain into the fewest Safe
 # transactions that fit the chain's gas limit, so the owners sign once per
-# transaction instead of once per migration (README: "Pending migrations in one
-# Safe transaction").
+# transaction instead of once per migration.
 #
 # `author` runs per chain without any secret beyond the RPC and an optional
-# read-only Safe API key (`SAFE_API_READ_KEY`, README): it reads the Safe's
+# read-only Safe API key (`SAFE_API_READ_KEY`): it reads the Safe's
 # queue from the Safe Transaction Service and the Safe Queue Service,
 # runs `script/ProposePendingBundles.sol` on a head fork (every pending script's
 # own pre-flight and post-state, the combined transactions simulated and their
 # gas checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
 # which records the commit it ran on. A chain whose authoring stopped at a
 # script that refused gets a warning. Nothing is proposed: signers check the
-# artifact with `verify` (README). One chain failing does not stop the others;
-# the run ends red if any failed.
+# artifact with the script's `verify(string)`. One chain failing does not stop
+# the others; the run ends red if any failed.
 permissions: {}
 jobs:
   plan:
@@ -97,7 +96,7 @@ jobs:
       - name: Read the Safe's queue
         env:
           # Optional: sent to the Safe Queue Service only when the repository
-          # secret is set (README).
+          # secret is set.
           SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
         run: |
           set -euo pipefail
