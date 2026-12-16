@@ -364,6 +364,51 @@ contract ProposePendingBundlesTest is Test {
         }
     }
 
+    /// A later part that takes a second bundle still charges the slots an earlier part wrote: b and c together after
+    /// a cost at least what b alone after a does. A bound measured against this forge, not a fixed one, as forge
+    /// versions charge the recorded accesses differently.
+    function testAnExtensionChargesSlotsWrittenEarlier() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+
+        // The first bundle alone, to set a budget it fits and it with the second does not.
+        uint256 clean = vm.snapshotState();
+        string[] memory first = new string[](1);
+        first[0] = three()[0];
+        ProposePendingBundlesHarness alone = harness("extension-alone", first, slots, type(uint256).max);
+        sMocks[0].setRewrite(true);
+        alone.run();
+        uint256 budget = vm.parseJsonUintArray(summary("extension-alone"), ".partGas")[0] + 50_000;
+        vm.revertToState(clean);
+
+        // b alone after a.
+        string[] memory two = new string[](2);
+        two[0] = three()[0];
+        two[1] = three()[1];
+        ProposePendingBundlesHarness pair = harness("extension-two", two, slots, type(uint256).max);
+        for (uint256 i = 0; i < 2; i++) {
+            sMocks[i].setRewrite(true);
+            sMocks[i].setBurner(sMocks[0].burner());
+        }
+        pair.setBudget(budget);
+        pair.run();
+        uint256 bAfterA = vm.parseJsonUintArray(summary("extension-two"), ".partGas")[1];
+        vm.revertToState(clean);
+
+        ProposePendingBundlesHarness script = harness("extension-three", three(), slots, type(uint256).max);
+        for (uint256 i = 0; i < 3; i++) {
+            sMocks[i].setRewrite(true);
+            sMocks[i].setBurner(sMocks[0].burner());
+        }
+        script.setBudget(budget);
+        script.run();
+        string memory json = summary("extension-three");
+        assertEq(vm.parseJsonUintArray(json, ".migrationParts")[2], 1, "b and c share the second");
+        assertGe(vm.parseJsonUintArray(json, ".partGas")[1], bAfterA, "c adds to b's estimate");
+    }
+
     /// The slots the queue writes are written earlier too: a pending bundle that rewrites the slots a queued bundle
     /// wrote is charged for them at their chain cost.
     function testTheEstimateChargesSlotsTheQueueWrote() external {
