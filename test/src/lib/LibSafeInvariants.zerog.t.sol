@@ -47,7 +47,7 @@ contract LibSafeInvariantsZerogTest is Test {
     /// @notice The 0G pin holds the creation the pin derives: a locked-down
     /// v1.4.1 Safe on the L2 singleton with the compatibility fallback
     /// handler, Ethereum's six owners in its creation order, no transaction
-    /// yet, and the creation threshold of 1. The policy wants seven owners
+    /// yet, and the creation threshold of 1. The policy wants eight owners
     /// at 3, so every 0G pre-flight refuses this Safe, first on its owners.
     function testZerogSafeIsTheDerivedCreation() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_SAFE_CREATION_BLOCK);
@@ -60,21 +60,22 @@ contract LibSafeInvariantsZerogTest is Test {
         assertEq(safe.nonce(), 0, "no transaction yet");
 
         vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(6))
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(6))
         );
         this.assertPolicy(safe);
     }
 
     /// @notice The live 0G Safe is refused before the queued owner addition
     /// and passes the policy once it is replayed, as `run-script` replays the
-    /// queue: the queued transaction is the pinned owner added at threshold 3.
+    /// queue, and the eighth owner is added: the queued transaction is the
+    /// seventh pinned owner added at threshold 3.
     function testZerogSafeMeetsThePolicyOnceTheQueuedOwnerAdditionRuns() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_OWNER_ADDITION_QUEUED_BLOCK);
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)));
         assertEq(safe.nonce(), ZEROG_OWNER_ADDITION_NONCE, "queued at the live nonce");
 
         vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(6))
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(6))
         );
         this.assertPolicy(safe);
 
@@ -93,6 +94,7 @@ contract LibSafeInvariantsZerogTest is Test {
             "the queued transaction"
         );
         LibSafeFork.execute(vm, safe, addition);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
 
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
         LibSafe.assertOwnersInOrder(safe, LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
