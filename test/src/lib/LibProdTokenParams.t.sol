@@ -46,7 +46,6 @@ import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
-import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
@@ -151,7 +150,7 @@ contract LibProdTokenParamsTest is Test {
     function testDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeVaultImplementationEverywhere() external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        assertEq(deps.length, 4 + networks.length, "dependencies");
+        assertEq(deps.length, 3 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[1].networks, networks, "registry networks");
@@ -162,11 +161,6 @@ contract LibProdTokenParamsTest is Test {
             deps[2].dependency.codeHash, keccak256(LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34), "vault code"
         );
         LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
-        NetworkDependency memory receipt = deps[3 + networks.length];
-        assertEq(receipt.networks.length, 1, "receipt beacon networks");
-        assertEq(receipt.networks[0], LibRainDeploy.BASE, "receipt beacon network");
-        assertEq(receipt.dependency.deployedAddress, LibProdDeployV1.STOX_RECEIPT_BEACON_V1, "receipt beacon address");
-        assertEq(receipt.dependency.codeHash, LibBeaconInvariants.UPGRADEABLE_BEACON_CODEHASH, "receipt beacon code");
     }
 
     function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {

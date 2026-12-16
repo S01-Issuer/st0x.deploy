@@ -87,33 +87,10 @@ library LibProdTokenParams {
         return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
     }
 
-    /// @notice The V8 factory and the registry on every network, the receipt-vault implementation the live beacons are
-    /// upgraded to, what places each network's vault beacon, and, where something else places it, what places its
-    /// receipt beacon, which `initialize` reads.
+    /// @notice The V8 factory and the registry on every network, and the receipt-vault implementation the live beacons are upgraded to.
     function tokenDependencies() internal pure returns (NetworkDependency[] memory) {
-        NetworkDependency[] memory shared =
+        return
             LibStoxBeaconPerNetwork.dependencies(factoryAndRegistry(), LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
-        string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
-        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
-        NetworkDependency[] memory out = new NetworkDependency[](shared.length + names.length);
-        uint256 length = shared.length;
-        for (uint256 i = 0; i < length; i++) {
-            out[i] = shared[i];
-        }
-        for (uint256 i = 0; i < names.length; i++) {
-            DeployDependency memory receipt =
-                LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.RECEIPT_BEACON_INDEX);
-            DeployDependency memory vault =
-                LibStoxBeaconPerNetwork.beaconPlacement(ids[i], LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
-            if (receipt.deployedAddress != vault.deployedAddress) {
-                out[length] = LibStoxBeaconPerNetwork.onNetwork(names[i], receipt);
-                length++;
-            }
-        }
-        assembly ("memory-safe") {
-            mstore(out, length)
-        }
-        return out;
     }
 
     function wrapperParams(TokenConfig[] memory configs) internal pure returns (RegistryBeaconProxyParams[] memory) {
