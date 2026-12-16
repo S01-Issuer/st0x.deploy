@@ -46,7 +46,9 @@
 # other than 409, and of unknown state otherwise. It stops at the first proposal
 # that is not accepted with a 201 and read back, so a later one is never
 # proposed without the one before it, and records each proposal's nonce, hash
-# and state in <dir>/proposals.json as it goes.
+# and state in <dir>/proposals.json as it goes: `posting` before its POST, so a
+# run cancelled during a POST or its read-back still shows it, then `proposed`,
+# `refused` or `unknown`.
 #
 # The proposer key is read from PROPOSER_PRIVATE_KEY and unset at once, so the
 # processes this script starts do not inherit it: only the forge processes that
@@ -314,10 +316,16 @@ read_back() {
   return 1
 }
 
-# `record <nonce> <hash> <state>` adds a proposal's state to <dir>/proposals.json.
+# `record <nonce> <hash>` adds a proposal to <dir>/proposals.json as `posting`.
 record() {
-  jq --argjson nonce "$1" --arg hash "$2" --arg state "$3" '. + [{nonce: $nonce, safeTxHash: $hash, state: $state}]' \
+  jq --argjson nonce "$1" --arg hash "$2" '. + [{nonce: $nonce, safeTxHash: $hash, state: "posting"}]' \
     "${proposals}" >"${work}/proposals.json"
+  mv "${work}/proposals.json" "${proposals}"
+}
+
+# `settle <state>` sets the state of the last proposal in <dir>/proposals.json.
+settle() {
+  jq --arg state "$1" '.[-1].state = $state' "${proposals}" >"${work}/proposals.json"
   mv "${work}/proposals.json" "${proposals}"
 }
 
@@ -345,6 +353,8 @@ for ((k = 0; k < parts; k++)); do
     } + (if $originUrl == "" then {} else {originUrl: $originUrl} end)
   ' "${summary}" >"${work}/proposal.json"
 
+  record "${nonce}" "${hash}"
+
   # A POST that fails, in transit or with an error status, may still have stored
   # the proposal, so its state is read back either way.
   rm -f "${work}/response.json"
@@ -362,17 +372,17 @@ for ((k = 0; k < parts; k++)); do
     # A 4xx other than 409 (a conflict, which may mean it is stored) is a
     # definite refusal; a timeout, a transfer error or a 5xx is not.
     if [[ "${status}" =~ ^4[0-9][0-9]$ && "${status}" != "409" ]]; then
-      record "${nonce}" "${hash}" refused
+      settle refused
       echo "Nonce ${nonce}: ${answer} for the proposal ${hash}, which does not read back: refused, not proposed." \
         "Nothing after it proposed." >&2
       exit 1
     fi
-    record "${nonce}" "${hash}" unknown
+    settle unknown
     echo "Nonce ${nonce}: ${answer}, and the proposal ${hash} does not read back: state unknown, check the queue" \
       "before rerunning (README). Nothing after it proposed." >&2
     exit 1
   fi
-  record "${nonce}" "${hash}" proposed
+  settle proposed
   if [[ "${status}" != "201" ]]; then
     echo "Nonce ${nonce}: ${answer}, but the proposal ${hash} reads back: proposed. Nothing after it proposed:" \
       "rerun the whole workflow, which authors on top of it (README)." >&2
