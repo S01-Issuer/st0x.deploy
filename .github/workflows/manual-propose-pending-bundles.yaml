@@ -53,8 +53,9 @@ on:
 # RPC: on a fresh runner it downloads the chain's artifact, refuses if the
 # Safe's nonce or queue moved since authoring, re-authors and re-simulates
 # everything against the live chain and queue (`verify`, which runs every
-# pending script with `ffi` on), and outputs a sha256 over the summary and part
-# files it verified. `verified` lists the chains with a digest. `propose` runs
+# pending script with `ffi` on), and, from a later step that runs only when
+# that succeeded, outputs a sha256 over the summary and part files it verified.
+# `verified` lists the chains with a digest. `propose` runs
 # for those chains only, on another fresh runner, in the `safe-proposer`
 # environment, which holds the proposer key and the Safe API key: it downloads
 # the same artifact, refuses unless its files have that digest, reads the queue
@@ -259,12 +260,12 @@ jobs:
     # overwrite another leg's, so each network has its own. `WorkflowChoicesTest`
     # holds this list to `ALL_NETWORKS`.
     outputs:
-      digest-base: ${{ steps.verify.outputs.digest-base }}
-      digest-ethereum: ${{ steps.verify.outputs.digest-ethereum }}
-      digest-hyperevm: ${{ steps.verify.outputs.digest-hyperevm }}
-      digest-robinhood: ${{ steps.verify.outputs.digest-robinhood }}
-      digest-bsc: ${{ steps.verify.outputs.digest-bsc }}
-      digest-zerog: ${{ steps.verify.outputs.digest-zerog }}
+      digest-base: ${{ steps.digest.outputs.digest-base }}
+      digest-ethereum: ${{ steps.digest.outputs.digest-ethereum }}
+      digest-hyperevm: ${{ steps.digest.outputs.digest-hyperevm }}
+      digest-robinhood: ${{ steps.digest.outputs.digest-robinhood }}
+      digest-bsc: ${{ steps.digest.outputs.digest-bsc }}
+      digest-zerog: ${{ steps.digest.outputs.digest-zerog }}
     env:
       NETWORK: ${{ matrix.network }}
       BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
@@ -302,11 +303,27 @@ jobs:
           if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
             FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
           fi
-          nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" --verify-only "${NETWORK}" "${DIR}" \
+          # The scripts run with `ffi` on here, so this step's outputs are
+          # never read, and the runner's file commands are not handed to them.
+          env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH \
+            nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" --verify-only "${NETWORK}" "${DIR}" \
             | tee "${RUNNER_TEMP}/verify.log"
-          DIGEST=$(tail -n 1 "${RUNNER_TEMP}/verify.log" | sed -n 's/^Digest: \([0-9a-f]\{64\}\)$/\1/p')
-          if [[ -z "${DIGEST}" ]]; then
-            echo "::error::Verification printed no digest."
+      # Only after a successful verification, so a verification that failed
+      # outputs no digest, whatever its processes wrote. It hashes the files
+      # itself, as the script does, and requires the digest verification
+      # printed last. Residual limit: a process the scripts start runs as this
+      # job's user on this runner and can outlive its step, so it can still
+      # reach this step; what it can change here is only the digest of files
+      # in `${DIR}`, and `propose` hashes its own download of the author
+      # artifact, so any other digest makes it refuse.
+      - name: Digest
+        id: digest
+        run: |
+          set -euo pipefail
+          FILES=("${DIR}"/part-*.json)
+          DIGEST=$( (cd "${DIR}" && sha256sum summary.json "${FILES[@]##*/}") | sha256sum | cut -d ' ' -f 1)
+          if [[ "$(tail -n 1 "${RUNNER_TEMP}/verify.log")" != "Digest: ${DIGEST}" ]]; then
+            echo "::error::The files in ${DIR} do not have the digest verification printed."
             exit 1
           fi
           echo "digest-${NETWORK}=${DIGEST}" >>"${GITHUB_OUTPUT}"
@@ -319,7 +336,8 @@ jobs:
     outputs:
       networks: ${{ steps.networks.outputs.networks }}
     steps:
-      # A chain whose verify leg failed set no digest and is not listed.
+      # A chain whose verification failed has no digest, as only a step after
+      # a successful one outputs it, and is not listed.
       - name: Networks with a digest
         id: networks
         env:
