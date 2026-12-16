@@ -29,6 +29,7 @@ import {
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
 import {StoxSafeBundleScriptHarness} from "../../concrete/StoxSafeBundleScriptHarness.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
 import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
 import {FillZerogTokenSlotsHarness} from "../../script/FillZerogTokenSlotsHarness.sol";
@@ -97,6 +98,47 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         checkZerogTokensAuthorOnTheQueuedFill();
 
         vm.setEnv("SAFE_QUEUE", "");
+    }
+
+    /// On a local Safe, with no fork and no `SAFE_QUEUE`: `setUp` refuses a queue file whose arrays differ in
+    /// length, a transaction off the Safe's next nonce and one whose fields do not hash to its `safeTxHash`, and
+    /// executes a queued transaction that passes.
+    function testSetUpChecksAndExecutesTheQueueOnALocalSafe() external {
+        vm.chainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
+        Safe safe = LibLocalProdState.safe(vm, LibSafeInvariants.ETHEREUM_CHAIN_ID, LibSafeInvariants.expectedOwners());
+        StoxSafeBundleScriptHarness script = new StoxSafeBundleScriptHarness();
+        uint256 live = safe.nonce();
+        vm.deal(address(safe), TRANSFER_VALUE);
+        QueueEntry memory signed = entry(transferTx(), live);
+        QueueEntry[] memory entries = new QueueEntry[](1);
+
+        entries[0] = signed;
+        for (uint256 field = 0; field < FIELD_COUNT; field++) {
+            QueueFile memory file = withExtraEntry(queueFile(entries), field);
+            script.setQueueFile(writeQueue(string.concat("local-malformed-", vm.toString(field)), file));
+            vm.expectRevert(abi.encodeWithSelector(SafeQueueMalformed.selector));
+            script.setUp();
+        }
+
+        entries[0] = entry(transferTx(), live + 1);
+        script.setQueueFile(writeQueue("local-nonce-ahead", queueFile(entries)));
+        vm.expectRevert(abi.encodeWithSelector(SafeQueueNonceMismatch.selector, live, live + 1));
+        script.setUp();
+
+        entries[0] = QueueEntry({txn: tampered(signed.txn, 2), nonce: live, safeTxHash: signed.safeTxHash});
+        script.setQueueFile(writeQueue("local-tampered", queueFile(entries)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                SafeQueueHashMismatch.selector, live, signed.safeTxHash, hashOf(entries[0].txn, live)
+            )
+        );
+        script.setUp();
+
+        entries[0] = signed;
+        script.setQueueFile(writeQueue("local-one-tx", queueFile(entries)));
+        script.setUp();
+        assertEq(safe.nonce(), live + 1, "nonce");
+        assertEq(recipient().balance, TRANSFER_VALUE, "transferred");
     }
 
     function externalRead(string memory path) external view returns (SafeQueue memory) {
