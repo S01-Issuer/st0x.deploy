@@ -23,8 +23,9 @@ on:
 # transaction instead of once per migration (README: "Pending migrations in one
 # Safe transaction").
 #
-# `author` runs per chain without any secret beyond the RPC: it reads the
-# Safe's queue from the Safe Transaction Service and the Safe Queue Service,
+# `author` runs per chain without any secret beyond the RPC and an optional
+# read-only Safe API key (`SAFE_API_READ_KEY`, README): it reads the Safe's
+# queue from the Safe Transaction Service and the Safe Queue Service,
 # runs `script/ProposePendingBundles.sol` on a head fork (every pending script's
 # own pre-flight and post-state, the combined transactions simulated and their
 # gas checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
@@ -94,6 +95,10 @@ jobs:
       - name: Build the scripts
         run: nix develop --command forge build script
       - name: Read the Safe's queue
+        env:
+          # Optional: sent to the Safe Queue Service only when the repository
+          # secret is set (README).
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
         run: |
           set -euo pipefail
           SAFE=$(nix develop --command forge script script/ProposePendingBundles.sol \
@@ -106,7 +111,8 @@ jobs:
           CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
           echo "SAFE=${SAFE}" >>"${GITHUB_ENV}"
           echo "CHAIN_ID=${CHAIN_ID}" >>"${GITHUB_ENV}"
-          nix develop --command script/safe-queue.sh "${NETWORK}" "${SAFE}" out/safe-queue.json
+          SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/safe-queue.sh "${NETWORK}" "${SAFE}" \
+            out/safe-queue.json
       - name: Author, combine and simulate
         env:
           SAFE_QUEUE: out/safe-queue.json

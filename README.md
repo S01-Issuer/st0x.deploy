@@ -288,8 +288,9 @@ discards anything else `run()` leaves on the fork.
 
 The `author` job reads the queue without a key. The first run confirms the Safe
 services answer keyless reads from the CI runners. If it fails with "Keyless
-read refused or rate-limited by the Safe Queue Service", give that job a
-read-only Safe API key (`SAFE_API_KEY`, from https://developer.safe.global).
+read refused or rate-limited by the Safe Queue Service", add a read-only Safe
+API key (from https://developer.safe.global) as the repository secret
+`SAFE_API_READ_KEY`: the job sends it to the Safe Queue Service when it is set.
 
 ## License
 
