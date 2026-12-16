@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
+import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
 
 import {LibSafeInvariants, UnsupportedChainForTokenOwnerSafe} from "../src/lib/LibSafeInvariants.sol";
@@ -23,6 +24,12 @@ error PlannedSafeTxNotTokenOwnerSafe(uint256 index, address safe);
 /// @param index The entry.
 /// @param operation The declared operation.
 error PlannedSafeTxOperation(uint256 index, uint256 operation);
+
+/// @notice An entry delegate-calls a contract other than MultiSendCallOnly v1.4.1, which would run
+/// foreign code in the Safe's storage.
+/// @param index The entry.
+/// @param to The declared target.
+error PlannedSafeTxDelegateCallTarget(uint256 index, address to);
 
 /// @notice An entry's `safeTxHash` is not the hash its Safe computes for its fields.
 /// @param index The entry.
@@ -85,6 +92,12 @@ contract PlannedSafeTxsTest is Test {
             }
             if (entry.operation > uint256(Enum.Operation.DelegateCall)) {
                 revert PlannedSafeTxOperation(i, entry.operation);
+            }
+            if (
+                entry.operation == uint256(Enum.Operation.DelegateCall)
+                    && entry.to != LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY
+            ) {
+                revert PlannedSafeTxDelegateCallTarget(i, entry.to);
             }
             for (uint256 j = 0; j < i; j++) {
                 if (entries[j].chainId == entry.chainId && entries[j].nonce == entry.nonce) {
@@ -223,8 +236,16 @@ contract PlannedSafeTxsTest is Test {
         expectMismatch(entry);
 
         entry = zerogOwnerAddition();
+        entry.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
         entry.operation = uint256(Enum.Operation.DelegateCall);
         expectMismatch(entry);
+    }
+
+    function testRefusesADelegateCallToAnotherContract() external {
+        Entry memory entry = zerogOwnerAddition();
+        entry.operation = uint256(Enum.Operation.DelegateCall);
+        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxDelegateCallTarget.selector, 0, entry.to));
+        this.check(one(entry));
     }
 
     function testRefusesTheSameTransactionOnAnotherChain() external {

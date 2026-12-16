@@ -154,12 +154,12 @@ transaction makes send a notice instead of a page.
 
 1. Dispatch the script's dry run and take the transaction from its artifact.
 2. In a PR, add it to `transactions`: `chainId`, `safe`, `nonce`, `to`, `value`
-   (decimal string), `data`, `operation` (0 CALL, 1 DELEGATECALL) and
-   `safeTxHash`. The gas and refund fields are zero, as the Transaction Builder
-   proposes them. `test/PlannedSafeTxs.t.sol` fails unless the Safe v1.4.1 code
-   computes that `safeTxHash` from those fields at that Safe and chain, the Safe
-   is the chain's token-owner Safe, and no other entry takes the same nonce on
-   that chain.
+   (decimal string), `data`, `operation` (0 CALL, 1 DELEGATECALL, only to
+   MultiSendCallOnly v1.4.1) and `safeTxHash`. The gas and refund fields are
+   zero, as the Transaction Builder proposes them. `test/PlannedSafeTxs.t.sol`
+   fails unless the Safe v1.4.1 code computes that `safeTxHash` from those
+   fields at that Safe and chain, the Safe is the chain's token-owner Safe, and
+   no other entry takes the same nonce on that chain.
 3. Merge, and wait until the exporter publishes `admin_planned_safe_tx` for the
    entry. It reads `main` through GitHub's raw file cache, so this can take
    about 15 minutes.
