@@ -176,12 +176,14 @@ One-time setup, before the first run with `propose` checked:
   in the Safe web app (Settings → Setup → Proposers). Safe's documentation of
   the Queue Service's `delegates` endpoint describes the same registration
   through its API;
-- the `author` and `verify` jobs read the queue without a key. The first dry run
-  confirms the Safe services answer keyless reads from the CI runners. If it
-  fails with "Keyless read refused or rate-limited by the Safe Queue Service",
-  add a read-only Safe API key, not the one in `safe-proposer`, as the
-  repository secret `SAFE_API_READ_KEY`: both jobs send it to the Safe Queue
-  Service when it is set.
+- the `author` and `verify` jobs read the queue without a key unless the
+  repository secret `SAFE_API_READ_KEY` is set. The first dry run confirms the
+  Safe services answer keyless reads from the CI runners. If it fails with
+  "Keyless read refused or rate-limited by the Safe Queue Service", add a
+  read-only Safe API key, not the one in `safe-proposer`, as the repository
+  secret `SAFE_API_READ_KEY`: both jobs pass it to `script/safe-queue.sh` as
+  `SAFE_API_KEY`, which the script sends to the Safe Queue Service. A run by
+  hand sets `SAFE_API_KEY` itself.
 
 ## License
 
