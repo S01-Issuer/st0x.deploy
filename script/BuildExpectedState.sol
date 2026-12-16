@@ -318,9 +318,7 @@ contract BuildExpectedState is Script {
         address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
         string[] memory rows = new string[](3);
         rows[0] = beaconBindingJson(
-            string.concat(at, "0"),
-            LibStoxConfig.RECEIPT_BEACON_NAME,
-            beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
+            string.concat(at, "0"), LibStoxConfig.RECEIPT_BEACON_NAME, beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
         rows[1] = beaconBindingJson(
             string.concat(at, "1"),
