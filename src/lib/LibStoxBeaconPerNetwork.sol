@@ -15,9 +15,10 @@ library LibStoxBeaconPerNetwork {
     /// @notice The chain ids of `LibStoxDeployNetworks.deploymentNetworks()`, in the same order.
     /// @return The chain ids.
     function chainIds() internal pure returns (uint256[] memory) {
-        return LibRainDeploy.networkChainIds(
-            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
-        );
+        return
+            LibRainDeploy.networkChainIds(
+                LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
+            );
     }
 
     /// @notice One entry per chain in `chainIds()`: that chain's live beacon at `slot`, its code hash, the
