@@ -14,7 +14,9 @@
 # the status in STUB_DIR/post-status-<n>, 201 by default, and stored when it is
 # 201 or STUB_DIR/post-stored-<n> exists; it fails in transit, with the curl
 # exit code in STUB_DIR/post-curl-exit-<n>, when that exists, and is then stored
-# only when STUB_DIR/post-stored-<n> exists. A proposal reads back
+# only when STUB_DIR/post-stored-<n> exists. Each POST keeps the record of
+# proposals in the directory above STUB_DIR, as it stands while the POST runs,
+# as STUB_DIR/proposals-at-post-<n>.json. A proposal reads back
 # under the hash STUB_DIR/hash-<nonce> holds for its nonce, or as
 # STUB_DIR/readback.json when that exists.
 
@@ -75,6 +77,9 @@ case "${method} ${url}" in
   "POST "*"/api/v1/multisig-transactions")
     n=$(find "${STUB_DIR}" -maxdepth 1 -name 'post-attempt-*' | wc -l | tr -d ' ')
     touch "${STUB_DIR}/post-attempt-${n}"
+    if [[ -f "${STUB_DIR}/../proposals.json" ]]; then
+      cp "${STUB_DIR}/../proposals.json" "${STUB_DIR}/proposals-at-post-${n}.json"
+    fi
     status=$(cat "${STUB_DIR}/post-status-${n}" 2>/dev/null || echo 201)
     if [[ -f "${STUB_DIR}/post-curl-exit-${n}" ]]; then
       status=000
