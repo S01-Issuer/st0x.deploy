@@ -21,6 +21,11 @@ contract StoxSafeBundleScriptHarness is StoxSafeBundleScript {
         return bytes(sQueueFile).length > 0 ? sQueueFile : super.queueFile();
     }
 
+    /// @return The queue file of the default hook.
+    function defaultQueueFile() external view returns (string memory) {
+        return super.queueFile();
+    }
+
     function safe() internal view override returns (Safe) {
         return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
     }
