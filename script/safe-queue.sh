@@ -72,8 +72,8 @@ get() {
     cat "$3" >&2 || true
     if [[ "${status}" =~ ^(401|403|429)$ ]]; then
       if [[ "$1" == "${queue_service_name}" ]] && ! grep -q '^Authorization:' "${headers}"; then
-        echo "Keyless read refused or rate-limited by $1: rerun later, or give the run a read-only" \
-          "SAFE_API_KEY (README)." >&2
+        echo "Keyless read refused or rate-limited by $1: rerun later, or give the run a read-only Safe" \
+          "API key: SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI (README)." >&2
       else
         echo "Read refused or rate-limited by $1: rerun later." >&2
       fi

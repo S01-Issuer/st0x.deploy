@@ -388,13 +388,21 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// A read without `SAFE_API_KEY` that the service refuses or rate-limits says so, so that a dry run shows
-    /// whether keyless reads work from where it runs.
+    /// whether keyless reads work from where it runs, and names the key for a run by hand and the secret for CI.
     function testARefusedKeylessReadSaysSo() external {
         prepare("keyless", false);
         string[2] memory statuses = ["401", "429"];
         for (uint256 i = 0; i < statuses.length; i++) {
             vm.writeFile(string.concat(stub("keyless"), "/queue-status"), statuses[i]);
-            assertRefused(readQueueWithoutKey("keyless"), "Keyless read refused or rate-limited");
+            Vm.FfiResult memory result = readQueueWithoutKey("keyless");
+            assertRefused(result, "Keyless read refused or rate-limited");
+            assertTrue(
+                vm.contains(
+                    string(result.stderr),
+                    "SAFE_API_KEY by hand, the repository secret SAFE_API_READ_KEY in CI (README)."
+                ),
+                string(result.stderr)
+            );
         }
     }
 
