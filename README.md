@@ -179,7 +179,9 @@ One-time setup, before the first run with `propose` checked:
 - the `author` and `verify` jobs read the queue without a key. The first dry run
   confirms the Safe services answer keyless reads from the CI runners. If it
   fails with "Keyless read refused or rate-limited by the Safe Queue Service",
-  give those jobs a read-only Safe API key held outside `safe-proposer`.
+  add a read-only Safe API key, not the one in `safe-proposer`, as the
+  repository secret `SAFE_API_READ_KEY`: both jobs send it to the Safe Queue
+  Service when it is set.
 
 ## License
 
