@@ -54,7 +54,8 @@ on:
 # everything against the live chain and queue (`verify`, which runs every
 # pending script with `ffi` on), and, from a later step that runs only when
 # that succeeded, outputs a sha256 over the summary and part files it verified.
-# `verified` lists the chains with a digest. `propose` runs
+# `verified` lists the chains with a digest. `propose` refuses a verification
+# from another attempt of the run, as "Re-run failed jobs" would reuse it. `propose` runs
 # for those chains only, on another fresh runner, in the `safe-proposer`
 # environment, which holds the proposer key and the Safe API key: it downloads
 # the same artifact, refuses unless its files have that digest, reads the queue
@@ -260,6 +261,12 @@ jobs:
       digest-robinhood: ${{ steps.digest.outputs.digest-robinhood }}
       digest-bsc: ${{ steps.digest.outputs.digest-bsc }}
       digest-zerog: ${{ steps.digest.outputs.digest-zerog }}
+      attempt-base: ${{ steps.digest.outputs.attempt-base }}
+      attempt-ethereum: ${{ steps.digest.outputs.attempt-ethereum }}
+      attempt-hyperevm: ${{ steps.digest.outputs.attempt-hyperevm }}
+      attempt-robinhood: ${{ steps.digest.outputs.attempt-robinhood }}
+      attempt-bsc: ${{ steps.digest.outputs.attempt-bsc }}
+      attempt-zerog: ${{ steps.digest.outputs.attempt-zerog }}
     env:
       NETWORK: ${{ matrix.network }}
       BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
@@ -320,7 +327,10 @@ jobs:
             echo "::error::The files in ${DIR} do not have the digest verification printed."
             exit 1
           fi
-          echo "digest-${NETWORK}=${DIGEST}" >>"${GITHUB_OUTPUT}"
+          {
+            echo "digest-${NETWORK}=${DIGEST}"
+            echo "attempt-${NETWORK}=${GITHUB_RUN_ATTEMPT}"
+          } >>"${GITHUB_OUTPUT}"
   verified:
     name: Chains verified
     needs: verify
@@ -371,6 +381,16 @@ jobs:
       BSC_RPC_URL: ${{ secrets.RPC_URL_BSC_FORK }}
       ZEROG_RPC_URL: ${{ secrets.RPC_URL_ZEROG_FORK }}
     steps:
+      # "Re-run failed jobs" runs this job again with the outputs of a `verify`
+      # from an earlier attempt, which simulated the transactions then.
+      - name: Refuse a verification from another attempt
+        env:
+          VERIFIED_ATTEMPT: ${{ needs.verify.outputs[format('attempt-{0}', matrix.network)] }}
+        run: |
+          if [[ "${VERIFIED_ATTEMPT}" != "${GITHUB_RUN_ATTEMPT}" ]]; then
+            echo "::error title=${NETWORK}: not proposed::Verified in attempt ${VERIFIED_ATTEMPT:-none} of this run, not in this attempt (${GITHUB_RUN_ATTEMPT}). Dispatch a new run of the workflow instead of re-running jobs of this one."
+            exit 1
+          fi
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
           persist-credentials: false
