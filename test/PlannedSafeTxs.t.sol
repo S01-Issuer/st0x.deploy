@@ -11,6 +11,9 @@ import {LibSafeTx, SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
 
 import {LibSafeInvariants, UnsupportedChainForTokenOwnerSafe} from "../src/lib/LibSafeInvariants.sol";
 
+/// @notice The file's top level is not exactly `version` and a `transactions` array.
+error PlannedSafeTxsShape();
+
 /// @notice The file's `version` is not one this test reads.
 /// @param version The declared version.
 error PlannedSafeTxsVersion(uint256 version);
@@ -80,6 +83,9 @@ contract PlannedSafeTxsTest is Test {
     /// @notice Checks every entry of `json` and returns how many there are.
     /// @dev External so a test can expect its revert.
     function check(string memory json) external returns (uint256) {
+        if (vm.parseJsonKeys(json, "$").length != 2 || !vm.keyExistsJson(json, ".transactions")) {
+            revert PlannedSafeTxsShape();
+        }
         uint256 version = vm.parseJsonUint(json, ".version");
         if (version != VERSION) revert PlannedSafeTxsVersion(version);
         uint256 count = 0;
@@ -214,6 +220,22 @@ contract PlannedSafeTxsTest is Test {
         assertEq(this.check(one(zerogOwnerAddition())), 1);
     }
 
+    function testAcceptsOneNonceOnTwoChains() external {
+        Entry[] memory entries = new Entry[](2);
+        entries[0] = zerogOwnerAddition();
+        entries[1] = zerogOwnerAddition();
+        entries[1].chainId = LibSafeInvariants.ETHEREUM_CHAIN_ID;
+        entries[1].safeTxHash = hashOf(entries[1]);
+        assertEq(this.check(file(entries)), 2);
+    }
+
+    function testAcceptsTwoNoncesOnOneChain() external {
+        Entry[] memory entries = new Entry[](2);
+        entries[0] = zerogOwnerAddition();
+        entries[1] = nextNonce();
+        assertEq(this.check(file(entries)), 2);
+    }
+
     function testRefusesEachChangedField() external {
         Entry memory entry = zerogOwnerAddition();
         entry.safeTxHash = bytes32(uint256(entry.safeTxHash) ^ 1);
@@ -234,18 +256,15 @@ contract PlannedSafeTxsTest is Test {
         entry = zerogOwnerAddition();
         entry.data[entry.data.length - 1] ^= 0x01;
         expectMismatch(entry);
-
-        entry = zerogOwnerAddition();
-        entry.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
-        entry.operation = uint256(Enum.Operation.DelegateCall);
-        expectMismatch(entry);
     }
 
-    function testRefusesADelegateCallToAnotherContract() external {
+    function testRefusesAChangedOperation() external {
         Entry memory entry = zerogOwnerAddition();
+        entry.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+        entry.safeTxHash = hashOf(entry);
+        assertEq(this.check(one(entry)), 1);
         entry.operation = uint256(Enum.Operation.DelegateCall);
-        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxDelegateCallTarget.selector, 0, entry.to));
-        this.check(one(entry));
+        expectMismatch(entry);
     }
 
     function testRefusesTheSameTransactionOnAnotherChain() external {
@@ -255,11 +274,28 @@ contract PlannedSafeTxsTest is Test {
         expectMismatch(entry);
     }
 
+    function testNamesTheMismatchedEntryAndBothHashes() external {
+        Entry memory bad = nextNonce();
+        bytes32 computed = bad.safeTxHash;
+        bad.safeTxHash = ZEROG_OWNER_ADDITION_SAFE_TX_HASH;
+        vm.expectRevert(
+            abi.encodeWithSelector(PlannedSafeTxHashMismatch.selector, 1, ZEROG_OWNER_ADDITION_SAFE_TX_HASH, computed)
+        );
+        this.check(secondBad(bad));
+    }
+
+    function testRefusesADelegateCallToAnotherContract() external {
+        Entry memory bad = nextNonce();
+        bad.operation = uint256(Enum.Operation.DelegateCall);
+        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxDelegateCallTarget.selector, 1, bad.to));
+        this.check(secondBad(bad));
+    }
+
     function testRefusesAnotherSafe() external {
-        Entry memory entry = zerogOwnerAddition();
-        entry.safe = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE;
-        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxNotTokenOwnerSafe.selector, 0, entry.safe));
-        this.check(one(entry));
+        Entry memory bad = nextNonce();
+        bad.safe = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE;
+        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxNotTokenOwnerSafe.selector, 1, bad.safe));
+        this.check(secondBad(bad));
     }
 
     function testRefusesAnUnsupportedChain() external {
@@ -270,26 +306,50 @@ contract PlannedSafeTxsTest is Test {
     }
 
     function testRefusesAnOperationAboveDelegateCall() external {
-        Entry memory entry = zerogOwnerAddition();
-        entry.operation = 2;
-        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxOperation.selector, 0, 2));
-        this.check(one(entry));
+        Entry memory bad = nextNonce();
+        bad.operation = 2;
+        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxOperation.selector, 1, 2));
+        this.check(secondBad(bad));
     }
 
-    function testRefusesTwoEntriesAtOneNonce() external {
-        Entry[] memory entries = new Entry[](2);
-        entries[0] = zerogOwnerAddition();
-        entries[1] = zerogOwnerAddition();
+    function testRefusesTwoTransactionsAtOneNonce() external {
+        Entry memory bad = zerogOwnerAddition();
+        bad.value = 1;
+        bad.safeTxHash = hashOf(bad);
         vm.expectRevert(
             abi.encodeWithSelector(
                 PlannedSafeTxNonceTaken.selector, 1, LibSafeInvariants.ZEROG_CHAIN_ID, ZEROG_OWNER_ADDITION_NONCE
             )
         );
-        this.check(file(entries));
+        this.check(secondBad(bad));
     }
 
     function testRefusesAnotherVersion() external {
         vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxsVersion.selector, 2));
         this.check("{\"version\":2,\"transactions\":[]}");
+    }
+
+    function testRefusesAFileWithoutTheTransactionsArray() external {
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1,\"transaction\":[]}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1,\"transactions\":[],\"other\":0}");
+    }
+
+    /// @dev The 0G owner addition one nonce later, with its own hash.
+    function nextNonce() internal returns (Entry memory entry) {
+        entry = zerogOwnerAddition();
+        entry.nonce = ZEROG_OWNER_ADDITION_NONCE + 1;
+        entry.safeTxHash = hashOf(entry);
+    }
+
+    /// @dev A file whose first entry is valid and whose second is `bad`.
+    function secondBad(Entry memory bad) internal pure returns (string memory) {
+        Entry[] memory entries = new Entry[](2);
+        entries[0] = zerogOwnerAddition();
+        entries[1] = bad;
+        return file(entries);
     }
 }
