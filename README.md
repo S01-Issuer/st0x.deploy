@@ -164,8 +164,8 @@ record into the fewest Safe transactions that fit the chain's gas limit, so the
 owners sign once per transaction instead of once per migration. Actions →
 `manual-propose-pending-bundles` runs it for one network or `all`.
 
-With `propose` checked, the workflow also proposes the verified transactions
-to each chain's Safe from the `safe-proposer` environment.
+With `propose` checked, the workflow also proposes the verified transactions to
+each chain's Safe from the `safe-proposer` environment.
 
 One-time setup, before the first run with `propose` checked:
 
