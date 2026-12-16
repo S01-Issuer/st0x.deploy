@@ -37,10 +37,12 @@
 # re-authors and re-executes every proposal against the live chain and that
 # queue. `verify` takes minutes, so it then reads the nonce and queue again,
 # refuses again on any difference, and runs `checkProposal(string)` on that
-# fresh read; only then does it use the key. Neither combiner run gets a key in
-# its environment, but a process it starts can still read the environment this
-# script was started with, and write to the files and the job's environment:
-# hence --verify-only in a job without the secrets. Each proposal is read back
+# fresh read; only then does it use the key, signing every transaction, and it
+# reads the nonce and queue once more right before the first POST, refusing on
+# any difference. Neither combiner run gets a key in its environment, but a
+# process it starts can still read the environment this script was started
+# with, and write to the files and the job's environment: hence --verify-only
+# in a job without the secrets. Each proposal is read back
 # from the service after its POST, whatever the POST answered: one that reads
 # back is proposed; one that does not is refused when the POST answered a 4xx
 # other than 409, and of unknown state otherwise. It stops at the first proposal
@@ -334,15 +336,14 @@ field() {
   jq -r --argjson k "$2" ".$1[\$k]" "${summary}"
 }
 
+# Every proposal is signed before the first POST, so the nonce and queue are
+# read for the last time right before it.
 zero=0x0000000000000000000000000000000000000000
 for ((k = 0; k < parts; k++)); do
-  nonce=$(field partNonces "${k}")
-  hash=$(field partSafeTxHashes "${k}")
-
   # The proposal is the summary's fields that `checkProposal` checked, the Safe
   # hashing them to the summary's hash, taken from the summary file itself: the
   # data never passes through a command argument, which Linux caps at 128 KiB.
-  signature=$(with_key 'proposerSignature(bytes32)' "${hash}")
+  signature=$(with_key 'proposerSignature(bytes32)' "$(field partSafeTxHashes "${k}")")
   jq --argjson k "${k}" --arg signature "${signature}" --arg zero "${zero}" \
     --arg notes "ST0x pending migrations $((k + 1)) of ${parts}" --arg originUrl "${PROPOSAL_ORIGIN_URL:-}" '
     {
@@ -351,14 +352,19 @@ for ((k = 0; k < parts; k++)); do
       refundReceiver: $zero, nonce: .partNonces[$k], signatures: [$signature], originName: "st0x.deploy",
       notes: $notes
     } + (if $originUrl == "" then {} else {originUrl: $originUrl} end)
-  ' "${summary}" >"${work}/proposal.json"
+  ' "${summary}" >"${work}/proposal-${k}.json"
+done
+read_live_queue "${dir}/safe-queue-post.json"
 
+for ((k = 0; k < parts; k++)); do
+  nonce=$(field partNonces "${k}")
+  hash=$(field partSafeTxHashes "${k}")
   record "${nonce}" "${hash}"
 
   # A POST that fails, in transit or with an error status, may still have stored
   # the proposal, so its state is read back either way.
   rm -f "${work}/response.json"
-  if status=$(request POST "${api}/api/v1/multisig-transactions" "${work}/proposal.json"); then
+  if status=$(request POST "${api}/api/v1/multisig-transactions" "${work}/proposal-${k}.json"); then
     answer="the service answered HTTP ${status}"
   else
     answer="curl failed"
