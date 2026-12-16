@@ -70,10 +70,10 @@ integrity = "8588945e7203b678d0c8948c4e24f87b8f6847fbc5b2653e9752a00b5bf64acb"
 
 [[dependencies]]
 name = "rain-lib-leakybucket"
-version = "0.5.5"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-lib-leakybucket/0_5_5_18-11-2026_12:44:53_rain.lib.zip"
-checksum = "396ae5372fa3ce5cae1c49bc29d452b00f3fa649a5e79d87c1ab9bed2ad6b553"
-integrity = "2cfab874a14cf9acb04d974f96d6fff4690dc1d71d553355351d3a0f96588cec"
+version = "0.5.6"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-lib-leakybucket/0_5_6_16-12-2026_11:17:16_rain.lib.zip"
+checksum = "b1da56e834c968ba00d79e215174632508f61de4eff075262d5d9c4dc5caf168"
+integrity = "a8b3a2ce875a31089c09c35605ef19509d35f423ab1af4e906ca61a83eb44178"
 
 [[dependencies]]
 name = "rain-lib-memkv"
