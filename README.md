@@ -169,9 +169,9 @@ to each chain's Safe from the `safe-proposer` environment.
 
 One-time setup, before the first run with `propose` checked:
 
-- the `safe-proposer` environment, restricted to `main` with required reviewers,
-  holding `SAFE_PROPOSER_PRIVATE_KEY` (the proposer key) and `SAFE_API_KEY` (a
-  key from https://developer.safe.global);
+- the `safe-proposer` environment, restricted to `main` with required reviewers
+  and "Prevent self-reviews" on, holding `SAFE_PROPOSER_PRIVATE_KEY` (the
+  proposer key) and `SAFE_API_KEY` (a key from https://developer.safe.global);
 - on each chain's Safe, an owner adds the proposer key's address as a proposer
   in the Safe web app (Settings → Setup → Proposers). Safe's documentation of
   the Queue Service's `delegates` endpoint describes the same registration
