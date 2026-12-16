@@ -341,7 +341,11 @@ contract Build is Script, StoxDeploySuites {
     /// @notice The key and artifact path each released lib is emitted with,
     /// index-aligned with `contractNames()`. Contracts with no candidate carry
     /// only those two fields.
-    function releasedTemplates(DeploySuite[] memory suites, DeploySuite[] memory factory) internal view returns (DeploySuite[] memory) {
+    function releasedTemplates(DeploySuite[] memory suites, DeploySuite[] memory factory)
+        internal
+        view
+        returns (DeploySuite[] memory)
+    {
         DeploySuite[] memory shards = underlyingSnapshotShardSuites();
         DeploySuite[] memory templates = new DeploySuite[](18 + shards.length + factory.length);
         templates[0] = suites[1];
