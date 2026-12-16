@@ -24,7 +24,7 @@ on:
         type: boolean
         default: false
       allow_partial_at:
-        description: 'Also propose a chain whose authoring stopped after some transactions, only if it stopped at this script (the path the dry run names, e.g. script/<name>.s.sol); empty proposes no partial chain'
+        description: 'Also propose the one chain whose authoring stopped after some transactions at this stop: its network and the script the dry run names, as <network>:script/<name>.s.sol; any other chain that stopped is refused, and empty proposes no partial chain'
         required: false
         type: string
         default: ''
@@ -41,11 +41,13 @@ on:
 # which records the commit it ran on and `RAINIX_SHA`. A chain whose authoring
 # stopped at a script that refused gets a warning. A fault in a script can stop
 # authoring as a refusal does, so such a chain is proposed only when
-# `allow_partial_at` names the script it stopped at.
+# `allow_partial_at` names that chain and the script it stopped at
+# (`<network>:<script>`): every chain's line holds the same scripts, and one
+# stop read is not another chain's.
 #
 # `gate`, only with `propose: true`, lists the chains whose artifact holds a
 # transaction to propose, leaving out with an error, as a failed author leg, a
-# chain that stopped at a script `allow_partial_at` does not name.
+# chain whose stop `allow_partial_at` does not name.
 #
 # `verify` runs for those chains, with no environment and no secret beyond the
 # RPC: on a fresh runner it downloads the chain's artifact, refuses if the
@@ -195,7 +197,8 @@ jobs:
           pattern: pending-bundles-*
           path: ${{ runner.temp }}/authored
       # A chain whose authoring stopped after some transactions is listed only
-      # when `allow_partial_at` names the script it stopped at; any other is
+      # when `allow_partial_at` is `<network>:<script>` for that chain and the
+      # script it stopped at; any other is
       # left out with an error, as a failed author leg is, and fails the run
       # once the list is written, so the other chains still go on.
       - name: Networks with a transaction to propose
@@ -216,8 +219,8 @@ jobs:
             if [[ "${PARTS}" == "0" ]]; then
               continue
             fi
-            if [[ -n "${STOPPED}" && "${STOPPED}" != "${ALLOW_PARTIAL_AT}" ]]; then
-              echo "::error title=${NETWORK}: not proposed::Authoring stopped at ${STOPPED} after ${PARTS} transaction(s), and allow_partial_at does not name it. Read the stop on this run's page, then rerun with allow_partial_at set to it to propose the transactions before it."
+            if [[ -n "${STOPPED}" && "${NETWORK}:${STOPPED}" != "${ALLOW_PARTIAL_AT}" ]]; then
+              echo "::error title=${NETWORK}: not proposed::Authoring stopped at ${STOPPED} after ${PARTS} transaction(s), and allow_partial_at does not name this stop. Read the stop on this run's page, then rerun with allow_partial_at set to ${NETWORK}:${STOPPED} to propose the transactions before it."
               REFUSED+=" ${NETWORK}"
               continue
             fi
@@ -233,14 +236,14 @@ jobs:
         env:
           REFUSED: ${{ steps.networks.outputs.refused }}
         run: |
-          echo "::error::Not proposed, authoring stopped at a script allow_partial_at does not name: ${REFUSED}."
+          echo "::error::Not proposed, allow_partial_at does not name where authoring stopped: ${REFUSED}."
           exit 1
   verify:
     name: Verify (${{ matrix.network }})
     needs: [plan, gate]
     # Only the chains `gate` lists, also when it failed for a chain it left
     # out: a chain whose authoring failed, that has nothing to propose, or
-    # that stopped at a script `allow_partial_at` does not name, is never
+    # whose stop `allow_partial_at` does not name, is never
     # verified or proposed.
     if: ${{ !cancelled() && inputs.propose && needs.gate.outputs.networks != '' && needs.gate.outputs.networks != '[]' }}
     runs-on: ubuntu-latest

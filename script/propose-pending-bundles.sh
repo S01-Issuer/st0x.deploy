@@ -8,7 +8,8 @@
 # Safe web app) of one of the Safe's owners. A delegate's signature proposes
 # only: it is not a confirmation.
 #
-# Usage: script/propose-pending-bundles.sh [--allow-partial-at <script>]
+# Usage: script/propose-pending-bundles.sh
+#          [--allow-partial-at <rpc-url-or-alias>:<script>]
 #          [--verify-only | --verified --expect-digest <sha256>]
 #          <rpc-url-or-alias> <dir>
 #
@@ -22,9 +23,11 @@
 # files in <dir> have the digest --expect-digest gives, and does the rest.
 #
 # A summary whose authoring stopped at a script after some transactions is not
-# proposed unless --allow-partial-at names that script (the summary's
-# `stoppedAt`): a fault in a script can stop authoring as its pre-flight
-# refusing does, so a person reads the stop first, and accepts that stop only. A
+# proposed unless --allow-partial-at names that stop: the <rpc-url-or-alias>
+# argument, a colon and the script (the summary's `stoppedAt`), as in
+# `zerog:script/<name>.s.sol`. A fault in a script can stop authoring as its
+# pre-flight refusing does, and every chain's line holds the same scripts, so a
+# person reads the stop on one chain first, and accepts that stop only. A
 # summary that did not stop is proposed whatever the flag names.
 #
 # A summary with a transaction that sends value is refused before any check or
@@ -67,8 +70,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--allow-partial-at <script>] [--verify-only | --verified --expect-digest <sha256>]" \
-    "<rpc-url-or-alias> <dir>" >&2
+  echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
+    "[--verify-only | --verified --expect-digest <sha256>] <rpc-url-or-alias> <dir>" >&2
   exit 2
 }
 allow_partial_at=""
@@ -136,14 +139,14 @@ if [[ "${parts}" == "0" ]]; then
   fi
   exit 0
 fi
-if [[ -n "${stopped}" && "${stopped}" != "${allow_partial_at}" ]]; then
+if [[ -n "${stopped}" && "${rpc}:${stopped}" != "${allow_partial_at}" ]]; then
   stop=$("${here}/pending-bundles-summary.sh" --stop-line "${dir}")
   message="Authoring on chain ${chain_id} stopped after ${parts} transaction(s)"
   if [[ -n "${allow_partial_at}" ]]; then
     message+=", not at ${allow_partial_at}, the stop accepted"
   fi
   message+=". ${stop}. A fault in a script can stop authoring as a refusal does, so nothing is proposed."
-  message+=" Read the stop, then rerun with --allow-partial-at ${stopped} (the workflow's allow_partial_at)"
+  message+=" Read the stop, then rerun with --allow-partial-at ${rpc}:${stopped} (the workflow's allow_partial_at)"
   message+=" to propose the transactions before it."
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
     echo "::error title=Chain ${chain_id}: authoring stopped::${message}"
