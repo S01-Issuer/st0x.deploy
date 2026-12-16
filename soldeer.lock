@@ -63,10 +63,10 @@ integrity = "5bb27b32af5b741179e35a1dad5dbfee4ed2488b86e3dd69adfec252e4a4d7ed"
 
 [[dependencies]]
 name = "rain-intorastring"
-version = "0.1.5"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-intorastring/0_1_5_18-11-2026_18:59:17_rain.zip"
-checksum = "88142790d681d824015ff88c4414b16027975b7c8aef3230fd8701b360f3330d"
-integrity = "cde0233ecd88f7cc2a1df05a40c6a8b4b123ce8894dbacbf5e8d3afba2666873"
+version = "0.1.6"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-intorastring/0_1_6_15-12-2026_12:57:51_rain.zip"
+checksum = "092edd6d0f01c9f9319cb46705b1b427f14cdfb4b114cb5a66a128c5fec60163"
+integrity = "8588945e7203b678d0c8948c4e24f87b8f6847fbc5b2653e9752a00b5bf64acb"
 
 [[dependencies]]
 name = "rain-lib-leakybucket"

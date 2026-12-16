@@ -31,7 +31,7 @@ import {
     BYTECODE_HASH as DECIMAL_FLOAT_BYTECODE_HASH
 } from "rain-math-float-deploy-0.1.14/src/generated/0_1_6/DecimalFloat.sol";
 import {LibDecimalFloat, Float} from "rain-math-float-0.3.14/src/lib/LibDecimalFloat.sol";
-import {LibIntOrAString, IntOrAString} from "rain-intorastring-0.1.5/src/lib/LibIntOrAString.sol";
+import {LibIntOrAString, IntOrAString} from "rain-intorastring-0.1.6/src/lib/LibIntOrAString.sol";
 
 import {St0xAttestSubParser} from "src/concrete/St0xAttestSubParser.sol";
 import {LibSt0xAttestContext, CONTEXT_ATTESTATION_ROWS} from "src/lib/LibSt0xAttestContext.sol";
