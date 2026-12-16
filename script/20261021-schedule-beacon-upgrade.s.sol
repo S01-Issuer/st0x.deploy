@@ -6,8 +6,8 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.56/src/abstract/SafeBundleScript.sol";
-import {SafeTx} from "rain-deploy-0.1.56/src/lib/LibSafeTx.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.61/src/abstract/SafeBundleScript.sol";
+import {SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {ICorporateActionsV1} from "../src/interface/ICorporateActionsV1.sol";
@@ -40,23 +40,23 @@ error OperationNotPendingInsideDelay(bytes32 id);
 /// @dev Salt of the beacon batch.
 bytes32 constant BEACON_UPGRADE_SALT = keccak256("st0x.beacon-upgrade.1");
 
-/// @dev The corporate-actions facet the new vault implementation pins (release 0.1.32).
-address constant BEACON_UPGRADE_FACET = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_0_1_32;
+/// @dev The corporate-actions facet the new vault implementation pins (release 0.1.34).
+address constant BEACON_UPGRADE_FACET = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_0_1_34;
 
 /// @dev The facet's runtime codehash.
-bytes32 constant BEACON_UPGRADE_FACET_CODEHASH = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_0_1_32;
+bytes32 constant BEACON_UPGRADE_FACET_CODEHASH = LibProdDeployV4.STOX_CORPORATE_ACTIONS_FACET_CODEHASH_0_1_34;
 
-/// @dev The receipt-vault implementation the vault beacon moves to (release 0.1.32).
-address constant BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_32;
-
-/// @dev Its runtime codehash.
-bytes32 constant BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH = LibProdDeployV4.STOX_RECEIPT_VAULT_CODEHASH_0_1_32;
-
-/// @dev The wrapped-token-vault implementation the wrapper beacon moves to (release 0.1.32).
-address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_32;
+/// @dev The receipt-vault implementation the vault beacon moves to (release 0.1.34).
+address constant BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_34;
 
 /// @dev Its runtime codehash.
-bytes32 constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_0_1_32;
+bytes32 constant BEACON_UPGRADE_RECEIPT_VAULT_CODEHASH = LibProdDeployV4.STOX_RECEIPT_VAULT_CODEHASH_0_1_34;
+
+/// @dev The wrapped-token-vault implementation the wrapper beacon moves to (release 0.1.34).
+address constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_34;
+
+/// @dev Its runtime codehash.
+bytes32 constant BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_CODEHASH = LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_0_1_34;
 
 /// @dev The receipt-vault implementation every in-use receipt-vault beacon serves before the batch (0.1.30).
 address constant BEACON_UPGRADE_RECEIPT_VAULT_FROM_IMPLEMENTATION = LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_30;

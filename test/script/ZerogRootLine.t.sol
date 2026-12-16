@@ -117,7 +117,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     /// tokens as the Safe lands them, the beacon upgrade as on every other chain, every other later migration as the
     /// record alone, one Safe transaction each, and nothing else changes beyond the four created tokens and the beacon
     /// upgrade, which their post-states check: the authoriser grants and the orchestrator roles as the batch leaves
-    /// them, the vault and wrapper beacons on release 0.1.32 and the other beacons on the implementations they served,
+    /// them, the vault and wrapper beacons on release 0.1.34 and the other beacons on the implementations they served,
     /// the vault owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound
     /// to 0G's timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
     function testZerogLineWalksPastTheTokenCreation() external {

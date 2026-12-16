@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.56/src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibMigrationRegistryDeploy.sol";
 import {LibBeaconUpgrade} from "../../../src/lib/LibBeaconUpgrade.sol";
 import {
     BEACON_UPGRADE_FACET,
@@ -20,7 +20,7 @@ import {LibStoxMigrations} from "../../../src/lib/LibStoxMigrations.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestRootLine} from "../../lib/LibTestRootLine.sol";
 import {LibTokenInvariants, NoTokenTableForChain, TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
-import {RUNTIME_CODE as RECEIPT_VAULT_RUNTIME_CODE} from "../../../src/generated/0_1_32/StoxReceiptVault.sol";
+import {RUNTIME_CODE as RECEIPT_VAULT_RUNTIME_CODE} from "../../../src/generated/0_1_34/StoxReceiptVault.sol";
 
 contract LibBeaconUpgradeTest is Test {
     /// The receipt-vault implementation the rollout upgrades to delegatecalls
