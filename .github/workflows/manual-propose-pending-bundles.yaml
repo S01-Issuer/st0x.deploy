@@ -50,7 +50,7 @@ on:
 # chain whose stop `allow_partial_at` does not name.
 #
 # `verify` runs for those chains, with no environment and no secret beyond the
-# RPC: on a fresh runner it downloads the chain's artifact, refuses if the
+# RPC and the optional read-only Safe API key: on a fresh runner it downloads the chain's artifact, refuses if the
 # Safe's nonce or queue moved since authoring, re-authors and re-simulates
 # everything against the live chain and queue (`verify`, which runs every
 # pending script with `ffi` on), and, from a later step that runs only when
@@ -250,7 +250,7 @@ jobs:
     if: ${{ !cancelled() && inputs.propose && needs.gate.outputs.networks != '' && needs.gate.outputs.networks != '[]' }}
     runs-on: ubuntu-latest
     # Reads the repo and public chain and Safe service data; no environment,
-    # so no secret but the RPC ones.
+    # so no secret but the RPC ones and the optional read-only Safe API key.
     permissions:
       contents: read
     strategy:
@@ -304,6 +304,9 @@ jobs:
         id: verify
         env:
           ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+          # Optional: sent to the Safe Queue Service only when the repository
+          # secret is set (README); never to the combiner.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
         run: |
           set -euo pipefail
           FLAGS=()
@@ -312,7 +315,7 @@ jobs:
           fi
           # The scripts run with `ffi` on here, so this step's outputs are
           # never read, and the runner's file commands are not handed to them.
-          env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH \
+          env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH SAFE_API_KEY="${SAFE_API_READ_KEY}" \
             nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" --verify-only "${NETWORK}" "${DIR}" \
             | tee "${RUNNER_TEMP}/verify.log"
       # Only after a successful verification, so a verification that failed
