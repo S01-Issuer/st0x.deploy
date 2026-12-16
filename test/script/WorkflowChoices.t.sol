@@ -232,17 +232,22 @@ contract WorkflowChoicesTest is Test {
         if (!found) revert("no ALL_NETWORKS");
     }
 
-    /// The pending-bundles verify job declares a digest output for each network `all` runs, read from its verify step:
-    /// matrix legs share one set of job outputs, and a network without its own would never reach the keyed job. Only
-    /// one job names an environment, so only the keyed job waits for its reviewers.
+    /// The pending-bundles verify job declares a digest and a run attempt output for each network `all` runs, read
+    /// from its digest step, which runs only once verification succeeded: matrix legs share one set of job outputs,
+    /// and a network without its own would never reach the keyed job. Only one job names an environment, so only the
+    /// keyed job waits for its reviewers.
     function testProposePendingVerifyDeclaresADigestPerNetwork() external view {
         string memory text = vm.readFile(PROPOSE_PENDING);
         string[] memory networks = allNetworks(text);
+        string[2] memory names = ["digest-", "attempt-"];
         for (uint256 i = 0; i < networks.length; i++) {
-            string memory output =
-                string.concat("digest-", networks[i], ": ${{ steps.verify.outputs.digest-", networks[i], " }}");
-            assertTrue(vm.contains(text, output), string.concat("no digest output for ", networks[i]));
+            for (uint256 j = 0; j < names.length; j++) {
+                string memory output =
+                    string.concat(names[j], networks[i], ": ${{ steps.digest.outputs.", names[j], networks[i], " }}");
+                assertTrue(vm.contains(text, output), string.concat("no ", names[j], "output for ", networks[i]));
+            }
         }
+        assertFalse(vm.contains(text, "steps.verify.outputs"), "no output from the step that runs the scripts");
         assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
     }
 
