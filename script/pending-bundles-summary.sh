@@ -9,7 +9,8 @@
 # transactions before signing, plus where authoring
 # stopped, with the script's decoded error, the Safe's queue in the Safe web
 # app, and, once `script/propose-pending-bundles.sh` has run on <dir>, the state
-# of each transaction it proposed (`proposals.json`).
+# of each transaction it proposed (`proposals.json`), one still `posting`, as
+# a run stopped during its POST leaves it, shown as of unknown state.
 #
 # Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
 #        script/pending-bundles-summary.sh --stop-line <dir>
@@ -152,6 +153,7 @@ fi
 if [[ -f "${dir}/proposals.json" ]]; then
   echo
   jq -r '"| Nonce | SafeTxHash | Proposal |", "| --- | --- | --- |",
-    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(.state) |")' "${dir}/proposals.json"
+    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end) |")' \
+    "${dir}/proposals.json"
 fi
 echo
