@@ -387,13 +387,13 @@ contract ProposePendingBundlesTest is Test {
         string[] memory two = new string[](2);
         two[0] = three()[0];
         two[1] = three()[1];
-        ProposePendingBundlesHarness pair = harness("extension-two", two, slots, type(uint256).max);
+        ProposePendingBundlesHarness twoScripts = harness("extension-two", two, slots, type(uint256).max);
         for (uint256 i = 0; i < 2; i++) {
             sMocks[i].setRewrite(true);
             sMocks[i].setBurner(sMocks[0].burner());
         }
-        pair.setBudget(budget);
-        pair.run();
+        twoScripts.setBudget(budget);
+        twoScripts.run();
         uint256 bAfterA = vm.parseJsonUintArray(summary("extension-two"), ".partGas")[1];
         vm.revertToState(clean);
 
