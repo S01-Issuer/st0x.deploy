@@ -245,6 +245,27 @@ contract WorkflowChoicesTest is Test {
         assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
     }
 
+    /// The keyed job's first step, before any step holds a key, refuses a verification from another attempt of the
+    /// run: it reads its network's attempt from `verify` through `env` and fails unless it is this attempt.
+    function testProposeRefusesAVerificationFromAnotherAttempt() external view {
+        string memory job = vm.split(vm.readFile(PROPOSE_PENDING), "\n  propose:\n")[1];
+        string memory steps = vm.split(job, "\n    steps:\n")[1];
+        string memory first = vm.split(string.concat("\n", steps), "\n      - ")[1];
+        assertTrue(vm.contains(first, "name: Refuse a verification from another attempt\n"), "first step");
+        assertTrue(
+            vm.contains(
+                first,
+                "env:\n          VERIFIED_ATTEMPT: ${{ needs.verify.outputs[format('attempt-{0}', matrix.network)] }}\n"
+            ),
+            "reads its network's attempt"
+        );
+        assertTrue(
+            vm.contains(first, "if [[ \"${VERIFIED_ATTEMPT}\" != \"${GITHUB_RUN_ATTEMPT}\" ]]; then"), "compares it"
+        );
+        assertTrue(vm.contains(first, "exit 1\n"), "fails");
+        assertFalse(vm.contains(first, "secrets."), "holds no secret");
+    }
+
     function externalAllNetworks(string memory text) external pure returns (string[] memory) {
         return allNetworks(text);
     }
