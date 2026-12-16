@@ -152,24 +152,59 @@ intend to execute. The S01 admin-events exporter reads it from `main` and treats
 an execution whose `safeTxHash` it lists as planned: the changes that
 transaction makes send a notice instead of a page.
 
-1. Dispatch the script's dry run and take the transaction from its artifact.
-2. In a PR, add it to `transactions`: `chainId`, `safe`, `nonce`, `to`, `value`
-   (decimal string), `data`, `operation` (0 CALL, 1 DELEGATECALL, only to
-   MultiSendCallOnly v1.4.1) and `safeTxHash`. The gas and refund fields are
-   zero, as the Transaction Builder proposes them. `test/PlannedSafeTxs.t.sol`
-   fails unless the Safe v1.4.1 code computes that `safeTxHash` from those
-   fields at that Safe and chain, the Safe is the chain's token-owner Safe, and
-   no other entry takes the same nonce on that chain.
+1. Dispatch the script's dry run. Its log prints `Nonce:` and
+   `Bundle SafeTxHash:`: the entry's `nonce` and `safeTxHash`. The dry run
+   replays the Safe's queue first, so the nonce is the one the transaction
+   executes at. The Transaction Builder JSON lists the calls of the bundle:
+   - One call: declare that call, with `operation` 0.
+   - Two or more calls: the Safe executes one DELEGATECALL to MultiSendCallOnly
+     v1.4.1 (`LibSafeTx.bundleTx`). Declare `to`
+     `0x9641d764fc13c8B624c04430C7356C1C7C8102e2`, `value` `"0"`, `operation` 1,
+     and `data` the `multiSend(bytes)` call over the packed calls (for each
+     call: operation, `to`, `value`, data length, data), as
+     `LibSafeTx.encodeMultiSend` builds it. A wrong encoding fails step 2
+     against the logged hash.
+2. In a PR, add it to `transactions` with exactly these keys, each once:
+   `chainId`, `safe`, `nonce`, `to`, `value`, `data`, `operation` and
+   `safeTxHash`. `chainId`, `nonce` and `operation` are JSON numbers, `value` is
+   a decimal string, `data` and `safeTxHash` are lower-case hex, and addresses
+   are checksummed. The gas and refund fields are zero, as the Transaction
+   Builder proposes them. `test/PlannedSafeTxs.t.sol` fails unless the file is
+   in that form, the Safe v1.4.1 code computes that `safeTxHash` from those
+   fields at that Safe and chain, the Safe is the chain's token-owner Safe, no
+   other entry takes the same nonce on that chain, a DELEGATECALL goes only to
+   MultiSendCallOnly v1.4.1, and no call to the Safe itself adds a module or a
+   guard, removes a module, changes the fallback handler or calls `setup`.
 3. Merge, and wait until the exporter publishes `admin_planned_safe_tx` for the
    entry. It reads `main` through GitHub's raw file cache, so this can take
    about 15 minutes.
-4. Propose, sign and execute.
+4. Propose, sign and execute: an owner sends `execTransaction` to the Safe
+   directly.
 
-An execution before step 3, or one whose fields differ from the entry, pages as
-an unplanned admin change. Entries stay in the file after execution. Only one
-transaction per chain and nonce can be declared: when a declared transaction is
-replaced or rejected at its nonce instead of executed, the PR that declares the
-replacement removes its entry.
+The execution still pages as an unplanned admin change when any of these is
+true:
+
+- It runs before step 3, or its fields differ from the entry.
+- It is sent through another contract or a relayer that calls the Safe, not as a
+  direct `execTransaction` call.
+- One of the signatures the Safe checks is not from an owner pinned in
+  `expected-state.json`.
+- It adds an owner who is not pinned there yet. For an owner addition, pin the
+  new owner on `main` first, as for any planned owner change.
+- The exporter cannot read the file for more than twice its read interval.
+
+Entries stay in the file after execution. Only one transaction per chain and
+nonce can be declared:
+
+- If the nonce moves before execution (another transaction executes first),
+  replace the entry's `nonce` and `safeTxHash` in a PR, and wait for step 3
+  again.
+- To abandon a declaration, remove its entry in a PR, and wait until
+  `admin_planned_safe_tx` no longer shows it. If owners already signed it,
+  anyone can still execute it at its nonce: consume that nonce with a rejection
+  (a transaction to the Safe with no data and value 0), declared the same way.
+- When a declared transaction is replaced or rejected at its nonce, the PR that
+  declares the replacement removes its entry.
 
 ### Receipt vault V3 upgrade
 

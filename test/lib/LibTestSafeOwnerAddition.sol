@@ -12,6 +12,21 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 /// @title LibTestSafeOwnerAddition
 /// @notice The token-owner Safe's 2026-12-10 and 2026-12-16 owner additions on a fork at a block before them.
 library LibTestSafeOwnerAddition {
+    /// @notice The 0G Safe's nonce when its first owner addition was queued, the addition's nonce.
+    uint256 internal constant ZEROG_OWNER_ADDITION_NONCE = 7;
+
+    /// @notice The `safeTxHash` the Safe Transaction Service holds for the queued 0G owner addition.
+    bytes32 internal constant ZEROG_OWNER_ADDITION_SAFE_TX_HASH =
+        0x2b0d8e7ed0d9ac0c7a38b9502bd6e6f0ac63268cb04dcf16fea473c02ccbe5d7;
+
+    /// @notice The call data of the queued 0G owner addition: the seventh owner at the pinned threshold.
+    function zerogOwnerAdditionData() internal pure returns (bytes memory) {
+        return abi.encodeCall(
+            OwnerManager.addOwnerWithThreshold,
+            (LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD)
+        );
+    }
+
     /// @notice As the active chain's Safe, `addOwnerWithThreshold` for each pinned added owner, in the order they were
     /// added, at the Safe's own threshold, when the Safe does not hold it yet. A self-call pranked as the Safe, as the
     /// owners' transaction makes it, without a Safe transaction: the nonce and every approved hash stay as the fork has

@@ -5,13 +5,18 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
-import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.58/src/lib/LibSafeTx.sol";
+import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
+import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
+import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
+import {MultiSendCallOnly} from "safe-global-safe-smart-account-1.4.1-3/contracts/libraries/MultiSendCallOnly.sol";
+import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
 
 import {LibSafeInvariants, UnsupportedChainForTokenOwnerSafe} from "../src/lib/LibSafeInvariants.sol";
+import {LibTestSafeOwnerAddition} from "./lib/LibTestSafeOwnerAddition.sol";
 
-/// @notice The file's top level is not exactly `version` and a `transactions` array.
+/// @notice The file is not exactly its canonical form: `version`, a `transactions` array, and in each entry its eight
+/// keys, numbers as JSON numbers, `value` as a decimal string, hashes and `data` in lower case, addresses checksummed.
 error PlannedSafeTxsShape();
 
 /// @notice The file's `version` is not one this test reads.
@@ -33,6 +38,12 @@ error PlannedSafeTxOperation(uint256 index, uint256 operation);
 /// @param index The entry.
 /// @param to The declared target.
 error PlannedSafeTxDelegateCallTarget(uint256 index, address to);
+
+/// @notice An entry calls the Safe itself, directly or inside its MultiSendCallOnly bundle, with a function that breaks
+/// the Safe's lockdown (`LibSafe.assertLockedDown`: no module, no guard, the canonical fallback handler).
+/// @param index The entry.
+/// @param selector The refused function.
+error PlannedSafeTxBreaksLockdown(uint256 index, bytes4 selector);
 
 /// @notice An entry's `safeTxHash` is not the hash its Safe computes for its fields.
 /// @param index The entry.
@@ -56,12 +67,6 @@ contract PlannedSafeTxsTest is Test {
     string internal constant FILE = "planned-safe-txs.json";
 
     uint256 internal constant VERSION = 1;
-
-    /// @notice The 0G owner addition at Safe nonce 7, as the Safe Transaction
-    /// Service holds it (`LibSafeInvariantsZerogTest`).
-    uint256 internal constant ZEROG_OWNER_ADDITION_NONCE = 7;
-    bytes32 internal constant ZEROG_OWNER_ADDITION_SAFE_TX_HASH =
-        0x2b0d8e7ed0d9ac0c7a38b9502bd6e6f0ac63268cb04dcf16fea473c02ccbe5d7;
 
     struct Entry {
         uint256 chainId;
@@ -105,6 +110,8 @@ contract PlannedSafeTxsTest is Test {
             ) {
                 revert PlannedSafeTxDelegateCallTarget(i, entry.to);
             }
+            checkLockdown(i, entry);
+            checkText(json, i, entry);
             for (uint256 j = 0; j < i; j++) {
                 if (entries[j].chainId == entry.chainId && entries[j].nonce == entry.nonce) {
                     revert PlannedSafeTxNonceTaken(i, entry.chainId, entry.nonce);
@@ -116,6 +123,64 @@ contract PlannedSafeTxsTest is Test {
         }
         if (keccak256(vm.parseJson(json)) != keccak256(vm.parseJson(file(entries)))) revert PlannedSafeTxsShape();
         return count;
+    }
+
+    /// @dev Refuses a call to the Safe itself that breaks its lockdown: the entry's own call, or each call of its
+    /// `multiSend` payload.
+    function checkLockdown(uint256 i, Entry memory entry) internal pure {
+        if (entry.operation == uint256(Enum.Operation.Call)) {
+            if (entry.to == entry.safe) refuseLockdownCall(i, entry.data);
+            return;
+        }
+        if (entry.data.length < 4 || bytes4(entry.data) != MultiSendCallOnly.multiSend.selector) return;
+        bytes memory arguments = new bytes(entry.data.length - 4);
+        for (uint256 k = 0; k < arguments.length; k++) {
+            arguments[k] = entry.data[k + 4];
+        }
+        bytes memory packed = abi.decode(arguments, (bytes));
+        // Each call: operation (1 byte), to (20), value (32), data length (32), data.
+        uint256 offset = 0;
+        while (offset + 85 <= packed.length) {
+            address to = address(bytes20(slice(packed, offset + 1, 20)));
+            uint256 length = uint256(bytes32(slice(packed, offset + 53, 32)));
+            bytes memory data = slice(packed, offset + 85, length);
+            if (to == entry.safe) refuseLockdownCall(i, data);
+            offset += 85 + length;
+        }
+    }
+
+    function refuseLockdownCall(uint256 i, bytes memory data) internal pure {
+        if (data.length < 4) return;
+        // casting to 'bytes4' is safe because `data` holds at least four bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        bytes4 selector = bytes4(data);
+        if (
+            selector == ModuleManager.enableModule.selector || selector == ModuleManager.disableModule.selector
+                || selector == GuardManager.setGuard.selector || selector == FallbackManager.setFallbackHandler.selector
+                || selector == Safe.setup.selector
+        ) revert PlannedSafeTxBreaksLockdown(i, selector);
+    }
+
+    function slice(bytes memory data, uint256 start, uint256 length) internal pure returns (bytes memory out) {
+        out = new bytes(length);
+        for (uint256 k = 0; k < length; k++) {
+            out[k] = data[start + k];
+        }
+    }
+
+    /// @dev `vm.parseJson*` decodes hex before the canonical comparison, so letter case is compared on the text as
+    /// written.
+    function checkText(string memory json, uint256 i, Entry memory entry) internal pure {
+        if (
+            !sameText(vm.parseJsonString(json, at(i, ".safeTxHash")), vm.toString(entry.safeTxHash))
+                || !sameText(vm.parseJsonString(json, at(i, ".data")), vm.toString(entry.data))
+                || !sameText(vm.parseJsonString(json, at(i, ".safe")), vm.toString(entry.safe))
+                || !sameText(vm.parseJsonString(json, at(i, ".to")), vm.toString(entry.to))
+        ) revert PlannedSafeTxsShape();
+    }
+
+    function sameText(string memory a, string memory b) internal pure returns (bool) {
+        return keccak256(bytes(a)) == keccak256(bytes(b));
     }
 
     function at(uint256 i, string memory key) internal pure returns (string memory) {
@@ -156,15 +221,12 @@ contract PlannedSafeTxsTest is Test {
         return Entry({
             chainId: LibSafeInvariants.ZEROG_CHAIN_ID,
             safe: safe,
-            nonce: ZEROG_OWNER_ADDITION_NONCE,
+            nonce: LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_NONCE,
             to: safe,
             value: 0,
-            data: abi.encodeCall(
-                OwnerManager.addOwnerWithThreshold,
-                (LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD)
-            ),
+            data: LibTestSafeOwnerAddition.zerogOwnerAdditionData(),
             operation: uint256(Enum.Operation.Call),
-            safeTxHash: ZEROG_OWNER_ADDITION_SAFE_TX_HASH
+            safeTxHash: LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_SAFE_TX_HASH
         });
     }
 
@@ -278,9 +340,14 @@ contract PlannedSafeTxsTest is Test {
     function testNamesTheMismatchedEntryAndBothHashes() external {
         Entry memory bad = nextNonce();
         bytes32 computed = bad.safeTxHash;
-        bad.safeTxHash = ZEROG_OWNER_ADDITION_SAFE_TX_HASH;
+        bad.safeTxHash = LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_SAFE_TX_HASH;
         vm.expectRevert(
-            abi.encodeWithSelector(PlannedSafeTxHashMismatch.selector, 1, ZEROG_OWNER_ADDITION_SAFE_TX_HASH, computed)
+            abi.encodeWithSelector(
+                PlannedSafeTxHashMismatch.selector,
+                1,
+                LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_SAFE_TX_HASH,
+                computed
+            )
         );
         this.check(secondBad(bad));
     }
@@ -319,7 +386,10 @@ contract PlannedSafeTxsTest is Test {
         bad.safeTxHash = hashOf(bad);
         vm.expectRevert(
             abi.encodeWithSelector(
-                PlannedSafeTxNonceTaken.selector, 1, LibSafeInvariants.ZEROG_CHAIN_ID, ZEROG_OWNER_ADDITION_NONCE
+                PlannedSafeTxNonceTaken.selector,
+                1,
+                LibSafeInvariants.ZEROG_CHAIN_ID,
+                LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_NONCE
             )
         );
         this.check(secondBad(bad));
@@ -363,10 +433,75 @@ contract PlannedSafeTxsTest is Test {
         this.check(string.concat("{\"version\":1,\"transactions\":[", entry, "]}"));
     }
 
+    function testRefusesHexInAnotherCase() external {
+        Entry memory entry = zerogOwnerAddition();
+        string memory canonical = toJson(entry);
+        string memory hash = vm.toString(entry.safeTxHash);
+        string memory data = vm.toString(entry.data);
+        string memory safe = vm.toString(entry.safe);
+        string[3] memory changed = [
+            vm.replace(canonical, hash, string.concat("0x", vm.toUppercase(vm.replace(hash, "0x", "")))),
+            vm.replace(canonical, data, string.concat("0x", vm.toUppercase(vm.replace(data, "0x", "")))),
+            vm.replace(
+                canonical, string.concat("\"safe\":\"", safe), string.concat("\"safe\":\"", vm.toLowercase(safe))
+            )
+        ];
+        for (uint256 k = 0; k < changed.length; k++) {
+            vm.expectRevert(PlannedSafeTxsShape.selector);
+            this.check(string.concat("{\"version\":1,\"transactions\":[", changed[k], "]}"));
+        }
+    }
+
+    function testRefusesEachLockdownCallDirectlyAndInABundle() external {
+        address safe = LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        bytes[5] memory calls = [
+            abi.encodeCall(ModuleManager.enableModule, (address(0xbeef))),
+            abi.encodeCall(ModuleManager.disableModule, (address(0x1), address(0xbeef))),
+            abi.encodeCall(GuardManager.setGuard, (address(0xbeef))),
+            abi.encodeCall(FallbackManager.setFallbackHandler, (address(0xbeef))),
+            abi.encodeWithSelector(Safe.setup.selector)
+        ];
+        for (uint256 k = 0; k < calls.length; k++) {
+            Entry memory direct = nextNonce();
+            direct.data = calls[k];
+            direct.safeTxHash = hashOf(direct);
+            vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBreaksLockdown.selector, 1, bytes4(calls[k])));
+            this.check(secondBad(direct));
+
+            Entry memory bundle = nextNonce();
+            bundle.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+            bundle.operation = uint256(Enum.Operation.DelegateCall);
+            bundle.data = abi.encodeCall(
+                MultiSendCallOnly.multiSend,
+                (abi.encodePacked(packedCall(address(0xdead), ""), packedCall(safe, calls[k])))
+            );
+            bundle.safeTxHash = hashOf(bundle);
+            vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBreaksLockdown.selector, 1, bytes4(calls[k])));
+            this.check(secondBad(bundle));
+        }
+    }
+
+    function testAcceptsABundleThatCallsTheSafeOtherwise() external {
+        address safe = LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        Entry memory bundle = nextNonce();
+        bundle.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+        bundle.operation = uint256(Enum.Operation.DelegateCall);
+        bundle.data = abi.encodeCall(
+            MultiSendCallOnly.multiSend, (packedCall(safe, LibTestSafeOwnerAddition.zerogOwnerAdditionData()))
+        );
+        bundle.safeTxHash = hashOf(bundle);
+        assertEq(this.check(secondBad(bundle)), 2);
+    }
+
+    /// @dev One CALL of a `multiSend` payload.
+    function packedCall(address to, bytes memory data) internal pure returns (bytes memory) {
+        return abi.encodePacked(uint8(0), to, uint256(0), data.length, data);
+    }
+
     /// @dev The 0G owner addition one nonce later, with its own hash.
     function nextNonce() internal returns (Entry memory entry) {
         entry = zerogOwnerAddition();
-        entry.nonce = ZEROG_OWNER_ADDITION_NONCE + 1;
+        entry.nonce = LibTestSafeOwnerAddition.ZEROG_OWNER_ADDITION_NONCE + 1;
         entry.safeTxHash = hashOf(entry);
     }
 
