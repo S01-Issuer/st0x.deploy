@@ -145,6 +145,29 @@ A successful `verify` exits silently. Any pre-flight or artifact-mismatch
 failure surfaces a typed error (`SafeThresholdMismatch`,
 `ReceiptVaultOwnerMismatch`, `VerifyMismatch`, etc.) that pinpoints the drift.
 
+### Declaring a Safe transaction before it is proposed
+
+`planned-safe-txs.json` lists the token-owner Safe transactions the owners
+intend to execute. The S01 admin-events exporter reads it from `main` and treats
+an execution whose `safeTxHash` it lists as planned: the changes that
+transaction makes send a notice instead of a page.
+
+1. Dispatch the script's dry run and take the transaction from its artifact.
+2. In a PR, add it to `transactions`: `chainId`, `safe`, `nonce`, `to`, `value`
+   (decimal string), `data`, `operation` (0 CALL, 1 DELEGATECALL) and
+   `safeTxHash`. The gas and refund fields are zero, as the Transaction Builder
+   proposes them. `test/PlannedSafeTxs.t.sol` fails unless the Safe v1.4.1 code
+   computes that `safeTxHash` from those fields at that Safe and chain, the Safe
+   is the chain's token-owner Safe, and no other entry takes the same nonce on
+   that chain.
+3. Merge, and wait until the exporter publishes `admin_planned_safe_tx` for the
+   entry. It reads `main` through GitHub's raw file cache, so this can take
+   about 15 minutes.
+4. Propose, sign and execute.
+
+An execution before step 3, or one whose fields differ from the entry, pages as
+an unplanned admin change. Entries stay in the file after execution.
+
 ### Receipt vault V3 upgrade
 
 The receipt vault beacon points at the V3 implementation (corporate actions).

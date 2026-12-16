@@ -24,6 +24,7 @@ path = [
   "ideal-roles.json",
   "expected-state.json",
   "migrations.json",
+  "planned-safe-txs.json",
   "REUSE.toml",
   "slither.config.json",
   "subgraph/**/",

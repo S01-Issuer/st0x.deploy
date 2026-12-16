@@ -44,6 +44,7 @@ fs_permissions = [
   { access = "read-write", path = "ideal-roles.json" },
   { access = "read-write", path = "expected-state.json" },
   { access = "read-write", path = "migrations.json" },
+  { access = "read", path = "planned-safe-txs.json" },
   { access = "read-write", path = "subgraph/networks.json" },
   { access = "read", path = "script" },
   { access = "read", path = "test/fixture/declarations" },
