@@ -27,6 +27,11 @@
 # refusing does, so a person reads the stop first, and accepts that stop only. A
 # summary that did not stop is proposed whatever the flag names.
 #
+# A summary with a transaction that sends value is refused before any check or
+# key, so none is proposed when a later one sends value: the service takes
+# `value` as a JSON integer, which jq does not carry exactly past 2^53. A
+# MultiSend sends none itself; a transaction of one call is that call, and may.
+#
 # It reads the Safe's nonce and queue and refuses if either differs from what
 # the summary was authored on, then runs the combiner's `verify(string)`, which
 # re-authors and re-executes every proposal against the live chain and that
@@ -140,6 +145,17 @@ if [[ -n "${stopped}" && "${stopped}" != "${allow_partial_at}" ]]; then
     echo "::error title=Chain ${chain_id}: authoring stopped::${message}"
   fi
   echo "${message}" >&2
+  exit 1
+fi
+
+# Fails on a summary whose partValue is not one value per transaction, rather
+# than reading it as no value.
+with_value=$(jq -er '.partNonces as $nonces | .partValue
+  | if type == "array" and length == ($nonces | length)
+    then [to_entries[] | select(.value != 0) | $nonces[.key]] | join(", ")
+    else error("partValue is not one value per transaction") end' "${summary}")
+if [[ -n "${with_value}" ]]; then
+  echo "The transaction(s) at nonce ${with_value} send value, which is not proposed: nothing proposed." >&2
   exit 1
 fi
 
@@ -314,14 +330,6 @@ zero=0x0000000000000000000000000000000000000000
 for ((k = 0; k < parts; k++)); do
   nonce=$(field partNonces "${k}")
   hash=$(field partSafeTxHashes "${k}")
-  value=$(field partValue "${k}")
-  # The service takes `value` as a JSON integer, which jq does not carry exactly
-  # past 2^53, so only a transaction without value is proposed. A MultiSend
-  # sends none itself; a transaction of one call is that call, and may.
-  if [[ "${value}" != "0" ]]; then
-    echo "Nonce ${nonce}: the transaction sends value ${value}: not proposed, and nothing after it." >&2
-    exit 1
-  fi
 
   # The proposal is the summary's fields that `checkProposal` checked, the Safe
   # hashing them to the summary's hash, taken from the summary file itself: the
