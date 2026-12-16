@@ -388,13 +388,13 @@ for ((k = 0; k < parts; k++)); do
     fi
     settle unknown
     echo "Nonce ${nonce}: ${answer}, and the proposal ${hash} does not read back: state unknown, check the queue" \
-      "before rerunning (README). Nothing after it proposed." >&2
+      "before rerunning. Nothing after it proposed." >&2
     exit 1
   fi
   settle proposed
   if [[ "${status}" != "201" ]]; then
     echo "Nonce ${nonce}: ${answer}, but the proposal ${hash} reads back: proposed. Nothing after it proposed:" \
-      "rerun the whole workflow, which authors on top of it (README)." >&2
+      "rerun the whole workflow, which authors on top of it." >&2
     exit 1
   fi
   echo "Proposed nonce ${nonce}: ${hash}"
