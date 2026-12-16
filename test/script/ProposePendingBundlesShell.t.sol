@@ -23,6 +23,8 @@ contract ProposePendingBundlesShellTest is Test {
     Vm.Wallet internal sProposer;
     /// `GITHUB_ACTIONS` in the scripts' environment, empty outside a workflow run.
     string internal sGithubActions;
+    /// `PROPOSAL_ORIGIN_URL` in the scripts' environment, empty for none.
+    string internal sOriginUrl;
 
     function setUp() public {
         sProposer = vm.createWallet("proposer");
@@ -189,7 +191,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-in for `env` first on the PATH. The proposer key is not in it: only
     /// `proposeWith` passes it, from a file, so no `env` argument holds it.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](11);
+        command = new string[](12);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -202,6 +204,7 @@ contract ProposePendingBundlesShellTest is Test {
         command[8] = "SAFE_CONFIG_URL=https://safe-config.test";
         command[9] = string.concat("GITHUB_ACTIONS=", sGithubActions);
         command[10] = "READ_BACK_DELAY=0";
+        command[11] = string.concat("PROPOSAL_ORIGIN_URL=", sOriginUrl);
     }
 
     function propose(string memory name) internal returns (Vm.FfiResult memory) {
@@ -269,18 +272,37 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(vm.parseJsonBytes(first, ".data"), hex"8d80ff0a", "data");
         assertEq(vm.parseJsonUint(first, ".safeTxGas"), 0, "no safeTxGas");
         assertJson(string.concat(stub("ok"), "/posted-0.json"), ".value | type == \"number\" and . == 0");
-        assertJson(
-            string.concat(stub("ok"), "/posted-0.json"),
-            "keys - [\"baseGas\",\"chainId\",\"data\",\"gasPrice\",\"gasToken\",\"nonce\",\"notes\","
-            "\"operation\",\"originName\",\"originUrl\",\"refundReceiver\",\"safe\",\"safeTxGas\",\"signatures\","
-            "\"to\",\"value\"] == []"
-        );
+        assertJson(string.concat(stub("ok"), "/posted-0.json"), proposalKeys(""));
         assertEq(vm.parseJsonUint(first, ".gasPrice"), 0, "no refund");
         assertEq(vm.parseJsonString(first, ".notes"), "ST0x pending migrations 1 of 2", "notes");
         assertSignedBy(first, FIRST);
         string memory second = vm.readFile(string.concat(stub("ok"), "/posted-1.json"));
         assertEq(vm.parseJsonUint(second, ".nonce"), 10, "second at 10");
         assertSignedBy(second, SECOND);
+    }
+
+    /// A `jq` filter that holds when a proposal has exactly the fields the service takes, `extra` (a JSON string,
+    /// sorted among them) included when it is not empty.
+    function proposalKeys(string memory extra) internal pure returns (string memory) {
+        return string.concat(
+            "keys == ([\"baseGas\",\"chainId\",\"data\",\"gasPrice\",\"gasToken\",\"nonce\",\"notes\",",
+            "\"operation\",\"originName\",\"refundReceiver\",\"safe\",\"safeTxGas\",\"signatures\",\"to\",",
+            "\"value\"",
+            bytes(extra).length > 0 ? string.concat(",", extra) : "",
+            "] | sort)"
+        );
+    }
+
+    /// With `PROPOSAL_ORIGIN_URL` set, each proposal also carries it as `originUrl`, and nothing else more.
+    function testTheOriginUrlIsProposedWhenSet() external {
+        prepare("origin", true);
+        sOriginUrl = "https://github.test/runs/1";
+        Vm.FfiResult memory result = propose("origin");
+        sOriginUrl = "";
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory path = string.concat(stub("origin"), "/posted-0.json");
+        assertJson(path, proposalKeys("\"originUrl\""));
+        assertEq(vm.parseJsonString(vm.readFile(path), ".originUrl"), "https://github.test/runs/1", "originUrl");
     }
 
     /// `verify` and then `checkProposal` run before anything touches the proposer key, with the live queue and
@@ -360,15 +382,22 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// A transaction that sends value is not proposed: the service takes `value` as a JSON integer, which `jq`
-    /// cannot carry exactly beyond 2^53, and a combined transaction never sends any.
+    /// cannot carry exactly beyond 2^53, and a combined transaction never sends any. It is refused before any check,
+    /// key or POST, so none is proposed when only a later one sends value, and `--verify-only` refuses it too.
     function testATransactionWithValueIsNotProposed() external {
         prepare("value", true);
         string memory path = string.concat(dir("value"), "/summary.json");
-        vm.writeFile(path, vm.replace(vm.readFile(path), '"partValue":[0,0]', '"partValue":[1,0]'));
+        vm.writeFile(path, vm.replace(vm.readFile(path), '"partValue":[0,0]', '"partValue":[0,1]'));
         Vm.FfiResult memory result = propose("value");
         assertEq(result.exitCode, 1, "refused");
-        assertTrue(vm.contains(string(result.stderr), "sends value"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "nonce 10 send value"), string(result.stderr));
+        assertFalse(vm.exists(string.concat(stub("value"), "/argv.log")), "no check and no key");
+        assertFalse(vm.exists(string.concat(stub("value"), "/requests.log")), "no request");
         assertFalse(posted("value", 0), "nothing proposed");
+
+        result = verifyOnly("value");
+        assertEq(result.exitCode, 1, "refused before verify");
+        assertFalse(vm.contains(string(result.stdout), "Digest: "), string(result.stdout));
     }
 
     /// A transaction's data reaches the service from the summary without passing through a command argument, which
@@ -425,6 +454,57 @@ contract ProposePendingBundlesShellTest is Test {
         string memory requests = vm.readFile(string.concat(stub("during"), "/requests.log"));
         assertEq(
             vm.split(requests, "/multisig-transactions/queue?").length, 3, "the queue read before and after verify"
+        );
+    }
+
+    /// Every proposal is signed before the first POST, and the queue is read once more right before it: a proposal
+    /// made at the first proposal's nonce after `checkProposal` stops everything, with nothing posted.
+    function testAQueueThatChangesBeforeTheFirstPostProposesNothing() external {
+        prepare("before-post", true);
+        uint256[] memory nonces = new uint256[](2);
+        nonces[0] = 8;
+        nonces[1] = 9;
+        bytes32[] memory hashes = new bytes32[](2);
+        hashes[0] = QUEUED;
+        hashes[1] = keccak256("proposed meanwhile");
+        vm.writeFile(string.concat(stub("before-post"), "/queue-after-check.json"), page(nonces, hashes, false));
+        vm.writeFile(string.concat(stub("before-post"), "/tx-queue-after-check.json"), txPage(nonces, hashes, false));
+        Vm.FfiResult memory result = propose("before-post");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
+        assertEq(
+            vm.split(vm.readFile(string.concat(stub("before-post"), "/argv.log")), "proposerSignature(bytes32)").length,
+            3,
+            "both signed first"
+        );
+        string memory requests = vm.readFile(string.concat(stub("before-post"), "/requests.log"));
+        assertFalse(vm.contains(requests, "POST "), "no POST");
+        assertEq(vm.split(requests, "/multisig-transactions/queue?").length, 4, "the queue read last before the POST");
+    }
+
+    /// Each proposal is recorded as `posting` before its POST, so a run cancelled during the POST or its read-back
+    /// still shows it, and the summary shows a proposal left `posting` as of unknown state.
+    function testEachProposalIsRecordedBeforeItsPost() external {
+        prepare("posting", true);
+        Vm.FfiResult memory result = propose("posting");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory first = vm.readFile(string.concat(stub("posting"), "/proposals-at-post-0.json"));
+        assertEq(vm.parseJsonUint(first, "[0].nonce"), 9, "the first");
+        assertEq(vm.parseJsonBytes32(first, "[0].safeTxHash"), FIRST, "its hash");
+        assertEq(vm.parseJsonString(first, "[0].state"), "posting", "posting during its POST");
+        string memory second = vm.readFile(string.concat(stub("posting"), "/proposals-at-post-1.json"));
+        assertEq(vm.parseJsonString(second, "[0].state"), "proposed", "the first proposed");
+        assertEq(vm.parseJsonUint(second, "[1].nonce"), 10, "the second");
+        assertEq(vm.parseJsonString(second, "[1].state"), "posting", "posting during its POST");
+        assertEq(vm.parseJsonString(proposals("posting"), "[1].state"), "proposed", "then proposed");
+
+        vm.copyFile(
+            string.concat(stub("posting"), "/proposals-at-post-1.json"),
+            string.concat(dir("posting"), "/proposals.json")
+        );
+        string memory summaryOut = string(summarize("posting", "zerog", dir("posting")).stdout);
+        assertTrue(
+            vm.contains(summaryOut, string.concat("| 10 | `", vm.toString(SECOND), "` | state unknown |")), summaryOut
         );
     }
 
@@ -967,9 +1047,10 @@ contract ProposePendingBundlesShellTest is Test {
         flags[1] = path;
     }
 
-    /// Authoring that stopped after some transactions proposes nothing unless `--allow-partial-at` names the script
-    /// it stopped at: a fault in a script can stop authoring as a pre-flight refusal does, and a run that stops
-    /// elsewhere than the one the operator read is not the one accepted. The refusal names the stop with its decoded
+    /// Authoring that stopped after some transactions proposes nothing unless `--allow-partial-at` names the chain
+    /// and the script it stopped at: a fault in a script can stop authoring as a pre-flight refusal does, and a run
+    /// that stops elsewhere, or at the same script on another chain, than the one the operator read is not the one
+    /// accepted. The refusal names the stop with its decoded
     /// error, as an error annotation in a workflow run, before any check or key is used. With the stop named, the
     /// transactions before it are proposed.
     function testAPartialSummaryIsProposedOnlyAtTheAcceptedStop() external {
@@ -979,7 +1060,8 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = propose("partial-refused");
         assertEq(result.exitCode, 1, string(result.stderr));
         assertTrue(
-            vm.contains(string(result.stderr), string.concat("--allow-partial-at ", script)), string(result.stderr)
+            vm.contains(string(result.stderr), string.concat("--allow-partial-at stub-rpc:", script)),
+            string(result.stderr)
         );
         assertTrue(
             vm.contains(
@@ -993,10 +1075,17 @@ contract ProposePendingBundlesShellTest is Test {
         );
         assertFalse(posted("partial-refused", 0), "nothing proposed");
 
-        result = proposeWith("partial-refused", allowPartialAt("script/20990103-c.s.sol"));
+        result = proposeWith("partial-refused", allowPartialAt("stub-rpc:script/20990103-c.s.sol"));
         assertEq(result.exitCode, 1, string(result.stderr));
-        assertTrue(vm.contains(string(result.stderr), "not at script/20990103-c.s.sol"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "not at stub-rpc:script/20990103-c.s.sol"), string(result.stderr));
         assertFalse(posted("partial-refused", 0), "nothing proposed at another stop");
+
+        string[2] memory unbound = [string.concat("zerog:", script), script];
+        for (uint256 i = 0; i < unbound.length; i++) {
+            result = proposeWith("partial-refused", allowPartialAt(unbound[i]));
+            assertEq(result.exitCode, 1, unbound[i]);
+            assertFalse(posted("partial-refused", 0), "nothing proposed at the same script on another chain");
+        }
 
         sGithubActions = "true";
         result = propose("partial-refused");
@@ -1005,12 +1094,12 @@ contract ProposePendingBundlesShellTest is Test {
         assertTrue(vm.contains(string(result.stdout), "::error title="), string(result.stdout));
 
         prepareStopped("partial-allowed", true, script, reason);
-        result = proposeWith("partial-allowed", allowPartialAt(script));
+        result = proposeWith("partial-allowed", allowPartialAt(string.concat("stub-rpc:", script)));
         assertEq(result.exitCode, 0, string(result.stderr));
         assertTrue(posted("partial-allowed", 1), "both proposed");
 
         prepare("partial-unstopped", true);
-        result = proposeWith("partial-unstopped", allowPartialAt(script));
+        result = proposeWith("partial-unstopped", allowPartialAt(string.concat("stub-rpc:", script)));
         assertEq(result.exitCode, 0, string(result.stderr));
         assertTrue(posted("partial-unstopped", 1), "a chain that did not stop is proposed whole");
     }
@@ -1021,7 +1110,7 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = summarize("accept", "zerog", dir("accept"));
         assertEq(result.exitCode, 0, string(result.stderr));
         assertTrue(
-            vm.contains(string(result.stdout), "only with `allow_partial_at` set to `script/20990103-c.s.sol`"),
+            vm.contains(string(result.stdout), "only with `allow_partial_at` set to `zerog:script/20990103-c.s.sol`"),
             string(result.stdout)
         );
     }
