@@ -132,7 +132,7 @@ else
     echo
     echo "The scripts from there on are not included: rerun once its condition clears. A fault in a script can stop" \
       "authoring as a refusal does, so these transactions are proposed only with \`allow_partial_at\` set to" \
-      "\`$(jq -r .stoppedAt "${summary}")\`."
+      "\`${network}:$(jq -r .stoppedAt "${summary}")\`."
   fi
   if [[ -n "${commit}" ]]; then
     out="out/pending-bundles/${chain_id}"
