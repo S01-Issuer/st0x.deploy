@@ -114,6 +114,7 @@ contract PlannedSafeTxsTest is Test {
             if (computed != entry.safeTxHash) revert PlannedSafeTxHashMismatch(i, entry.safeTxHash, computed);
             entries[i] = entry;
         }
+        if (keccak256(vm.parseJson(json)) != keccak256(vm.parseJson(file(entries)))) revert PlannedSafeTxsShape();
         return count;
     }
 
@@ -336,6 +337,30 @@ contract PlannedSafeTxsTest is Test {
         this.check("{\"version\":1,\"transaction\":[]}");
         vm.expectRevert(PlannedSafeTxsShape.selector);
         this.check("{\"version\":1,\"transactions\":[],\"other\":0}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"transactions\":[]}");
+    }
+
+    function testRefusesTransactionsThatAreNotAnArray() external {
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1,\"transactions\":{}}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1,\"transactions\":null}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check("{\"version\":1,\"transactions\":\"x\"}");
+    }
+
+    function testRefusesAnExtraEntryKey() external {
+        string memory entry = toJson(zerogOwnerAddition());
+        entry = string.concat(vm.replace(entry, "}", ""), ",\"note\":\"x\"}");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check(string.concat("{\"version\":1,\"transactions\":[", entry, "]}"));
+    }
+
+    function testRefusesANumericValue() external {
+        string memory entry = vm.replace(toJson(zerogOwnerAddition()), "\"value\":\"0\"", "\"value\":0");
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check(string.concat("{\"version\":1,\"transactions\":[", entry, "]}"));
     }
 
     /// @dev The 0G owner addition one nonce later, with its own hash.
