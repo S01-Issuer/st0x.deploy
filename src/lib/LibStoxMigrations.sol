@@ -187,6 +187,12 @@ library LibStoxMigrations {
     bytes32 internal constant CREATE_ZEROG_ANT_ZEROSTACK =
         keccak256("script/20261208-create-zerog-ant-zerostack.s.sol");
 
+    /// @notice `script/20261021-schedule-beacon-upgrade.s.sol`.
+    bytes32 internal constant SCHEDULE_BEACON_UPGRADE = keccak256("script/20261021-schedule-beacon-upgrade.s.sol");
+
+    /// @notice `script/20261021-execute-beacon-upgrade.s.sol`.
+    bytes32 internal constant EXECUTE_BEACON_UPGRADE = keccak256("script/20261021-execute-beacon-upgrade.s.sol");
+
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.
     /// @return The networks, in manifest order.
