@@ -93,13 +93,13 @@ library LibSafeInvariants {
     address internal constant STOX_TOKEN_OWNER_SAFE_ZEROG = 0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329;
 
     /// @notice The threshold every chain's token-owner Safe is held to: 3 of
-    /// the seven owners in `expectedOwners()`. Scripts and the
+    /// the eight owners in `expectedOwners()`. Scripts and the
     /// prod-state invariant pin treat this as the canonical current truth
     /// for the Safe's threshold.
     uint256 internal constant STOX_TOKEN_OWNER_SAFE_THRESHOLD = 3;
 
     /// @notice Owner #1 of `STOX_TOKEN_OWNER_SAFE` in the post-rotation
-    /// roster of six, in Base's `getOwners()` order behind `OWNER_7`.
+    /// roster of six, in Base's `getOwners()` order behind `OWNER_8` and `OWNER_7`.
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_1 = 0x4746095B1Ea1A84446d34448f44e74D3d51f92F2;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_2 = 0xceC2cb8B8EE4000FFA3F8a7f8E0Fa0A3E3DAb72d;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_3 = 0x8D5901d8aE48101B59400235ad8614A2e0510466;
@@ -107,20 +107,22 @@ library LibSafeInvariants {
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_5 = 0xAB92b327c97A6E7461cBd76E2a789E5e106FF87e;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_TDM = 0x5CCd3cE683b66ff271DDB8915fF528b8fcFa23c2;
     address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_7 = 0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E;
+    address internal constant STOX_TOKEN_OWNER_SAFE_OWNER_8 = 0x90ce917cC920C1d8BedFc5a78aE6518c99336f17;
 
     /// @notice Expected owner set for `STOX_TOKEN_OWNER_SAFE` in
     /// `getOwners()` order. Helper because Solidity 0.8 cannot express a
     /// file-scope `constant address[]`.
     function expectedOwners() internal pure returns (address[] memory) {
-        address[] memory owners = new address[](7);
+        address[] memory owners = new address[](8);
         // A Safe keeps owners in a linked list and inserts an added owner at its head, so the newest is first.
-        owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_7;
-        owners[1] = STOX_TOKEN_OWNER_SAFE_OWNER_1;
-        owners[2] = STOX_TOKEN_OWNER_SAFE_OWNER_2;
-        owners[3] = STOX_TOKEN_OWNER_SAFE_OWNER_3;
-        owners[4] = STOX_TOKEN_OWNER_SAFE_OWNER_4;
-        owners[5] = STOX_TOKEN_OWNER_SAFE_OWNER_5;
-        owners[6] = STOX_TOKEN_OWNER_SAFE_OWNER_TDM;
+        owners[0] = STOX_TOKEN_OWNER_SAFE_OWNER_8;
+        owners[1] = STOX_TOKEN_OWNER_SAFE_OWNER_7;
+        owners[2] = STOX_TOKEN_OWNER_SAFE_OWNER_1;
+        owners[3] = STOX_TOKEN_OWNER_SAFE_OWNER_2;
+        owners[4] = STOX_TOKEN_OWNER_SAFE_OWNER_3;
+        owners[5] = STOX_TOKEN_OWNER_SAFE_OWNER_4;
+        owners[6] = STOX_TOKEN_OWNER_SAFE_OWNER_5;
+        owners[7] = STOX_TOKEN_OWNER_SAFE_OWNER_TDM;
         return owners;
     }
 
