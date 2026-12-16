@@ -76,7 +76,7 @@ import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthor
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
-import {LibGenParseMeta} from "rainlang-0.2.42/src/lib/codegen/LibGenParseMeta.sol";
+import {LibGenParseMeta} from "rainlang-0.2.43/src/lib/codegen/LibGenParseMeta.sol";
 
 contract Build is Script, StoxDeploySuites {
     /// @notice The rolling "current source" snapshot tag — always `candidate`,

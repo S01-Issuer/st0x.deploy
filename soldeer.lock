@@ -105,17 +105,17 @@ integrity = "43b05ee9fee7b470e010438296b42a9dd070872660a7c926e38512fd1a03b576"
 
 [[dependencies]]
 name = "rain-math-float"
-version = "0.3.13"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-math-float/0_3_13_17-11-2026_20:38:11_rain.math.zip"
-checksum = "ae2fddecf250cb2718636e05e6511e70228bd8811a3303506efa9bb0af19934e"
-integrity = "e0b9cfd9cf19f826b996724a61b078eea9f341183a4cd8f0a8c4e4a5599f7e8c"
+version = "0.3.14"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-math-float/0_3_14_15-12-2026_13:03:09_rain.math.zip"
+checksum = "912f1dba8d7a944552fa89299cae957c57f40d8e6624da475fe42cd7f1143190"
+integrity = "27387974c3b9a0795ac2f964bd4fd2bd226b03478d2717c44e5c68dbe3f5c313"
 
 [[dependencies]]
 name = "rain-math-float-deploy"
-version = "0.1.13"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-math-float-deploy/0_1_13_19-11-2026_15:43:04_rain.math.float.zip"
-checksum = "5c058c2d904b9e1bba09ca2cf9f52826cf9bc8e4cc2b826029749a26f807dfa6"
-integrity = "0f14f28df714b6c7602963a105386a47dd06d6db7efab706d24e89e846559e9c"
+version = "0.1.14"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-math-float-deploy/0_1_14_16-12-2026_04:39:59_rain.math.float.zip"
+checksum = "4794411f1312e758a242685fcf789737cca3f9fbaf5630db52948f70737ec165"
+integrity = "3c8b2fdee43bf2b1e3052defa07ecbbf94f4247f77894089664e5001cc7acb17"
 
 [[dependencies]]
 name = "rain-metadata"
@@ -175,10 +175,10 @@ integrity = "f2bcbeb84854cb1f628e2f3cd79cce0444ee21010b4dc368c0410acd17261074"
 
 [[dependencies]]
 name = "rainlang"
-version = "0.2.42"
-url = "https://soldeer-revisions.s3.amazonaws.com/rainlang/0_2_42_03-12-2026_12:27:57_rainlang.zip"
-checksum = "75816b910cc52b60bc9271369e6329dc62b4599bc5be75824155059cae8b6278"
-integrity = "9ebf997bcd99a4ea7edafb146bfa68e9fa682c53d3d86867f40e4d4e05ad14a8"
+version = "0.2.43"
+url = "https://soldeer-revisions.s3.amazonaws.com/rainlang/0_2_43_16-12-2026_10:50:20_rainlang.zip"
+checksum = "f9eac1a4c1a8a1c7167c9cb68973b52fa3f73e67d82ff026d39a4f87a6afe128"
+integrity = "a1e3c468aadff448a6564529b89e6493082bf058d0bd915beefd40b71a7d2603"
 
 [[dependencies]]
 name = "rainlang-deploy"
