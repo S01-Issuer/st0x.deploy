@@ -4,7 +4,6 @@ pragma solidity ^0.8.25;
 
 import {RegistryBeaconOnNetwork} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
-import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxDeployNetworks} from "./LibStoxDeployNetworks.sol";
 import {LibLiveBeaconUpgrade} from "./LibLiveBeaconUpgrade.sol";
@@ -16,14 +15,9 @@ library LibStoxBeaconPerNetwork {
     /// @notice The chain ids of `LibStoxDeployNetworks.deploymentNetworks()`, in the same order.
     /// @return The chain ids.
     function chainIds() internal pure returns (uint256[] memory) {
-        uint256[] memory ids = new uint256[](6);
-        ids[0] = LibSafeInvariants.BASE_CHAIN_ID;
-        ids[1] = LibSafeInvariants.ETHEREUM_CHAIN_ID;
-        ids[2] = LibSafeInvariants.HYPEREVM_CHAIN_ID;
-        ids[3] = LibSafeInvariants.ROBINHOOD_CHAIN_ID;
-        ids[4] = LibSafeInvariants.BSC_CHAIN_ID;
-        ids[5] = LibSafeInvariants.ZEROG_CHAIN_ID;
-        return ids;
+        return LibRainDeploy.networkChainIds(
+            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
+        );
     }
 
     /// @notice One entry per chain in `chainIds()`: that chain's live beacon at `slot`, its code hash, the

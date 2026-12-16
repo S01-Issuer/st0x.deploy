@@ -15,13 +15,6 @@ import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol"
 import {LibTestBeaconPlacement} from "../../lib/LibTestBeaconPlacement.sol";
 
 contract LibStoxBeaconPerNetworkTest is Test {
-    function testChainIdsAreTheDeploymentNetworksChainIdsInOrder() external pure {
-        uint256[] memory expected = LibRainDeploy.networkChainIds(
-            LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
-        );
-        assertEq(LibStoxBeaconPerNetwork.chainIds(), expected);
-    }
-
     function testLiveIsEachChainsDerivedBeaconItsCodehashImplementationAndProxyOverIt() external pure {
         uint256[] memory ids = LibRainDeploy.networkChainIds(
             LibRainDeploy.declaredNetworkConfigs(LibStoxDeployNetworks.deploymentNetworks())
