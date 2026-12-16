@@ -1240,6 +1240,109 @@ contract ProposePendingBundlesTest is Test {
         script.checkProposal(dir("part"));
     }
 
+    /// `checkProposal` refuses a proposal whose `to` or `value` differs from its Transaction Builder JSON, even with
+    /// the summary's hash recomputed to match.
+    function testCheckProposalRefusesAnotherTargetOrValue() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("target");
+        string memory second = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[1]));
+        SafeTx memory outer = SafeTx({
+            to: makeAddr("other target"),
+            value: 0,
+            data: vm.parseJsonBytesArray(written, ".partData")[0],
+            operation: Enum.Operation(vm.parseJsonUintArray(written, ".partOperation")[0])
+        });
+        address to = vm.parseJsonAddressArray(written, ".partTo")[1];
+        SummaryEdit[] memory edits = new SummaryEdit[](2);
+        edits[0] = SummaryEdit(
+            ".partTo",
+            pair(quoted(vm.toString(outer.to)), quoted(vm.toString(to))),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, sSafe.nonce()))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        outer.to = vm.parseJsonAddressArray(written, ".partTo")[0];
+        outer.value = 1;
+        edits[1] = SummaryEdit(
+            ".partValue",
+            pair("1", "0"),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, sSafe.nonce()))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        assertEditsRefused(script, "target", written, edits, true);
+    }
+
+    /// `checkProposal` checks every proposal, not only the first.
+    function testCheckProposalChecksTheSecondPart() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("second-part");
+        uint256 nonce = sSafe.nonce();
+        string memory first = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[0]));
+        SafeTx memory outer = SafeTx({
+            to: vm.parseJsonAddressArray(written, ".partTo")[1],
+            value: 0,
+            data: hex"1234",
+            operation: Enum.Operation(vm.parseJsonUintArray(written, ".partOperation")[1])
+        });
+        SummaryEdit[] memory edits = new SummaryEdit[](3);
+        edits[0] = edit(
+            ".partSafeTxHashes",
+            pair(first, quoted(vm.toString(keccak256("other")))),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "safeTxHash")
+        );
+        edits[1] = SummaryEdit(
+            ".partData",
+            pair(quoted(vm.toString(vm.parseJsonBytesArray(written, ".partData")[0])), quoted("0x1234")),
+            ".partSafeTxHashes",
+            pair(first, quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, nonce + 1)))),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "data")
+        );
+        edits[2] = edit(
+            ".partNonces",
+            pair(vm.toString(nonce), vm.toString(nonce + 2)),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "nonce")
+        );
+        assertEditsRefused(script, "second-part", written, edits, true);
+    }
+
+    /// `checkProposal` refuses a live queue that differs from the authored one only in a nonce, or that is shorter
+    /// or longer than it, naming the first entry that differs.
+    function testCheckProposalRefusesEveryQueueDifference() external {
+        ProposePendingBundlesHarness script = harness("queue-diff", three(), noSlots(3), type(uint256).max);
+        uint256 nonce = sSafe.nonce();
+        SafeTx[] memory queued = new SafeTx[](2);
+        queued[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        queued[1] = queued[0];
+        string memory queue = string.concat(dir("queue-diff"), "-queue.json");
+        writeQueue(queue, queued, nonce);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        script.checkProposal(dir("queue-diff"));
+        string memory authored = vm.readFile(queue);
+
+        // The same hashes, the second at another nonce.
+        vm.writeJson(string.concat("[", vm.toString(nonce), ",", vm.toString(nonce + 5), "]"), queue, ".nonce");
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 1));
+        script.checkProposal(dir("queue-diff"));
+        vm.writeFile(queue, authored);
+
+        // One queued transaction deleted from the service.
+        SafeTx[] memory shorter = new SafeTx[](1);
+        shorter[0] = queued[0];
+        writeQueue(queue, shorter, nonce);
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 1));
+        script.checkProposal(dir("queue-diff"));
+
+        // One more queued after authoring.
+        SafeTx[] memory longer = new SafeTx[](3);
+        longer[0] = queued[0];
+        longer[1] = queued[1];
+        longer[2] = queued[0];
+        writeQueue(queue, longer, nonce);
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 2));
+        script.checkProposal(dir("queue-diff"));
+    }
+
     /// The default budget is the least of the EIP-7825 cap, the block gas limit and, on HyperEVM, its small blocks'
     /// limit, less the headroom.
     function testTheBudgetFollowsTheBlockGasLimit() external pure {
