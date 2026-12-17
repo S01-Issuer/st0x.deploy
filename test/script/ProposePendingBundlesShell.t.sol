@@ -224,7 +224,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-ins, the proposer's settings and Google
     /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](25);
+        command = new string[](26);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -251,6 +251,7 @@ contract ProposePendingBundlesShellTest is Test {
         command[23] = string.concat("PAM_TIMEOUT_SECONDS=", sPamTimeout);
         // Empty: the default.
         command[24] = "SAFE_PROPOSER_GRANT_SECONDS=";
+        command[25] = string.concat("PAM_GRANT_FILE=", grantFile(name));
         if (bytes(sOverride).length > 0) {
             for (uint256 i = 1; i < command.length; i++) {
                 if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
@@ -1252,9 +1253,6 @@ contract ProposePendingBundlesShellTest is Test {
         sPamTimeout = "60";
         assertEq(timedOut.exitCode, 1, "timed out");
         assertTrue(vm.contains(string(timedOut.stderr), "No approval of the grant"), string(timedOut.stderr));
-        assertTrue(
-            vm.contains(string(timedOut.stderr), "an approver denies it before the next run"), string(timedOut.stderr)
-        );
         assertNothingGranted("grant", true);
 
         prepare("grant", true);
@@ -1380,6 +1378,8 @@ contract ProposePendingBundlesShellTest is Test {
             );
             assertTrue(vm.contains(string(result.stderr), "then dispatch again"), string(result.stderr));
             assertNothingGranted("open", false);
+            assertFalse(vm.contains(vm.readFile(string.concat(stub("open"), "/argv.log")), "withdraw"), "not touched");
+            assertFalse(vm.exists(grantFile("open")), "not taken as this run's");
         }
     }
 
@@ -1436,6 +1436,10 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.exitCode, 0, string(result.stderr));
         string memory grant = string.concat(ENTITLEMENT, "/grants/run-1");
         assertTrue(vm.contains(string(result.stdout), string.concat("Grant: ", grant)), string(result.stdout));
+        assertEq(vm.trim(vm.readFile(grantFile("chain-a"))), grant, "the run's grant, kept as soon as requested");
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("chain-a"), "/argv.log")), "withdraw"), "kept for the chains"
+        );
         string memory justification = vm.readFile(string.concat(stub("chain-a"), "/justification"));
         assertTrue(
             vm.contains(justification, string.concat("zerog (chain 16661), Safe ", vm.toString(SAFE))), justification
@@ -1523,5 +1527,127 @@ contract ProposePendingBundlesShellTest is Test {
             );
             assertFalse(vm.exists(string.concat(stub("duration"), "/argv.log")), "nothing run");
         }
+    }
+
+    /// The grant's name from the run's own request, written where `PAM_GRANT_FILE` says.
+    function grantFile(string memory name) internal pure returns (string memory) {
+        return string.concat(stub(name), "/grant-file");
+    }
+
+    /// A grant still awaiting approval at the timeout is withdrawn, once; a refused withdrawal says what an approver
+    /// does.
+    function testATimedOutGrantIsWithdrawn() external {
+        bool[2] memory refused = [false, true];
+        for (uint256 i = 0; i < refused.length; i++) {
+            prepare("withdraw", true);
+            vm.writeFile(string.concat(stub("withdraw"), "/grant-states"), "APPROVAL_AWAITED\n");
+            if (refused[i]) vm.writeFile(string.concat(stub("withdraw"), "/withdraw-exit"), "");
+            sPamTimeout = "0";
+            Vm.FfiResult memory result = propose("withdraw");
+            sPamTimeout = "60";
+            assertEq(result.exitCode, 1, "timed out");
+            string memory argv = vm.readFile(string.concat(stub("withdraw"), "/argv.log"));
+            assertEq(
+                vm.split(argv, string.concat("gcloud beta pam grants withdraw ", ENTITLEMENT, "/grants/run-1\n"))
+                .length,
+                2,
+                "withdrawn once"
+            );
+            assertEq(
+                vm.contains(string(result.stderr), "an approver must deny or revoke it, or it expires at its duration"),
+                refused[i],
+                string(result.stderr)
+            );
+            assertNothingGranted("withdraw", true);
+        }
+    }
+
+    /// A run by hand withdraws its grant when it ends, after its last POST or after a failure under the grant; a
+    /// refused withdrawal is said and does not fail a run that proposed everything.
+    function testARunByHandWithdrawsItsGrantWhenItEnds() external {
+        string memory withdraw = string.concat("gcloud beta pam grants withdraw ", ENTITLEMENT, "/grants/run-1\n");
+        prepare("hand", true);
+        Vm.FfiResult memory result = propose("hand");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string[] memory afterPost = vm.split(vm.readFile(string.concat(stub("hand"), "/argv.log")), "-X POST");
+        assertEq(vm.split(afterPost[afterPost.length - 1], withdraw).length, 2, "withdrawn once, after the last POST");
+        assertTrue(vm.contains(string(result.stdout), "Withdrew the grant"), string(result.stdout));
+
+        prepare("hand", true);
+        vm.writeFile(string.concat(stub("hand"), "/withdraw-exit"), "");
+        result = propose("hand");
+        assertEq(result.exitCode, 0, "a refused withdrawal does not fail the run");
+        assertTrue(posted("hand", 1), "both proposed");
+        assertTrue(
+            vm.contains(string(result.stderr), "an approver must deny or revoke it, or it expires at its duration"),
+            string(result.stderr)
+        );
+
+        prepare("hand", true);
+        vm.writeFile(
+            string.concat(stub("hand"), "/delegates.json"), '{"count":0,"next":null,"previous":null,"results":[]}'
+        );
+        result = propose("hand");
+        assertEq(result.exitCode, 1, "fails under the grant");
+        assertEq(
+            vm.split(vm.readFile(string.concat(stub("hand"), "/argv.log")), withdraw).length, 2, "withdrawn after it"
+        );
+    }
+
+    /// `--withdraw-grant` withdraws only a grant of the entitlement, says when it is refused without failing, and
+    /// never reaches a grant of another entitlement.
+    function testWithdrawGrantTouchesOnlyAGrantOfTheEntitlement() external {
+        string[] memory args = new string[](2);
+        args[0] = "--withdraw-grant";
+        args[1] = string.concat(ENTITLEMENT, "/grants/run-1");
+        prepare("only", true);
+        Vm.FfiResult memory result = proposeArgs("only", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(
+            vm.contains(
+                vm.readFile(string.concat(stub("only"), "/argv.log")),
+                string.concat("gcloud beta pam grants withdraw ", args[1], "\n")
+            ),
+            "withdrawn"
+        );
+
+        prepare("only", true);
+        vm.writeFile(string.concat(stub("only"), "/withdraw-exit"), "");
+        result = proposeArgs("only", args);
+        assertEq(result.exitCode, 0, "refused, said, not fatal");
+        assertTrue(vm.contains(string(result.stderr), "Could not withdraw the grant"), string(result.stderr));
+
+        prepare("only", true);
+        args[1] = "projects/st0x-test/locations/global/entitlements/other/grants/run-1";
+        result = proposeArgs("only", args);
+        assertEq(result.exitCode, 1, "another entitlement");
+        assertFalse(vm.exists(string.concat(stub("only"), "/argv.log")), "nothing called");
+    }
+
+    /// A justification over PAM's 1000 characters is refused before anything is requested.
+    function testAJustificationOverPamsLimitRequestsNothing() external {
+        prepare("long", true);
+        bytes memory url = new bytes(1000);
+        for (uint256 i = 0; i < url.length; i++) {
+            url[i] = "a";
+        }
+        sOriginUrl = string(url);
+        Vm.FfiResult memory result = propose("long");
+        sOriginUrl = "";
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "over PAM's 1000"), string(result.stderr));
+        assertNothingGranted("long", false);
+    }
+
+    /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
+    function testASecretReadThatFailsProposesNothing() external {
+        prepare("secret", true);
+        vm.writeFile(string.concat(stub("secret"), "/secret-status"), "500");
+        Vm.FfiResult memory result = propose("secret");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "Could not read a Safe API key"), string(result.stderr));
+        string memory requests = vm.readFile(string.concat(stub("secret"), "/requests.log"));
+        assertFalse(vm.contains(requests, "SIGN "), "nothing signed");
+        assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
     }
 }

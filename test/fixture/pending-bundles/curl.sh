@@ -14,7 +14,9 @@
 # STUB_DIR/kms-sig-<digest hex>.b64, the base64 DER KMS returns, logging
 # "SIGN <digest hex>"; Secret Manager answers with STUB_DIR/safe-api-key. Both
 # answer a signature or a secret 403 until STUB_DIR/grant-active exists, a
-# signature with the status in STUB_DIR/kms-sign-status when that exists, and
+# signature with the status in STUB_DIR/kms-sign-status when that exists, a
+# secret with the status in STUB_DIR/secret-status, and the secret, when that
+# exists, and
 # 401 to a request without the access token. A POST is answered with
 # the status in STUB_DIR/post-status-<n>, 201 by default, and stored when it is
 # 201 or STUB_DIR/post-stored-<n> exists; it fails in transit, with the curl
@@ -98,6 +100,9 @@ case "${method} ${url}" in
   "GET https://secretmanager.googleapis.com/v1/"*"/versions/latest:access")
     if [[ ! -f "${STUB_DIR}/grant-active" ]]; then
       google 403
+    elif [[ -f "${STUB_DIR}/secret-status" ]]; then
+      jq -n --arg data "$(base64 <"${STUB_DIR}/safe-api-key" | tr -d '\n')" '{payload: {data: $data}}' >"${out}"
+      cat "${STUB_DIR}/secret-status"
     else
       jq -n --arg data "$(base64 <"${STUB_DIR}/safe-api-key" | tr -d '\n')" '{payload: {data: $data}}' \
         >"${STUB_DIR}/secret.json"

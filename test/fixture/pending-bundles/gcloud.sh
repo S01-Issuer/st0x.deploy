@@ -7,6 +7,7 @@
 # STUB_DIR/token-exit exists. `pam grants create` keeps the justification in
 # STUB_DIR/justification and prints a grant of the entitlement.
 # `pam grants list` prints STUB_DIR/open-grants, nothing when it is missing.
+# `beta pam grants withdraw` fails when STUB_DIR/withdraw-exit exists.
 # `pam grants describe` prints the first state left in STUB_DIR/grant-states,
 # one per line, ACTIVE when none is left, and drops it unless it is the last;
 # it fails when STUB_DIR/grant-describe-exit exists. Once it prints ACTIVE,
@@ -33,6 +34,11 @@ case "${1:-} ${2:-} ${3:-}" in
       esac
     done
     echo "${entitlement}/grants/run-1"
+    ;;
+  "beta pam grants")
+    if [[ "${4:-}" != "withdraw" || -f "${STUB_DIR}/withdraw-exit" ]]; then
+      exit 1
+    fi
     ;;
   "pam grants list")
     cat "${STUB_DIR}/open-grants" 2>/dev/null || true
