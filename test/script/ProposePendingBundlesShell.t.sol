@@ -66,9 +66,7 @@ contract ProposePendingBundlesShellTest is Test {
                 "}"
             )
         );
-        vm.writeFile(
-            string.concat(stub(name), "/config.json"), '{"shortName":"0g"}'
-        );
+        vm.writeFile(string.concat(stub(name), "/config.json"), '{"shortName":"0g"}');
     }
 
     /// The summary's environment, with the stand-in for curl.
