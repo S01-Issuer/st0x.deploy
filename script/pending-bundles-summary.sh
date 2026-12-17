@@ -179,6 +179,9 @@ if [[ -f "${dir}/proposals.json" ]]; then
     (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end)"
       + " | `\(.signature)` |")' \
     "${dir}/proposals.json"
+  jq -r '.[] | select(.notesShortened == true) | "", "The note of nonce \(.nonce) gives its migration count only:"
+    + " their list is longer than the 200 characters the Safe service takes; the Migrations column above lists them."' \
+    "${dir}/proposals.json"
 fi
 echo
 # The proposals record above still prints for a summary that cannot be signed
