@@ -516,6 +516,18 @@ jobs:
             SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
               --verified --expect-digest "${DIGEST}" --grant "${GRANT}" "${NETWORK}" "${DIR}"
           done
+      # First of the steps that run whatever came before, also on a cancel,
+      # which GitHub ends a few minutes later: so that no approval outlives the
+      # run, the grant this run requested, and no other, is withdrawn. A refused
+      # withdrawal is said and fails nothing.
+      - name: Withdraw the grant
+        if: ${{ always() }}
+        env:
+          PAM_GRANT_FILE: ${{ runner.temp }}/grant
+        run: |
+          if [[ -s "${PAM_GRANT_FILE}" ]]; then
+            nix develop --command script/propose-pending-bundles.sh --withdraw-grant "$(cat "${PAM_GRANT_FILE}")"
+          fi
       # Also after a failure, to show what was proposed before it.
       - name: Summary
         if: ${{ always() && env.CHAINS != '' }}
@@ -525,14 +537,3 @@ jobs:
             nix develop --command script/pending-bundles-summary.sh "${PAIR%%:*}" "${PAIR#*:}" Propose \
               >>"${GITHUB_STEP_SUMMARY}" || true
           done
-      # Last, whatever came before, also on a cancel: so that no approval
-      # outlives the run, the grant this run requested, and no other, is
-      # withdrawn. A refused withdrawal is said and fails nothing.
-      - name: Withdraw the grant
-        if: ${{ always() }}
-        env:
-          PAM_GRANT_FILE: ${{ runner.temp }}/grant
-        run: |
-          if [[ -s "${PAM_GRANT_FILE}" ]]; then
-            nix develop --command script/propose-pending-bundles.sh --withdraw-grant "$(cat "${PAM_GRANT_FILE}")"
-          fi
