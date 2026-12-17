@@ -22,7 +22,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 /// @title StoxDeploySuitesReceiptVaultDependenciesTest
 /// @notice The receipt vault candidate depends on the facet, registry and V8 clone factory on every deployment network.
 contract StoxDeploySuitesReceiptVaultDependenciesTest is Test, BuildSuitesHarness {
-    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external {
+    function testReceiptVaultCandidateDependsOnTheFacetRegistryAndV8Factory() external view {
         DeploySuite memory suite = candidateSuite(RECEIPT_VAULT);
         NetworkDependency[] memory deps = suite.dependencies.get();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
