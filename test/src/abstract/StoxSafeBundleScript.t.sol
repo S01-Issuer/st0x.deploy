@@ -153,34 +153,45 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     }
 
     /// On a local Safe: `setUp` refuses a queued DELEGATECALL that writes the Safe's nonce, as the last transaction
-    /// of the queue and before another, whose hash was checked at a nonce the Safe is no longer at.
+    /// of the queue and before another, whose hash was checked at a nonce the Safe is no longer at. The writer moves
+    /// the nonce forward, or back to `live`, the value before `execTransaction` incremented it.
     function testSetUpRefusesAQueuedTransactionThatMovesTheSafeNonce() external {
         vm.chainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
         Safe safe = LibLocalProdState.safe(vm, LibSafeInvariants.ETHEREUM_CHAIN_ID, LibSafeInvariants.expectedOwners());
         StoxSafeBundleScriptHarness script = new StoxSafeBundleScriptHarness();
         uint256 live = safe.nonce();
-        uint256 moved = live + 5;
         vm.deal(address(safe), TRANSFER_VALUE);
-        SafeTx memory moveNonce = SafeTx({
-            to: address(new SafeNonceWriter()),
-            value: 0,
-            data: abi.encodeCall(SafeNonceWriter.writeNonce, (moved)),
-            operation: Enum.Operation.DelegateCall
-        });
+        address writer = address(new SafeNonceWriter());
+        uint256[2] memory movedNonces = [live + 5, live];
 
-        QueueEntry[] memory entries = new QueueEntry[](1);
-        entries[0] = entry(moveNonce, live);
-        script.setQueueFile(writeQueue("local-nonce-moved-last", queueFile(entries)));
-        vm.expectRevert(nonceMoved(live + 1, moved));
-        script.setUp();
+        for (uint256 i = 0; i < movedNonces.length; i++) {
+            uint256 moved = movedNonces[i];
+            SafeTx memory moveNonce = SafeTx({
+                to: writer,
+                value: 0,
+                data: abi.encodeCall(SafeNonceWriter.writeNonce, (moved)),
+                operation: Enum.Operation.DelegateCall
+            });
 
-        entries = new QueueEntry[](2);
-        entries[0] = entry(moveNonce, live);
-        entries[1] = entry(transferTx(), live + 1);
-        script.setQueueFile(writeQueue("local-nonce-moved-first", queueFile(entries)));
-        vm.expectRevert(nonceMoved(live + 1, moved));
-        script.setUp();
-        assertEq(recipient().balance, 0, "nothing transferred");
+            QueueEntry[] memory entries = new QueueEntry[](1);
+            entries[0] = entry(moveNonce, live);
+            script.setQueueFile(
+                writeQueue(string.concat("local-nonce-moved-last-", vm.toString(i)), queueFile(entries))
+            );
+            vm.expectRevert(nonceMoved(live + 1, moved));
+            script.setUp();
+
+            entries = new QueueEntry[](2);
+            entries[0] = entry(moveNonce, live);
+            entries[1] = entry(transferTx(), live + 1);
+            script.setQueueFile(
+                writeQueue(string.concat("local-nonce-moved-first-", vm.toString(i)), queueFile(entries))
+            );
+            vm.expectRevert(nonceMoved(live + 1, moved));
+            script.setUp();
+            assertEq(safe.nonce(), live, "nonce");
+            assertEq(recipient().balance, 0, "nothing transferred");
+        }
     }
 
     /// On a local Safe: the default queue file is the path at `SAFE_QUEUE`, empty while it is unset or empty, and
