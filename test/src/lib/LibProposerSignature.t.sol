@@ -110,7 +110,7 @@ contract LibProposerSignatureTest is Test {
     }
 
     /// A point that is not on secp256k1, or whose coordinate is not a field element, is refused: `(1, y)` is on the
-    /// curve, and `(1 + P, y)` is the same point only modulo `P`.
+    /// curve, and `(1 + P, y)` is the same point only modulo `P`; so are `(x, 1)` and `(x, 1 + P)`.
     function testAddressOfRefusesAPointOffTheCurve() external {
         Vm.Wallet memory key = vm.createWallet("curve");
         vm.expectRevert(PublicKeyNotOnCurve.selector);
@@ -122,6 +122,13 @@ contract LibProposerSignatureTest is Test {
         vm.expectRevert(PublicKeyNotOnCurve.selector);
         this.externalAddressOf(
             abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(1 + LibProposerSignature.P), bytes32(y))
+        );
+        // A cube root of 1 - 7 modulo `P`.
+        uint256 x = 0x146d3b65add9f54ccca28533c88e2cbc63f7443e1658783ab41f8ef97c2a10b5;
+        this.externalAddressOf(abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(x), bytes32(uint256(1))));
+        vm.expectRevert(PublicKeyNotOnCurve.selector);
+        this.externalAddressOf(
+            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(x), bytes32(1 + LibProposerSignature.P))
         );
     }
 
