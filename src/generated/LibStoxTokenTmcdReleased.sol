@@ -7,19 +7,23 @@ pragma solidity ^0.8.25;
 import {
     DeployDependency,
     DeploySuite,
+    LazyBytes,
+    LazyDependencies,
+    LazyKeyOutOfRange,
+    LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
-    DEPLOYED_ADDRESS as StoxTokenTmcd_0_1_33_DEPLOYED_ADDRESS,
-    BYTECODE_HASH as StoxTokenTmcd_0_1_33_BYTECODE_HASH,
-    CREATION_CODE as StoxTokenTmcd_0_1_33_CREATION_CODE,
-    RUNTIME_CODE as StoxTokenTmcd_0_1_33_RUNTIME_CODE,
-    DEPENDENCIES as StoxTokenTmcd_0_1_33_DEPENDENCIES,
-    MECHANISM_DATA as StoxTokenTmcd_0_1_33_MECHANISM_DATA
-} from "./0_1_33/StoxTokenTmcd.sol";
+    DEPLOYED_ADDRESS as StoxTokenTmcd_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxTokenTmcd_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as StoxTokenTmcd_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as StoxTokenTmcd_0_1_34_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxTokenTmcd_0_1_34_DEPENDENCY_HASHES,
+    MECHANISM_DATA as StoxTokenTmcd_0_1_34_MECHANISM_DATA
+} from "./0_1_34/StoxTokenTmcd.sol";
 
 /// @title LibStoxTokenTmcdReleased
 /// @notice Every frozen release of `StoxTokenTmcd`: one entry per file in
@@ -44,17 +48,41 @@ library LibStoxTokenTmcdReleased {
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = DeploySuite({
-            suite: "stox-token-tmcd@0_1_33",
-            creationCode: StoxTokenTmcd_0_1_33_CREATION_CODE,
-            storedDeployedAddress: StoxTokenTmcd_0_1_33_DEPLOYED_ADDRESS,
-            storedBytecodeHash: StoxTokenTmcd_0_1_33_BYTECODE_HASH,
-            storedRuntimeCode: StoxTokenTmcd_0_1_33_RUNTIME_CODE,
+            suite: "stox-token-tmcd@0_1_34",
+            creationCode: LazyBytes(creationCode, 0),
+            storedDeployedAddress: StoxTokenTmcd_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxTokenTmcd_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 0),
             artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
-            dependencies: LibRainDeploy.decodedDependencies(StoxTokenTmcd_0_1_33_DEPENDENCIES),
-            mechanismData: StoxTokenTmcd_0_1_33_MECHANISM_DATA,
+            dependencies: LazyDependencies(dependencies, 0),
+            mechanismData: LazyBytes(mechanismData, 0),
             networks: networks,
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return suites;
+    }
+
+    function creationCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTmcd_0_1_34_CREATION_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function runtimeCode(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTmcd_0_1_34_RUNTIME_CODE;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
+        if (i == 0) return LibRainDeploy.decodedDependencyHashes(StoxTokenTmcd_0_1_34_DEPENDENCY_HASHES);
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function mechanismData(uint256 i) internal pure returns (bytes memory) {
+        if (i == 0) return StoxTokenTmcd_0_1_34_MECHANISM_DATA;
+        revert LazyKeyOutOfRange(i);
+    }
+
+    function describedByMeta(uint256 i) internal pure returns (bytes memory) {
+        revert LazyKeyOutOfRange(i);
     }
 }
