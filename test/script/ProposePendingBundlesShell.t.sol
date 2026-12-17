@@ -227,7 +227,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-ins, the proposer's settings and Google
     /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](27);
+        command = new string[](29);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -256,6 +256,8 @@ contract ProposePendingBundlesShellTest is Test {
         command[24] = "SAFE_PROPOSER_GRANT_SECONDS=";
         command[25] = string.concat("PAM_GRANT_FILE=", grantFile(name));
         command[26] = string.concat("GITHUB_STEP_SUMMARY=", stepSummary(name));
+        command[27] = "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=gha-creds-test.json";
+        command[28] = "GOOGLE_GHA_CREDS_PATH=gha-creds-test.json";
         if (bytes(sOverride).length > 0) {
             for (uint256 i = 1; i < command.length; i++) {
                 if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
