@@ -245,6 +245,23 @@ contract WorkflowChoicesTest is Test {
         assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
     }
 
+    /// The verify job's digest step takes the digest from `script/propose-pending-bundles.sh --digest`, the formula
+    /// `--verify-only` and `--verified` use, and requires verification to have printed it; the workflow hashes
+    /// nothing itself, so the two cannot drift apart.
+    function testProposePendingDigestIsTheScripts() external view {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        string memory step = vm.split(vm.split(text, "\n      - name: Digest\n")[1], "\n  verified:\n")[0];
+        assertTrue(
+            vm.contains(step, "DIGEST=$(nix develop --command script/propose-pending-bundles.sh --digest \"${DIR}\")"),
+            "the script's digest"
+        );
+        assertTrue(
+            vm.contains(step, "if [[ \"$(tail -n 1 \"${RUNNER_TEMP}/verify.log\")\" != \"Digest: ${DIGEST}\" ]]; then"),
+            "the digest verification printed"
+        );
+        assertFalse(vm.contains(text, "sha256sum"), "no hashing in the workflow");
+    }
+
     /// The keyed job's first step, before any step holds a key, refuses a verification from another attempt of the
     /// run: it reads its network's attempt from `verify` through `env` and fails unless it is this attempt.
     function testProposeRefusesAVerificationFromAnotherAttempt() external view {

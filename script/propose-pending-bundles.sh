@@ -12,6 +12,7 @@
 #          [--allow-partial-at <rpc-url-or-alias>:<script>]
 #          [--verify-only | --verified --expect-digest <sha256>]
 #          <rpc-url-or-alias> <dir>
+#        script/propose-pending-bundles.sh --digest <dir>
 #
 # Without a mode flag one run verifies and then proposes; that is how to run it
 # by hand. The workflow splits the run so that `verify`, which runs every
@@ -21,6 +22,8 @@
 # line, `Digest: <sha256>` over <dir>'s summary.json and part files, refusing if
 # they changed while `verify` ran. --verified skips `verify`, refuses unless the same
 # files in <dir> have the digest --expect-digest gives, and does the rest.
+# --digest prints that digest of <dir> and does nothing else: no key, no
+# network, no forge.
 #
 # A summary whose authoring stopped at a script after some transactions is not
 # proposed unless --allow-partial-at names that stop: the <rpc-url-or-alias>
@@ -71,9 +74,22 @@ set -euo pipefail
 
 usage() {
   echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
-    "[--verify-only | --verified --expect-digest <sha256>] <rpc-url-or-alias> <dir>" >&2
+    "[--verify-only | --verified --expect-digest <sha256>] <rpc-url-or-alias> <dir> | $0 --digest <dir>" >&2
   exit 2
 }
+# `digest <dir>` prints a sha256 over <dir>'s summary.json and part files, by
+# name.
+digest() {
+  local files=("$1"/part-*.json)
+  (cd "$1" && sha256sum summary.json "${files[@]##*/}") | sha256sum | cut -d ' ' -f 1
+}
+if [[ "${1:-}" == "--digest" ]]; then
+  if [[ $# -ne 2 ]]; then
+    usage
+  fi
+  digest "$2"
+  exit 0
+fi
 allow_partial_at=""
 expected_digest=""
 mode=both
@@ -166,12 +182,7 @@ if [[ -n "${with_value}" ]]; then
   exit 1
 fi
 
-# `digest` prints a sha256 over <dir>'s summary.json and part files, by name.
-digest() {
-  local files=("${dir}"/part-*.json)
-  (cd "${dir}" && sha256sum summary.json "${files[@]##*/}") | sha256sum | cut -d ' ' -f 1
-}
-verified_digest=$(digest)
+verified_digest=$(digest "${dir}")
 if [[ "${mode}" == "verified" && "${verified_digest}" != "${expected_digest}" ]]; then
   echo "The summary and part files in ${dir} are not the ones verified: digest ${verified_digest}, expected" \
     "${expected_digest}. Nothing proposed." >&2
@@ -273,7 +284,7 @@ fi
 if [[ "${mode}" != "verified" ]]; then
   read_live_queue "${dir}/safe-queue-verify.json"
   combiner 'verify(string)' "${dir}/safe-queue-verify.json"
-  if [[ "$(digest)" != "${verified_digest}" ]]; then
+  if [[ "$(digest "${dir}")" != "${verified_digest}" ]]; then
     echo "The summary or a part file in ${dir} changed while verify ran: nothing proposed." >&2
     exit 1
   fi
