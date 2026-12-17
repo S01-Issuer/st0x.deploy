@@ -5,7 +5,10 @@
 # Stands in for gcloud in tests, logging its arguments to STUB_DIR/argv.log.
 # `auth print-access-token` prints STUB_DIR/token, or fails when
 # STUB_DIR/token-exit exists. `pam grants create` keeps the justification in
-# STUB_DIR/justification and prints a grant of the entitlement.
+# STUB_DIR/justification and prints a grant of the entitlement, naming its
+# project as STUB_DIR/grant-project says when that exists: PAM may name it by
+# its number where the entitlement names its id, or the other way round; it
+# prints STUB_DIR/grant-name instead when that exists.
 # `pam grants list` prints STUB_DIR/open-grants, nothing when it is missing.
 # `beta pam grants withdraw` fails when STUB_DIR/withdraw-exit exists.
 # `pam grants describe` prints the first state left in STUB_DIR/grant-states,
@@ -33,7 +36,14 @@ case "${1:-} ${2:-} ${3:-}" in
         --justification=*) printf '%s' "${arg#--justification=}" >"${STUB_DIR}/justification" ;;
       esac
     done
-    echo "${entitlement}/grants/run-1"
+    if [[ -f "${STUB_DIR}/grant-project" ]]; then
+      entitlement="projects/$(cat "${STUB_DIR}/grant-project")/${entitlement#projects/*/}"
+    fi
+    if [[ -f "${STUB_DIR}/grant-name" ]]; then
+      cat "${STUB_DIR}/grant-name"
+    else
+      echo "${entitlement}/grants/run-1"
+    fi
     ;;
   "beta pam grants")
     if [[ "${4:-}" != "withdraw" || -f "${STUB_DIR}/withdraw-exit" ]]; then

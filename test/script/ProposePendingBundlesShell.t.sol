@@ -1655,6 +1655,71 @@ contract ProposePendingBundlesShellTest is Test {
         assertGt(bytes(justification).length, 1000, "past 1000 characters, whole");
     }
 
+    /// PAM may name a grant's project by its number where `SAFE_PROPOSER_PAM_ENTITLEMENT` names its id, or the other
+    /// way round: the grant is still the run's, recorded as soon as it is created, used and withdrawn, by a run by
+    /// hand, by `--grant` and by `--withdraw-grant`.
+    function testAGrantNamingTheProjectOtherwiseIsRecordedUsedAndWithdrawn() external {
+        string[2] memory entitlements =
+            [ENTITLEMENT, "projects/123456789012/locations/global/entitlements/safe-proposer"];
+        string[2] memory returned = ["123456789012", "st0x-test"];
+        for (uint256 i = 0; i < entitlements.length; i++) {
+            string memory grant =
+                string.concat("projects/", returned[i], "/locations/global/entitlements/safe-proposer/grants/run-1");
+            sOverride = "SAFE_PROPOSER_PAM_ENTITLEMENT";
+            sOverrideValue = entitlements[i];
+            prepare("project", true);
+            vm.writeFile(string.concat(stub("project"), "/grant-project"), returned[i]);
+            Vm.FfiResult memory result = propose("project");
+            assertEq(result.exitCode, 0, string(result.stderr));
+            assertTrue(posted("project", 1), "both proposed");
+            assertEq(vm.trim(vm.readFile(grantFile("project"))), grant, "recorded");
+            string memory argv = vm.readFile(string.concat(stub("project"), "/argv.log"));
+            assertTrue(vm.contains(argv, string.concat("gcloud pam grants describe ", grant, " ")), "awaited");
+            assertTrue(vm.contains(argv, string.concat("gcloud beta pam grants withdraw ", grant, "\n")), "withdrawn");
+
+            prepare("project", true);
+            string[] memory withGrant = new string[](2);
+            withGrant[0] = "--grant";
+            withGrant[1] = grant;
+            result = proposeArgs("project", verifiedArgs("project", withGrant));
+            assertEq(result.exitCode, 0, string(result.stderr));
+            assertTrue(posted("project", 1), "proposed under --grant");
+
+            string[] memory withdraw = new string[](2);
+            withdraw[0] = "--withdraw-grant";
+            withdraw[1] = grant;
+            result = proposeArgs("project", withdraw);
+            sOverride = "";
+            assertEq(result.exitCode, 0, string(result.stderr));
+            assertTrue(
+                vm.contains(
+                    vm.readFile(string.concat(stub("project"), "/argv.log")),
+                    string.concat("gcloud beta pam grants withdraw ", grant, "\n")
+                ),
+                "withdrawn by --withdraw-grant"
+            );
+        }
+    }
+
+    /// A grant PAM creates under a name that is not of the entitlement is still recorded as soon as it is created, so
+    /// that it is not left open unnamed, and the run stops there.
+    function testAGrantOfAnotherEntitlementIsRecordedAndRefused() external {
+        prepare("foreign", true);
+        vm.writeFile(
+            string.concat(stub("foreign"), "/grant-name"),
+            "projects/st0x-test/locations/global/entitlements/other/grants/run-1\n"
+        );
+        Vm.FfiResult memory result = propose("foreign");
+        assertEq(result.exitCode, 1, string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "Could not request a grant"), string(result.stderr));
+        assertEq(
+            vm.trim(vm.readFile(grantFile("foreign"))),
+            "projects/st0x-test/locations/global/entitlements/other/grants/run-1",
+            "recorded"
+        );
+        assertNothingGranted("foreign", true);
+    }
+
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
     function testASecretReadThatFailsProposesNothing() external {
         prepare("secret", true);
