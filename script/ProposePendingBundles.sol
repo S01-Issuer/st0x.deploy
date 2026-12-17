@@ -83,6 +83,10 @@ error CompetingProposal(uint256 nonce, bytes32 queued, bytes32 proposed);
 /// @param index The first differing migration.
 error AuthoredMigrationsMismatch(uint256 index);
 
+/// @notice Where the summary says authoring stopped, or why, is not what authoring finds now.
+/// @param field The mismatching field: `stoppedAt` or `stopReason`.
+error SummaryStopMismatch(string field);
+
 /// @notice The fork could not be returned to a state snapshot, so what follows would run on the wrong state.
 /// @param snapshot The snapshot.
 error SnapshotNotReverted(uint256 snapshot);
@@ -583,16 +587,18 @@ contract ProposePendingBundles is Script {
 
     /// @notice `authored` cut to the summary's migrations, after checking that they lead it in order. Where the
     /// summary stopped at a script that refused, the line may since have moved past it, so `authored` may go further;
-    /// otherwise it must hold exactly the summary's migrations.
+    /// otherwise it must hold exactly the summary's migrations. Authoring that ends where the summary's does must stop
+    /// where it says and for the same reason; authoring that goes further must have authored the script the summary
+    /// stopped at first.
     function summaryMigrations(string memory summary, Authored memory authored)
         internal
         pure
         returns (Authored memory)
     {
         string[] memory migrations = vm.parseJsonStringArray(summary, ".migrations");
-        bool stopped = bytes(vm.parseJsonString(summary, ".stoppedAt")).length > 0;
+        string memory stoppedAt = vm.parseJsonString(summary, ".stoppedAt");
         if (authored.paths.length < migrations.length) revert AuthoredMigrationsMismatch(authored.paths.length);
-        if (!stopped && authored.paths.length != migrations.length) {
+        if (bytes(stoppedAt).length == 0 && authored.paths.length != migrations.length) {
             revert AuthoredMigrationsMismatch(migrations.length);
         }
         for (uint256 i = 0; i < migrations.length; i++) {
@@ -600,6 +606,13 @@ contract ProposePendingBundles is Script {
                 revert AuthoredMigrationsMismatch(i);
             }
         }
+        string memory stoppedNow =
+            authored.paths.length == migrations.length ? authored.stoppedAt : authored.paths[migrations.length];
+        if (keccak256(bytes(stoppedAt)) != keccak256(bytes(stoppedNow))) revert SummaryStopMismatch("stoppedAt");
+        if (
+            authored.paths.length == migrations.length
+                && keccak256(vm.parseJsonBytes(summary, ".stopReason")) != keccak256(authored.stopReason)
+        ) revert SummaryStopMismatch("stopReason");
         uint256 count = migrations.length;
         string[] memory paths = authored.paths;
         bytes32[] memory ids = authored.ids;
