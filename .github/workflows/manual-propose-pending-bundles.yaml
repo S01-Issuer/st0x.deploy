@@ -482,6 +482,9 @@ jobs:
       # One grant for every chain: an approver reads each chain and
       # `safeTxHash` in its justification.
       - name: Request the grant
+        env:
+          # The script writes the grant's name here as soon as it requests one.
+          PAM_GRANT_FILE: ${{ runner.temp }}/grant
         run: |
           set -euo pipefail
           read -ra PAIRS <<<"${CHAINS}"
@@ -516,3 +519,14 @@ jobs:
             nix develop --command script/pending-bundles-summary.sh "${PAIR%%:*}" "${PAIR#*:}" Propose \
               >>"${GITHUB_STEP_SUMMARY}" || true
           done
+      # Last, whatever came before, also on a cancel: so that no approval
+      # outlives the run, the grant this run requested, and no other, is
+      # withdrawn. A refused withdrawal is said and fails nothing.
+      - name: Withdraw the grant
+        if: ${{ always() }}
+        env:
+          PAM_GRANT_FILE: ${{ runner.temp }}/grant
+        run: |
+          if [[ -s "${PAM_GRANT_FILE}" ]]; then
+            nix develop --command script/propose-pending-bundles.sh --withdraw-grant "$(cat "${PAM_GRANT_FILE}")"
+          fi

@@ -185,8 +185,9 @@ One-time setup, before the first run with `propose` checked:
   Safe web app (Settings → Setup → Proposers). Safe's documentation of the Queue
   Service's `delegates` endpoint describes the same registration through its
   API;
-- a run stopped or cancelled while its grant awaits approval leaves the grant
-  open, and the next run refuses to start: an approver denies it first;
+- a run withdraws the grant it requested when it ends, also when cancelled; if
+  PAM refuses that, the next run refuses to start until an approver denies or
+  revokes the grant or it expires at its duration;
 - the `author` and `verify` jobs read the queue without a key unless the
   repository secret `SAFE_API_READ_KEY` is set. The first dry run confirms the
   Safe services answer keyless reads from the CI runners. If it fails with
