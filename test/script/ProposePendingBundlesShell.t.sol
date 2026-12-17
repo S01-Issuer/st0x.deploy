@@ -586,7 +586,8 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// `--digest <dir>` prints the digest `--verify-only` prints for the same files and does nothing else: no
-    /// request, no forge and no cast. A changed part file changes it, and any other argument is refused.
+    /// request, no forge and no cast. A changed part file changes it; a missing directory and any other argument
+    /// are refused.
     function testDigestPrintsTheVerifiedDigestOnly() external {
         prepare("digest-mode", true);
         string memory verifiedDigest = digestOf(verifyOnly("digest-mode"));
@@ -617,6 +618,11 @@ contract ProposePendingBundlesShellTest is Test {
         extra[1] = dir("digest-mode");
         extra[2] = "stub-rpc";
         assertEq(proposeScript("digest-mode", extra).exitCode, 2, "one directory only");
+        string[] memory bare = new string[](1);
+        bare[0] = "--digest";
+        Vm.FfiResult memory refused = proposeScript("digest-mode", bare);
+        assertEq(refused.exitCode, 2, "a directory is required");
+        assertTrue(vm.contains(string(refused.stderr), "usage:"), string(refused.stderr));
     }
 
     /// `--verified` proposes only the files `--verify-only` verified: a summary or part file that differs from the
