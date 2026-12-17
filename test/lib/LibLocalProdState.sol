@@ -149,10 +149,10 @@ library LibLocalProdState {
         LibRainDeploy.etchZoltuFactory(vm);
         address[4] memory impls = LibLiveBeaconUpgrade.implementations();
         bytes[4] memory creationCodes = [
-            LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_0_1_35,
-            LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_0_1_35,
-            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_0_1_35,
-            LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_0_1_35
+            LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_0_1_36
         ];
         address[4] memory live = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
         for (uint256 i = 0; i < live.length; i++) {
