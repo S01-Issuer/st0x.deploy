@@ -486,7 +486,8 @@ jobs:
       # `safeTxHash` in its justification.
       - name: Request the grant
         env:
-          # The script writes the grant's name here as soon as it requests one.
+          # The script writes the grant's name here as soon as PAM returns one of
+          # the entitlement.
           PAM_GRANT_FILE: ${{ runner.temp }}/grant
         run: |
           set -euo pipefail

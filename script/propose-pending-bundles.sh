@@ -37,7 +37,8 @@
 # unless it is active, instead of asking for its own. --withdraw-grant then
 # ends it, withdrawing it or, when that is refused, revoking it, so that no
 # approval outlives the run; PAM_GRANT_FILE, when set,
-# receives the grant's name as soon as it is requested.
+# receives the grant's name as soon as PAM returns it and it is checked to be a
+# grant of SAFE_PROPOSER_PAM_ENTITLEMENT.
 #
 # A summary whose authoring stopped at a script after some transactions is not
 # proposed unless --allow-partial-at names that stop: the <rpc-url-or-alias>
@@ -385,17 +386,19 @@ pam_request() {
     echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
     exit 1
   fi
-  # Recorded as soon as it is created, before it is checked, so that a step
-  # after a cancelled or refused run can withdraw this grant, and only it.
-  if [[ "${created}" =~ ^projects/[^/]+/locations/[^/]+/entitlements/[^/]+/grants/[A-Za-z0-9_-]+$ ]]; then
-    grant=${created}
-    if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
-      printf '%s\n' "${grant}" >"${PAM_GRANT_FILE}"
-    fi
-  fi
+  # A name that is not of the entitlement is neither used, nor recorded, nor
+  # ended: the script acts on a grant of the entitlement only, by hand as in
+  # the workflow.
   if ! own_grant "${created}"; then
-    echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: PAM returned '${created}'. Nothing proposed." >&2
+    echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: PAM returned '${created}', which this run" \
+      "does not end. Nothing proposed." >&2
     exit 1
+  fi
+  grant=${created}
+  # Recorded as soon as it is checked, so that a step after a cancelled or
+  # refused run can withdraw this grant, and only it.
+  if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
+    printf '%s\n' "${grant}" >"${PAM_GRANT_FILE}"
   fi
 }
 
