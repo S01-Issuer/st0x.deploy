@@ -158,8 +158,8 @@ contract ProposePendingBundlesShellTest is Test {
             )
         );
         if (pending) {
-            vm.writeFile(string.concat(dir(name), "/part-0.json"), '{"transactions":["first"]}');
-            vm.writeFile(string.concat(dir(name), "/part-1.json"), '{"transactions":["second"]}');
+            writePart(name, 0, "ST0x pending migrations 1 of 2: 1-3 20990101-a", "first");
+            writePart(name, 1, "ST0x pending migrations 2 of 2: 1-2 20990102-b", "second");
         }
         vm.writeFile(string.concat(stub(name), "/chain-id"), "16661\n");
         vm.writeFile(string.concat(stub(name), "/nonce"), "8\n");
@@ -174,6 +174,14 @@ contract ProposePendingBundlesShellTest is Test {
         writeKms(name, sProposer);
         writeKmsSignature(name, sProposer, FIRST, false);
         writeKmsSignature(name, sProposer, SECOND, true);
+    }
+
+    /// A stand-in for the Transaction Builder JSON of transaction `k`, named `partName`.
+    function writePart(string memory name, uint256 k, string memory partName, string memory transaction) internal {
+        vm.writeFile(
+            string.concat(dir(name), "/part-", vm.toString(k), ".json"),
+            string.concat('{"meta":{"name":"', partName, '"},"transactions":["', transaction, '"]}')
+        );
     }
 
     /// The KMS key version is `key`: its public key as KMS returns it, and as the combiner takes it.
@@ -338,10 +346,11 @@ contract ProposePendingBundlesShellTest is Test {
         assertJson(string.concat(stub("ok"), "/posted-0.json"), ".value | type == \"number\" and . == 0");
         assertJson(string.concat(stub("ok"), "/posted-0.json"), proposalKeys(""));
         assertEq(vm.parseJsonUint(first, ".gasPrice"), 0, "no refund");
-        assertEq(vm.parseJsonString(first, ".notes"), "ST0x pending migrations 1 of 2", "notes");
+        assertEq(vm.parseJsonString(first, ".notes"), "ST0x pending migrations 1 of 2: 1-3 20990101-a", "notes");
         assertSignedBy(first, FIRST);
         string memory second = vm.readFile(string.concat(stub("ok"), "/posted-1.json"));
         assertEq(vm.parseJsonUint(second, ".nonce"), 10, "second at 10");
+        assertEq(vm.parseJsonString(second, ".notes"), "ST0x pending migrations 2 of 2: 1-2 20990102-b", "notes");
         assertSignedBy(second, SECOND);
     }
 
@@ -367,6 +376,64 @@ contract ProposePendingBundlesShellTest is Test {
         string memory path = string.concat(stub("origin"), "/posted-0.json");
         assertJson(path, proposalKeys("\"originUrl\""));
         assertEq(vm.parseJsonString(vm.readFile(path), ".originUrl"), "https://github.test/runs/1", "originUrl");
+    }
+
+    /// `prefix` followed by `x` up to `length` characters.
+    function padded(string memory prefix, uint256 length) internal pure returns (string memory) {
+        bytes memory result = bytes(prefix);
+        while (result.length < length) {
+            result = bytes.concat(result, "x");
+        }
+        return string(result);
+    }
+
+    /// The note of the proposal `k` the run under `name` posted.
+    function postedNote(string memory name, uint256 k) internal view returns (string memory) {
+        return vm.parseJsonString(vm.readFile(string.concat(stub(name), "/posted-", vm.toString(k), ".json")), ".notes");
+    }
+
+    /// A transaction name of up to 200 characters is the proposal's note. A longer one, which the Safe service does not
+    /// take as a note, gives way to the transaction's migration count and the run's link, or the count alone when
+    /// that does not fit or there is no run; the record and the job summary say which proposals that was.
+    function testANameOverTheNoteLimitFallsBackToTheMigrationCount() external {
+        string memory prefix = "ST0x pending migrations 1 of 2: 1 ";
+        prepare("long", true);
+        writePart("long", 0, padded(prefix, 200), "first");
+        sOriginUrl = "https://github.test/runs/1";
+        Vm.FfiResult memory result = propose("long");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(postedNote("long", 0), padded(prefix, 200), "200 characters fit");
+        assertFalse(vm.parseJsonBool(proposals("long"), "[0].notesShortened"), "not shortened");
+
+        prepare("long", true);
+        writePart("long", 0, padded(prefix, 201), "first");
+        result = propose("long");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(
+            postedNote("long", 0),
+            "ST0x pending migrations 1 of 2: 1 migration, listed at https://github.test/runs/1",
+            "the count and the run"
+        );
+        assertEq(postedNote("long", 1), "ST0x pending migrations 2 of 2: 1-2 20990102-b", "the next one in full");
+        assertTrue(vm.parseJsonBool(proposals("long"), "[0].notesShortened"), "the first shortened");
+        assertFalse(vm.parseJsonBool(proposals("long"), "[1].notesShortened"), "the second not");
+        string memory out = string(summarize("long", "zerog", dir("long")).stdout);
+        assertTrue(vm.contains(out, "The note of nonce 9 gives its migration count only"), out);
+        assertFalse(vm.contains(out, "The note of nonce 10"), out);
+
+        prepare("long", true);
+        writePart("long", 0, padded(prefix, 201), "first");
+        sOriginUrl = padded("https://github.test/runs/", 160);
+        result = propose("long");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(postedNote("long", 0), "ST0x pending migrations 1 of 2: 1 migration", "a link that does not fit");
+
+        prepare("long", true);
+        writePart("long", 0, padded(prefix, 201), "first");
+        sOriginUrl = "";
+        result = propose("long");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(postedNote("long", 0), "ST0x pending migrations 1 of 2: 1 migration", "no run");
     }
 
     /// `verify` and then `checkProposal` run before anything reaches Google, with the live queue and without the
