@@ -1707,15 +1707,14 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// PAM may name a grant's project by its number where `SAFE_PROPOSER_PAM_ENTITLEMENT` names its id, or the other
-    /// way round: the grant is still the run's, recorded as soon as it is created, used and withdrawn, by a run by
-    /// hand, by `--grant` and by `--withdraw-grant`.
+    /// way round: the grant is still the run's, and is recorded, used and withdrawn under the entitlement as
+    /// `SAFE_PROPOSER_PAM_ENTITLEMENT` names it, by a run by hand, by `--grant` and by `--withdraw-grant`.
     function testAGrantNamingTheProjectOtherwiseIsRecordedUsedAndWithdrawn() external {
         string[2] memory entitlements =
             [ENTITLEMENT, "projects/123456789012/locations/global/entitlements/safe-proposer"];
         string[2] memory returned = ["123456789012", "st0x-test"];
         for (uint256 i = 0; i < entitlements.length; i++) {
-            string memory grant =
-                string.concat("projects/", returned[i], "/locations/global/entitlements/safe-proposer/grants/run-1");
+            string memory grant = string.concat(entitlements[i], "/grants/run-1");
             sOverride = "SAFE_PROPOSER_PAM_ENTITLEMENT";
             sOverrideValue = entitlements[i];
             prepare("project", true);
@@ -1759,6 +1758,72 @@ contract ProposePendingBundlesShellTest is Test {
                 "withdrawn by --withdraw-grant"
             );
         }
+    }
+
+    /// A grant named in another project, under the same location and entitlement id, is never passed to gcloud as
+    /// given, whether PAM returns it, `--grant` gives it or `--withdraw-grant` does: every describe, withdrawal and
+    /// revocation names the grant under `SAFE_PROPOSER_PAM_ENTITLEMENT`, so none reaches the other project. The
+    /// stand-in for gcloud refuses any other name.
+    function testAGrantOfAnotherProjectIsAddressedUnderTheEntitlement() external {
+        string memory other = "projects/another-project/locations/global/entitlements/safe-proposer/grants/run-1";
+        string memory own = string.concat(ENTITLEMENT, "/grants/run-1");
+
+        prepare("elsewhere", true);
+        vm.writeFile(string.concat(stub("elsewhere"), "/grant-project"), "another-project");
+        Vm.FfiResult memory result = propose("elsewhere");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("elsewhere", 1), "both proposed");
+        assertAddressedUnderTheEntitlement("elsewhere", own);
+        assertEq(vm.trim(vm.readFile(grantFile("elsewhere"))), "", "withdrawn, so not again");
+
+        prepare("elsewhere", true);
+        vm.writeFile(string.concat(stub("elsewhere"), "/grant-project"), "another-project");
+        string[] memory args = new string[](2);
+        args[0] = "--request-grant";
+        args[1] = string.concat("zerog:", dir("elsewhere"));
+        result = proposeArgs("elsewhere", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(vm.contains(string(result.stdout), string.concat("Grant: ", own, "\n")), string(result.stdout));
+        assertEq(vm.trim(vm.readFile(grantFile("elsewhere"))), own, "recorded under the entitlement");
+        assertAddressedUnderTheEntitlement("elsewhere", own);
+
+        prepare("elsewhere", true);
+        vm.writeFile(string.concat(stub("elsewhere"), "/grant-states"), "ACTIVE\n");
+        args[0] = "--grant";
+        args[1] = other;
+        result = proposeArgs("elsewhere", verifiedArgs("elsewhere", args));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("elsewhere", 1), "proposed under --grant");
+        assertAddressedUnderTheEntitlement("elsewhere", own);
+
+        prepare("elsewhere", true);
+        vm.writeFile(string.concat(stub("elsewhere"), "/grant-states"), "ACTIVE\n");
+        vm.writeFile(string.concat(stub("elsewhere"), "/withdraw-exit"), "");
+        args[0] = "--withdraw-grant";
+        result = proposeArgs("elsewhere", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        (uint256 withdrawn, uint256 revoked) = endings("elsewhere", own);
+        assertEq(withdrawn + revoked, 2, "withdrawal refused, then revoked");
+        assertAddressedUnderTheEntitlement("elsewhere", own);
+    }
+
+    /// Reverts unless every gcloud call in `name`'s run that names a grant names `grant`, and none names another
+    /// project.
+    function assertAddressedUnderTheEntitlement(string memory name, string memory grant) internal view {
+        string[] memory lines = vm.split(vm.readFile(string.concat(stub(name), "/argv.log")), "\n");
+        uint256 named = 0;
+        for (uint256 i = 0; i < lines.length; i++) {
+            assertFalse(vm.contains(lines[i], "projects/another-project"), lines[i]);
+            if (
+                vm.contains(lines[i], "gcloud pam grants describe ")
+                    || vm.contains(lines[i], "gcloud beta pam grants withdraw ")
+                    || vm.contains(lines[i], "gcloud pam grants revoke ")
+            ) {
+                assertTrue(vm.contains(string.concat(lines[i], " "), string.concat(" ", grant, " ")), lines[i]);
+                named++;
+            }
+        }
+        assertGt(named, 0, "a grant named");
     }
 
     /// A grant PAM creates under a name that is not of the entitlement stops the run, named in its error, and is

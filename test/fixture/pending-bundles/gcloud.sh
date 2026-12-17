@@ -19,6 +19,9 @@
 # it fails when STUB_DIR/grant-describe-exit exists. Once it prints ACTIVE,
 # STUB_DIR/grant-active exists: the stand-in for curl answers the calls a grant
 # allows only then.
+# `describe`, `withdraw` and `revoke` fail, naming the grant they got, unless it
+# is a grant of SAFE_PROPOSER_PAM_ENTITLEMENT named in full under it, so that a
+# grant of the same entitlement id in another project is never reached.
 
 set -euo pipefail
 
@@ -28,6 +31,16 @@ if [[ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST
 else
   echo none >>"${STUB_DIR}/gcloud-credentials.log"
 fi
+
+# `addressed <grant>` fails unless <grant> is a grant under
+# SAFE_PROPOSER_PAM_ENTITLEMENT.
+addressed() {
+  local id=${1#"${SAFE_PROPOSER_PAM_ENTITLEMENT}/grants/"}
+  if [[ "${id}" == "$1" || ! "${id}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "gcloud stand-in: $1 is not a grant under ${SAFE_PROPOSER_PAM_ENTITLEMENT}" >&2
+    exit 4
+  fi
+}
 
 case "${1:-} ${2:-} ${3:-}" in
   "auth print-access-token "*)
@@ -54,11 +67,16 @@ case "${1:-} ${2:-} ${3:-}" in
     fi
     ;;
   "beta pam grants")
-    if [[ "${4:-}" != "withdraw" || -f "${STUB_DIR}/withdraw-exit" ]]; then
+    if [[ "${4:-}" != "withdraw" ]]; then
+      exit 1
+    fi
+    addressed "${5:-}"
+    if [[ -f "${STUB_DIR}/withdraw-exit" ]]; then
       exit 1
     fi
     ;;
   "pam grants revoke")
+    addressed "${4:-}"
     if [[ -f "${STUB_DIR}/revoke-exit" ]]; then
       exit 1
     fi
@@ -67,6 +85,7 @@ case "${1:-} ${2:-} ${3:-}" in
     cat "${STUB_DIR}/open-grants" 2>/dev/null || true
     ;;
   "pam grants describe")
+    addressed "${4:-}"
     if [[ -f "${STUB_DIR}/grant-describe-exit" ]]; then
       exit 1
     fi
