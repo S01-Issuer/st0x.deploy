@@ -64,18 +64,18 @@ contract LibProposerSignatureTest is Test {
     }
 
     /// `r` and `s` as a DER ECDSA signature.
-    function der(uint256 r, uint256 s) internal pure returns (bytes memory) {
+    function encodeDer(uint256 r, uint256 s) internal pure returns (bytes memory) {
         bytes memory body = abi.encodePacked(derInteger(r), derInteger(s));
         return abi.encodePacked(bytes1(0x30), uint8(body.length), body);
     }
 
-    function wallet(uint256 seed) internal returns (Vm.Wallet memory) {
+    function walletOf(uint256 seed) internal returns (Vm.Wallet memory) {
         return vm.createWallet(bound(seed, 1, N - 1));
     }
 
     /// The address is the last 20 bytes of the keccak256 of the point, as `vm.addr` derives it.
     function testAddressOfIsTheKeysAddress(uint256 seed) external {
-        Vm.Wallet memory key = wallet(seed);
+        Vm.Wallet memory key = walletOf(seed);
         assertEq(this.externalAddressOf(spki(key)), key.addr, "the key's address");
         assertEq(this.externalCheckProposer(spki(key), key.addr), key.addr, "the expected proposer");
     }
@@ -127,18 +127,18 @@ contract LibProposerSignatureTest is Test {
 
     /// A DER signature parses to its `r` and `s`, padded or not.
     function testParseDerReadsRAndS(uint256 seed, bytes32 hash) external {
-        (, bytes32 r, bytes32 s) = vm.sign(wallet(seed), hash);
-        (uint256 parsedR, uint256 parsedS) = this.externalParseDer(der(uint256(r), uint256(s)));
+        (, bytes32 r, bytes32 s) = vm.sign(walletOf(seed), hash);
+        (uint256 parsedR, uint256 parsedS) = this.externalParseDer(encodeDer(uint256(r), uint256(s)));
         assertEq(parsedR, uint256(r), "r");
         assertEq(parsedS, uint256(s), "s");
-        (parsedR, parsedS) = this.externalParseDer(der(1, N - 1));
+        (parsedR, parsedS) = this.externalParseDer(encodeDer(1, N - 1));
         assertEq(parsedR, 1, "a one-byte r");
         assertEq(parsedS, N - 1, "a 33-byte s");
     }
 
     /// Anything but a DER SEQUENCE of exactly two minimal non-negative INTEGERs, with nothing after it, is refused.
     function testParseDerRefusesMalformedEncodings() external {
-        bytes memory good = der(0x80 << 248, 0x1234);
+        bytes memory good = encodeDer(0x80 << 248, 0x1234);
         assertEq(good.length, 2 + 35 + 4, "a padded r and a two-byte s");
         bytes[] memory bad = new bytes[](14);
         bad[0] = "";
@@ -183,9 +183,9 @@ contract LibProposerSignatureTest is Test {
         uint256[2][4] memory pairs = [[uint256(0), uint256(1)], [uint256(1), 0], [N, 1], [uint256(1), N]];
         for (uint256 i = 0; i < pairs.length; i++) {
             vm.expectRevert(SignatureOutOfRange.selector);
-            this.externalParseDer(der(pairs[i][0], pairs[i][1]));
+            this.externalParseDer(encodeDer(pairs[i][0], pairs[i][1]));
         }
-        this.externalParseDer(der(N - 1, N - 1));
+        this.externalParseDer(encodeDer(N - 1, N - 1));
     }
 
     /// `s` above half the group order becomes `N - s`; half of it and below stay.
@@ -201,10 +201,10 @@ contract LibProposerSignatureTest is Test {
     /// A signature as KMS returns it, low or high `s`, becomes `r || s || v` with `s` low and `v` the recovery id that
     /// recovers the proposer from the hash.
     function testToSafeSignatureRecoversTheProposer(uint256 seed, bytes32 hash, bool high) external {
-        Vm.Wallet memory key = wallet(seed);
+        Vm.Wallet memory key = walletOf(seed);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, hash);
         bytes memory signature =
-            this.externalToSafeSignature(hash, der(uint256(r), high ? N - uint256(s) : uint256(s)), key.addr);
+            this.externalToSafeSignature(hash, encodeDer(uint256(r), high ? N - uint256(s) : uint256(s)), key.addr);
         assertEq(signature, abi.encodePacked(r, s, v), "vm.sign's low-s signature");
     }
 
@@ -215,8 +215,8 @@ contract LibProposerSignatureTest is Test {
         for (uint256 i = 0; i < 64 && !(seen[0] && seen[1]); i++) {
             bytes32 hash = keccak256(abi.encode(i));
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, hash);
-            bytes memory low = this.externalToSafeSignature(hash, der(uint256(r), uint256(s)), key.addr);
-            bytes memory high = this.externalToSafeSignature(hash, der(uint256(r), N - uint256(s)), key.addr);
+            bytes memory low = this.externalToSafeSignature(hash, encodeDer(uint256(r), uint256(s)), key.addr);
+            bytes memory high = this.externalToSafeSignature(hash, encodeDer(uint256(r), N - uint256(s)), key.addr);
             assertEq(low, abi.encodePacked(r, s, v), "from a low s");
             assertEq(high, low, "from a high s");
             seen[v - 27] = true;
@@ -229,7 +229,7 @@ contract LibProposerSignatureTest is Test {
         Vm.Wallet memory key = vm.createWallet("signer");
         bytes32 hash = keccak256("safeTxHash");
         (, bytes32 r, bytes32 s) = vm.sign(key, hash);
-        bytes memory signature = der(uint256(r), uint256(s));
+        bytes memory signature = encodeDer(uint256(r), uint256(s));
         address other = vm.createWallet("other").addr;
         vm.expectRevert(abi.encodeWithSelector(ProposerNotRecovered.selector, other));
         this.externalToSafeSignature(hash, signature, other);
