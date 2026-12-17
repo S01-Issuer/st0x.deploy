@@ -165,22 +165,33 @@ owners sign once per transaction instead of once per migration. Actions →
 `manual-propose-pending-bundles` runs it for one network or `all`.
 
 With `propose` checked, the workflow also proposes the verified transactions to
-each chain's Safe from the `safe-proposer` environment.
+each chain's Safe, signed by a Cloud KMS key: one job asks for one Privileged
+Access Manager grant naming every chain and `safeTxHash` of the run, an approver
+approves it in the Google Cloud console, and only then does the job read the
+Safe API key from Secret Manager, have KMS sign and post the proposals.
 
 One-time setup, before the first run with `propose` checked:
 
+- the Google Cloud side (key, Secret Manager secret, workload identity pool and
+  PAM entitlement), and the repository variables it outputs:
+  `SAFE_PROPOSER_WIF_PROVIDER`, `SAFE_PROPOSER_SERVICE_ACCOUNT`,
+  `SAFE_PROPOSER_KMS_KEY` (a key version), `SAFE_PROPOSER_PAM_ENTITLEMENT`,
+  `SAFE_API_KEY_SECRET`, `SAFE_PROPOSER_ADDRESS` (the key's address) and,
+  optionally, `SAFE_PROPOSER_GRANT_SECONDS` (1800 to 3600, default 1800);
 - the `safe-proposer` environment, restricted to `main` with required reviewers
-  and "Prevent self-reviews" on, holding `SAFE_PROPOSER_PRIVATE_KEY` (the
-  proposer key) and `SAFE_API_KEY` (a key from https://developer.safe.global);
-- on each chain's Safe, an owner adds the proposer key's address as a proposer
-  in the Safe web app (Settings → Setup → Proposers). Safe's documentation of
-  the Queue Service's `delegates` endpoint describes the same registration
-  through its API;
+  and "Prevent self-reviews" on, holding no secret: the pool admits only this
+  workflow file's proposing job in it;
+- on each chain's Safe, an owner adds the key's address as a proposer in the
+  Safe web app (Settings → Setup → Proposers). Safe's documentation of the Queue
+  Service's `delegates` endpoint describes the same registration through its
+  API;
+- a run stopped or cancelled while its grant awaits approval leaves the grant
+  open, and the next run refuses to start: an approver denies it first;
 - the `author` and `verify` jobs read the queue without a key unless the
   repository secret `SAFE_API_READ_KEY` is set. The first dry run confirms the
   Safe services answer keyless reads from the CI runners. If it fails with
   "Keyless read refused or rate-limited by the Safe Queue Service", add a
-  read-only Safe API key, not the one in `safe-proposer`, as the repository
+  read-only Safe API key, not the one in Secret Manager, as the repository
   secret `SAFE_API_READ_KEY`: both jobs pass it to `rainix-static safe-queue` as
   `SAFE_API_KEY`, which the reader sends to the Safe Queue Service. A run by
   hand sets `SAFE_API_KEY` itself.
