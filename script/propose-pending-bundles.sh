@@ -331,20 +331,21 @@ kms_public_key() {
 # `pam_justification <rpc>:<dir>...` prints what the approvers read before
 # they approve: the commit and the run, then one line per transaction with its
 # network, nonce and `safeTxHash`. ASCII only. PAM documents no limit on its
-# length, so none is enforced.
+# length, so none is enforced. Each pair is split at its last colon, as a URL
+# holds colons and a directory here does not.
 pam_justification() {
   local pair network
   printf 'st0x.deploy: approve only if the run lists each safeTxHash below.\nCommit: %s\nRun: %s\n' \
-    "$(jq -r '.commit // "not recorded"' "${1#*:}/summary.json")" \
+    "$(jq -r '.commit // "not recorded"' "${1##*:}/summary.json")" \
     "${PROPOSAL_ORIGIN_URL:-run by hand}"
   for pair in "$@"; do
-    network=${pair%%:*}
+    network=${pair%:*}
     if [[ ! "${network}" =~ ^[a-z0-9-]+$ ]]; then
-      # A URL given by hand can hold an RPC key; only an alias is named.
-      network="chain"
+      # A URL given by hand can hold an RPC key: it is named by the chain id.
+      network=""
     fi
-    jq -r --arg network "${network}" \
-      '[.partNonces, .partSafeTxHashes] | transpose[] | "\($network) nonce \(.[0]) \(.[1])"' "${pair#*:}/summary.json"
+    jq -r --arg network "${network}" '(if $network == "" then "chain \(.chainId)" else $network end) as $chain
+      | [.partNonces, .partSafeTxHashes] | transpose[] | "\($chain) nonce \(.[0]) \(.[1])"' "${pair##*:}/summary.json"
   done
 }
 
@@ -620,7 +621,7 @@ if [[ "${1:-}" == "--request-grant" ]]; then
     usage
   fi
   for pair in "${@:2}"; do
-    if [[ "${pair}" != *:* || ! -f "${pair#*:}/summary.json" ]]; then
+    if [[ "${pair}" != *:* || ! -f "${pair##*:}/summary.json" ]]; then
       usage
     fi
   done
