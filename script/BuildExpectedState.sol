@@ -45,7 +45,7 @@ import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
 /// `registryDelegates` (each delegation the root is expected to have approved in a
 /// registry it writes through: `registry`, `account`, `delegate`, `unscoped`; an unscoped one carries no `scope`, a
 /// scoped one its non-zero `scope`), `beaconBindings` (the ConfigRegistry bindings a new token reads for the receipt,
-/// vault and wrapper beacon names: `registry`, `authority`, `name`, `value`), and per production token under
+/// vault and wrapper beacon names: `registry`, `authority`, `name`, `label` (its preimage), `value`), and per production token under
 /// `tokens`: `underlying`, `assetId`, `listingTicker`,
 /// `listingName`, `region` (`US` or `EU`), `name`, `symbol`, `decimals`, `wrappedTokenVaultName`,
 /// `wrappedTokenVaultSymbol`, `wrappedTokenVaultDecimals`, `receiptVault`, `receipt`, `wrappedTokenVault`,
@@ -312,10 +312,14 @@ contract BuildExpectedState is Script {
         return rows;
     }
 
-    function beaconBindingJson(string memory row, bytes32 name, address beacon) internal returns (string memory) {
+    function beaconBindingJson(string memory row, string memory label, bytes32 name, address beacon)
+        internal
+        returns (string memory)
+    {
         vm.serializeAddress(row, "registry", LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         vm.serializeAddress(row, "authority", LibRegistryAuthority.ROOT_AUTHORITY);
         vm.serializeBytes32(row, "name", name);
+        vm.serializeString(row, "label", label);
         return vm.serializeAddress(row, "value", beacon);
     }
 
@@ -324,15 +328,20 @@ contract BuildExpectedState is Script {
         address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
         string[] memory rows = new string[](3);
         rows[0] = beaconBindingJson(
-            string.concat(at, "0"), LibStoxConfig.RECEIPT_BEACON_NAME, beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
+            string.concat(at, "0"),
+            LibStoxConfig.RECEIPT_BEACON_LABEL,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
         rows[1] = beaconBindingJson(
             string.concat(at, "1"),
+            LibStoxConfig.VAULT_BEACON_LABEL,
             LibStoxConfig.VAULT_BEACON_NAME,
             beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
         );
         rows[2] = beaconBindingJson(
             string.concat(at, "2"),
+            LibStoxConfig.WRAPPER_BEACON_LABEL,
             LibStoxConfig.WRAPPER_BEACON_NAME,
             beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
         );
