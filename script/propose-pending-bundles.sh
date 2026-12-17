@@ -397,9 +397,19 @@ own_grant() {
 # `pam_withdraw` withdraws the grant this run requested, pending or active, so
 # that no approval outlives the run. PAM offers it on its beta track only, and
 # the signed-in identity may be refused: that is said, and is not a failure.
+# PAM withdraws asynchronously. Once started, PAM_GRANT_FILE is emptied, so the
+# workflow's last step does not withdraw it again; a grant already ending or
+# ended needs nothing more.
 pam_withdraw() {
+  local state
   if gcloud_run beta pam grants withdraw "${grant}" >/dev/null; then
-    echo "Withdrew the grant ${grant}."
+    echo "Withdrawal started for the grant ${grant}."
+    if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
+      : >"${PAM_GRANT_FILE}"
+    fi
+  elif state=$(gcloud_run pam grants describe "${grant}" --format='value(state)') \
+    && [[ "${state}" =~ ^(WITHDRAWING|WITHDRAWN|REVOKING|REVOKED|DENIED|EXPIRED|ENDED|ACTIVATION_FAILED)$ ]]; then
+    echo "The grant ${grant} is already ${state}: nothing to withdraw."
   else
     echo "Could not withdraw the grant ${grant}: an approver must deny or revoke it, or it expires at its duration." >&2
   fi

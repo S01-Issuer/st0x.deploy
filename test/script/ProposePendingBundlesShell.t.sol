@@ -1526,8 +1526,9 @@ contract ProposePendingBundlesShellTest is Test {
         return string.concat(stub(name), "/grant-file");
     }
 
-    /// A grant still awaiting approval at the timeout is withdrawn, once; a refused withdrawal says what an approver
-    /// does.
+    /// A grant still awaiting approval at the timeout is withdrawn, once, and its name taken out of `PAM_GRANT_FILE`,
+    /// so the workflow's last step does not withdraw it again; a refused withdrawal keeps it there and says what an
+    /// approver does.
     function testATimedOutGrantIsWithdrawn() external {
         bool[2] memory refused = [false, true];
         for (uint256 i = 0; i < refused.length; i++) {
@@ -1550,6 +1551,12 @@ contract ProposePendingBundlesShellTest is Test {
                 refused[i],
                 string(result.stderr)
             );
+            assertEq(vm.contains(string(result.stdout), "Withdrawal started for the grant"), !refused[i], "said");
+            assertEq(
+                vm.trim(vm.readFile(grantFile("withdraw"))),
+                refused[i] ? string.concat(ENTITLEMENT, "/grants/run-1") : "",
+                "kept only when refused"
+            );
             assertNothingGranted("withdraw", true);
         }
     }
@@ -1563,7 +1570,7 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.exitCode, 0, string(result.stderr));
         string[] memory afterPost = vm.split(vm.readFile(string.concat(stub("hand"), "/argv.log")), "-X POST");
         assertEq(vm.split(afterPost[afterPost.length - 1], withdraw).length, 2, "withdrawn once, after the last POST");
-        assertTrue(vm.contains(string(result.stdout), "Withdrew the grant"), string(result.stdout));
+        assertTrue(vm.contains(string(result.stdout), "Withdrawal started for the grant"), string(result.stdout));
 
         prepare("hand", true);
         vm.writeFile(string.concat(stub("hand"), "/withdraw-exit"), "");
@@ -1586,8 +1593,8 @@ contract ProposePendingBundlesShellTest is Test {
         );
     }
 
-    /// `--withdraw-grant` withdraws only a grant of the entitlement, says when it is refused without failing, and
-    /// never reaches a grant of another entitlement.
+    /// `--withdraw-grant` withdraws only a grant of the entitlement, takes a refusal of one already ending or ended as
+    /// done, says when it is otherwise refused without failing, and never reaches a grant of another entitlement.
     function testWithdrawGrantTouchesOnlyAGrantOfTheEntitlement() external {
         string[] memory args = new string[](2);
         args[0] = "--withdraw-grant";
@@ -1608,6 +1615,20 @@ contract ProposePendingBundlesShellTest is Test {
         result = proposeArgs("only", args);
         assertEq(result.exitCode, 0, "refused, said, not fatal");
         assertTrue(vm.contains(string(result.stderr), "Could not withdraw the grant"), string(result.stderr));
+
+        string[3] memory ended = ["WITHDRAWN", "WITHDRAWING", "ENDED"];
+        for (uint256 i = 0; i < ended.length; i++) {
+            prepare("only", true);
+            vm.writeFile(string.concat(stub("only"), "/withdraw-exit"), "");
+            vm.writeFile(string.concat(stub("only"), "/grant-states"), string.concat(ended[i], "\n"));
+            result = proposeArgs("only", args);
+            assertEq(result.exitCode, 0, ended[i]);
+            assertTrue(
+                vm.contains(string(result.stdout), string.concat("already ", ended[i], ": nothing to withdraw")),
+                string(result.stdout)
+            );
+            assertFalse(vm.contains(string(result.stderr), "Could not withdraw"), string(result.stderr));
+        }
 
         prepare("only", true);
         args[1] = "projects/st0x-test/locations/global/entitlements/other/grants/run-1";
@@ -1673,10 +1694,18 @@ contract ProposePendingBundlesShellTest is Test {
             Vm.FfiResult memory result = propose("project");
             assertEq(result.exitCode, 0, string(result.stderr));
             assertTrue(posted("project", 1), "both proposed");
-            assertEq(vm.trim(vm.readFile(grantFile("project"))), grant, "recorded");
             string memory argv = vm.readFile(string.concat(stub("project"), "/argv.log"));
             assertTrue(vm.contains(argv, string.concat("gcloud pam grants describe ", grant, " ")), "awaited");
             assertTrue(vm.contains(argv, string.concat("gcloud beta pam grants withdraw ", grant, "\n")), "withdrawn");
+
+            prepare("project", true);
+            vm.writeFile(string.concat(stub("project"), "/grant-project"), returned[i]);
+            string[] memory request = new string[](2);
+            request[0] = "--request-grant";
+            request[1] = string.concat("zerog:", dir("project"));
+            result = proposeArgs("project", request);
+            assertEq(result.exitCode, 0, string(result.stderr));
+            assertEq(vm.trim(vm.readFile(grantFile("project"))), grant, "recorded");
 
             prepare("project", true);
             vm.writeFile(string.concat(stub("project"), "/grant-states"), "ACTIVE\n");
@@ -1711,6 +1740,8 @@ contract ProposePendingBundlesShellTest is Test {
             string.concat(stub("foreign"), "/grant-name"),
             "projects/st0x-test/locations/global/entitlements/other/grants/run-1\n"
         );
+        // Refused, so that the record stays for the workflow's last step.
+        vm.writeFile(string.concat(stub("foreign"), "/withdraw-exit"), "");
         Vm.FfiResult memory result = propose("foreign");
         assertEq(result.exitCode, 1, string(result.stderr));
         assertTrue(vm.contains(string(result.stderr), "Could not request a grant"), string(result.stderr));
