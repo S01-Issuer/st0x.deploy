@@ -9,6 +9,7 @@
 .git
 .github
 .gitignore
+.latest.json
 .pre-commit-config.yaml
 .prettierignore
 .soldeerignore
