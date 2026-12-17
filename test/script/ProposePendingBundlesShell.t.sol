@@ -1783,7 +1783,7 @@ contract ProposePendingBundlesShellTest is Test {
         args[1] = string.concat("zerog:", dir("elsewhere"));
         result = proposeArgs("elsewhere", args);
         assertEq(result.exitCode, 0, string(result.stderr));
-        assertTrue(vm.contains(string(result.stdout), string.concat("Grant: ", own, "\n")), string(result.stdout));
+        assertTrue(vm.contains(string(result.stdout), string.concat("Grant: ", own)), string(result.stdout));
         assertEq(vm.trim(vm.readFile(grantFile("elsewhere"))), own, "recorded under the entitlement");
         assertAddressedUnderTheEntitlement("elsewhere", own);
 

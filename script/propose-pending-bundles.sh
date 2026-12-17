@@ -348,8 +348,9 @@ pam_justification() {
 
 # `pam_request <rpc>:<dir>...` requests one grant of
 # SAFE_PROPOSER_PAM_ENTITLEMENT for SAFE_PROPOSER_GRANT_SECONDS (default 1800,
-# PAM's shortest) for every chain given, and sets grant to the name its own
-# request returns: it is the only grant the run uses. A grant binds the
+# PAM's shortest) for every chain given, and sets grant to the grant its own
+# request returns, named under SAFE_PROPOSER_PAM_ENTITLEMENT: it is the only
+# grant the run uses. A grant binds the
 # signed-in identity, not a run, which can hold one open grant and cannot end
 # it, so a grant already open, approved or awaiting approval, is another run's:
 # it is named with what the operator does, and nothing is requested or signed.
@@ -394,7 +395,6 @@ pam_request() {
       "does not end. Nothing proposed." >&2
     exit 1
   fi
-  grant=${created}
   # Recorded as soon as it is checked, so that a step after a cancelled or
   # refused run can withdraw this grant, and only it.
   if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
@@ -403,16 +403,21 @@ pam_request() {
 }
 
 # `own_grant <grant>` succeeds when <grant> is a grant of
-# SAFE_PROPOSER_PAM_ENTITLEMENT. PAM names a project by its id or its number,
-# whichever the entitlement holds, so the project is not compared.
+# SAFE_PROPOSER_PAM_ENTITLEMENT's location and entitlement id, and sets grant
+# to that grant ID under SAFE_PROPOSER_PAM_ENTITLEMENT; otherwise it fails and leaves
+# grant as it is. PAM names a project by its id or its number, whichever the
+# entitlement holds, so the project is not compared, and it is never used
+# either: every gcloud call names the grant under SAFE_PROPOSER_PAM_ENTITLEMENT,
+# so none reaches a grant of the same entitlement id in another project.
 own_grant() {
-  [[ "$1" =~ ^projects/[^/]+/(locations/[^/]+/entitlements/[^/]+)/grants/[A-Za-z0-9_-]+$ ]] \
-    && [[ "${BASH_REMATCH[1]}" == "${SAFE_PROPOSER_PAM_ENTITLEMENT#projects/*/}" ]]
+  [[ "$1" =~ ^projects/[^/]+/(locations/[^/]+/entitlements/[^/]+)/grants/([A-Za-z0-9_-]+)$ ]] \
+    && [[ "${BASH_REMATCH[1]}" == "${SAFE_PROPOSER_PAM_ENTITLEMENT#projects/*/}" ]] \
+    && grant="${SAFE_PROPOSER_PAM_ENTITLEMENT}/grants/${BASH_REMATCH[2]}"
 }
 
-# `pam_withdraw` ends the grant this run requested, by its exact name, so that
-# no approval outlives the run: it withdraws it, right for a pending grant, and,
-# when that is refused, as withdrawing an active grant is a Preview feature,
+# `pam_withdraw` ends the grant this run requested, by its name under
+# SAFE_PROPOSER_PAM_ENTITLEMENT, so that no approval outlives the run: it
+# withdraws it, right for a pending grant, and, when that is refused, as withdrawing an active grant is a Preview feature,
 # revokes it, unless it is already ending or ended. PAM ends a grant
 # asynchronously. Once that started, PAM_GRANT_FILE is emptied, so the
 # workflow's last step does not end it again. Both refused is said, and is not
@@ -589,7 +594,6 @@ if [[ "${1:-}" == "--withdraw-grant" ]]; then
     echo "$2 is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing withdrawn." >&2
     exit 1
   fi
-  grant=$2
   pam_withdraw
   exit 0
 fi
