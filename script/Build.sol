@@ -343,7 +343,7 @@ contract Build is Script, StoxDeploySuites {
     /// only those two fields.
     function releasedTemplates(DeploySuite[] memory suites, DeploySuite[] memory factory)
         internal
-        view
+        pure
         returns (DeploySuite[] memory)
     {
         DeploySuite[] memory shards = underlyingSnapshotShardSuites();
@@ -434,7 +434,7 @@ contract Build is Script, StoxDeploySuites {
     // REUSE-IgnoreEnd
 
     /// @notice Pointer filenames (record file names without `.sol`) in a fixed order.
-    function contractNames(DeploySuite[] memory factory) internal view returns (string[] memory names) {
+    function contractNames(DeploySuite[] memory factory) internal pure returns (string[] memory names) {
         uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
         names = new string[](18 + shardCount + factory.length);
         names[0] = "StoxReceipt";
@@ -464,7 +464,7 @@ contract Build is Script, StoxDeploySuites {
     }
 
     /// @notice The constant BASE for each contract, in the same order.
-    function contractBases(DeploySuite[] memory factory) internal view returns (string[] memory bases) {
+    function contractBases(DeploySuite[] memory factory) internal pure returns (string[] memory bases) {
         uint256 shardCount = LibUnderlyingSnapshotCode.shardCreationCodes().length;
         bases = new string[](18 + shardCount + factory.length);
         bases[0] = "STOX_RECEIPT";
