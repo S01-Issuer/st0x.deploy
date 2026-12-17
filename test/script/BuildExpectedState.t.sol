@@ -889,7 +889,7 @@ contract BuildExpectedStateTest is Test {
     function testBeaconBindingsAreTheRootsLiveBeaconBindings() external {
         string memory json = build.render();
         SupportedNetwork[] memory nets = networks();
-        bytes32[3] memory names =
+        bytes32[3] memory beaconNames =
             [LibStoxConfig.RECEIPT_BEACON_NAME, LibStoxConfig.VAULT_BEACON_NAME, LibStoxConfig.WRAPPER_BEACON_NAME];
         for (uint256 c = 0; c < nets.length; c++) {
             ExpectedBeaconBinding[] memory rows = abi.decode(
@@ -903,9 +903,9 @@ contract BuildExpectedStateTest is Test {
             for (uint256 i = 0; i < 3; i++) {
                 assertEq(rows[i].registry, CONFIG_REGISTRY_ADDRESS);
                 assertEq(rows[i].authority, LibRegistryAuthority.ROOT_AUTHORITY);
-                assertEq(rows[i].name, names[i]);
+                assertEq(rows[i].name, beaconNames[i]);
                 (bytes memory bound,) =
-                    LibConfigRegistry.resolve(LibRegistryAuthority.ROOT_AUTHORITY, names[i], keccak256("address"));
+                    LibConfigRegistry.resolve(LibRegistryAuthority.ROOT_AUTHORITY, beaconNames[i], keccak256("address"));
                 assertEq(rows[i].value, abi.decode(bound, (address)));
             }
             vm.revertToState(snapshot);
