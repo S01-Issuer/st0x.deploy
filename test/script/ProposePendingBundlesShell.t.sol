@@ -227,7 +227,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-ins, the proposer's settings and Google
     /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](26);
+        command = new string[](27);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -255,6 +255,7 @@ contract ProposePendingBundlesShellTest is Test {
         // Empty: the default.
         command[24] = "SAFE_PROPOSER_GRANT_SECONDS=";
         command[25] = string.concat("PAM_GRANT_FILE=", grantFile(name));
+        command[26] = string.concat("GITHUB_STEP_SUMMARY=", stepSummary(name));
         if (bytes(sOverride).length > 0) {
             for (uint256 i = 1; i < command.length; i++) {
                 if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
@@ -1585,6 +1586,40 @@ contract ProposePendingBundlesShellTest is Test {
                 "kept only when refused"
             );
             assertNothingGranted("withdraw", true);
+        }
+    }
+
+    /// The job summary of the step the scripts run in.
+    function stepSummary(string memory name) internal pure returns (string memory) {
+        return string.concat(stub(name), "/step-summary");
+    }
+
+    /// A grant whose withdrawal and revocation are both refused fails nothing, so in a workflow run it is also a
+    /// warning, `Grant still open`, and a line of the job summary, which a green run would otherwise hide; outside a
+    /// workflow run it is neither.
+    function testAGrantLeftOpenIsAWarningInAWorkflowRun() external {
+        string[] memory args = new string[](2);
+        args[0] = "--withdraw-grant";
+        args[1] = string.concat(ENTITLEMENT, "/grants/run-1");
+        string[2] memory actions = ["true", ""];
+        for (uint256 i = 0; i < actions.length; i++) {
+            prepare("open", true);
+            vm.writeFile(string.concat(stub("open"), "/withdraw-exit"), "");
+            vm.writeFile(string.concat(stub("open"), "/revoke-exit"), "");
+            sGithubActions = actions[i];
+            Vm.FfiResult memory result = proposeArgs("open", args);
+            sGithubActions = "";
+            assertEq(result.exitCode, 0, string(result.stderr));
+            bool warned = vm.contains(
+                string(result.stdout),
+                string.concat("::warning title=Grant still open::Could not withdraw or revoke the grant ", args[1])
+            );
+            assertEq(warned, i == 0, string(result.stdout));
+            bool summarised = vm.exists(stepSummary("open"))
+                && vm.contains(
+                    vm.readFile(stepSummary("open")), string.concat("Could not withdraw or revoke the grant ", args[1])
+                );
+            assertEq(summarised, i == 0, "in the job summary");
         }
     }
 
