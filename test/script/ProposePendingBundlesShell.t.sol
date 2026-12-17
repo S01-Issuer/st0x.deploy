@@ -2087,6 +2087,9 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(signed.length, 3, "two hashes signed");
         for (uint256 k = 0; k < 2; k++) {
             string memory posted_ = vm.readFile(string.concat(stub("e2e"), "/posted-", vm.toString(k), ".json"));
+            // The Safe and the chain the hash below is computed on are the ones posted.
+            assertEq(vm.parseJsonAddress(posted_, ".safe"), address(chainSafe), "the Safe posted");
+            assertEq(vm.parseJsonUint(posted_, ".chainId"), block.chainid, "the chain posted");
             bytes32 onChain = chainSafe.getTransactionHash(
                 vm.parseJsonAddress(posted_, ".to"),
                 vm.parseJsonUint(posted_, ".value"),
