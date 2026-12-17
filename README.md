@@ -162,7 +162,11 @@ against a real on-chain receipt vault.
 `script/ProposePendingBundles.sol` combines every migration a chain has still to
 record into the fewest Safe transactions that fit the chain's gas limit, so the
 owners sign once per transaction instead of once per migration. Actions →
-`manual-propose-pending-bundles` runs it for one network or `all`.
+`manual-propose-pending-bundles` runs it for one network or `all`. Each
+transaction's Transaction Builder name lists its migrations in order with the
+positions of their calls, as the Safe app numbers them (`1-3 <script>; 4 …`). A
+proposed transaction carries that name as its note in the Safe app, or, past the
+note's 200 characters, the migration count and the run's link.
 
 With `propose` checked, the workflow also proposes the verified transactions to
 each chain's Safe, signed by a Cloud KMS key: one job asks for one Privileged
