@@ -302,7 +302,8 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// Two proposals at one nonce, a gap, a queue that does not start at the Safe's nonce, a second page, a count
-    /// that is not the page's results, and results for another chain or Safe are refused, each saying so.
+    /// that is not the page's results, and results for another chain or Safe are refused, each saying so; two
+    /// proposals at one nonce with how to clear them.
     function testAnAmbiguousQueueIsRefused() external {
         prepare("ambiguous", false);
         uint256[] memory nonces = new uint256[](2);
@@ -313,7 +314,9 @@ contract ProposePendingBundlesShellTest is Test {
         nonces[0] = 8;
         nonces[1] = 8;
         writeQueues("ambiguous", nonces, hashes, false);
-        assertRefused(readQueue("ambiguous"), "two proposals at one nonce");
+        Vm.FfiResult memory twoAtOne = readQueue("ambiguous");
+        assertRefused(twoAtOne, "two proposals at one nonce");
+        assertRefused(twoAtOne, "Its proposer deletes one, or the owners execute one, then rerun");
 
         nonces[1] = 10;
         writeQueues("ambiguous", nonces, hashes, false);
