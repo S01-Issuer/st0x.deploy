@@ -131,6 +131,12 @@ else
     echo
     echo "The scripts from there on are not included: rerun once its condition clears."
   fi
+  if [[ -n "${commit}" && -z "${rainix}" ]]; then
+    echo
+    echo "This summary does not record the rainix revision that read the queue: do not sign these transactions" \
+      "from it."
+    exit 1
+  fi
   if [[ -n "${commit}" ]]; then
     out="out/pending-bundles/${chain_id}"
     echo
