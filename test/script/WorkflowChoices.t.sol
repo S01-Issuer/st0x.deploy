@@ -327,6 +327,14 @@ contract WorkflowChoicesTest is Test {
         );
         assertFalse(vm.contains(propose, "\n    uses:"), "not a reusable workflow");
         assertTrue(vm.contains(propose, "group: manual-propose-pending-bundles-propose\n"), "one run at a time");
+        assertTrue(
+            vm.contains(propose, "\n      cancel-in-progress: false\n"), "a waiting run never cancels one proposing"
+        );
+        string memory condition = vm.split(vm.split(propose, "\n    if: ${{ ")[1], " }}\n")[0];
+        assertTrue(
+            vm.contains(condition, "&& github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"),
+            "only from the default branch"
+        );
         assertFalse(vm.contains(propose, "matrix"), "one job for every chain, so one grant");
 
         string[] memory steps = proposeSteps();
