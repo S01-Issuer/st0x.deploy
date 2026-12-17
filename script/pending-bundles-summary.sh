@@ -99,6 +99,7 @@ safe=$(jq -r .safe "${summary}")
 short_name=$("${curl_cmd}" -sS --proto "=https" --max-time 30 -A st0x.deploy \
   "${config_api}/api/v1/chains/${chain_id}/" | jq -r '.shortName // empty' || true)
 stop=$(stop_line "${summary}")
+unsignable=""
 
 echo "### ${network} (chain ${chain_id}): ${verb}"
 echo
@@ -144,9 +145,8 @@ else
     echo
     echo "This summary does not record the rainix revision that read the queue: do not sign these transactions" \
       "from it."
-    exit 1
-  fi
-  if [[ -n "${commit}" ]]; then
+    unsignable=1
+  elif [[ -n "${commit}" ]]; then
     out="out/pending-bundles/${chain_id}"
     echo
     echo "Before the first of these executes, check every one of them, from a clone of this repo:"
@@ -181,3 +181,8 @@ if [[ -f "${dir}/proposals.json" ]]; then
     "${dir}/proposals.json"
 fi
 echo
+# The proposals record above still prints for a summary that cannot be signed
+# from: those transactions are already in the Safe's queue.
+if [[ -n "${unsignable}" ]]; then
+  exit 1
+fi
