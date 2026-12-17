@@ -137,7 +137,7 @@ work=$(mktemp -d)
 # outcome; the workflow does that in a step of its own.
 withdraw_on_exit=""
 cleanup() {
-  if [[ -n "${withdraw_on_exit}" ]]; then
+  if [[ -n "${withdraw_on_exit}" && -n "${grant}" ]]; then
     pam_withdraw
   fi
   rm -rf "${work}"
@@ -314,7 +314,7 @@ pam_justification() {
 # it, so a grant already open, approved or awaiting approval, is another run's:
 # it is named with what the operator does, and nothing is requested or signed.
 pam_request() {
-  local justification open
+  local justification open created
   if ! open=$("${gcloud_cmd}" pam grants list --entitlement="${pam_entitlement}" --format='value(name,state)'); then
     echo "Could not list the grants of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing requested or proposed." >&2
     exit 1
@@ -337,17 +337,32 @@ pam_request() {
   justification=$(pam_justification "$@" | LC_ALL=C tr -cd '\11\12\40-\176')
   echo "Requesting a grant of ${pam_entitlement}; the approvers read:"
   echo "${justification}"
-  if ! grant=$("${gcloud_cmd}" pam grants create --entitlement="${pam_entitlement}" \
+  if ! created=$("${gcloud_cmd}" pam grants create --entitlement="${pam_entitlement}" \
     --requested-duration="${grant_seconds}s" \
-    --justification="${justification}" --format='value(name)') \
-    || [[ "${grant}" != "${pam_entitlement}/grants/"* || ! "${grant##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    --justification="${justification}" --format='value(name)'); then
     echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
     exit 1
   fi
-  # So that a step after a cancelled run can withdraw this grant, and only it.
-  if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
-    printf '%s\n' "${grant}" >"${PAM_GRANT_FILE}"
+  # Recorded as soon as it is created, before it is checked, so that a step
+  # after a cancelled or refused run can withdraw this grant, and only it.
+  if [[ "${created}" =~ ^projects/[^/]+/locations/[^/]+/entitlements/[^/]+/grants/[A-Za-z0-9_-]+$ ]]; then
+    grant=${created}
+    if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
+      printf '%s\n' "${grant}" >"${PAM_GRANT_FILE}"
+    fi
   fi
+  if ! own_grant "${created}"; then
+    echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: PAM returned '${created}'. Nothing proposed." >&2
+    exit 1
+  fi
+}
+
+# `own_grant <grant>` succeeds when <grant> is a grant of
+# SAFE_PROPOSER_PAM_ENTITLEMENT. PAM names a project by its id or its number,
+# whichever the entitlement holds, so the project is not compared.
+own_grant() {
+  [[ "$1" =~ ^projects/[^/]+/(locations/[^/]+/entitlements/[^/]+)/grants/[A-Za-z0-9_-]+$ ]] \
+    && [[ "${BASH_REMATCH[1]}" == "${SAFE_PROPOSER_PAM_ENTITLEMENT#projects/*/}" ]]
 }
 
 # `pam_withdraw` withdraws the grant this run requested, pending or active, so
@@ -475,7 +490,7 @@ kms_sign() {
 # SAFE_PROPOSER_PAM_ENTITLEMENT, is ACTIVE.
 pam_active() {
   local state
-  if [[ "${grant}" != "${pam_entitlement}/grants/"* || ! "${grant##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+  if ! own_grant "${grant}"; then
     echo "--grant is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
     exit 1
   fi
@@ -506,7 +521,7 @@ if [[ "${1:-}" == "--withdraw-grant" ]]; then
   fi
   setting SAFE_PROPOSER_PAM_ENTITLEMENT '^projects/[a-z0-9-]+/locations/[a-z0-9-]+/entitlements/[a-z0-9-]+$' \
     'the resource name of a PAM entitlement'
-  if [[ "$2" != "${SAFE_PROPOSER_PAM_ENTITLEMENT}/grants/"* || ! "${2##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+  if ! own_grant "$2"; then
     echo "$2 is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing withdrawn." >&2
     exit 1
   fi
@@ -724,8 +739,8 @@ check_proposer
 if [[ -n "${grant}" ]]; then
   pam_active
 else
-  pam_request "${rpc}:${dir}"
   withdraw_on_exit=1
+  pam_request "${rpc}:${dir}"
   pam_await
 fi
 google_token

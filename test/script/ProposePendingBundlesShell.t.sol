@@ -1678,6 +1678,7 @@ contract ProposePendingBundlesShellTest is Test {
             assertTrue(vm.contains(argv, string.concat("gcloud beta pam grants withdraw ", grant, "\n")), "withdrawn");
 
             prepare("project", true);
+            vm.writeFile(string.concat(stub("project"), "/grant-states"), "ACTIVE\n");
             string[] memory withGrant = new string[](2);
             withGrant[0] = "--grant";
             withGrant[1] = grant;
@@ -1716,6 +1717,13 @@ contract ProposePendingBundlesShellTest is Test {
             vm.trim(vm.readFile(grantFile("foreign"))),
             "projects/st0x-test/locations/global/entitlements/other/grants/run-1",
             "recorded"
+        );
+        assertTrue(
+            vm.contains(
+                vm.readFile(string.concat(stub("foreign"), "/argv.log")),
+                "gcloud beta pam grants withdraw projects/st0x-test/locations/global/entitlements/other/grants/run-1\n"
+            ),
+            "a run by hand withdraws it"
         );
         assertNothingGranted("foreign", true);
     }
