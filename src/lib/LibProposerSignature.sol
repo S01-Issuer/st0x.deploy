@@ -109,6 +109,8 @@ library LibProposerSignature {
     /// @param proposer The address the signature must recover.
     /// @return The signature.
     function toSafeSignature(bytes32 hash, bytes memory der, address proposer) internal pure returns (bytes memory) {
+        // `ecrecover` returns the zero address for an `r` that is no point's x-coordinate.
+        if (proposer == address(0)) revert ProposerNotRecovered(proposer);
         (uint256 r, uint256 s) = parseDer(der);
         s = lowS(s);
         for (uint8 v = 27; v <= 28; v++) {
