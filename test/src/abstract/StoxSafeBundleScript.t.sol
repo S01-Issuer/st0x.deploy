@@ -24,7 +24,8 @@ import {
     SafeQueue,
     SafeQueueHashMismatch,
     SafeQueueMalformed,
-    SafeQueueNonceMismatch
+    SafeQueueNonceMismatch,
+    SafeQueueNonceMoved
 } from "../../../src/lib/LibSafeQueue.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations, UnexpectedMigrationLine} from "../../../src/lib/LibStoxMigrations.sol";
@@ -148,7 +149,7 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
 
     /// The revert of a queued transaction that left the Safe at `actual`, not at `expected`, the nonce past it.
     function nonceMoved(uint256 expected, uint256 actual) internal pure returns (bytes memory) {
-        return abi.encodeWithSignature("SafeQueueNonceMoved(uint256,uint256)", expected, actual);
+        return abi.encodeWithSelector(SafeQueueNonceMoved.selector, expected, actual);
     }
 
     /// On a local Safe: `setUp` refuses a queued DELEGATECALL that writes the Safe's nonce, as the last transaction

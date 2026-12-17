@@ -16,6 +16,12 @@ error SafeQueueMalformed();
 /// @param actual The queued transaction's nonce.
 error SafeQueueNonceMismatch(uint256 expected, uint256 actual);
 
+/// @notice A queued transaction left the Safe at another nonce than the one past it, so the transactions after it
+/// would execute at another nonce than the one their `safeTxHash` was checked at.
+/// @param expected The nonce past the transaction.
+/// @param actual The Safe's nonce after it.
+error SafeQueueNonceMoved(uint256 expected, uint256 actual);
+
 /// @notice A queued transaction's `safeTxHash` is not the hash of its fields at its nonce.
 /// @param nonce The nonce.
 /// @param expected The `safeTxHash` the queue holds.
@@ -57,7 +63,8 @@ library LibSafeQueue {
     }
 
     /// @notice Executes through `safe` every queued transaction, in the queue's order from the Safe's nonce, each
-    /// checked to be at the Safe's next nonce and against its `safeTxHash` before it executes.
+    /// checked to be at the Safe's next nonce and against its `safeTxHash` before it executes, and to leave the Safe
+    /// at the nonce past it.
     /// @param vm The Vm, to approve and execute on the fork.
     /// @param safe The Safe.
     /// @param queue The queue.
@@ -89,6 +96,7 @@ library LibSafeQueue {
                 revert SafeQueueHashMismatch(queue.nonces[i], queue.safeTxHashes[i], actual);
             }
             LibSafeFork.execute(vm, safe, queue.txs[i]);
+            if (safe.nonce() != expectedNonce + 1) revert SafeQueueNonceMoved(expectedNonce + 1, safe.nonce());
         }
     }
 }
