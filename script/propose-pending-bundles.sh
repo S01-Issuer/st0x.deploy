@@ -61,11 +61,13 @@
 # SAFE_PROPOSER_ADDRESS, requests a Privileged Access Manager grant naming the
 # chain, the commit, the run and every `safeTxHash`, and waits for an approver.
 # Once the grant is active it reads the Safe API key from Secret Manager, checks
-# the proposer is a delegate, has KMS sign every transaction and turns each DER
+# the proposer is a delegate, refuses unless <dir>'s files still have the
+# digest `checkProposal` checked, has KMS sign every transaction and turns each DER
 # signature into `r || s || v` with the combiner's
 # `proposerSignature(bytes32,bytes,address)`, which refuses one that does not
-# recover the proposer; then it reads the nonce and queue once more right before
-# the first POST, refusing on any difference. No process this script starts but
+# recover the proposer; then it checks the files' digest again and reads the
+# nonce and queue once more right before the first POST, refusing on any
+# difference. No process this script starts but
 # gcloud and curl gets the Google credentials in its environment, and none gets
 # the access token or the Safe API key, but a process can still read the files
 # of the job: hence --verify-only in a job without cloud credentials. Each
@@ -809,9 +811,21 @@ field() {
   jq -r --argjson k "$2" ".$1[\$k]" "${summary}"
 }
 
+# `unchanged` refuses unless the summary and part files in <dir> still have the
+# digest of the files `checkProposal` checked: the wait for an approver can
+# take hours, and the proposals are taken from the summary after it.
+unchanged() {
+  if [[ "$(digest "${dir}")" != "${verified_digest}" ]]; then
+    echo "The summary or a part file in ${dir} changed since checkProposal: they are not the ones checked." \
+      "Nothing proposed." >&2
+    exit 1
+  fi
+}
+
 # Every proposal is signed, and its signature recovered to the proposer, before
 # the first POST, so the nonce and queue are read for the last time right
-# before it.
+# before it, as are the files.
+unchanged
 zero=0x0000000000000000000000000000000000000000
 signatures=()
 for ((k = 0; k < parts; k++)); do
@@ -835,6 +849,7 @@ for ((k = 0; k < parts; k++)); do
     } + (if $originUrl == "" then {} else {originUrl: $originUrl} end)
   ' "${summary}" >"${work}/proposal-${k}.json"
 done
+unchanged
 read_live_queue "${dir}/safe-queue-post.json"
 
 for ((k = 0; k < parts; k++)); do
