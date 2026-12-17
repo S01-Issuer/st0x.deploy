@@ -146,12 +146,14 @@ else
       "key, if the keyless queue read is refused)."
     echo
     echo "1. \`git checkout ${commit}\`"
-    echo "2. \`unzip -o pending-bundles-${network}.zip -d out/pending-bundles\` (the run's artifact)"
-    echo "3. \`nix develop github:rainlanguage/rainix/${rainix}#sol-shell -c rainix-static safe-queue ${network} ${safe}" \
+    echo "2. \`nix develop --command forge soldeer install\`"
+    echo "3. \`nix develop --command forge build script\`"
+    echo "4. \`unzip -o pending-bundles-${network}.zip -d out/pending-bundles\` (the run's artifact)"
+    echo "5. \`nix develop github:rainlanguage/rainix/${rainix}#sol-shell -c rainix-static safe-queue ${network} ${safe}" \
       "out/safe-queue.json\`"
-    echo "4. \`SAFE_QUEUE=out/safe-queue.json forge script script/ProposePendingBundles.sol" \
+    echo "6. \`SAFE_QUEUE=out/safe-queue.json nix develop --command forge script script/ProposePendingBundles.sol" \
       "--rpc-url ${network} --sig 'verify(string)' ${out}\`"
-    echo "5. Compare the device only with the \`SIGN THIS\` lines it logs."
+    echo "7. Compare the device only with the \`SIGN THIS\` lines it logs."
     echo
     echo "A local \`run()\` rewrites \`${out}\`: unzip again after one. Do not use \`run-script\` on this" \
       "chain while these are queued: it reads the queue from another Safe service and can author a migration again."
