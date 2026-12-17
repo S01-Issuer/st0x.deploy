@@ -188,10 +188,19 @@ contract DeclarePlannedSafeTxsShellTest is Test {
 
     function testDeclaresEverySummaryAndKeepsChainAndNonceOrder() external {
         use("testDeclaresEverySummaryAndKeepsChainAndNonceOrder");
-        // Nonce 8 on chain 1 stays beside nonce 8 on chain 16661, and chain 999999 sorts after both.
+        // Nonce 8 on chain 1 stays beside nonce 8 on chain 16661, chain 999999 sorts after both, and the declared
+        // nonce 10 on chain 16661 sorts after the new nonces 8 and 9.
         vm.writeFile(
             sFile,
-            string.concat('{"version":1,"transactions":[', entry(999999, 1, OTHER), ",", entry(1, 8, OTHER), "]}")
+            string.concat(
+                '{"version":1,"transactions":[',
+                entry(999999, 1, OTHER),
+                ",",
+                entry(16661, 10, OTHER),
+                ",",
+                entry(1, 8, OTHER),
+                "]}"
+            )
         );
         summary("[0,0]");
         string memory second = string.concat(sDir, "second.json");
@@ -202,13 +211,13 @@ contract DeclarePlannedSafeTxsShellTest is Test {
         args[2] = second;
         assertEq(run(args).exitCode, 0);
         string memory json = vm.readFile(sFile);
-        uint256[5] memory chains = [uint256(1), 8453, 16661, 16661, 999999];
-        uint256[5] memory nonces = [uint256(8), 4, 8, 9, 1];
-        for (uint256 k = 0; k < 5; k++) {
+        uint256[6] memory chains = [uint256(1), 8453, 16661, 16661, 16661, 999999];
+        uint256[6] memory nonces = [uint256(8), 4, 8, 9, 10, 1];
+        for (uint256 k = 0; k < 6; k++) {
             assertEq(vm.parseJsonUint(json, at(k, ".chainId")), chains[k]);
             assertEq(vm.parseJsonUint(json, at(k, ".nonce")), nonces[k]);
         }
-        assertFalse(vm.keyExistsJson(json, at(5, "")));
+        assertFalse(vm.keyExistsJson(json, at(6, "")));
         assertEq(vm.parseJsonString(json, at(0, ".safeTxHash")), OTHER);
         assertTrue(vm.contains(json, '"chainId": 8453'));
         assertTrue(vm.contains(json, '"nonce": 4'));
