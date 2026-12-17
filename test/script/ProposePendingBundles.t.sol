@@ -1024,6 +1024,34 @@ contract ProposePendingBundlesTest is Test {
         assertEq(LibStoxMigrations.head(), id("20990101-a"), "the line at the first");
     }
 
+    /// The revert of a summary whose stop `field` is not what authoring finds now.
+    function stopMismatch(string memory field) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("SummaryStopMismatch(string)", field);
+    }
+
+    /// `verify` refuses a summary whose stop is edited: while the script still refuses, a cleared or moved stop and
+    /// another reason; once it no longer refuses, a stop at another script than the first one authored past the
+    /// summary's migrations.
+    function testVerifyRefusesAnEditedStop() external {
+        ProposePendingBundlesHarness script = harness("stop-edited", three(), noSlots(3), 1);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        string memory written = summary("stop-edited");
+
+        SummaryEdit[] memory edits = new SummaryEdit[](3);
+        edits[0] = edit(".stoppedAt", '""', stopMismatch("stoppedAt"));
+        edits[1] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
+        edits[2] = edit(".stopReason", quoted("0x12345678"), stopMismatch("stopReason"));
+        assertEditsRefused(script, "stop-edited", written, edits);
+
+        sMocks[1].setMode(MockMode.Author);
+        edits = new SummaryEdit[](1);
+        edits[0] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
+        assertEditsRefused(script, "stop-edited", written, edits);
+        script.verify(dir("stop-edited"));
+    }
+
     /// A script whose `run()` returns another hash than the one the Safe executed is refused.
     function testRefusesARunThatMisreportsItsHash() external {
         vm.createDir(dir("hash"), true);
