@@ -455,9 +455,9 @@ pam_withdraw() {
 
 # `pam_await` returns once the grant is ACTIVE, polling every PAM_POLL_SECONDS
 # (default 30) for at most PAM_TIMEOUT_SECONDS (default 14400, four hours).
-# A grant denied, expired, revoked, ended, withdrawn or failed, a state it does
-# not know, a wait past the timeout and ten failed lookups in a row each stop
-# the run. On a timeout it withdraws the grant; a run cancelled while it waits
+# A grant denied, expired, ending, revoked, ended, withdrawn or failed, a state
+# it does not know, a wait past the timeout and ten failed lookups in a row each
+# stop the run. On a timeout it withdraws the grant; a run cancelled while it waits
 # leaves that to the workflow's withdrawing step (--withdraw-grant).
 pam_await() {
   local timeout=${PAM_TIMEOUT_SECONDS:-14400} state errors=0
@@ -501,6 +501,10 @@ pam_await() {
         ;;
       ACTIVATION_FAILED)
         echo "PAM could not activate the grant ${grant}: nothing proposed." >&2
+        exit 1
+        ;;
+      REVOKING | WITHDRAWING)
+        echo "The grant ${grant} is ending (${state}): nothing proposed." >&2
         exit 1
         ;;
       APPROVAL_AWAITED | SCHEDULED | ACTIVATING | "") ;;
