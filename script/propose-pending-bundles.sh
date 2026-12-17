@@ -345,12 +345,15 @@ pam_request() {
     echo "Could not list the grants of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing requested or proposed." >&2
     exit 1
   fi
-  open=$(awk '$2 ~ /^(ACTIVE|ACTIVATING|APPROVAL_AWAITED|SCHEDULED)$/ { print $1 " (" $2 ")"; exit }' <<<"${open}")
+  open=$(awk '$2 ~ /^(ACTIVE|ACTIVATING|APPROVAL_AWAITED|SCHEDULED|REVOKING|WITHDRAWING)$/ { print $1 " (" $2 ")"; exit }' <<<"${open}")
   if [[ -n "${open}" ]]; then
     echo "A grant of ${pam_entitlement} that this run did not request is already open: ${open}." >&2
     case "${open}" in
       *"(APPROVAL_AWAITED)")
         echo "An approver denies it (Security > Privileged Access Manager > Grants), then dispatch again." >&2
+        ;;
+      *"(REVOKING)" | *"(WITHDRAWING)")
+        echo "It is ending: wait a moment, then dispatch again." >&2
         ;;
       *)
         echo "Wait until it ends at its duration, or have an approver revoke it (Security > Privileged Access" \

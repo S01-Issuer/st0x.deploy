@@ -1353,10 +1353,10 @@ contract ProposePendingBundlesShellTest is Test {
         );
     }
 
-    /// A grant of the entitlement already open, approved or awaiting approval, stops the run before it asks for
-    /// another, naming it and what the operator does.
+    /// A grant of the entitlement already open, approved, awaiting approval or still ending, stops the run before it
+    /// asks for another, naming it and what the operator does.
     function testAnOpenGrantIsNamedWithWhatToDo() external {
-        string[2] memory states = ["APPROVAL_AWAITED", "ACTIVE"];
+        string[4] memory states = ["APPROVAL_AWAITED", "ACTIVE", "REVOKING", "WITHDRAWING"];
         for (uint256 i = 0; i < states.length; i++) {
             prepare("open", true);
             vm.writeFile(
@@ -1373,6 +1373,7 @@ contract ProposePendingBundlesShellTest is Test {
                 string(result.stderr)
             );
             assertTrue(vm.contains(string(result.stderr), "then dispatch again"), string(result.stderr));
+            assertEq(vm.contains(string(result.stderr), "wait a moment"), i >= 2, string(result.stderr));
             assertNothingGranted("open", false);
             assertFalse(vm.contains(vm.readFile(string.concat(stub("open"), "/argv.log")), "withdraw"), "not touched");
             assertFalse(vm.exists(grantFile("open")), "not taken as this run's");
