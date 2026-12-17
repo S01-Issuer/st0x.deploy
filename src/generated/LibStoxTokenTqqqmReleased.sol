@@ -25,6 +25,15 @@ import {
     MECHANISM_DATA as StoxTokenTqqqm_0_1_34_MECHANISM_DATA
 } from "./0_1_34/StoxTokenTqqqm.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxTokenTqqqm_0_1_35_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxTokenTqqqm_0_1_35_BYTECODE_HASH,
+    CREATION_CODE as StoxTokenTqqqm_0_1_35_CREATION_CODE,
+    RUNTIME_CODE as StoxTokenTqqqm_0_1_35_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxTokenTqqqm_0_1_35_DEPENDENCY_HASHES,
+    MECHANISM_DATA as StoxTokenTqqqm_0_1_35_MECHANISM_DATA
+} from "./0_1_35/StoxTokenTqqqm.sol";
+
 /// @title LibStoxTokenTqqqmReleased
 /// @notice Every frozen release of `StoxTokenTqqqm`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -46,7 +55,7 @@ library LibStoxTokenTqqqmReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "stox-token-tqqqm@0_1_34",
             creationCode: LazyBytes(creationCode, 0),
@@ -59,26 +68,42 @@ library LibStoxTokenTqqqmReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[1] = DeploySuite({
+            suite: "stox-token-tqqqm@0_1_35",
+            creationCode: LazyBytes(creationCode, 1),
+            storedDeployedAddress: StoxTokenTqqqm_0_1_35_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxTokenTqqqm_0_1_35_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 1),
+            artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
+            dependencies: LazyDependencies(dependencies, 1),
+            mechanismData: LazyBytes(mechanismData, 1),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
     function creationCode(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return StoxTokenTqqqm_0_1_34_CREATION_CODE;
+        if (i == 1) return StoxTokenTqqqm_0_1_35_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
     function runtimeCode(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return StoxTokenTqqqm_0_1_34_RUNTIME_CODE;
+        if (i == 1) return StoxTokenTqqqm_0_1_35_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
     function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
         if (i == 0) return LibRainDeploy.decodedDependencyHashes(StoxTokenTqqqm_0_1_34_DEPENDENCY_HASHES);
+        if (i == 1) return LibRainDeploy.decodedDependencyHashes(StoxTokenTqqqm_0_1_35_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
     function mechanismData(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return StoxTokenTqqqm_0_1_34_MECHANISM_DATA;
+        if (i == 1) return StoxTokenTqqqm_0_1_35_MECHANISM_DATA;
         revert LazyKeyOutOfRange(i);
     }
 
