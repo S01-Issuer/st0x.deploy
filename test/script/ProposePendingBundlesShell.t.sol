@@ -569,6 +569,56 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(proposeWith("split", both).exitCode, 2, "one mode only");
     }
 
+    /// `script/propose-pending-bundles.sh` with `args`, in the stubs' environment, with neither key.
+    function proposeScript(string memory name, string[] memory args) internal returns (Vm.FfiResult memory) {
+        string[] memory base = env(name);
+        base[7] = "SAFE_API_KEY=";
+        string[] memory command = new string[](base.length + 2 + args.length);
+        for (uint256 i = 0; i < base.length; i++) {
+            command[i] = base[i];
+        }
+        command[base.length] = "bash";
+        command[base.length + 1] = "script/propose-pending-bundles.sh";
+        for (uint256 i = 0; i < args.length; i++) {
+            command[base.length + 2 + i] = args[i];
+        }
+        return vm.tryFfi(command);
+    }
+
+    /// `--digest <dir>` prints the digest `--verify-only` prints for the same files and does nothing else: no
+    /// request, no forge and no cast. A changed part file changes it, and any other argument is refused.
+    function testDigestPrintsTheVerifiedDigestOnly() external {
+        prepare("digest-mode", true);
+        string memory verifiedDigest = digestOf(verifyOnly("digest-mode"));
+        string memory argv = string.concat(stub("digest-mode"), "/argv.log");
+        string memory requests = string.concat(stub("digest-mode"), "/requests.log");
+        vm.removeFile(argv);
+        if (vm.exists(requests)) vm.removeFile(requests);
+
+        string[] memory args = new string[](2);
+        args[0] = "--digest";
+        args[1] = dir("digest-mode");
+        Vm.FfiResult memory result = proposeScript("digest-mode", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        // ffi hands back output that is all hex as the bytes it encodes.
+        assertEq(vm.toString(result.stdout), string.concat("0x", verifiedDigest), "the digest --verify-only prints");
+        assertFalse(vm.exists(argv), "no forge and no cast");
+        assertFalse(vm.exists(requests), "no request");
+
+        string memory part = string.concat(dir("digest-mode"), "/part-1.json");
+        vm.writeFile(part, string.concat(vm.readFile(part), " "));
+        result = proposeScript("digest-mode", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(result.stdout.length, 32, vm.toString(result.stdout));
+        assertNotEq(vm.toString(result.stdout), string.concat("0x", verifiedDigest), "a changed part file changes it");
+
+        string[] memory extra = new string[](3);
+        extra[0] = "--digest";
+        extra[1] = dir("digest-mode");
+        extra[2] = "stub-rpc";
+        assertEq(proposeScript("digest-mode", extra).exitCode, 2, "one directory only");
+    }
+
     /// `--verified` proposes only the files `--verify-only` verified: a summary or part file that differs from the
     /// digest it is given is refused before the key is used, and so is `--verified` without a digest. A file that
     /// changes while `verify` runs is refused by `--verify-only`, which then prints no digest.

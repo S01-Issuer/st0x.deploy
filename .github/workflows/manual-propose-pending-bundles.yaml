@@ -320,18 +320,18 @@ jobs:
             | tee "${RUNNER_TEMP}/verify.log"
       # Only after a successful verification, so a verification that failed
       # outputs no digest, whatever its processes wrote. It hashes the files
-      # itself, as the script does, and requires the digest verification
-      # printed last. Residual limit: a process the scripts start runs as this
-      # job's user on this runner and can outlive its step, so it can still
-      # reach this step; what it can change here is only the digest of files
-      # in `${DIR}`, and `propose` hashes its own download of the author
-      # artifact, so any other digest makes it refuse.
+      # again with the script's `--digest`, and requires the digest
+      # verification printed last. Residual limit: a process the scripts start
+      # runs as this job's user on this runner and can outlive its step, so it
+      # can still reach this step; what it can change here, through the files
+      # in `${DIR}` or the script that hashes them, is only the digest this step
+      # outputs, and `propose` hashes its own download of the author artifact,
+      # so any other digest makes it refuse.
       - name: Digest
         id: digest
         run: |
           set -euo pipefail
-          FILES=("${DIR}"/part-*.json)
-          DIGEST=$( (cd "${DIR}" && sha256sum summary.json "${FILES[@]##*/}") | sha256sum | cut -d ' ' -f 1)
+          DIGEST=$(nix develop --command script/propose-pending-bundles.sh --digest "${DIR}")
           if [[ "$(tail -n 1 "${RUNNER_TEMP}/verify.log")" != "Digest: ${DIGEST}" ]]; then
             echo "::error::The files in ${DIR} do not have the digest verification printed."
             exit 1
