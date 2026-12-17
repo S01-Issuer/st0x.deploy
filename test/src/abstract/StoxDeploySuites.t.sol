@@ -32,7 +32,7 @@ contract StoxDeploySuitesTest is Test, BuildSuitesHarness {
 
     /// @notice The US authoriser clone deploys to 0G's pinned US authoriser:
     /// the open-salt clone `LibUsAuthoriserClone` derives over the 0G Safe.
-    function testUsAuthoriserCloneDeploysToTheZerogPin() external {
+    function testUsAuthoriserCloneDeploysToTheZerogPin() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory clone = candidateSuite(US_AUTHORISER);
         assertEq(
@@ -41,7 +41,7 @@ contract StoxDeploySuitesTest is Test, BuildSuitesHarness {
         );
     }
 
-    function testEuAuthoriserCloneDeploysToThePinnedCloneOnEveryNetwork() external {
+    function testEuAuthoriserCloneDeploysToThePinnedCloneOnEveryNetwork() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory clone = candidateSuite(EU_AUTHORISER);
         SupportedNetwork[] memory networks =
