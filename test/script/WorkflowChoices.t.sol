@@ -344,18 +344,32 @@ contract WorkflowChoicesTest is Test {
         assertLt(grant, steps.length, "a grant");
     }
 
-    /// The proposing job's last step, which runs whatever came before, also on a cancel, withdraws the grant the run
-    /// requested, read from the file the script writes its name to as soon as it has one, and no other.
-    function testProposeWithdrawsItsOwnGrantLast() external view {
+    /// Right after proposing, the first of the steps that run whatever came before, also on a cancel, which GitHub
+    /// ends a few minutes later, withdraws the grant the run requested, read from the file the script writes its name
+    /// to as soon as it has one, and no other; only steps that also always run come after it.
+    function testProposeWithdrawsItsOwnGrantFirstOfTheAlwaysSteps() external view {
         string memory propose = job("propose");
         assertTrue(vm.contains(propose, "PAM_GRANT_FILE: ${{ runner.temp }}/grant\n"), "the run's grant file");
         string[] memory steps = proposeSteps();
-        string memory last = steps[steps.length - 1];
-        assertTrue(vm.contains(last, "name: Withdraw the grant\n"), "last step");
-        assertTrue(vm.contains(last, "if: ${{ always() }}\n"), "whatever came before");
-        assertTrue(vm.contains(last, "if [[ -s \"${PAM_GRANT_FILE}\" ]]; then"), "only once a grant was requested");
+        uint256 at = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "name: Withdraw the grant\n")) at = i;
+        }
+        assertLt(at, steps.length, "a withdrawing step");
+        assertTrue(vm.contains(steps[at - 1], "name: Propose chain by chain\n"), "right after proposing");
+        for (uint256 i = 0; i < at; i++) {
+            assertFalse(vm.contains(steps[i], "always()"), steps[i]);
+        }
+        for (uint256 i = at; i < steps.length; i++) {
+            assertTrue(vm.contains(steps[i], "if: ${{ always()"), steps[i]);
+        }
+        string memory withdraw = steps[at];
+        assertTrue(vm.contains(withdraw, "if: ${{ always() }}\n"), "whatever came before");
+        assertTrue(vm.contains(withdraw, "if [[ -s \"${PAM_GRANT_FILE}\" ]]; then"), "only once a grant was requested");
         assertTrue(
-            vm.contains(last, "script/propose-pending-bundles.sh --withdraw-grant \"$(cat \"${PAM_GRANT_FILE}\")\""),
+            vm.contains(
+                withdraw, "script/propose-pending-bundles.sh --withdraw-grant \"$(cat \"${PAM_GRANT_FILE}\")\""
+            ),
             "the run's own grant"
         );
         assertEq(vm.split(propose, "--withdraw-grant").length, 2, "nowhere else");
