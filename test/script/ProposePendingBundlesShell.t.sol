@@ -1752,6 +1752,18 @@ contract ProposePendingBundlesShellTest is Test {
         assertFalse(posted("after-check", 0), "nothing proposed");
     }
 
+    /// Of the processes the script starts, only gcloud gets the Google credentials the workflow's sign-in leaves in
+    /// the environment, every time: the stand-ins for forge, cast, curl and the queue reader fail if they get them.
+    function testOnlyGcloudGetsTheGoogleCredentials() external {
+        prepare("credentials", true);
+        Vm.FfiResult memory result = propose("credentials");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("credentials", 1), "both proposed");
+        string memory log = vm.readFile(string.concat(stub("credentials"), "/gcloud-credentials.log"));
+        assertTrue(vm.contains(log, "credentials"), log);
+        assertFalse(vm.contains(log, "none"), log);
+    }
+
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
     function testASecretReadThatFailsProposesNothing() external {
         prepare("secret", true);

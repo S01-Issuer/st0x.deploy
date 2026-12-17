@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-DCL-1.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 
-# Stands in for gcloud in tests, logging its arguments to STUB_DIR/argv.log.
+# Stands in for gcloud in tests, logging its arguments to STUB_DIR/argv.log and
+# to STUB_DIR/gcloud-credentials.log whether it got the workflow's Google
+# credentials: "credentials" or "none".
 # `auth print-access-token` prints STUB_DIR/token, or fails when
 # STUB_DIR/token-exit exists. `pam grants create` keeps the justification in
 # STUB_DIR/justification and prints a grant of the entitlement, naming its
@@ -20,6 +22,11 @@
 set -euo pipefail
 
 echo "gcloud $*" >>"${STUB_DIR}/argv.log"
+if [[ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+  echo credentials >>"${STUB_DIR}/gcloud-credentials.log"
+else
+  echo none >>"${STUB_DIR}/gcloud-credentials.log"
+fi
 
 case "${1:-} ${2:-} ${3:-}" in
   "auth print-access-token "*)

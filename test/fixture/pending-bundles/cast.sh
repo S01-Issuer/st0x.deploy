@@ -4,11 +4,19 @@
 
 # Stands in for cast's chain reads in tests: the chain id and the Safe's nonce
 # come from STUB_DIR/chain-id and STUB_DIR/nonce. `sig` and `decode-error` run
-# the real cast. Its arguments are logged to STUB_DIR/argv.log.
+# the real cast. Its arguments are logged to STUB_DIR/argv.log. It fails when
+# the Google credentials are in its environment.
 
 set -euo pipefail
 
 echo "cast $*" >>"${STUB_DIR}/argv.log"
+for name in GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
+  if [[ -n "${!name:-}" ]]; then
+    echo "${name} reached cast" >&2
+    exit 3
+  fi
+done
 
 case "$1" in
   chain-id) cat "${STUB_DIR}/chain-id" ;;
