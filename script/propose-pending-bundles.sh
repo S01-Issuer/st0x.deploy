@@ -14,6 +14,7 @@
 #            [--check-only | --grant <grant>]]
 #          <rpc-url-or-alias> <dir>
 #        script/propose-pending-bundles.sh --request-grant <rpc-url-or-alias>:<dir>...
+#        script/propose-pending-bundles.sh --withdraw-grant <grant>
 #        script/propose-pending-bundles.sh --digest <dir>
 #
 # Without a mode flag one run verifies and then proposes; that is how to run it
@@ -33,7 +34,9 @@
 # --request-grant checks the key's address and asks for one grant naming every
 # chain and `safeTxHash` given, waits for it and prints `Grant: <name>`; and
 # --grant, with --verified, proposes one chain under that grant, refusing
-# unless it is active, instead of asking for its own.
+# unless it is active, instead of asking for its own. --withdraw-grant then
+# withdraws it, so that no approval outlives the run; PAM_GRANT_FILE, when set,
+# receives the grant's name as soon as it is requested.
 #
 # A summary whose authoring stopped at a script after some transactions is not
 # proposed unless --allow-partial-at names that stop: the <rpc-url-or-alias>
@@ -103,7 +106,7 @@ set +o xtrace
 usage() {
   echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
     "[--verify-only | --verified --expect-digest <sha256> [--check-only | --grant <grant>]] <rpc-url-or-alias> <dir>" \
-    "| $0 --request-grant <rpc-url-or-alias>:<dir>... | $0 --digest <dir>" >&2
+    "| $0 --request-grant <rpc-url-or-alias>:<dir>... | $0 --withdraw-grant <grant> | $0 --digest <dir>" >&2
   exit 2
 }
 # `digest <dir>` prints a sha256 over <dir>'s summary.json and part files, by
@@ -130,7 +133,16 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 read_key=${SAFE_API_KEY:-}
 unset SAFE_API_KEY
 work=$(mktemp -d)
-trap 'rm -rf "${work}"' EXIT
+# A run by hand withdraws the grant it asked for when it ends, whatever the
+# outcome; the workflow does that in a step of its own.
+withdraw_on_exit=""
+cleanup() {
+  if [[ -n "${withdraw_on_exit}" ]]; then
+    pam_withdraw
+  fi
+  rm -rf "${work}"
+}
+trap cleanup EXIT
 headers="${work}/headers"
 grant=""
 
@@ -340,14 +352,29 @@ pam_request() {
     echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
     exit 1
   fi
+  # So that a step after a cancelled run can withdraw this grant, and only it.
+  if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
+    printf '%s\n' "${grant}" >"${PAM_GRANT_FILE}"
+  fi
+}
+
+# `pam_withdraw` withdraws the grant this run requested, pending or active, so
+# that no approval outlives the run. PAM offers it on its beta track only, and
+# the signed-in identity may be refused: that is said, and is not a failure.
+pam_withdraw() {
+  if "${gcloud_cmd}" beta pam grants withdraw "${grant}" >/dev/null; then
+    echo "Withdrew the grant ${grant}."
+  else
+    echo "Could not withdraw the grant ${grant}: an approver must deny or revoke it, or it expires at its duration." >&2
+  fi
 }
 
 # `pam_await` returns once the grant is ACTIVE, polling every PAM_POLL_SECONDS
 # (default 30) for at most PAM_TIMEOUT_SECONDS (default 14400, four hours).
 # A grant denied, expired, revoked, ended, withdrawn or failed, a state it does
 # not know, a wait past the timeout and ten failed lookups in a row each stop
-# the run. A run stopped or cancelled while its grant awaits approval leaves the
-# grant open: the proposer cannot withdraw it.
+# the run. On a timeout it withdraws the grant; a run cancelled while it waits
+# leaves that to the workflow's withdrawing step (--withdraw-grant).
 pam_await() {
   local timeout=${PAM_TIMEOUT_SECONDS:-14400} state errors=0
   local deadline=$((SECONDS + timeout))
@@ -399,8 +426,9 @@ pam_await() {
         ;;
     esac
     if [[ "${SECONDS}" -ge "${deadline}" ]]; then
-      echo "No approval of the grant ${grant} within $((timeout / 60)) min: nothing proposed. The grant stays open" \
-        "until it expires, and the proposer cannot withdraw it: an approver denies it before the next run." >&2
+      echo "No approval of the grant ${grant} within $((timeout / 60)) min: nothing proposed." >&2
+      pam_withdraw
+      withdraw_on_exit=""
       exit 1
     fi
     sleep "${PAM_POLL_SECONDS:-30}"
@@ -477,6 +505,23 @@ check_proposer() {
   fi
 }
 
+
+# `--withdraw-grant <grant>` withdraws a grant of SAFE_PROPOSER_PAM_ENTITLEMENT
+# that this run requested, and fails only when <grant> is not one.
+if [[ "${1:-}" == "--withdraw-grant" ]]; then
+  if [[ $# -ne 2 ]]; then
+    usage
+  fi
+  setting SAFE_PROPOSER_PAM_ENTITLEMENT '^projects/[a-z0-9-]+/locations/[a-z0-9-]+/entitlements/[a-z0-9-]+$' \
+    'the resource name of a PAM entitlement'
+  if [[ "$2" != "${SAFE_PROPOSER_PAM_ENTITLEMENT}/grants/"* || ! "${2##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "$2 is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing withdrawn." >&2
+    exit 1
+  fi
+  grant=$2
+  pam_withdraw
+  exit 0
+fi
 
 # `--request-grant <rpc>:<dir>...` checks the key's address, requests one
 # grant for every chain given and waits for it, printing `Grant: <name>` last.
@@ -688,6 +733,7 @@ if [[ -n "${grant}" ]]; then
   pam_active
 else
   pam_request "${rpc}:${dir}"
+  withdraw_on_exit=1
   pam_await
 fi
 google_token
