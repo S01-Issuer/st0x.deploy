@@ -23,18 +23,20 @@ on:
 # transaction instead of once per migration.
 #
 # `author` runs per chain without any secret beyond the RPC and an optional
-# read-only Safe API key (`SAFE_API_READ_KEY`): it reads the Safe's
-# queue from the Safe Transaction Service and the Safe Queue Service,
-# runs `script/ProposePendingBundles.sol` on a head fork (every pending script's
-# own pre-flight and post-state, the combined transactions simulated and their
-# gas checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
-# which records the commit it ran on. A chain whose authoring stopped at a
-# script that refused gets a warning. Nothing is proposed: signers check the
+# read-only Safe API key (`SAFE_API_READ_KEY`): it reads the Safe's queue with
+# `rainix-static safe-queue` at `RAINIX_SHA`, runs
+# `script/ProposePendingBundles.sol` on a head fork (every pending script's own
+# pre-flight and post-state, the combined transactions simulated and their gas
+# checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
+# which records the commit it ran on and `RAINIX_SHA`. A chain whose authoring
+# stopped at a script that refused gets a warning. Nothing is proposed: signers check the
 # artifact with the script's `verify(string)`. One chain failing does not stop
 # the others; the run ends red if any failed. Do not use `run-script` on a chain
 # while a combined proposal is queued there: it reads the queue from another
 # Safe service and can author the same migration again.
 permissions: {}
+env:
+  RAINIX_SHA: 47ce39b1729b2991d02388042a077733cd3c31c4
 jobs:
   plan:
     name: Plan
@@ -112,8 +114,8 @@ jobs:
           CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
           echo "SAFE=${SAFE}" >>"${GITHUB_ENV}"
           echo "CHAIN_ID=${CHAIN_ID}" >>"${GITHUB_ENV}"
-          SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/safe-queue.sh "${NETWORK}" "${SAFE}" \
-            out/safe-queue.json
+          SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop "github:rainlanguage/rainix/${RAINIX_SHA}#sol-shell" \
+            --command rainix-static safe-queue "${NETWORK}" "${SAFE}" out/safe-queue.json
       - name: Author, combine and simulate
         env:
           SAFE_QUEUE: out/safe-queue.json
@@ -124,8 +126,8 @@ jobs:
             --no-storage-caching
           DIR="out/pending-bundles/${CHAIN_ID}"
           cp out/safe-queue.json "${DIR}/safe-queue.json"
-          # Signers check out this commit before `verify`.
-          nix develop --command jq '.commit = env.GITHUB_SHA' "${DIR}/summary.json" \
+          # Signers check out this commit and read the queue at this rainix before `verify`.
+          nix develop --command jq '.commit = env.GITHUB_SHA | .rainix = env.RAINIX_SHA' "${DIR}/summary.json" \
             >"${RUNNER_TEMP}/summary.json"
           mv "${RUNNER_TEMP}/summary.json" "${DIR}/summary.json"
       - name: Summary

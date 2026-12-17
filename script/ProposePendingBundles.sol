@@ -111,7 +111,7 @@ struct Part {
 /// @notice Combines every migration still to be recorded on the selected chain into the fewest Safe transactions
 /// that fit its gas limit, so the owners sign once per transaction instead of once per migration.
 ///
-/// `run()` reads the Safe's queue from the file at `SAFE_QUEUE` (the format of `script/safe-queue.sh`), executes it
+/// `run()` reads the Safe's queue from the file at `SAFE_QUEUE` (the format of `rainix-static safe-queue`), executes it
 /// on the fork and only then checks the Safe on its pinned policy, so a migration that is recorded or queued is never
 /// authored again and a queued owner change is judged by the state it leaves. It then runs each pending script's own
 /// `run()` in line order, keeps the Safe transaction it executed and executes only that on the state before it, so

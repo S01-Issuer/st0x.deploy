@@ -30,7 +30,7 @@ struct SafeQueue {
 }
 
 /// @title LibSafeQueue
-/// @notice Reads a Safe's queued transactions from a queue file (the format of `script/safe-queue.sh`: parallel
+/// @notice Reads a Safe's queued transactions from a queue file (the format of `rainix-static safe-queue`: parallel
 /// arrays `to`, `value`, `data`, `operation`, `nonce`, `safeTxHash`) and executes them on the fork through the Safe.
 library LibSafeQueue {
     /// @notice The queue in the file at `path`.
