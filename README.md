@@ -167,14 +167,20 @@ owners sign once per transaction instead of once per migration. Actions →
 With `propose` checked, the workflow also proposes the verified transactions to
 each chain's Safe from the `safe-proposer` environment.
 
-At the same time, its `declare` job adds the same verified transactions to
-`planned-safe-txs.json` (`script/declare-planned-safe-txs.sh`) and opens a pull
-request to `main`, so the S01 admin-events exporter treats their executions as
-planned. GitHub starts no workflow on a pull request a run's token opens: close
-and reopen it to run CI, which checks every hash. Owners sign the proposals at
-any time, and execute only after that pull request merged and the exporter
-publishes `admin_planned_safe_tx` for each transaction. The repository setting
-"Allow GitHub Actions to create and approve pull requests" must be on.
+Right after, its `declare` job adds the transactions of every chain whose
+proposal succeeded to `planned-safe-txs.json`
+(`script/declare-planned-safe-txs.sh`) and opens a pull request to `main`, so
+the S01 admin-events exporter treats their executions as planned. The pull
+request names any declaration it replaces at the same nonce. GitHub starts no
+workflow on a push or pull request a run's token makes: push a commit to its
+branch from your own account to run CI, which checks every hash. Owners sign the
+proposals at any time, and execute only after that pull request merged and the
+exporter publishes `admin_planned_safe_tx` for each transaction. The repository
+setting "Allow GitHub Actions to create and approve pull requests" must be on.
+If `declare` fails, rerun it with "Re-run failed jobs", or run
+`script/declare-planned-safe-txs.sh planned-safe-txs.json <summary.json>...` on
+the run's `pending-bundles-<network>` artifacts and open the pull request by
+hand.
 
 One-time setup, before the first run with `propose` checked:
 

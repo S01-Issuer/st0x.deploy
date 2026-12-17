@@ -355,76 +355,113 @@ jobs:
             | select(.value | type == "string" and test("^[0-9a-f]{64}$")) | .key | ltrimstr("digest-")]' <<<"${OUTPUTS}")
           echo "Networks verified: ${NETWORKS}"
           echo "networks=${NETWORKS}" >>"${GITHUB_OUTPUT}"
-  # Opens one pull request that adds every verified transaction to
-  # `planned-safe-txs.json`, at the same time as `propose`, so the S01
+  # After `propose`, opens one pull request that adds to
+  # `planned-safe-txs.json` every transaction of the chains whose `propose` leg
+  # succeeded (each leaves a `proposed-<network>` artifact), so the S01
   # admin-events exporter treats their executions as planned once it merges.
-  # No key: it declares only the files whose digest `verify` output in this
-  # attempt, from the same artifact `propose` reads. The pull request is opened
-  # with this run's token, so GitHub starts no workflow on it: close and reopen
-  # it to run CI, which checks every hash before it can merge. Owners execute
-  # only after it merged and the exporter publishes `admin_planned_safe_tx`.
+  # No key: it declares only files with the digest `verify` output, from the
+  # artifact `propose` read. The branch starts from the current default
+  # branch, and only the step that pushes gets the token. GitHub starts no
+  # workflow on a push or pull request a run's token makes: someone pushes a
+  # commit to the branch from their own account to run CI, which checks every
+  # hash before it can merge. Owners execute only after it merged and the
+  # exporter publishes `admin_planned_safe_tx`.
   declare:
-    name: Declare the verified transactions
-    needs: [verify, verified]
-    if: ${{ !cancelled() && inputs.propose && needs.verified.result == 'success' && needs.verified.outputs.networks != '[]' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    name: Declare the proposed transactions
+    needs: [verify, verified, propose]
+    if: ${{ !cancelled() && inputs.propose && needs.verified.result == 'success' && needs.propose.result != 'skipped' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: proposed-*
+          path: ${{ runner.temp }}/proposed
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pending-bundles-*
           path: ${{ runner.temp }}/verified
       - name: Declare
+        id: declare
         env:
-          NETWORKS: ${{ needs.verified.outputs.networks }}
           OUTPUTS: ${{ toJSON(needs.verify.outputs) }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           SUMMARIES=()
-          for NETWORK in $(jq -r '.[]' <<<"${NETWORKS}"); do
+          NETWORKS=()
+          for MARKER in "${RUNNER_TEMP}"/proposed/proposed-*/; do
+            [[ -d "${MARKER}" ]] || continue
+            NETWORK=$(basename "${MARKER}")
+            NETWORK=${NETWORK#proposed-}
             DIRS=("${RUNNER_TEMP}/verified/pending-bundles-${NETWORK}"/*/)
             if [[ ${#DIRS[@]} -ne 1 || ! -f "${DIRS[0]}summary.json" ]]; then
               echo "::error title=${NETWORK}: not declared::Expected one authored chain directory, found ${DIRS[*]}."
               exit 1
             fi
             DIR=${DIRS[0]%/}
-            ATTEMPT=$(jq -r --arg k "attempt-${NETWORK}" '.[$k] // ""' <<<"${OUTPUTS}")
             EXPECTED=$(jq -r --arg k "digest-${NETWORK}" '.[$k] // ""' <<<"${OUTPUTS}")
             DIGEST=$(nix develop --command script/propose-pending-bundles.sh --digest "${DIR}")
-            if [[ "${ATTEMPT}" != "${GITHUB_RUN_ATTEMPT}" || "${DIGEST}" != "${EXPECTED}" ]]; then
-              echo "::error title=${NETWORK}: not declared::The files are not the ones verified in this attempt."
+            if [[ "${DIGEST}" != "${EXPECTED}" ]]; then
+              echo "::error title=${NETWORK}: not declared::The files are not the ones verify verified."
               exit 1
             fi
             SUMMARIES+=("${DIR}/summary.json")
+            NETWORKS+=("${NETWORK}")
           done
-          nix develop --command script/declare-planned-safe-txs.sh planned-safe-txs.json "${SUMMARIES[@]}"
-          if git diff --quiet -- planned-safe-txs.json; then
-            echo "Every verified transaction is already declared."
+          if [[ ${#SUMMARIES[@]} -eq 0 ]]; then
+            echo "No chain was proposed: nothing to declare."
             exit 0
           fi
-          echo "BRANCH=planned-safe-txs/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >>"${GITHUB_ENV}"
+          git fetch --no-tags --depth=1 origin "${DEFAULT_BRANCH}"
+          git switch --detach FETCH_HEAD
+          nix develop --command script/declare-planned-safe-txs.sh planned-safe-txs.json "${SUMMARIES[@]}" \
+            >"${RUNNER_TEMP}/replaced"
+          if git diff --quiet -- planned-safe-txs.json; then
+            echo "Every proposed transaction is already declared."
+            exit 0
+          fi
+          {
+            echo "branch=planned-safe-txs/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            echo "networks=${NETWORKS[*]}"
+          } >>"${GITHUB_OUTPUT}"
       - name: Open the pull request
-        if: ${{ env.BRANCH != '' }}
+        if: ${{ steps.declare.outputs.branch != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          NETWORKS: ${{ needs.verified.outputs.networks }}
+          BRANCH: ${{ steps.declare.outputs.branch }}
+          NETWORKS: ${{ steps.declare.outputs.networks }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "${BRANCH}"
           git add planned-safe-txs.json
           git commit -m "Declare the Safe transactions proposed in run ${GITHUB_RUN_ID}"
           git push origin "${BRANCH}"
+          BODY="${RUNNER_TEMP}/body.md"
+          {
+            echo "Adds to \`planned-safe-txs.json\` the transactions ${RUN_URL} verified and proposed on: ${NETWORKS}."
+            echo
+            echo "Push a commit to this branch from your own account to run CI. Owners execute the transactions only after this merged and the S01 admin-events exporter publishes \`admin_planned_safe_tx\` for them."
+            if [[ -s "${RUNNER_TEMP}/replaced" ]]; then
+              echo
+              echo "These declarations had another transaction at the same nonce and are replaced; an execution of them now pages:"
+              echo
+              sed 's/^replaced /- chain, nonce, safeTxHash: /' "${RUNNER_TEMP}/replaced"
+            fi
+          } >"${BODY}"
           gh pr create --base "${DEFAULT_BRANCH}" --head "${BRANCH}" \
-            --title "Declare the Safe transactions proposed in run ${GITHUB_RUN_ID}" \
-            --body "Adds to \`planned-safe-txs.json\` the transactions ${RUN_URL} verified and proposed on ${NETWORKS}. Close and reopen this pull request to run CI. Owners execute them only after it merged and the S01 admin-events exporter publishes \`admin_planned_safe_tx\` for them."
+            --title "Declare the Safe transactions proposed in run ${GITHUB_RUN_ID}" --body-file "${BODY}"
   propose:
     name: Propose (${{ matrix.network }})
     needs: [verify, verified]
@@ -507,3 +544,12 @@ jobs:
       - name: Summary
         if: ${{ always() && env.DIR != '' }}
         run: nix develop --command script/pending-bundles-summary.sh "${NETWORK}" "${DIR}" Propose >>"${GITHUB_STEP_SUMMARY}"
+      # Only after every proposal of the chain read back: `declare` declares
+      # the chains with this mark.
+      - name: Mark the chain proposed
+        run: echo "${NETWORK}" >"${RUNNER_TEMP}/proposed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proposed-${{ matrix.network }}
+          path: ${{ runner.temp }}/proposed
+          if-no-files-found: error

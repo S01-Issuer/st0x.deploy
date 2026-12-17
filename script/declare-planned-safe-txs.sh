@@ -5,9 +5,11 @@
 # declaration file, `planned-safe-txs.json`, in the form
 # `test/PlannedSafeTxs.t.sol` accepts: numbers as JSON numbers, `value` as a
 # decimal string, `data` and `safeTxHash` in lower case, addresses
-# checksummed. A declared transaction at the same chain and nonce is
-# replaced: the new proposal takes that nonce. Entries are kept in chain and
-# nonce order.
+# checksummed. Entries are kept in chain and nonce order. A declaration at the
+# same chain and nonce with another hash is replaced, since the new proposal
+# takes that nonce, and printed on stdout as `replaced <chainId> <nonce>
+# <safeTxHash>`, so the caller can name it. The file is written only once
+# every summary is read: a summary that fails declares nothing.
 #
 # usage: script/declare-planned-safe-txs.sh <planned-safe-txs.json> <summary.json>...
 #
@@ -29,9 +31,13 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 cp "${file}" "${work}/declared.json"
+: >"${work}/replaced"
 
 for summary in "$@"; do
-  parts=$(jq -e '.partNonces | arrays | length' "${summary}")
+  if ! parts=$(jq -e '.partNonces | arrays | length' "${summary}"); then
+    echo "${summary}: no partNonces array: nothing declared." >&2
+    exit 1
+  fi
   jq -e --argjson parts "${parts}" '.partValue | arrays | length == $parts and all(. == 0 or . == "0")' \
     "${summary}" >/dev/null || {
     echo "${summary}: partValue is not a zero value per transaction: nothing declared." >&2
@@ -50,7 +56,13 @@ for summary in "$@"; do
       | .transactions = ([.transactions[] | select(.chainId != $entry.chainId or .nonce != $entry.nonce)] + [$entry]
         | sort_by(.chainId, .nonce))
     ' "${work}/declared.json" >"${work}/next.json"
+    jq -r --slurpfile next "${work}/next.json" '
+      ([$next[0].transactions[] | {key: "\(.chainId) \(.nonce)", value: .safeTxHash}] | from_entries) as $kept
+      | .transactions[] | select($kept["\(.chainId) \(.nonce)"] as $hash | $hash != null and $hash != .safeTxHash)
+      | "replaced \(.chainId) \(.nonce) \(.safeTxHash)"
+    ' "${work}/declared.json" >>"${work}/replaced"
     mv "${work}/next.json" "${work}/declared.json"
   done
 done
 mv "${work}/declared.json" "${file}"
+cat "${work}/replaced"
