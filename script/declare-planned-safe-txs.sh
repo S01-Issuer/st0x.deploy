@@ -32,8 +32,9 @@ cp "${file}" "${work}/declared.json"
 
 for summary in "$@"; do
   parts=$(jq -e '.partNonces | arrays | length' "${summary}")
-  jq -e '.partValue | arrays | all(. == 0 or . == "0")' "${summary}" >/dev/null || {
-    echo "${summary}: a transaction sends value, which is not declared: nothing declared." >&2
+  jq -e --argjson parts "${parts}" '.partValue | arrays | length == $parts and all(. == 0 or . == "0")' \
+    "${summary}" >/dev/null || {
+    echo "${summary}: partValue is not a zero value per transaction: nothing declared." >&2
     exit 1
   }
   safe=$(cast to-check-sum-address "$(jq -r .safe "${summary}")")

@@ -120,7 +120,7 @@ contract DeclarePlannedSafeTxsShellTest is Test {
         summary("[0,1]");
         Vm.FfiResult memory result = declare();
         assertEq(result.exitCode, 1);
-        assertTrue(vm.contains(string(result.stderr), "sends value"));
+        assertTrue(vm.contains(string(result.stderr), "not a zero value"));
         assertEq(vm.readFile(sFile), '{"version":1,"transactions":[]}');
     }
 
@@ -132,5 +132,101 @@ contract DeclarePlannedSafeTxsShellTest is Test {
         assertEq(result.exitCode, 1);
         assertTrue(vm.contains(string(result.stderr), "does not exist"));
         assertFalse(vm.exists(sFile));
+    }
+
+    function run(string[] memory args) internal returns (Vm.FfiResult memory) {
+        string[] memory command = new string[](2 + args.length);
+        command[0] = "bash";
+        command[1] = "script/declare-planned-safe-txs.sh";
+        for (uint256 k = 0; k < args.length; k++) {
+            command[2 + k] = args[k];
+        }
+        return vm.tryFfi(command);
+    }
+
+    function testDeclaresEverySummaryAndKeepsChainAndNonceOrder() external {
+        use("testDeclaresEverySummaryAndKeepsChainAndNonceOrder");
+        // Nonce 8 on chain 1 stays beside nonce 8 on chain 16661, and chain 999999 sorts after both.
+        vm.writeFile(
+            sFile,
+            string.concat(
+                '{"version":1,"transactions":[',
+                '{"chainId":999999,"safe":"0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329","nonce":1,"to":"0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329","value":"0","data":"0x","operation":0,"safeTxHash":"0x3333333333333333333333333333333333333333333333333333333333333333"},',
+                '{"chainId":1,"safe":"0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329","nonce":8,"to":"0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329","value":"0","data":"0x","operation":0,"safeTxHash":"0x1111111111111111111111111111111111111111111111111111111111111111"}',
+                "]}"
+            )
+        );
+        summary("[0,0]");
+        string memory second = string.concat(sDir, "second.json");
+        vm.writeFile(
+            second,
+            string.concat(
+                '{"chainId":"8453","safe":"',
+                SAFE,
+                '","partNonces":["4"],"partTo":["',
+                SAFE,
+                '"],"partValue":["0"],"partData":["0x"],"partOperation":[0],"partSafeTxHashes":["',
+                HASH_8,
+                '"]}'
+            )
+        );
+        string[] memory args = new string[](3);
+        args[0] = sFile;
+        args[1] = sSummary;
+        args[2] = second;
+        assertEq(run(args).exitCode, 0);
+        string memory json = vm.readFile(sFile);
+        uint256[5] memory chains = [uint256(1), 8453, 16661, 16661, 999999];
+        uint256[5] memory nonces = [uint256(8), 4, 8, 9, 1];
+        for (uint256 k = 0; k < 5; k++) {
+            assertEq(vm.parseJsonUint(json, at(k, ".chainId")), chains[k]);
+            assertEq(vm.parseJsonUint(json, at(k, ".nonce")), nonces[k]);
+        }
+        assertFalse(vm.keyExistsJson(json, at(5, "")));
+        assertEq(
+            vm.parseJsonString(json, at(0, ".safeTxHash")),
+            "0x1111111111111111111111111111111111111111111111111111111111111111"
+        );
+        // The new entries carry `value` as the string "0", and the summary's string numbers as JSON numbers.
+        assertTrue(vm.contains(json, '"chainId": 8453'));
+        assertTrue(vm.contains(json, '"nonce": 4'));
+        for (uint256 k = 1; k < 4; k++) {
+            assertEq(vm.parseJsonString(json, at(k, ".value")), "0");
+        }
+    }
+
+    function testASecondSummaryThatFailsDeclaresNothing() external {
+        use("testASecondSummaryThatFailsDeclaresNothing");
+        vm.writeFile(sFile, '{"version":1,"transactions":[]}');
+        summary("[0,0]");
+        string memory bad = string.concat(sDir, "bad.json");
+        vm.writeFile(bad, '{"chainId":1,"safe":"0x3840aedaec8e82f79d8f6a8f6adca271e13e0329","partValue":[]}');
+        string[] memory args = new string[](3);
+        args[0] = sFile;
+        args[1] = sSummary;
+        args[2] = bad;
+        assertTrue(run(args).exitCode != 0);
+        assertEq(vm.readFile(sFile), '{"version":1,"transactions":[]}');
+    }
+
+    function testRefusesMalformedInput() external {
+        use("testRefusesMalformedInput");
+        vm.writeFile(sFile, '{"version":1,"transactions":[]}');
+        string[] memory one = new string[](1);
+        one[0] = sFile;
+        Vm.FfiResult memory result = run(one);
+        assertEq(result.exitCode, 2);
+        assertTrue(vm.contains(string(result.stderr), "usage"));
+
+        // partValue not one value per transaction, and a non-zero string value.
+        string[2] memory values = ['"0"', '["0","7"]'];
+        for (uint256 k = 0; k < values.length; k++) {
+            summary(values[k]);
+            string[] memory args = new string[](2);
+            args[0] = sFile;
+            args[1] = sSummary;
+            assertTrue(run(args).exitCode != 0, values[k]);
+            assertEq(vm.readFile(sFile), '{"version":1,"transactions":[]}');
+        }
     }
 }
