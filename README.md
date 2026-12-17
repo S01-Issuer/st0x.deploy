@@ -179,8 +179,9 @@ One-time setup, before the first run with `propose` checked:
   `SAFE_API_KEY_SECRET`, `SAFE_PROPOSER_ADDRESS` (the key's address) and,
   optionally, `SAFE_PROPOSER_GRANT_SECONDS` (1800 to 3600, default 1800);
 - the `safe-proposer` environment, restricted to `main` with required reviewers
-  and "Prevent self-reviews" on, holding no secret: the pool admits only this
-  workflow file's proposing job in it;
+  and "Prevent self-reviews" on, "Allow administrators to bypass configured
+  protection rules" off, holding no secret: the pool admits only this workflow
+  file's proposing job in it;
 - on each chain's Safe, an owner adds the key's address as a proposer in the
   Safe web app (Settings → Setup → Proposers). Safe's documentation of the Queue
   Service's `delegates` endpoint describes the same registration through its
