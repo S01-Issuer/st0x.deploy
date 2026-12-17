@@ -79,7 +79,8 @@ string constant ORCHESTRATOR_JSON = "OrchestratorJson(address beacon,bytes32 bea
 string constant AUTHORISER_JSON = "AuthoriserJson(address address,bytes32 codehash)";
 string constant REGISTRY_DELEGATE_JSON =
     "RegistryDelegateJson(address account,address delegate,address registry,bool unscoped)";
-string constant BEACON_BINDING_JSON = "BeaconBindingJson(address authority,bytes32 name,address registry,address value)";
+string constant BEACON_BINDING_JSON =
+    "BeaconBindingJson(address authority,bytes32 name,address registry,address value)";
 string constant V2_BEACON_JSON = "V2BeaconJson(address beacon,address implementation,address owner)";
 
 struct ExpectedToken {
