@@ -149,7 +149,10 @@ contract ProposePendingBundlesZerogTest is Test {
     }
 
     /// The nine migrations after the schedule lead the pending ones, and their 25 calls at nonce 8 reproduce the known
-    /// `safeTxHash`. With that transaction in the queue file, only what the line declares after them is pending.
+    /// `safeTxHash`. With that transaction in the queue file, only what the line declares after them is pending. Cut to
+    /// the nine, `run()` writes them as that one transaction (`assertTheNineAreOneTransaction`). Each `run()` has every
+    /// script write and remove its artifact at the script's own fixed path under `out/`, so all three runs stay in this
+    /// one test: runs in parallel tests would remove each other's artifacts.
     function testReproducesTheKnownSafeTxHash() external {
         assertEq(zerogSafe().nonce(), NONCE, "the Safe at nonce 8");
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES, "the line's head");
@@ -204,6 +207,9 @@ contract ProposePendingBundlesZerogTest is Test {
             assertEq(after_[i], migrations[expected.length + i], "the rest of the line");
         }
         assertEq(vm.parseJsonUint(summary, ".firstNonce"), NONCE + 1, "after the queue");
+
+        vm.revertToState(before);
+        assertTheNineAreOneTransaction();
     }
 
     /// The combiner's gas estimate of a Safe MultiSend is at least the gas its transaction used on chain: the
@@ -227,7 +233,7 @@ contract ProposePendingBundlesZerogTest is Test {
 
     /// With the repo's scripts cut to the nine and the head they follow, the summary's single transaction at nonce 8
     /// has the known `safeTxHash`, as `run()` writes it.
-    function testTheNineAreOneTransactionWithTheKnownHash() external {
+    function assertTheNineAreOneTransaction() internal {
         string memory dir = string.concat(DIR, "-nine");
         vm.createDir(dir, true);
         string memory queue = string.concat(dir, "-queue.json");
