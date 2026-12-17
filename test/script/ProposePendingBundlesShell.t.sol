@@ -499,19 +499,40 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.stdout.length, 0, string(result.stdout));
     }
 
-    /// The summary names the commit the run was on, for signers to check out before `verify`.
+    /// The summary names the commit the run was on and, with it, the commands that check the transactions before
+    /// signing and the warning against `run-script` while they are queued; without a commit it has neither.
     function testTheSummaryShowsTheCommit() external {
         prepare("commit", true);
+        Vm.FfiResult memory result = summarize("commit", "zerog", dir("commit"));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertFalse(vm.contains(string(result.stdout), "Commit:"), string(result.stdout));
+        assertFalse(vm.contains(string(result.stdout), "verify(string)"), string(result.stdout));
+
         string memory path = string.concat(dir("commit"), "/summary.json");
         string memory commit = "0123456789abcdef0123456789abcdef01234567";
         vm.writeFile(
             path, vm.replace(vm.readFile(path), '{"chainId"', string.concat('{"commit":"', commit, '","chainId"'))
         );
-        Vm.FfiResult memory result = summarize("commit", "zerog", dir("commit"));
+        result = summarize("commit", "zerog", dir("commit"));
         assertEq(result.exitCode, 0, string(result.stderr));
-        assertTrue(
-            vm.contains(string(result.stdout), string.concat("Commit: `", commit, "`. Check it out before running")),
-            string(result.stdout)
+        string memory out = string(result.stdout);
+        assertTrue(vm.contains(out, string.concat("Commit: `", commit, "`.")), out);
+        string memory steps = string.concat(
+            "Before the first of these executes, check every one of them, from a clone of this repo:\n\n",
+            "1. `git checkout ",
+            commit,
+            "`\n",
+            "2. `unzip -o pending-bundles-zerog.zip -d out/pending-bundles` (the run's artifact)\n",
+            "3. `script/safe-queue.sh zerog ",
+            vm.toString(SAFE),
+            " out/safe-queue.json`\n",
+            "4. `SAFE_QUEUE=out/safe-queue.json forge script script/ProposePendingBundles.sol --rpc-url zerog",
+            " --sig 'verify(string)' out/pending-bundles/16661`\n",
+            "5. Compare the device only with the `SIGN THIS` lines it logs.\n\n",
+            "A local `run()` rewrites `out/pending-bundles/16661`: unzip again after one. Do not use `run-script` on",
+            " this chain while these are queued: it reads the queue from another Safe service and can author a",
+            " migration again."
         );
+        assertTrue(vm.contains(out, steps), out);
     }
 }

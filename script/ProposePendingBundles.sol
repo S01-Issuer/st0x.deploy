@@ -126,6 +126,9 @@ struct Part {
 ///
 /// `verify(dir)` re-derives the same transactions from the scripts at this commit, the live chain and the queue
 /// below the first proposal, and refuses any difference.
+///
+/// Do not run `run-script` on a chain while these transactions are queued there: it reads the queue from another Safe
+/// service and can author the same migration again.
 contract ProposePendingBundles is Script {
     string internal constant SCRIPTS = "script";
 

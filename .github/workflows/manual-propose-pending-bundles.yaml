@@ -31,7 +31,9 @@ on:
 # which records the commit it ran on. A chain whose authoring stopped at a
 # script that refused gets a warning. Nothing is proposed: signers check the
 # artifact with the script's `verify(string)`. One chain failing does not stop
-# the others; the run ends red if any failed.
+# the others; the run ends red if any failed. Do not use `run-script` on a chain
+# while a combined proposal is queued there: it reads the queue from another
+# Safe service and can author the same migration again.
 permissions: {}
 jobs:
   plan:

@@ -5,9 +5,9 @@
 # Prints, as markdown, what `script/ProposePendingBundles.sol` wrote to <dir>:
 # per Safe transaction its nonce, the `safeTxHash` signers compare on their
 # device, the gas estimate and the migrations inside, the commit the run was
-# on (`commit`, when the workflow recorded it), plus where authoring
-# stopped, with the script's decoded error, and the Safe's queue in the Safe web
-# app.
+# on (`commit`, when the workflow recorded it) with the commands that check the
+# transactions before signing, plus where authoring stopped, with the script's
+# decoded error, and the Safe's queue in the Safe web app.
 #
 # Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
 #        script/pending-bundles-summary.sh --stop-line <dir>
@@ -96,7 +96,7 @@ echo "### ${network} (chain ${chain_id}): ${verb}"
 echo
 commit=$(jq -r '.commit // empty' "${summary}")
 if [[ -n "${commit}" ]]; then
-  echo "Commit: \`${commit}\`. Check it out before running \`verify\`."
+  echo "Commit: \`${commit}\`."
   echo
 fi
 if [[ -n "${short_name}" ]]; then
@@ -128,6 +128,21 @@ else
     echo "${stop}"
     echo
     echo "The scripts from there on are not included: rerun once its condition clears."
+  fi
+  if [[ -n "${commit}" ]]; then
+    out="out/pending-bundles/${chain_id}"
+    echo
+    echo "Before the first of these executes, check every one of them, from a clone of this repo:"
+    echo
+    echo "1. \`git checkout ${commit}\`"
+    echo "2. \`unzip -o pending-bundles-${network}.zip -d out/pending-bundles\` (the run's artifact)"
+    echo "3. \`script/safe-queue.sh ${network} ${safe} out/safe-queue.json\`"
+    echo "4. \`SAFE_QUEUE=out/safe-queue.json forge script script/ProposePendingBundles.sol" \
+      "--rpc-url ${network} --sig 'verify(string)' ${out}\`"
+    echo "5. Compare the device only with the \`SIGN THIS\` lines it logs."
+    echo
+    echo "A local \`run()\` rewrites \`${out}\`: unzip again after one. Do not use \`run-script\` on this" \
+      "chain while these are queued: it reads the queue from another Safe service and can author a migration again."
   fi
 fi
 echo
