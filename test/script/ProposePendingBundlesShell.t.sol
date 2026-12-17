@@ -1603,11 +1603,11 @@ contract ProposePendingBundlesShellTest is Test {
         args[1] = string.concat(ENTITLEMENT, "/grants/run-1");
         string[2] memory actions = ["true", ""];
         for (uint256 i = 0; i < actions.length; i++) {
-            prepare("open", true);
-            vm.writeFile(string.concat(stub("open"), "/withdraw-exit"), "");
-            vm.writeFile(string.concat(stub("open"), "/revoke-exit"), "");
+            prepare("left-open", true);
+            vm.writeFile(string.concat(stub("left-open"), "/withdraw-exit"), "");
+            vm.writeFile(string.concat(stub("left-open"), "/revoke-exit"), "");
             sGithubActions = actions[i];
-            Vm.FfiResult memory result = proposeArgs("open", args);
+            Vm.FfiResult memory result = proposeArgs("left-open", args);
             sGithubActions = "";
             assertEq(result.exitCode, 0, string(result.stderr));
             bool warned = vm.contains(
@@ -1615,9 +1615,10 @@ contract ProposePendingBundlesShellTest is Test {
                 string.concat("::warning title=Grant still open::Could not withdraw or revoke the grant ", args[1])
             );
             assertEq(warned, i == 0, string(result.stdout));
-            bool summarised = vm.exists(stepSummary("open"))
+            bool summarised = vm.exists(stepSummary("left-open"))
                 && vm.contains(
-                    vm.readFile(stepSummary("open")), string.concat("Could not withdraw or revoke the grant ", args[1])
+                    vm.readFile(stepSummary("left-open")),
+                    string.concat("Could not withdraw or revoke the grant ", args[1])
                 );
             assertEq(summarised, i == 0, "in the job summary");
         }
