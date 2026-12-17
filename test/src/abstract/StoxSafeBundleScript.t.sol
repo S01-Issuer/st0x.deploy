@@ -98,8 +98,8 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     }
 
     /// On a local Safe, with no fork and no `SAFE_QUEUE`: `setUp` refuses a queue file whose arrays differ in
-    /// length, a transaction off the Safe's next nonce and one whose fields do not hash to its `safeTxHash`, and
-    /// executes a queued transaction that passes.
+    /// length, a transaction off the Safe's next nonce and one whose fields do not hash to its `safeTxHash`, executes
+    /// nothing for a queue file that does not exist, and executes a queued transaction that passes.
     function testSetUpChecksAndExecutesTheQueueOnALocalSafe() external {
         vm.chainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
         Safe safe = LibLocalProdState.safe(vm, LibSafeInvariants.ETHEREUM_CHAIN_ID, LibSafeInvariants.expectedOwners());
@@ -130,6 +130,13 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
             )
         );
         script.setUp();
+
+        string memory missing = "out/stox-safe-bundle-script-local-missing.json";
+        if (vm.exists(missing)) vm.removeFile(missing);
+        script.setQueueFile(missing);
+        script.setUp();
+        assertEq(safe.nonce(), live, "missing file: nonce");
+        assertEq(recipient().balance, 0, "missing file: nothing transferred");
 
         entries[0] = signed;
         script.setQueueFile(writeQueue("local-one-tx", queueFile(entries)));
