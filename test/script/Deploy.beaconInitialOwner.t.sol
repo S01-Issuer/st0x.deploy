@@ -3,11 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.58/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {LibTimelockController} from "rain-deploy-0.1.58/src/lib/LibTimelockController.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.61/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {LibTimelockController} from "rain-deploy-0.1.61/src/lib/LibTimelockController.sol";
 import {BeaconInitialOwnerMismatch} from "../../script/Deploy.sol";
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -41,7 +40,7 @@ contract DeployBeaconInitialOwnerTest is Test {
     }
 
     function testBeaconsRefuseUnboundBeaconInitialOwner() external {
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
@@ -61,7 +60,7 @@ contract DeployBeaconInitialOwnerTest is Test {
     /// The timelock is not deployed, so the binding refusal comes first.
     function testBeaconsRefuseOtherBoundBeaconInitialOwner(address bound) external {
         vm.assume(bound != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindBeaconInitialOwner(bound);
         for (uint256 i = 0; i < networks.length; i++) {
@@ -79,7 +78,7 @@ contract DeployBeaconInitialOwnerTest is Test {
 
     /// With the pinned binding and the timelock deployed with the chain's Safe as proposer, every beacon passes.
     function testBeaconsAcceptPinnedBeaconInitialOwner() external {
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         for (uint256 i = 0; i < networks.length; i++) {
@@ -95,7 +94,7 @@ contract DeployBeaconInitialOwnerTest is Test {
 
     /// With the binding right but no timelock at its address, the beacons are refused.
     function testBeaconsRefuseAnUndeployedGovernanceTimelock() external {
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         for (uint256 i = 0; i < networks.length; i++) {
@@ -116,7 +115,7 @@ contract DeployBeaconInitialOwnerTest is Test {
     function testBeaconsRefuseAGovernanceTimelockWithOtherCode(bytes memory code) external {
         vm.assume(code.length > 0 && code[0] != 0xef);
         vm.assume(keccak256(code) != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK_CODEHASH);
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, code);
@@ -138,7 +137,7 @@ contract DeployBeaconInitialOwnerTest is Test {
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         address safe = LibSafeInvariants.safeForChainId(networks[0].chainId);
         vm.assume(proposer != safe && proposer != address(0));
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         bindBeaconInitialOwner(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
         vm.chainId(networks[0].chainId);
         deployTimelock(proposer);
@@ -155,7 +154,7 @@ contract DeployBeaconInitialOwnerTest is Test {
 
     /// The binding check runs first: with the timelock missing too, an unbound owner is what the operator sees.
     function testBeaconsReportTheBindingBeforeTheTimelock() external {
-        DeploySuite[] memory beacons = harness.beaconSuites();
+        string[] memory beacons = harness.beaconSuiteKeys();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         vm.chainId(networks[0].chainId);
         vm.expectRevert(

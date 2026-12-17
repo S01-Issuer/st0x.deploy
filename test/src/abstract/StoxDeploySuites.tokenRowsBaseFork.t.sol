@@ -4,17 +4,18 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibConfigRegistryRegister} from "rain-deploy-0.1.58/src/lib/LibConfigRegistryRegister.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.35/src/interface/ICloneableFactoryV7.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibConfigRegistryRegister} from "rain-deploy-0.1.61/src/lib/LibConfigRegistryRegister.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.39/src/interface/ICloneableFactoryV7.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.41/src/interface/IAuthorizeV1.sol";
+import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.38/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.41/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
@@ -31,7 +32,10 @@ import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibTokenMetadata, TokenMetadataState} from "../../../src/lib/LibTokenMetadata.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
+import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarness.sol";
@@ -43,7 +47,7 @@ import {DeployPreDeployCheckHarness} from "../../script/DeployPreDeployCheckHarn
 /// else is the same token at the same address.
 /// @dev Each suite runs the broadcaster's address, chain id and dependency checks and `preDeployCheck`, not its seat
 /// checks.
-contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
     /// No release name is bound and no release suite is deployed at this block.
     uint256 internal constant BASE_BLOCK = 57530000;
 
@@ -53,13 +57,11 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
         address(uint160(uint256(keccak256("st0x.test.token-rows-base-fork.front-runner"))));
 
     DeployPreDeployCheckHarness internal harness;
-    BuildSuitesHarness internal build;
     SupportedNetwork internal base;
 
     function setUp() external {
         vm.createSelectFork(LibRainDeploy.BASE, BASE_BLOCK);
         harness = new DeployPreDeployCheckHarness();
-        build = new BuildSuitesHarness();
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         for (uint256 i = 0; i < networks.length; i++) {
             if (networks[i].chainId == block.chainid) {
@@ -101,8 +103,8 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
     {
         address recorded = recordedAddress(declared, suite, base.chainId);
         assertEq(deployedAddress(declared, suite, base.chainId), recorded, suite.suite);
-        LibRainDeploy.selectCheckedFork(vm, base, vm.activeFork(), suite.dependencies);
-        harness.exposedPreDeployCheck(suite, base);
+        LibRainDeploy.selectCheckedFork(vm, base, vm.activeFork(), suite.dependencies.get());
+        harness.exposedPreDeployCheck(suite.suite, base);
         LibRainDeploy.deployStepToSelectedFork(
             vm,
             base.name,
@@ -123,12 +125,12 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
 
     /// The suite `Build` builds under `key`, dispatched.
     function dispatch(DeployDeclaration memory declared, string memory key) internal returns (address) {
-        return dispatch(declared, build.candidateSuite(key));
+        return dispatch(declared, candidateSuite(key));
     }
 
-    /// The release a token deploy needs: the timelock, the underlying snapshot, the implementations and the beacons,
-    /// with the root authority's bindings. In its own call frame, because the declaration is large and memory is only
-    /// freed when a frame returns.
+    /// The release a token deploy needs: the timelock, the underlying snapshot and the facet, Base's live beacons
+    /// upgraded to the `LibLiveBeaconUpgrade` implementations and owned by its timelock, with the root authority's
+    /// bindings. In its own call frame, because the declaration is large and memory is only freed when a frame returns.
     function deployRelease() external {
         DeployDeclaration memory declared = declaration();
         bind(
@@ -137,30 +139,36 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
             abi.encode(LibSafeInvariants.safeForChainId(base.chainId))
         );
         assertEq(dispatch(declared, GOVERNANCE_TIMELOCK), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, "timelock");
-        bind(
-            LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
-            "address",
-            abi.encode(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK)
-        );
-        dispatch(declared, build.candidateUnderlyingSnapshotRootSuite());
-        DeploySuite[] memory shards = build.candidateUnderlyingSnapshotShardSuites();
+        dispatch(declared, candidateUnderlyingSnapshotRootSuite());
+        DeploySuite[] memory shards = candidateUnderlyingSnapshotShardSuites();
         for (uint256 i = 0; i < shards.length; i++) {
             dispatch(declared, shards[i]);
         }
         dispatch(declared, FACET);
-        dispatch(declared, RECEIPT);
-        dispatch(declared, RECEIPT_VAULT);
-        address receiptBeacon = dispatch(declared, RECEIPT_BEACON);
-        address vaultBeacon = dispatch(declared, RECEIPT_VAULT_BEACON);
-        bind(LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(vaultBeacon));
-        bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(receiptBeacon));
+        LibLocalProdState.upgradeBeacons(vm, base.chainId);
+        address[4] memory live = LibBeaconInvariants.prodDerivedBeaconsForChainId(base.chainId);
+        address timelock = LibTimelockInvariants.timelockForChainId(base.chainId);
+        for (uint256 i = 0; i < live.length; i++) {
+            address owner = UpgradeableBeacon(live[i]).owner();
+            if (owner != timelock) {
+                vm.prank(owner);
+                UpgradeableBeacon(live[i]).transferOwnership(timelock);
+            }
+        }
+        bind(
+            LibStoxConfig.VAULT_BEACON_NAME, "address", abi.encode(live[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX])
+        );
+        bind(LibStoxConfig.RECEIPT_BEACON_NAME, "address", abi.encode(live[LibBeaconInvariants.RECEIPT_BEACON_INDEX]));
         bindRbac(LibStoxConfig.RBAC_US_NAME, LibAuthoriserInvariants.authoriserForChainId(base.chainId));
         bindRbac(LibStoxConfig.RBAC_EU_NAME, LibAuthoriserInvariants.euAuthoriserForChainId(base.chainId));
     }
 
-    /// `suite`, broadcast by `deployer`, in its own call frame.
-    function broadcastSuite(DeploySuite memory suite, address deployer) external returns (address) {
-        return broadcast(declaration(), suite, deployer);
+    /// The candidate suite of `configs[index]`, broadcast by `deployer`, in its own call frame.
+    function broadcastTokenSuite(TokenConfig[] memory configs, uint256 index, address deployer)
+        external
+        returns (address)
+    {
+        return broadcast(declaration(), candidateTokenSuites(configs)[index], deployer);
     }
 
     /// A production token reads its snapshot entry; a test token has none and reads its listing.
@@ -216,7 +224,6 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
     function testEveryTokenDeploysKeylessAndReadsItsSnapshotEntryElseItsListing() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = build.candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             address token = ICloneableFactoryV7(params[i].factory)
                 .predictRegistryBeaconProxyAddress(
@@ -224,7 +231,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
                 );
             assertEq(token.code.length, 0, configs[i].underlying);
             vm.recordLogs();
-            assertEq(this.broadcastSuite(suites[i], DEPLOYER), token, configs[i].underlying);
+            assertEq(this.broadcastTokenSuite(configs, i, DEPLOYER), token, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, token, vm.getRecordedLogs());
         }
     }
@@ -233,7 +240,6 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
     function testAFrontRunDeployIsTheSameTokenAtTheSameAddress() external {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
-        DeploySuite[] memory suites = build.candidateTokenSuites(configs);
         for (uint256 i = 0; i < configs.length; i++) {
             vm.recordLogs();
             vm.prank(FRONT_RUNNER);
@@ -241,7 +247,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, StoxDeploySuites {
                 .registryBeaconProxy(
                     params[i].registry, params[i].authority, params[i].beaconName, params[i].data, params[i].salt
                 );
-            assertEq(this.broadcastSuite(suites[i], DEPLOYER), frontRun, configs[i].underlying);
+            assertEq(this.broadcastTokenSuite(configs, i, DEPLOYER), frontRun, configs[i].underlying);
             assertInitialized(configs[i], readState(i), params[i].data, frontRun, vm.getRecordedLogs());
         }
     }

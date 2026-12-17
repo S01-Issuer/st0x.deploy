@@ -2,27 +2,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {DeployDeclaration, RainDeploySuitesBase} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {ExternalDeployment} from "rain-deploy-0.1.58/src/abstract/RainDeployDeclarationChecks.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
 import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
-    BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
-} from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
-import {
-    DEPLOYED_ADDRESS as CLONE_FACTORY_ADDRESS,
-    BYTECODE_HASH as CLONE_FACTORY_CODEHASH
-} from "rain-factory-deploy-0.2.25/src/generated/0_1_15/CloneFactory.sol";
-import {
-    DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
-    BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
-} from "rain-tofu-erc20-decimals-deploy-0.1.10/src/generated/0_1_0/TOFUTokenDecimals.sol";
+    DeployDeclaration,
+    DeploySuite,
+    RainDeploySuitesBase
+} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibStoxExternalDeployments} from "../lib/LibStoxExternalDeployments.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../generated/LibReleasedSuites.sol";
 import {LibProdOrchestratorParams} from "../lib/LibProdOrchestratorParams.sol";
@@ -91,6 +79,17 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
     string constant GOVERNANCE_TIMELOCK_PATH = "src/concrete/StoxGovernanceTimelock.sol:StoxGovernanceTimelock";
 
     /// @inheritdoc RainDeploySuitesBase
+    function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        virtual
+        override
+        returns (bytes32)
+    {
+        return LibRainDeployCloneMechanism.expectedBytecodeHash(suite, chainId);
+    }
+
+    /// @inheritdoc RainDeploySuitesBase
     function declaration() internal view virtual override returns (DeployDeclaration memory) {
         DeployDeclaration memory declared;
         LibRainDeployDeclaration.extend(declared);
@@ -100,20 +99,8 @@ abstract contract StoxDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(
             declared, LibReleasedSuites.releasedSuites(LibRainDeployDeclaration.everyNetwork(declared))
         );
-        declared.externalDeployments = externalDeployments();
+        declared.externalDeployments = LibStoxExternalDeployments.deployments();
         return declared;
-    }
-
-    /// Dependencies no suite deploys.
-    function externalDeployments() internal pure returns (ExternalDeployment[] memory) {
-        ExternalDeployment[] memory externals = new ExternalDeployment[](4);
-        externals[0] = ExternalDeployment({deployedAddress: CLONE_FACTORY_ADDRESS, codeHash: CLONE_FACTORY_CODEHASH});
-        externals[1] = ExternalDeployment({deployedAddress: TOFU_DECIMALS_ADDRESS, codeHash: TOFU_DECIMALS_CODEHASH});
-        externals[2] =
-            ExternalDeployment({deployedAddress: CLONE_FACTORY_V8_ADDRESS, codeHash: CLONE_FACTORY_V8_CODEHASH});
-        externals[3] =
-            ExternalDeployment({deployedAddress: CONFIG_REGISTRY_ADDRESS, codeHash: CONFIG_REGISTRY_CODEHASH});
-        return externals;
     }
 
     /// Suite keys allow only lowercase letters and hyphens; token symbols carry uppercase.

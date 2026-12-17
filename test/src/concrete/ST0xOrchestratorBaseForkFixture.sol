@@ -3,15 +3,15 @@
 pragma solidity ^0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {IRainlangV2} from "rainlang-0.2.42/src/interface/IRainlangV2.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {IRainlangV2} from "rainlang-0.2.43/src/interface/IRainlangV2.sol";
 import {
     EvaluableV4,
     SignedContextV2,
     IParserV2,
     IInterpreterV4,
     IInterpreterStoreV3
-} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
+} from "rainlang-0.2.43/src/interface/IInterpreterCallerV5.sol";
 import {
     DEPLOYED_ADDRESS as RAINLANG_0_1_12,
     BYTECODE_HASH as RAINLANG_0_1_12_CODEHASH
@@ -37,6 +37,8 @@ import {ST0xOrchestrator} from "src/concrete/ST0xOrchestrator.sol";
 import {LibProdDeployV4} from "src/generated/LibProdDeployV4.sol";
 import {LibTestDeploy} from "test/lib/LibTestDeploy.sol";
 import {LibTestOrchestratorDeploy} from "test/lib/LibTestOrchestratorDeploy.sol";
+import {LibLocalProdState} from "test/lib/LibLocalProdState.sol";
+import {LibSafeInvariants} from "src/lib/LibSafeInvariants.sol";
 import {MockMintRecipient} from "test/src/concrete/MockMintRecipient.sol";
 import {ST0xOrchestratorMintWeightingFixture} from "test/src/concrete/ST0xOrchestratorMintWeightingFixture.sol";
 import {
@@ -59,8 +61,8 @@ uint256 constant BASE_FORK_BLOCK = 53420495;
 uint256 constant BASE_FORK_TIMESTAMP = 1793630337;
 
 /// @title ST0xOrchestratorBaseForkFixture
-/// @notice Base forked at `BASE_FORK_BLOCK`, minting through the candidate
-/// orchestrator, deployed as the registry beacon proxy of its beacon, with
+/// @notice Base forked at `BASE_FORK_BLOCK`, minting through the orchestrator
+/// instance over Base's live beacon upgraded to the `LibLiveBeaconUpgrade` orchestrator, with
 /// weightings parsed and evaluated by the Rainlang deployed on base (nothing
 /// etched) using the words of the candidate `St0xAttestSubParser`. The vault
 /// side is mocked as in `ST0xOrchestratorMintWeightingFixture`, as `tAAPL`
@@ -90,7 +92,7 @@ abstract contract ST0xOrchestratorBaseForkFixture is ST0xOrchestratorMintWeighti
         LibTestDeploy.bindOrchestratorInitialAdmin(vm, OWNER);
         recipient = new MockMintRecipient(true);
         _makeGuardPass();
-        LibTestOrchestratorDeploy.deployBeacon();
+        LibLocalProdState.upgradeBeacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
         orchestrator = ST0xOrchestrator(payable(LibTestOrchestratorDeploy.deployInstance(vm, makeAddr("deployer"))));
 
         _mockToken(TOKEN, tokenTicker());

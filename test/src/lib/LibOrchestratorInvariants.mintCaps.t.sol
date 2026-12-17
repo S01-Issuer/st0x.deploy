@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
 
 import {
     ST0xOrchestrator,
@@ -16,9 +16,10 @@ import {
     ORCHESTRATOR_EMERGENCY_ROLE,
     ORCHESTRATOR_EMERGENCY_ADMIN_ROLE
 } from "../../../src/concrete/ST0xOrchestrator.sol";
-import {LibProdDeployCurrent} from "../../../src/generated/LibProdDeployCurrent.sol";
+import {LibLiveBeaconUpgrade} from "../../../src/lib/LibLiveBeaconUpgrade.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {
+    LibBeaconInvariants,
     BeaconNotDeployed,
     BeaconCodehashMismatch,
     BeaconOwnerMismatch,
@@ -62,7 +63,13 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         deployKey = LibProdDeployV4.BEACON_INITIAL_OWNER;
 
         LibRainDeploy.etchZoltuFactory(vm);
-        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon();
+        deployedBeacon = LibTestOrchestratorDeploy.deployBeacon(vm);
+    }
+
+    function liveOrchestratorBeaconCodehash() internal view returns (bytes32) {
+        return LibBeaconInvariants.prodBeaconCodehashesForChainId(
+            block.chainid
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     function deployInstance() internal returns (IAccessControl) {
@@ -107,14 +114,11 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
     function testFuzzAssertMintCapsBeaconSetRevertsOnOtherCode(bytes memory code) external {
         // Deployed code never starts 0xef (EIP-3541); vm.etch reads 0xef01 as an EIP-7702 designator.
         vm.assume(code.length > 0 && code[0] != 0xef);
-        vm.assume(keccak256(code) != LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH);
+        vm.assume(keccak256(code) != liveOrchestratorBeaconCodehash());
         vm.etch(deployedBeacon, code);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconCodehashMismatch.selector,
-                deployedBeacon,
-                LibProdDeployCurrent.ST0X_ORCHESTRATOR_BEACON_CODEHASH,
-                keccak256(code)
+                BeaconCodehashMismatch.selector, deployedBeacon, liveOrchestratorBeaconCodehash(), keccak256(code)
             )
         );
         harness.callAssertMintCapsBeaconSet();
@@ -146,7 +150,10 @@ contract LibOrchestratorInvariantsMintCapsTest is Test {
         UpgradeableBeacon(beacon).upgradeTo(other);
         vm.expectRevert(
             abi.encodeWithSelector(
-                BeaconImplementationMismatch.selector, beacon, LibProdDeployCurrent.ST0X_ORCHESTRATOR, other
+                BeaconImplementationMismatch.selector,
+                beacon,
+                LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
+                other
             )
         );
         harness.callAssertMintCapsBeaconSet();
