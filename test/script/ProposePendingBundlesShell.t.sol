@@ -1484,11 +1484,13 @@ contract ProposePendingBundlesShellTest is Test {
         assertNothingGranted("given", false);
     }
 
-    /// Right after the grant turns active, KMS may still refuse with PERMISSION_DENIED: a 403 is tried again a bounded
-    /// number of times, then stops the run; any other error stops it at once. Nothing is posted either way.
+    /// Right after the grant turns active, KMS and Secret Manager may still refuse with PERMISSION_DENIED while the
+    /// grant's conditioned bindings propagate: a 403 is tried again for five minutes, 31 tries 10 seconds apart by
+    /// default, then stops the run, naming the binding condition to check; any other error stops it at once. Nothing is
+    /// signed after a refused secret, and nothing is posted either way.
     function testOnlyPermissionDeniedIsTriedAgain() external {
         string[2] memory statuses = ["403", "500"];
-        uint256[2] memory tries = [uint256(12), 1];
+        uint256[2] memory tries = [uint256(31), 1];
         for (uint256 i = 0; i < statuses.length; i++) {
             prepare("denied", true);
             vm.writeFile(string.concat(stub("denied"), "/kms-sign-status"), statuses[i]);
@@ -1497,10 +1499,29 @@ contract ProposePendingBundlesShellTest is Test {
             assertTrue(
                 vm.contains(string(result.stderr), string.concat("(HTTP ", statuses[i], ")")), string(result.stderr)
             );
+            assertEq(
+                vm.contains(string(result.stderr), "the KMS binding's condition, which names the project by its id"),
+                i == 0,
+                string(result.stderr)
+            );
             string memory requests = vm.readFile(string.concat(stub("denied"), "/requests.log"));
             assertEq(vm.split(requests, "SIGN ").length, tries[i] + 1, statuses[i]);
             assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
         }
+
+        prepare("denied", true);
+        vm.writeFile(string.concat(stub("denied"), "/secret-status"), "403");
+        Vm.FfiResult memory refused = propose("denied");
+        assertEq(refused.exitCode, 1, "secret refused");
+        assertTrue(
+            vm.contains(
+                string(refused.stderr), "the Secret Manager binding's condition, which names the project by its number"
+            ),
+            string(refused.stderr)
+        );
+        string memory log = vm.readFile(string.concat(stub("denied"), "/requests.log"));
+        assertEq(vm.split(log, "secretmanager.googleapis.com").length, 32, "31 secret reads");
+        assertFalse(vm.contains(log, "SIGN "), "nothing signed");
     }
 
     /// A grant duration outside PAM's shortest and the entitlement's longest is refused before anything is read.
