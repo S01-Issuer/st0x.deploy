@@ -185,9 +185,11 @@ One-time setup, before the first run with `propose` checked:
   Safe web app (Settings → Setup → Proposers). Safe's documentation of the Queue
   Service's `delegates` endpoint describes the same registration through its
   API;
-- a run withdraws the grant it requested when it ends, also when cancelled; if
-  PAM refuses that, the next run refuses to start until an approver denies or
-  revokes the grant or it expires at its duration;
+- a run ends the grant it requested when it ends, also when cancelled: it
+  withdraws it, or revokes it when PAM refuses the withdrawal, so the service
+  account also needs `privilegedaccessmanager.grants.revoke`; if both are
+  refused, the next run refuses to start until an approver revokes the grant or
+  it expires at its duration;
 - the `author`, `verify` and `propose` jobs read the queue without a key unless
   the repository secret `SAFE_API_READ_KEY` is set; `propose` reads it so only
   until it reads the Safe API key from Secret Manager. The first dry run

@@ -35,7 +35,8 @@
 # chain and `safeTxHash` given, waits for it and prints `Grant: <name>`; and
 # --grant, with --verified, proposes one chain under that grant, refusing
 # unless it is active, instead of asking for its own. --withdraw-grant then
-# withdraws it, so that no approval outlives the run; PAM_GRANT_FILE, when set,
+# ends it, withdrawing it or, when that is refused, revoking it, so that no
+# approval outlives the run; PAM_GRANT_FILE, when set,
 # receives the grant's name as soon as it is requested.
 #
 # A summary whose authoring stopped at a script after some transactions is not
@@ -154,7 +155,7 @@ unset "${google_credentials[@]}"
 read_key=${SAFE_API_KEY:-}
 unset SAFE_API_KEY
 work=$(mktemp -d)
-# A run by hand withdraws the grant it asked for when it ends, whatever the
+# A run by hand ends the grant it asked for when it ends, whatever the
 # outcome; the workflow does that in a step of its own.
 withdraw_on_exit=""
 cleanup() {
@@ -406,24 +407,30 @@ own_grant() {
     && [[ "${BASH_REMATCH[1]}" == "${SAFE_PROPOSER_PAM_ENTITLEMENT#projects/*/}" ]]
 }
 
-# `pam_withdraw` withdraws the grant this run requested, pending or active, so
-# that no approval outlives the run. PAM offers it on its beta track only, and
-# the signed-in identity may be refused: that is said, and is not a failure.
-# PAM withdraws asynchronously. Once started, PAM_GRANT_FILE is emptied, so the
-# workflow's last step does not withdraw it again; a grant already ending or
-# ended needs nothing more.
+# `pam_withdraw` ends the grant this run requested, by its exact name, so that
+# no approval outlives the run: it withdraws it, right for a pending grant, and,
+# when that is refused, as withdrawing an active grant is a Preview feature,
+# revokes it, unless it is already ending or ended. PAM ends a grant
+# asynchronously. Once that started, PAM_GRANT_FILE is emptied, so the
+# workflow's last step does not end it again. Both refused is said, and is not
+# a failure.
 pam_withdraw() {
   local state
   if gcloud_run beta pam grants withdraw "${grant}" >/dev/null; then
     echo "Withdrawal started for the grant ${grant}."
-    if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
-      : >"${PAM_GRANT_FILE}"
-    fi
   elif state=$(gcloud_run pam grants describe "${grant}" --format='value(state)') \
     && [[ "${state}" =~ ^(WITHDRAWING|WITHDRAWN|REVOKING|REVOKED|DENIED|EXPIRED|ENDED|ACTIVATION_FAILED)$ ]]; then
     echo "The grant ${grant} is already ${state}: nothing to withdraw."
+    return 0
+  elif gcloud_run pam grants revoke "${grant}" --reason="st0x.deploy: the run that requested it ended" \
+    --quiet >/dev/null; then
+    echo "Revocation started for the grant ${grant}."
   else
-    echo "Could not withdraw the grant ${grant}: an approver must deny or revoke it, or it expires at its duration." >&2
+    echo "Could not withdraw or revoke the grant ${grant}: an approver can revoke it, or it expires at its duration." >&2
+    return 0
+  fi
+  if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
+    : >"${PAM_GRANT_FILE}"
   fi
 }
 
