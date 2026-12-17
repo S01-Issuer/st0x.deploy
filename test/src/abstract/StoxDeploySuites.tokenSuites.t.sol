@@ -3,36 +3,42 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.58/src/generated/0_1_29/ConfigRegistry.sol";
+import {
+    DeployDeclaration,
+    DeploySuite,
+    NetworkDependency
+} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.61/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS
-} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
-import {ICloneableFactoryV7} from "rain-factory-0.2.35/src/interface/ICloneableFactoryV7.sol";
+} from "rain-factory-deploy-0.2.28/src/generated/0_2_5/CloneFactory.sol";
+import {ICloneableFactoryV7} from "rain-factory-0.2.39/src/interface/ICloneableFactoryV7.sol";
 import {
     LibRainDeployCloneMechanism,
     REGISTRY_BEACON_PROXY_MECHANISM
-} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.38/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.41/src/interface/IAuthorizeV1.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxWrappedTokenVault} from "../../../src/concrete/StoxWrappedTokenVault.sol";
 import {StoxTokenConfigV1, Region} from "../../../src/interface/IStoxTokenConfigV1.sol";
-import {LibProdDeployV4 as V4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
+import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
+import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
+import {LibLiveBeaconUpgrade} from "../../../src/lib/LibLiveBeaconUpgrade.sol";
+import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {ST0X_NAME_SUFFIX} from "../../../src/lib/LibSecurity.sol";
-import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {LibTestTokenEnvironment} from "../../lib/LibTestTokenEnvironment.sol";
 import {LibTestTokenRows} from "../../lib/LibTestTokenRows.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
@@ -41,21 +47,16 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 /// @notice Every token row, production and test alike, is exactly one token suite and one wrapper suite that `Build`
 /// builds, keyed by its symbol, deploying the params its listing facts make, and landing at its stored address with its
 /// stored runtime code on every deployment network.
-contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesTokenSuitesTest is Test, BuildSuitesHarness {
     address internal constant US_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.us-owner"))));
     address internal constant EU_OWNER = address(uint160(uint256(keccak256("st0x.test.token-suites.eu-owner"))));
     address internal constant DEPLOYER = address(uint160(uint256(keccak256("st0x.test.token-suites.deployer"))));
-    address internal constant TIMELOCK = address(uint160(uint256(keccak256("st0x.test.token-suites.timelock"))));
 
-    BuildSuitesHarness internal build;
+    function setUp() external {}
 
-    function setUp() external {
-        build = new BuildSuitesHarness();
-    }
-
-    function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal pure returns (bool) keep)
+    function suitesWhere(DeploySuite[] memory suites, function(DeploySuite memory) internal view returns (bool) keep)
         internal
-        pure
+        view
         returns (DeploySuite[] memory)
     {
         DeploySuite[] memory found = new DeploySuite[](suites.length);
@@ -71,14 +72,14 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         return found;
     }
 
-    function isWrapperSuite(DeploySuite memory suite) internal pure returns (bool) {
+    function isWrapperSuite(DeploySuite memory suite) internal view returns (bool) {
         return mechanismIdOf(suite) == REGISTRY_BEACON_PROXY_MECHANISM
             && LibRainDeployCloneMechanism.registryBeaconProxyParams(suite).beaconName
                 == LibStoxConfig.WRAPPER_BEACON_NAME;
     }
 
     /// Every registry beacon proxy suite but the orchestrator instance and the wrappers.
-    function isTokenSuite(DeploySuite memory suite) internal pure returns (bool) {
+    function isTokenSuite(DeploySuite memory suite) internal view returns (bool) {
         return mechanismIdOf(suite) == REGISTRY_BEACON_PROXY_MECHANISM
             && keccak256(bytes(suite.suite)) != keccak256(bytes(ORCHESTRATOR_PROXY)) && !isWrapperSuite(suite);
     }
@@ -95,7 +96,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
 
     /// @return The index of the one config whose listing facts `suite`'s token params carry; a wrapper suite's
     /// config is its token's.
-    function configIndexOf(TokenConfig[] memory configs, DeploySuite memory suite) internal pure returns (uint256) {
+    function configIndexOf(TokenConfig[] memory configs, DeploySuite memory suite) internal view returns (uint256) {
         RegistryBeaconProxyParams memory params = LibRainDeployCloneMechanism.registryBeaconProxyParams(suite);
         bool wrapper = isWrapperSuite(suite);
         RegistryBeaconProxyParams[] memory tokens;
@@ -126,28 +127,42 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         return index;
     }
 
-    function dependencyCodeHash(DeploySuite memory suite, address dependency) internal pure returns (bytes32) {
-        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+    /// The code hash of the one dependency of `suite` at `dependency` required on `network`.
+    function dependencyCodeHashOn(DeploySuite memory suite, address dependency, string memory network)
+        internal
+        view
+        returns (bytes32)
+    {
+        NetworkDependency[] memory dependencies = suite.dependencies.get();
+        uint256 matches = 0;
         bytes32 codeHash = bytes32(0);
-        for (uint256 n = 0; n < networks.length; n++) {
-            uint256 matches = 0;
-            for (uint256 i = 0; i < suite.dependencies.length; i++) {
-                if (
-                    LibRainDeploy.requiredOn(suite.dependencies[i], networks[n])
-                        && suite.dependencies[i].dependency.deployedAddress == dependency
-                ) {
-                    matches++;
-                    bytes32 found = keccak256(suite.dependencies[i].dependency.runtimeCode);
-                    if (codeHash == bytes32(0)) codeHash = found;
-                    assertEq(found, codeHash, string.concat(suite.suite, " on ", networks[n]));
-                }
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            if (
+                LibRainDeploy.requiredOn(dependencies[i], network)
+                    && dependencies[i].dependency.deployedAddress == dependency
+            ) {
+                matches++;
+                codeHash = dependencies[i].dependency.codeHash;
             }
-            assertEq(matches, 1, string.concat(suite.suite, " on ", networks[n]));
+        }
+        assertEq(matches, 1, string.concat(suite.suite, " on ", network));
+        return codeHash;
+    }
+
+    function dependencyCodeHash(DeploySuite memory suite, address dependency) internal view returns (bytes32) {
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        bytes32 codeHash = dependencyCodeHashOn(suite, dependency, networks[0]);
+        for (uint256 n = 1; n < networks.length; n++) {
+            assertEq(
+                dependencyCodeHashOn(suite, dependency, networks[n]),
+                codeHash,
+                string.concat(suite.suite, " on ", networks[n])
+            );
         }
         return codeHash;
     }
 
-    function assertOneSuitePerRow(DeploySuite[] memory suites) internal pure {
+    function assertOneSuitePerRow(DeploySuite[] memory suites) internal view {
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         assertEq(suites.length, configs.length, "one suite per row");
         uint256[] memory hits = new uint256[](configs.length);
@@ -160,16 +175,16 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEveryTokenRowIsExactlyOneTokenSuite() external view {
-        assertOneSuitePerRow(suitesWhere(build.candidateFactorySuites(), isTokenSuite));
+        assertOneSuitePerRow(suitesWhere(candidateFactorySuites(), isTokenSuite));
     }
 
     function testEveryTokenRowIsExactlyOneWrapperSuite() external view {
-        assertOneSuitePerRow(suitesWhere(build.candidateFactorySuites(), isWrapperSuite));
+        assertOneSuitePerRow(suitesWhere(candidateFactorySuites(), isWrapperSuite));
     }
 
     /// The key is held to the symbol case-insensitively; its alphabet is the framework's key check.
     function testEachTokenSuiteIsKeyedByAndDeploysItsUnderlyingsToken() external view {
-        DeploySuite[] memory suites = suitesWhere(build.candidateFactorySuites(), isTokenSuite);
+        DeploySuite[] memory suites = suitesWhere(candidateFactorySuites(), isTokenSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         RegistryBeaconProxyParams[] memory params = LibProdTokenParams.tokenParams(configs);
         for (uint256 i = 0; i < suites.length; i++) {
@@ -190,7 +205,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEachWrapperSuiteIsKeyedByAndWrapsItsUnderlyingsToken() external view {
-        DeploySuite[] memory all = build.candidateFactorySuites();
+        DeploySuite[] memory all = candidateFactorySuites();
         DeploySuite[] memory wrappers = suitesWhere(all, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
         for (uint256 i = 0; i < wrappers.length; i++) {
@@ -210,44 +225,76 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function testEachTokenSuiteProxiesAndDependsOnTheReceiptVaultBeaconSuite() external view {
-        DeploySuite memory beacon = build.candidateSuite(RECEIPT_VAULT_BEACON);
-        DeploySuite[] memory suites = suitesWhere(build.candidateFactorySuites(), isTokenSuite);
+    /// `chainId`'s live beacon at `slot`.
+    function liveBeacon(uint256 chainId, uint256 slot) internal pure returns (address) {
+        return LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId)[slot];
+    }
+
+    /// The implementation the live beacons at `slot` are upgraded to, and the hash of its runtime code.
+    function upgrade(uint256 slot) internal pure returns (address, bytes32) {
+        return (LibLiveBeaconUpgrade.implementations()[slot], LibLiveBeaconUpgrade.codeHashes()[slot]);
+    }
+
+    function testEachTokenSuiteProxiesEachChainsLiveVaultBeaconAndDependsOnItsUpgradeImplementation() external view {
+        uint256 slot = LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX;
+        (address implementation, bytes32 implementationCodeHash) = upgrade(slot);
+        DeploySuite[] memory suites = suitesWhere(candidateFactorySuites(), isTokenSuite);
+        uint256[] memory chainIds = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < suites.length; i++) {
             RegistryBeaconOnNetwork[] memory entries =
             LibRainDeployCloneMechanism.registryBeaconProxyParams(suites[i]).beaconPerNetwork;
+            assertEq(entries.length, chainIds.length, suites[i].suite);
             for (uint256 j = 0; j < entries.length; j++) {
-                assertEq(entries[j].beacon, beacon.storedDeployedAddress, suites[i].suite);
+                assertEq(entries[j].chainId, chainIds[j], suites[i].suite);
+                assertEq(entries[j].beacon, liveBeacon(chainIds[j], slot), suites[i].suite);
+                assertEq(entries[j].implementation, implementation, suites[i].suite);
             }
-            assertEq(
-                dependencyCodeHash(suites[i], beacon.storedDeployedAddress), beacon.storedBytecodeHash, suites[i].suite
-            );
+            assertEq(dependencyCodeHash(suites[i], implementation), implementationCodeHash, suites[i].suite);
         }
     }
 
-    function testEachWrapperSuiteProxiesAndDependsOnTheWrappedTokenVaultBeaconSuiteAndItsToken() external view {
-        DeploySuite memory beacon = build.candidateSuite(WRAPPED_TOKEN_VAULT_BEACON);
-        DeploySuite[] memory all = build.candidateFactorySuites();
+    function testEachWrapperSuiteProxiesEachChainsLiveWrapperBeaconAndDependsOnItsUpgradeImplementationAndItsToken()
+        external
+        view
+    {
+        uint256 slot = LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
+        (address implementation, bytes32 implementationCodeHash) = upgrade(slot);
+        DeploySuite[] memory all = candidateFactorySuites();
         DeploySuite[] memory wrappers = suitesWhere(all, isWrapperSuite);
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
+        string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
+        uint256[] memory chainIds = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < wrappers.length; i++) {
             DeploySuite memory token = suiteNamed(all, tokenKey(configs[configIndexOf(configs, wrappers[i])]));
             RegistryBeaconOnNetwork[] memory entries =
             LibRainDeployCloneMechanism.registryBeaconProxyParams(wrappers[i]).beaconPerNetwork;
+            assertEq(entries.length, chainIds.length, wrappers[i].suite);
             for (uint256 j = 0; j < entries.length; j++) {
-                assertEq(entries[j].beacon, beacon.storedDeployedAddress, wrappers[i].suite);
+                assertEq(entries[j].chainId, chainIds[j], wrappers[i].suite);
+                assertEq(entries[j].beacon, liveBeacon(chainIds[j], slot), wrappers[i].suite);
+                assertEq(entries[j].implementation, implementation, wrappers[i].suite);
+                assertEq(
+                    dependencyCodeHashOn(wrappers[i], token.storedDeployedAddress, networks[j]),
+                    keccak256(
+                        LibBeaconInvariants.registryBeaconProxyRuntimeCode(
+                            liveBeacon(chainIds[j], LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX)
+                        )
+                    ),
+                    string.concat(wrappers[i].suite, " on ", networks[j])
+                );
             }
-            assertEq(
-                dependencyCodeHash(wrappers[i], beacon.storedDeployedAddress),
-                beacon.storedBytecodeHash,
-                wrappers[i].suite
-            );
-            assertEq(
-                dependencyCodeHash(wrappers[i], token.storedDeployedAddress),
-                token.storedBytecodeHash,
-                wrappers[i].suite
-            );
+            assertEq(dependencyCodeHash(wrappers[i], implementation), implementationCodeHash, wrappers[i].suite);
         }
+    }
+
+    /// The beacon `suite` proxies on `chainId`.
+    function beaconOn(DeploySuite memory suite, uint256 chainId) internal view returns (address) {
+        RegistryBeaconOnNetwork[] memory entries =
+        LibRainDeployCloneMechanism.registryBeaconProxyParams(suite).beaconPerNetwork;
+        for (uint256 i = 0; i < entries.length; i++) {
+            if (entries[i].chainId == chainId) return entries[i].beacon;
+        }
+        revert("no beacon on chain");
     }
 
     function deploySuite(
@@ -261,8 +308,9 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
             deployStep(declared, suite)(vm, network.name, DEPLOYER, deployStepData(declared, suite, network.chainId));
         string memory label = string.concat(key, " on ", network.name);
         assertEq(deployed, suite.storedDeployedAddress, label);
-        assertEq(deployed.code, suite.storedRuntimeCode, label);
-        assertEq(deployed.codehash, suite.storedBytecodeHash, label);
+        bytes memory expected = LibBeaconInvariants.registryBeaconProxyRuntimeCode(beaconOn(suite, network.chainId));
+        assertEq(deployed.code, expected, label);
+        assertEq(deployed.codehash, expectedBytecodeHash(declared, suite, network.chainId), label);
         return deployed;
     }
 
@@ -298,17 +346,10 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
     }
 
     function testEveryTokenAndWrapperSuiteLandsAtItsStoredAddressOnEveryNetwork() external {
-        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) =
-            LibTestTokenEnvironment.deploy(vm, TIMELOCK, US_OWNER, EU_OWNER);
-        LibTestDeploy.bind(
-            vm,
-            LibRegistryAuthority.ROOT_AUTHORITY,
-            LibStoxConfig.WRAPPER_BEACON_NAME,
-            "address",
-            abi.encode(LibRainDeploy.deployZoltu(V4.STOX_WRAPPED_TOKEN_VAULT_BEACON_CREATION_CODE_CANDIDATE))
-        );
+        vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
+        (IAuthorizeV1 usAuthorizer, IAuthorizeV1 euAuthorizer) = LibTestTokenEnvironment.deploy(vm, US_OWNER, EU_OWNER);
         DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory all = build.candidateFactorySuites();
+        DeploySuite[] memory all = candidateFactorySuites();
         SupportedNetwork[] memory networks = LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
         assertTrue(networks.length > 0, "networks");
         TokenConfig[] memory configs = LibTestTokenRows.allRows();
@@ -316,6 +357,7 @@ contract StoxDeploySuitesTokenSuitesTest is Test, StoxDeploySuites {
         for (uint256 i = 0; i < networks.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(networks[i].chainId);
+            LibTestTokenEnvironment.liveBeacons(vm);
             for (uint256 j = 0; j < configs.length; j++) {
                 IAuthorizeV1 authorizer = configs[j].region == Region.US ? usAuthorizer : euAuthorizer;
                 deployTokenAndWrapper(declared, all, networks[i], configs[j], j < productionTokenCount, authorizer);

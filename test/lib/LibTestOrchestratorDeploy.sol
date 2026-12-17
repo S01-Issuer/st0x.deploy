@@ -3,46 +3,48 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.35/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     RUNTIME_CODE as CLONE_FACTORY_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.25/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.28/src/generated/0_2_5/CloneFactory.sol";
 
-import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
+import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
 import {LibProdOrchestratorParams} from "../../src/lib/LibProdOrchestratorParams.sol";
 import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibTestDeploy} from "./LibTestDeploy.sol";
+import {LibLocalProdState} from "./LibLocalProdState.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 
 /// @title LibTestOrchestratorDeploy
-/// @notice The orchestrator as production deploys it: the candidate
-/// `ST0xOrchestrator` and `ST0xOrchestratorBeacon` Zoltu-deployed, the root
-/// authority binding `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to the beacon,
-/// and the instance the pinned clone factory deploys as the registry beacon
-/// proxy of `LibProdOrchestratorParams.orchestratorParams()`. The beacon
-/// initial owner and the orchestrator initial admin MUST be bound first: the
-/// beacon's owner is resolved at construction and the instance's admin at
+/// @notice The orchestrator as production deploys it: Base's live orchestrator
+/// beacon serving the `LibLiveBeaconUpgrade` orchestrator, the root authority
+/// binding `LibStoxConfig.ORCHESTRATOR_BEACON_NAME` to it, and the instance
+/// the pinned clone factory deploys as the registry beacon proxy of
+/// `LibProdOrchestratorParams.orchestratorParams()`. The orchestrator initial
+/// admin MUST be bound first: the instance's admin is resolved at
 /// `initialize`.
 library LibTestOrchestratorDeploy {
-    /// Zoltu-deploys the candidate orchestrator and its beacon, refusing
-    /// either off its pinned address.
-    function deployBeacon() internal returns (address) {
-        address implementation = LibRainDeploy.deployZoltu(LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_CANDIDATE);
-        require(implementation == LibProdDeployV4.ST0X_ORCHESTRATOR_CANDIDATE, "ST0xOrchestrator address mismatch");
-        address beacon = LibRainDeploy.deployZoltu(LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON_CREATION_CODE_CANDIDATE);
-        require(beacon == LibProdDeployV4.ST0X_ORCHESTRATOR_BEACON_CANDIDATE, "ST0xOrchestratorBeacon address mismatch");
-        return beacon;
+    /// Base's live beacons built locally and upgraded.
+    /// @return Base's live orchestrator beacon.
+    function deployBeacon(Vm vm) internal returns (address) {
+        LibLocalProdState.upgradedBeacons(vm, LibSafeInvariants.BASE_CHAIN_ID);
+        return liveBeacon();
+    }
+
+    /// Base's live orchestrator beacon.
+    function liveBeacon() internal pure returns (address) {
+        return LibBeaconInvariants.prodDerivedBeaconsForChainId(
+            LibSafeInvariants.BASE_CHAIN_ID
+        )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
 
     /// The root authority binds the beacon name to the deployed beacon, then
     /// `deployer` runs the production deploy step of the orchestrator params.
     function deployInstance(Vm vm, address deployer) internal returns (address) {
-        // The deploy step reads the current chain's entry; every entry holds the one new beacon.
         vm.chainId(LibSafeInvariants.BASE_CHAIN_ID);
         RegistryBeaconProxyParams memory params = LibProdOrchestratorParams.orchestratorParams();
         vm.etch(params.factory, CLONE_FACTORY_RUNTIME_CODE);
@@ -58,8 +60,7 @@ library LibTestOrchestratorDeploy {
 
     /// The beacon, then the instance.
     function deployAll(Vm vm, address deployer) internal returns (address) {
-        LibRainDeploy.etchZoltuFactory(vm);
-        deployBeacon();
+        deployBeacon(vm);
         return deployInstance(vm, deployer);
     }
 }

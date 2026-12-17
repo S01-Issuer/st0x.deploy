@@ -3,18 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.35/src/lib/LibRainDeployCloneMechanism.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.58/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
 import {
     LibRainDeployZoltuMechanism,
     ZOLTU_MECHANISM_ID
-} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.58/src/generated/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.58/src/generated/LibConfigRegistryDeploy.sol";
+} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.61/src/lib/LibRainDeployMemory.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibConfigRegistryDeploy.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
@@ -195,11 +196,16 @@ contract BuildExpectedState is Script {
         bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(chainId);
         string[] memory rows = new string[](tokens.length);
         for (uint256 i = 0; i < tokens.length; i++) {
+            uint256 mark = LibRainDeployMemory.freeMemoryPointer();
             string memory row = string.concat(key, ".token.", vm.toString(i));
             TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
             tokenMetadataJson(row, tokens[i], config);
             tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
-            rows[i] = tokenAuthorityJson(chainId, row, config.region, usAuthoriser);
+            rows[i] = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark, bytes(tokenAuthorityJson(chainId, row, config.region, usAuthoriser))
+                )
+            );
         }
         return rows;
     }
@@ -229,7 +235,7 @@ contract BuildExpectedState is Script {
         return declared.released;
     }
 
-    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal pure returns (bool) {
+    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal view returns (bool) {
         return LibRainDeployDeclaration.mechanismIdOf(suite) == ZOLTU_MECHANISM_ID
             && LibRainDeploy.hasChainId(LibRainDeploy.declaredNetworkConfigs(suite.networks), chainId);
     }
@@ -473,15 +479,28 @@ contract BuildExpectedState is Script {
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         DeploySuite[] memory released = releasedSuites();
         string memory chains;
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 i = 0; i < networks.length; i++) {
-            chains = vm.serializeString(
-                "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+            chains = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark,
+                    bytes(
+                        vm.serializeString(
+                            "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+                        )
+                    )
+                )
             );
         }
         SupportedNetwork[] memory v2 = LibRainDeploy.declaredNetworkConfigs(LibProdDeployV2.deployedNetworks());
         string memory v2Chains;
+        mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 i = 0; i < v2.length; i++) {
-            v2Chains = vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i]));
+            v2Chains = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark, bytes(vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i])))
+                )
+            );
         }
         vm.serializeUint("root", "version", 1);
         vm.serializeString("root", "v2", v2Chains);

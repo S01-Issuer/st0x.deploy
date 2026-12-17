@@ -3,17 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.58/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.58/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.58/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.58/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.58/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.58/src/generated/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.58/src/generated/LibConfigRegistryDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibConfigRegistryDeploy.sol";
 import {
     BYTECODE_HASH as TIMELOCK_BYTECODE_HASH,
     RUNTIME_CODE as TIMELOCK_RUNTIME_CODE
-} from "rain-deploy-0.1.58/src/generated/0_1_18/TimelockController.sol";
+} from "rain-deploy-0.1.61/src/generated/0_1_18/TimelockController.sol";
 import {
     LibExtrospectRegistryBeaconProxy,
     REGISTRY_BEACON_PROXY_PREFIX,
@@ -21,7 +21,7 @@ import {
 } from "rain-extrospection-0.1.33/src/lib/LibExtrospectRegistryBeaconProxy.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
-} from "rain-vats-0.2.38/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
+} from "rain-vats-0.2.41/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
 import {BuildExpectedState} from "../../script/BuildExpectedState.sol";
 import {BuildExpectedStateHarness} from "./BuildExpectedStateHarness.sol";
 import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
@@ -843,7 +843,7 @@ contract BuildExpectedStateTest is Test {
                 assertEq(rows[i].key, suites[i].suite);
                 assertEq(rows[i].addr, suites[i].storedDeployedAddress);
                 assertEq(rows[i].codehash, suites[i].storedBytecodeHash);
-                assertEq(rows[i].codehash, keccak256(suites[i].storedRuntimeCode));
+                assertEq(rows[i].codehash, suites[i].storedRuntimeCode.hash());
             }
         }
     }
@@ -900,13 +900,13 @@ contract BuildExpectedStateTest is Test {
         assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), rendered);
     }
 
-    function expectedZoltu(SupportedNetwork memory network) internal pure returns (DeploySuite[] memory) {
+    function expectedZoltu(SupportedNetwork memory network) internal view returns (DeploySuite[] memory) {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         bool[] memory on = new bool[](released.length);
         uint256 count = 0;
         bytes32 zoltu = keccak256(LibRainDeployZoltuMechanism.mechanismData());
         for (uint256 i = 0; i < released.length; i++) {
-            on[i] = keccak256(released[i].mechanismData) == zoltu && names(released[i].networks, network.name);
+            on[i] = released[i].mechanismData.hash() == zoltu && names(released[i].networks, network.name);
             if (on[i]) {
                 count++;
             }
