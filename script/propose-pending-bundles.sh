@@ -115,6 +115,22 @@ set -euo pipefail
 # written to their header files.
 set +o xtrace
 
+# The variables that let a process act as the signed-in identity, kept for
+# gcloud and taken out of the environment of every other process, before the
+# first one starts.
+google_credentials=(GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN)
+google_exports=()
+for name in "${google_credentials[@]}"; do
+  if [[ -n "${!name+set}" ]]; then
+    google_exports+=("${name}=${!name}")
+  fi
+done
+unset "${google_credentials[@]}"
+# A read-only key for the queue reads before the grant, when set.
+read_key=${SAFE_API_KEY:-}
+unset SAFE_API_KEY
+
 usage() {
   echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
     "[--verify-only | --verified --expect-digest <sha256> [--check-only | --grant <grant>]] <rpc-url-or-alias> <dir>" \
@@ -141,20 +157,6 @@ forge_cmd=${FORGE:-forge}
 gcloud_cmd=${GCLOUD:-gcloud}
 rainix_static=${RAINIX_STATIC:-rainix-static}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# The variables that let a process act as the signed-in identity, kept for
-# gcloud and taken out of the environment of every other process.
-google_credentials=(GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH
-  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN)
-google_exports=()
-for name in "${google_credentials[@]}"; do
-  if [[ -n "${!name+set}" ]]; then
-    google_exports+=("${name}=${!name}")
-  fi
-done
-unset "${google_credentials[@]}"
-# A read-only key for the queue reads before the grant, when set.
-read_key=${SAFE_API_KEY:-}
-unset SAFE_API_KEY
 work=$(mktemp -d)
 # A run by hand ends the grant it asked for when it ends, whatever the
 # outcome; the workflow does that in a step of its own.
