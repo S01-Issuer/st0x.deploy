@@ -1195,7 +1195,8 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = propose("other-key");
         sExpectedProposer = vm.toString(sProposer.addr);
         assertEq(result.exitCode, 1, "refused");
-        assertTrue(vm.contains(string(result.stderr), "address is not SAFE_PROPOSER_ADDRESS"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "UnexpectedProposer"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "The combiner refused the KMS public key"), string(result.stderr));
         assertNothingGranted("other-key", false);
 
         prepare("other-key", true);
@@ -1329,7 +1330,8 @@ contract ProposePendingBundlesShellTest is Test {
         vm.writeFile(string.concat(stub("unrecovered"), "/kms-sig-", hex_, ".der"), "00");
         Vm.FfiResult memory result = propose("unrecovered");
         assertEq(result.exitCode, 1, "refused");
-        assertTrue(vm.contains(string(result.stderr), "does not recover the proposer"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "ProposerNotRecovered"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "The combiner refused the KMS signature"), string(result.stderr));
         assertFalse(
             vm.contains(vm.readFile(string.concat(stub("unrecovered"), "/requests.log")), "POST https://queue.test/"),
             "no POST"

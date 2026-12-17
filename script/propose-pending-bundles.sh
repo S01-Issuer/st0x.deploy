@@ -567,7 +567,8 @@ check_proposer() {
   google_token
   kms_public_key
   if ! proposer=$(returned 'proposerAddress(bytes,address)' "0x${public_key}" "${SAFE_PROPOSER_ADDRESS}"); then
-    echo "The KMS key version's address is not SAFE_PROPOSER_ADDRESS: nothing requested or proposed." >&2
+    echo "The combiner refused the KMS public key for SAFE_PROPOSER_ADDRESS (forge's error is above): nothing" \
+      "requested or proposed." >&2
     exit 1
   fi
 }
@@ -887,7 +888,8 @@ for ((k = 0; k < parts; k++)); do
   hash=$(field partSafeTxHashes "${k}")
   kms_sign "${hash}"
   if ! signature=$(returned 'proposerSignature(bytes32,bytes,address)' "${hash}" "0x${der}" "${proposer}"); then
-    echo "The KMS signature of ${hash} does not recover the proposer ${proposer}: nothing proposed." >&2
+    echo "The combiner refused the KMS signature of ${hash} for the proposer ${proposer} (forge's error is above):" \
+      "nothing proposed." >&2
     exit 1
   fi
   signatures+=("${signature}")
