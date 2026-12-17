@@ -205,4 +205,30 @@ contract ProposePendingBundlesShellTest is Test {
         );
         assertTrue(vm.contains(out, steps), out);
     }
+
+    /// A summary with a commit but no rainix revision cannot say which reader read the queue: it prints no signer
+    /// steps, says the transactions must not be signed from it, and fails.
+    function testASummaryWithACommitButNoRainixHasNoSignerSteps() external {
+        prepare("no-rainix", true);
+        string memory path = string.concat(dir("no-rainix"), "/summary.json");
+        vm.writeFile(
+            path,
+            vm.replace(
+                vm.readFile(path), '{"chainId"', '{"commit":"0123456789abcdef0123456789abcdef01234567","chainId"'
+            )
+        );
+        Vm.FfiResult memory result = summarize("no-rainix", "zerog", dir("no-rainix"));
+        string memory out = string(result.stdout);
+        assertTrue(result.exitCode != 0, out);
+        assertFalse(vm.contains(out, "rainix/#sol-shell"), out);
+        assertFalse(vm.contains(out, "verify(string)"), out);
+        assertTrue(
+            vm.contains(
+                out,
+                "This summary does not record the rainix revision that read the queue: do not sign these transactions"
+                " from it."
+            ),
+            out
+        );
+    }
 }
