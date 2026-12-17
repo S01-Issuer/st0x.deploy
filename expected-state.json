@@ -8,18 +8,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xAcE121AE30D754536863a546f41b147bE11202db"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2"
@@ -2250,18 +2253,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xAcE121AE30D754536863a546f41b147bE11202db"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2"
@@ -4492,18 +4498,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xAcE121AE30D754536863a546f41b147bE11202db"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2"
@@ -6734,18 +6743,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xAcE121AE30D754536863a546f41b147bE11202db"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2"
@@ -8976,18 +8988,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x86e93c39B095be0B0054C8488E26466Ee027D79a"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xEa084c8F4331CDF3328E772781b59F8A24F28F1A"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x4c2d2d3Bf1232bf0d3FB7123007A9B8444637bC8"
@@ -11072,18 +11087,21 @@
       "beaconBindings": [
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.receipt-beacon.v1",
           "name": "0x1fda13b079c8d2797b841b44735fa91752fee3c440a13b775cc57771c5b29564",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0xAcE121AE30D754536863a546f41b147bE11202db"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.vault-beacon.v1",
           "name": "0xbc3702bc4254d6adf9c8d9533435a31cdab2986e3ce12c603de052c6987573ba",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB"
         },
         {
           "authority": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
+          "label": "st0x.wrapper-beacon.v1",
           "name": "0xa6997db8b94ebaa87e70c4950321e27f17de3e67a721fe40495f94a1c7e6574d",
           "registry": "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9",
           "value": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2"
