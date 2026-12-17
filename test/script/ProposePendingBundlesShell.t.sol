@@ -1756,6 +1756,39 @@ contract ProposePendingBundlesShellTest is Test {
         assertGt(bytes(justification).length, 1000, "past 1000 characters, whole");
     }
 
+    /// A chain given by RPC URL, which can hold an RPC key, is named to the approvers by its chain id only, by
+    /// `--request-grant` as by a run by hand: the URL is split from the directory at its last colon.
+    function testAChainGivenByUrlIsNamedByItsChainId() external {
+        string memory url = "https://rpc.test/v2/secret-rpc-key";
+        prepare("by-url", true);
+        string[] memory args = new string[](2);
+        args[0] = "--request-grant";
+        args[1] = string.concat(url, ":", dir("by-url"));
+        Vm.FfiResult memory result = proposeArgs("by-url", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory justification = vm.readFile(string.concat(stub("by-url"), "/justification"));
+        assertTrue(
+            vm.contains(justification, string.concat("\nchain 16661 nonce 9 ", vm.toString(FIRST))), justification
+        );
+        assertTrue(
+            vm.contains(justification, string.concat("\nchain 16661 nonce 10 ", vm.toString(SECOND))), justification
+        );
+        assertFalse(vm.contains(justification, "rpc.test"), "no URL");
+        assertFalse(vm.contains(justification, "secret-rpc-key"), "no RPC key");
+
+        prepare("by-url", true);
+        args[0] = url;
+        args[1] = dir("by-url");
+        result = proposeArgs("by-url", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertTrue(posted("by-url", 1), "both proposed");
+        justification = vm.readFile(string.concat(stub("by-url"), "/justification"));
+        assertTrue(
+            vm.contains(justification, string.concat("\nchain 16661 nonce 9 ", vm.toString(FIRST))), justification
+        );
+        assertFalse(vm.contains(justification, "secret-rpc-key"), "no RPC key");
+    }
+
     /// PAM may name a grant's project by its number where `SAFE_PROPOSER_PAM_ENTITLEMENT` names its id, or the other
     /// way round: the grant is still the run's, and is recorded, used and withdrawn under the entitlement as
     /// `SAFE_PROPOSER_PAM_ENTITLEMENT` names it, by a run by hand, by `--grant` and by `--withdraw-grant`.
