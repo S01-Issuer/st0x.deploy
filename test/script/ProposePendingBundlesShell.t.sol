@@ -1956,6 +1956,25 @@ contract ProposePendingBundlesShellTest is Test {
         assertFalse(posted("after-check", 0), "nothing proposed");
     }
 
+    /// The nonces and hashes each proposal is recorded and read back with are the ones the last digest check
+    /// covered, not a later read of the summary: a summary that changes after that check changes neither.
+    function testTheRecordAndTheReadBackUseTheCheckedNoncesAndHashes() external {
+        prepare("captured", true);
+        vm.writeFile(string.concat(stub("captured"), "/rewrite-at-last-read"), "");
+        Vm.FfiResult memory result = propose("captured");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(vm.parseJsonUint(vm.readFile(string.concat(dir("captured"), "/summary.json")), ".partNonces[0]"), 109);
+        string memory record = proposals("captured");
+        assertEq(vm.parseJsonUint(record, "[0].nonce"), 9, "the first's nonce");
+        assertEq(vm.parseJsonBytes32(record, "[0].safeTxHash"), FIRST, "the first's hash");
+        assertEq(vm.parseJsonString(record, "[0].state"), "proposed", "the first read back");
+        assertEq(vm.parseJsonUint(record, "[1].nonce"), 10, "the second's nonce");
+        assertEq(vm.parseJsonBytes32(record, "[1].safeTxHash"), SECOND, "the second's hash");
+        assertEq(vm.parseJsonString(record, "[1].state"), "proposed", "the second read back");
+        assertEq(vm.parseJsonUint(record, "[0].chainId"), 16661, "the chain");
+        assertEq(vm.parseJsonAddress(record, "[0].safe"), SAFE, "the Safe");
+    }
+
     /// Of the processes the script starts, only gcloud gets the Google credentials the workflow's sign-in leaves in
     /// the environment, every time: the stand-ins for forge, cast, curl and the queue reader fail if they get them.
     function testOnlyGcloudGetsTheGoogleCredentials() external {

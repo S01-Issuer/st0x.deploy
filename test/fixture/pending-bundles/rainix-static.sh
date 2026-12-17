@@ -8,7 +8,10 @@
 # to STUB_DIR/argv.log, and each read to STUB_DIR/queue-reads.log, with the
 # SAFE_API_KEY in its environment at the end of the line: " api-key" for the
 # Safe API key in STUB_DIR/safe-api-key, " read-key" for another, nothing for
-# none. It fails when the Google credentials are in its environment.
+# none. It fails when the Google credentials are in its environment. When
+# STUB_DIR/rewrite-at-last-read exists, the read to safe-queue-post.json, the
+# last before the first POST, also moves every nonce and hash in the summary
+# next to <out>.
 
 set -euo pipefail
 
@@ -35,3 +38,8 @@ if [[ -f "${STUB_DIR}/queue-exit" ]]; then
   exit "$(cat "${STUB_DIR}/queue-exit")"
 fi
 cp "${STUB_DIR}/queue.json" "$4"
+if [[ -f "${STUB_DIR}/rewrite-at-last-read" && "${4##*/}" == "safe-queue-post.json" ]]; then
+  summary="$(dirname "$4")/summary.json"
+  jq '.partNonces |= map(. + 100) | .partSafeTxHashes |= map("0x" + ("11" * 32))' "${summary}" >"${summary}.next"
+  mv "${summary}.next" "${summary}"
+fi
