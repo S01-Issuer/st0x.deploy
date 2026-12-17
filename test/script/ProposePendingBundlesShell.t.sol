@@ -1639,6 +1639,46 @@ contract ProposePendingBundlesShellTest is Test {
         assertNothingGranted("long", false);
     }
 
+    /// The approvers read one line per transaction, its network, nonce and full `safeTxHash`, with the commit and the
+    /// run once and no Safe address; a run over every deploy network is requested whole, however long that is.
+    function testTheJustificationListsEveryTransactionOnce() external {
+        prepare("every", true);
+        string memory path = string.concat(dir("every"), "/summary.json");
+        string memory commit = "0123456789abcdef0123456789abcdef01234567";
+        vm.writeFile(
+            path, vm.replace(vm.readFile(path), '{"chainId"', string.concat('{"commit":"', commit, '","chainId"'))
+        );
+        string[6] memory networks = ["base", "ethereum", "hyperevm", "robinhood", "bsc", "zerog"];
+        string[] memory request = new string[](1 + networks.length);
+        request[0] = "--request-grant";
+        string memory expected = string.concat(
+            "st0x.deploy: approve only if the run lists each safeTxHash below.\nCommit: ",
+            commit,
+            "\nRun: https://github.test/runs/7"
+        );
+        for (uint256 i = 0; i < networks.length; i++) {
+            request[1 + i] = string.concat(networks[i], ":", dir("every"));
+            expected = string.concat(
+                expected,
+                "\n",
+                networks[i],
+                " nonce 9 ",
+                vm.toString(FIRST),
+                "\n",
+                networks[i],
+                " nonce 10 ",
+                vm.toString(SECOND)
+            );
+        }
+        sOriginUrl = "https://github.test/runs/7";
+        Vm.FfiResult memory result = proposeArgs("every", request);
+        sOriginUrl = "";
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory justification = vm.readFile(string.concat(stub("every"), "/justification"));
+        assertEq(justification, expected, "one line per transaction");
+        assertGt(bytes(justification).length, 1000, "past 1000 characters, whole");
+    }
+
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
     function testASecretReadThatFailsProposesNothing() external {
         prepare("secret", true);
