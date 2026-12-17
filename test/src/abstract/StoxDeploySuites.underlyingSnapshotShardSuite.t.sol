@@ -11,7 +11,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 contract StoxDeploySuitesUnderlyingSnapshotShardSuiteTest is Test, BuildSuitesHarness {
     function setUp() external {}
 
-    function testShardSuiteKeysCountInBase26() external view {
+    function testShardSuiteKeysCountInBase26() external pure {
         assertEq(underlyingSnapshotShardSuiteKey(0), string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, "a"));
         assertEq(underlyingSnapshotShardSuiteKey(25), string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, "z"));
         assertEq(underlyingSnapshotShardSuiteKey(26), string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, "ba"));
@@ -19,7 +19,7 @@ contract StoxDeploySuitesUnderlyingSnapshotShardSuiteTest is Test, BuildSuitesHa
         assertEq(underlyingSnapshotShardSuiteKey(676), string.concat(UNDERLYING_SNAPSHOT_SHARD_PREFIX, "baa"));
     }
 
-    function testShardSuiteKeysAreDistinct(uint256 a, uint256 b) external view {
+    function testShardSuiteKeysAreDistinct(uint256 a, uint256 b) external pure {
         a = bound(a, 0, type(uint16).max);
         b = bound(b, 0, type(uint16).max);
         vm.assume(a != b);
