@@ -1556,6 +1556,7 @@ contract ProposePendingBundlesShellTest is Test {
             prepare("withdraw", true);
             vm.writeFile(string.concat(stub("withdraw"), "/grant-states"), "APPROVAL_AWAITED\n");
             if (refused[i]) vm.writeFile(string.concat(stub("withdraw"), "/withdraw-exit"), "");
+            if (refused[i]) vm.writeFile(string.concat(stub("withdraw"), "/revoke-exit"), "");
             sPamTimeout = "0";
             Vm.FfiResult memory result = propose("withdraw");
             sPamTimeout = "60";
@@ -1568,7 +1569,7 @@ contract ProposePendingBundlesShellTest is Test {
                 "withdrawn once"
             );
             assertEq(
-                vm.contains(string(result.stderr), "an approver must deny or revoke it, or it expires at its duration"),
+                vm.contains(string(result.stderr), "an approver can revoke it, or it expires at its duration"),
                 refused[i],
                 string(result.stderr)
             );
@@ -1595,11 +1596,12 @@ contract ProposePendingBundlesShellTest is Test {
 
         prepare("hand", true);
         vm.writeFile(string.concat(stub("hand"), "/withdraw-exit"), "");
+        vm.writeFile(string.concat(stub("hand"), "/revoke-exit"), "");
         result = propose("hand");
         assertEq(result.exitCode, 0, "a refused withdrawal does not fail the run");
         assertTrue(posted("hand", 1), "both proposed");
         assertTrue(
-            vm.contains(string(result.stderr), "an approver must deny or revoke it, or it expires at its duration"),
+            vm.contains(string(result.stderr), "an approver can revoke it, or it expires at its duration"),
             string(result.stderr)
         );
 
@@ -1633,9 +1635,10 @@ contract ProposePendingBundlesShellTest is Test {
 
         prepare("only", true);
         vm.writeFile(string.concat(stub("only"), "/withdraw-exit"), "");
+        vm.writeFile(string.concat(stub("only"), "/revoke-exit"), "");
         result = proposeArgs("only", args);
         assertEq(result.exitCode, 0, "refused, said, not fatal");
-        assertTrue(vm.contains(string(result.stderr), "Could not withdraw the grant"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "Could not withdraw or revoke the grant"), string(result.stderr));
 
         string[3] memory ended = ["WITHDRAWN", "WITHDRAWING", "ENDED"];
         for (uint256 i = 0; i < ended.length; i++) {
@@ -1763,6 +1766,7 @@ contract ProposePendingBundlesShellTest is Test {
         );
         // Refused, so that the record stays for the workflow's last step.
         vm.writeFile(string.concat(stub("foreign"), "/withdraw-exit"), "");
+        vm.writeFile(string.concat(stub("foreign"), "/revoke-exit"), "");
         Vm.FfiResult memory result = propose("foreign");
         assertEq(result.exitCode, 1, string(result.stderr));
         assertTrue(vm.contains(string(result.stderr), "Could not request a grant"), string(result.stderr));
@@ -1815,6 +1819,71 @@ contract ProposePendingBundlesShellTest is Test {
         string memory log = vm.readFile(string.concat(stub("credentials"), "/gcloud-credentials.log"));
         assertTrue(vm.contains(log, "credentials"), log);
         assertFalse(vm.contains(log, "none"), log);
+    }
+
+    /// Reverts unless every withdrawal and revocation in `name`'s run names `grant`, and returns how many of each.
+    function endings(string memory name, string memory grant)
+        internal
+        view
+        returns (uint256 withdrawn, uint256 revoked)
+    {
+        string[] memory lines = vm.split(vm.readFile(string.concat(stub(name), "/argv.log")), "\n");
+        for (uint256 i = 0; i < lines.length; i++) {
+            bool withdraw = vm.contains(lines[i], "gcloud beta pam grants withdraw ");
+            bool revoke = vm.contains(lines[i], "gcloud pam grants revoke ");
+            if (withdraw || revoke) {
+                assertTrue(vm.contains(string.concat(lines[i], " "), string.concat(" ", grant, " ")), lines[i]);
+            }
+            if (withdraw) withdrawn++;
+            if (revoke) revoked++;
+        }
+    }
+
+    /// The run ends its own grant, and no other: a pending grant is withdrawn; an active one whose withdrawal is
+    /// refused, as withdrawing an active grant is a Preview feature, is revoked; when both are refused that is said,
+    /// and a run that proposed everything still succeeds.
+    function testTheRunsGrantIsRevokedWhenItsWithdrawalIsRefused() external {
+        string memory grant = string.concat(ENTITLEMENT, "/grants/run-1");
+        prepare("revoke", true);
+        vm.writeFile(string.concat(stub("revoke"), "/grant-states"), "APPROVAL_AWAITED\n");
+        sPamTimeout = "0";
+        Vm.FfiResult memory result = propose("revoke");
+        sPamTimeout = "60";
+        assertEq(result.exitCode, 1, "timed out");
+        (uint256 withdrawn, uint256 revoked) = endings("revoke", grant);
+        assertEq(withdrawn, 1, "pending: withdrawn");
+        assertEq(revoked, 0, "pending: not revoked");
+
+        prepare("revoke", true);
+        vm.writeFile(string.concat(stub("revoke"), "/withdraw-exit"), "");
+        result = propose("revoke");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        (withdrawn, revoked) = endings("revoke", grant);
+        assertEq(withdrawn, 1, "active: withdrawal tried");
+        assertEq(revoked, 1, "active: revoked after it");
+        assertTrue(vm.contains(string(result.stdout), "Revocation started for the grant"), string(result.stdout));
+        assertEq(vm.trim(vm.readFile(grantFile("revoke"))), "", "done, so not again");
+
+        prepare("revoke", true);
+        vm.writeFile(string.concat(stub("revoke"), "/withdraw-exit"), "");
+        vm.writeFile(string.concat(stub("revoke"), "/revoke-exit"), "");
+        result = propose("revoke");
+        assertEq(result.exitCode, 0, "both refused after a run that proposed everything");
+        assertTrue(posted("revoke", 1), "both proposed");
+        assertTrue(vm.contains(string(result.stderr), "Could not withdraw or revoke the grant"), string(result.stderr));
+        (withdrawn, revoked) = endings("revoke", grant);
+        assertEq(withdrawn + revoked, 2, "each tried once");
+
+        string[] memory args = new string[](2);
+        args[0] = "--withdraw-grant";
+        args[1] = grant;
+        prepare("revoke", true);
+        vm.writeFile(string.concat(stub("revoke"), "/withdraw-exit"), "");
+        vm.writeFile(string.concat(stub("revoke"), "/grant-states"), "ACTIVE\n");
+        result = proposeArgs("revoke", args);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        (withdrawn, revoked) = endings("revoke", grant);
+        assertEq(revoked, 1, "--withdraw-grant revokes it too");
     }
 
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.

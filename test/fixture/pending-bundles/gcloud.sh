@@ -12,7 +12,8 @@
 # its number where the entitlement names its id, or the other way round; it
 # prints STUB_DIR/grant-name instead when that exists.
 # `pam grants list` prints STUB_DIR/open-grants, nothing when it is missing.
-# `beta pam grants withdraw` fails when STUB_DIR/withdraw-exit exists.
+# `beta pam grants withdraw` fails when STUB_DIR/withdraw-exit exists, and
+# `pam grants revoke` when STUB_DIR/revoke-exit exists.
 # `pam grants describe` prints the first state left in STUB_DIR/grant-states,
 # one per line, ACTIVE when none is left, and drops it unless it is the last;
 # it fails when STUB_DIR/grant-describe-exit exists. Once it prints ACTIVE,
@@ -54,6 +55,11 @@ case "${1:-} ${2:-} ${3:-}" in
     ;;
   "beta pam grants")
     if [[ "${4:-}" != "withdraw" || -f "${STUB_DIR}/withdraw-exit" ]]; then
+      exit 1
+    fi
+    ;;
+  "pam grants revoke")
+    if [[ -f "${STUB_DIR}/revoke-exit" ]]; then
       exit 1
     fi
     ;;
