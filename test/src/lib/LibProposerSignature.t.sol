@@ -237,6 +237,15 @@ contract LibProposerSignatureTest is Test {
         this.externalToSafeSignature(keccak256("another"), signature, key.addr);
     }
 
+    /// The zero address is never the proposer: `ecrecover` returns it for an `r` that is no point's x-coordinate, as 5
+    /// is not (5^3 + 7 is not a square modulo `P`), so a signature with that `r` would otherwise "recover" it.
+    function testToSafeSignatureRefusesTheZeroProposer() external {
+        bytes32 hash = keccak256("safeTxHash");
+        assertEq(ecrecover(hash, 27, bytes32(uint256(5)), bytes32(uint256(1))), address(0), "recovers zero");
+        vm.expectRevert(abi.encodeWithSelector(ProposerNotRecovered.selector, address(0)));
+        this.externalToSafeSignature(hash, encodeDer(5, 1), address(0));
+    }
+
     function slice(bytes memory data, uint256 from) internal pure returns (bytes memory out) {
         out = new bytes(data.length - from);
         for (uint256 i = from; i < data.length; i++) {
