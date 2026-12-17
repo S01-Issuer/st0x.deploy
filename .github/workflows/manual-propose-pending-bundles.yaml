@@ -520,8 +520,8 @@ jobs:
       # First of the steps that run whatever came before, also on a cancel,
       # which GitHub ends a few minutes later: so that no approval outlives the
       # run, the grant this run requested, and no other, is withdrawn, or
-      # revoked when its withdrawal is refused. Both refused is said and fails
-      # nothing.
+      # revoked when its withdrawal is refused. Both refused fails nothing and
+      # is a `Grant still open` warning and a line of the job summary.
       - name: Withdraw the grant
         if: ${{ always() }}
         env:

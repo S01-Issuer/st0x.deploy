@@ -423,7 +423,7 @@ own_grant() {
 # workflow's last step does not end it again. Both refused is said, and is not
 # a failure.
 pam_withdraw() {
-  local state
+  local state message
   if gcloud_run beta pam grants withdraw "${grant}" >/dev/null; then
     echo "Withdrawal started for the grant ${grant}."
   elif state=$(gcloud_run pam grants describe "${grant}" --format='value(state)') \
@@ -434,7 +434,16 @@ pam_withdraw() {
     --quiet >/dev/null; then
     echo "Revocation started for the grant ${grant}."
   else
-    echo "Could not withdraw or revoke the grant ${grant}: an approver can revoke it, or it expires at its duration." >&2
+    message="Could not withdraw or revoke the grant ${grant}: an approver can revoke it, or it expires at its duration."
+    # Not a failure, so in a workflow run also a warning and a line of the
+    # job summary, which a green run would otherwise hide.
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+      echo "::warning title=Grant still open::${message}"
+      if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        printf '**Grant still open:** %s\n' "${message}" >>"${GITHUB_STEP_SUMMARY}"
+      fi
+    fi
+    echo "${message}" >&2
     return 0
   fi
   if [[ -n "${PAM_GRANT_FILE:-}" ]]; then
