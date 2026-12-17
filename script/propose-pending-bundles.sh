@@ -67,11 +67,19 @@
 # `proposerSignature(bytes32,bytes,address)`, which refuses one that does not
 # recover the proposer; then it checks the files' digest again and reads the
 # nonce and queue once more right before the first POST, refusing on any
-# difference. No process this script starts but
-# gcloud and curl gets the Google credentials in its environment, and none gets
-# the access token or the Safe API key, but a process can still read the files
-# of the job: hence --verify-only in a job without cloud credentials. Each
-# proposal is read back
+# difference.
+#
+# What each process it starts gets: the Google credential variables (those the
+# workflow's sign-in sets, and GitHub's ACTIONS_ID_TOKEN_REQUEST_*) are taken
+# out of the environment at the start and handed to gcloud alone; curl gets the
+# access token and the Safe API key through header files readable by this user
+# only, never through an argument; the queue reader gets SAFE_API_KEY, the
+# read-only key before the Safe API key is read from Secret Manager and that
+# key after; forge, cast and everything else get none of them. A process can
+# still read the files of the job, the sign-in's credentials file included:
+# hence --verify-only in a job without cloud credentials.
+#
+# Each proposal is read back
 # from the service after its POST, whatever the POST answered: one that reads
 # back is proposed; one that does not is refused when the POST answered a 4xx
 # other than 409, and of unknown state otherwise. It stops at the first proposal
@@ -131,6 +139,17 @@ forge_cmd=${FORGE:-forge}
 gcloud_cmd=${GCLOUD:-gcloud}
 rainix_static=${RAINIX_STATIC:-rainix-static}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The variables that let a process act as the signed-in identity, kept for
+# gcloud and taken out of the environment of every other process.
+google_credentials=(GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN)
+google_exports=()
+for name in "${google_credentials[@]}"; do
+  if [[ -n "${!name+set}" ]]; then
+    google_exports+=("${name}=${!name}")
+  fi
+done
+unset "${google_credentials[@]}"
 # A read-only key for the queue reads before the grant, when set.
 read_key=${SAFE_API_KEY:-}
 unset SAFE_API_KEY
@@ -181,18 +200,23 @@ setting() {
     exit 1
   fi
 }
-# The variables that let a process act as the signed-in identity: gcloud gets
-# them, and no other process this script starts.
-google_credentials=(GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH
-  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN)
+# `gcloud_run [arg...]` runs gcloud with the Google credentials, exported in a
+# subshell so that their values never pass through an argument.
+gcloud_run() {
+  (
+    if [[ ${#google_exports[@]} -gt 0 ]]; then
+      export "${google_exports[@]}"
+    fi
+    exec "${gcloud_cmd}" "$@"
+  )
+}
 
-# `returned <sig> [arg...]` prints what the combiner's <sig> returns, run
-# without the Google credentials. Its output is printed only on failure.
+# `returned <sig> [arg...]` prints what the combiner's <sig> returns. Its
+# output is printed only on failure.
 returned() {
   local out value
   if ! out=$(
     cd "${here}/.." || exit 1
-    unset "${google_credentials[@]}"
     "${forge_cmd}" script script/ProposePendingBundles.sol --sig "$@" 2>&1
   ); then
     echo "${out}" >&2
@@ -221,7 +245,7 @@ returned() {
 # can be longer, so it is fetched again once the grant is active.
 google_token() {
   local token
-  if ! token=$("${gcloud_cmd}" auth print-access-token 2>/dev/null) || [[ ! "${token}" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
+  if ! token=$(gcloud_run auth print-access-token 2>/dev/null) || [[ ! "${token}" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
     echo "Could not get a Google access token for the signed-in identity: nothing proposed." >&2
     exit 1
   fi
@@ -317,7 +341,7 @@ pam_justification() {
 # it is named with what the operator does, and nothing is requested or signed.
 pam_request() {
   local justification open created
-  if ! open=$("${gcloud_cmd}" pam grants list --entitlement="${pam_entitlement}" --format='value(name,state)'); then
+  if ! open=$(gcloud_run pam grants list --entitlement="${pam_entitlement}" --format='value(name,state)'); then
     echo "Could not list the grants of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing requested or proposed." >&2
     exit 1
   fi
@@ -339,7 +363,7 @@ pam_request() {
   justification=$(pam_justification "$@" | LC_ALL=C tr -cd '\11\12\40-\176')
   echo "Requesting a grant of ${pam_entitlement}; the approvers read:"
   echo "${justification}"
-  if ! created=$("${gcloud_cmd}" pam grants create --entitlement="${pam_entitlement}" \
+  if ! created=$(gcloud_run pam grants create --entitlement="${pam_entitlement}" \
     --requested-duration="${grant_seconds}s" \
     --justification="${justification}" --format='value(name)'); then
     echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
@@ -371,7 +395,7 @@ own_grant() {
 # that no approval outlives the run. PAM offers it on its beta track only, and
 # the signed-in identity may be refused: that is said, and is not a failure.
 pam_withdraw() {
-  if "${gcloud_cmd}" beta pam grants withdraw "${grant}" >/dev/null; then
+  if gcloud_run beta pam grants withdraw "${grant}" >/dev/null; then
     echo "Withdrew the grant ${grant}."
   else
     echo "Could not withdraw the grant ${grant}: an approver must deny or revoke it, or it expires at its duration." >&2
@@ -389,7 +413,7 @@ pam_await() {
   local deadline=$((SECONDS + timeout))
   echo "Waiting up to $((timeout / 60)) min for an approver to approve ${grant}."
   while true; do
-    if state=$("${gcloud_cmd}" pam grants describe "${grant}" --format='value(state)'); then
+    if state=$(gcloud_run pam grants describe "${grant}" --format='value(state)'); then
       errors=0
     else
       errors=$((errors + 1))
@@ -496,7 +520,7 @@ pam_active() {
     echo "--grant is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
     exit 1
   fi
-  if ! state=$("${gcloud_cmd}" pam grants describe "${grant}" --format='value(state)') || [[ "${state}" != "ACTIVE" ]]; then
+  if ! state=$(gcloud_run pam grants describe "${grant}" --format='value(state)') || [[ "${state}" != "ACTIVE" ]]; then
     echo "The grant ${grant} is ${state:-unreadable}, not active: nothing proposed." >&2
     exit 1
   fi
@@ -679,10 +703,7 @@ read_live_queue() {
     echo "The Safe's nonce moved from ${authored_nonce} to ${live_nonce} since authoring: nothing proposed." >&2
     exit 1
   fi
-  if ! (
-    unset "${google_credentials[@]}"
-    SAFE_API_KEY=${queue_key} SAFE_API_URL="${api}" "${rainix_static}" safe-queue "${rpc}" "${safe}" "$1"
-  ); then
+  if ! SAFE_API_KEY=${queue_key} SAFE_API_URL="${api}" "${rainix_static}" safe-queue "${rpc}" "${safe}" "$1"; then
     echo "rainix-static safe-queue could not read the Safe's queue: nothing proposed." >&2
     exit 1
   fi
@@ -699,7 +720,7 @@ read_live_queue() {
 # `combiner <sig> <queue>` runs the combiner's <sig> on <dir> with the queue in
 # <queue>, without the Google credentials or any Safe API key.
 combiner() {
-  if ! (cd "${here}/.." && unset "${google_credentials[@]}" && SAFE_QUEUE="$2" "${forge_cmd}" script \
+  if ! (cd "${here}/.." && SAFE_QUEUE="$2" "${forge_cmd}" script \
     script/ProposePendingBundles.sol --sig "$1" "${dir}" --rpc-url "${rpc}" --no-storage-caching); then
     echo "$1 refused the transactions in ${dir}: nothing proposed." >&2
     exit 1

@@ -339,6 +339,22 @@ contract WorkflowChoicesTest is Test {
             if (vm.contains(steps[i], "name: Request the grant\n")) grant = i;
         }
         assertLt(checked, signIn, "every chain checked before the sign-in");
+        // Builds run before the sign-in writes its credentials file and variables.
+        string[3] memory builds = [
+            "nix develop --command forge soldeer install\n",
+            "nix develop --command forge build script\n",
+            "nix build \"github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static\""
+        ];
+        for (uint256 b = 0; b < builds.length; b++) {
+            bool built = false;
+            for (uint256 i = 0; i < steps.length; i++) {
+                if (vm.contains(steps[i], builds[b])) {
+                    assertLt(i, signIn, builds[b]);
+                    built = true;
+                }
+            }
+            assertTrue(built, builds[b]);
+        }
         assertLt(signIn, grant, "the sign-in before the grant");
         assertTrue(vm.contains(steps[checked], "--check-only"), "checked without Google");
         assertLt(grant, steps.length, "a grant");

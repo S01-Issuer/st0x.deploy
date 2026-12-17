@@ -25,6 +25,10 @@
 # SAFE_CONFIG_URL (default https://safe-config.safe.global).
 
 set -euo pipefail
+# It needs no Google credentials, and the proposing job runs it after signing
+# in: no process it starts gets them.
+unset GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
 
 curl_cmd=${CURL:-curl}
 cast_cmd=${CAST:-cast}
