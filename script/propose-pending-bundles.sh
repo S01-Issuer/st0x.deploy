@@ -299,7 +299,7 @@ google_granted() {
 # propagation window, the binding condition to check.
 still_denied() {
   if [[ "$1" == "403" ]]; then
-    echo "Still refused five minutes after the grant turned active: check $2." >&2
+    echo "Still refused after five minutes of retries: check $2." >&2
   fi
 }
 
