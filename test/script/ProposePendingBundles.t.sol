@@ -7,6 +7,7 @@ import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.61/src/interface/IMigrationRegistryV5.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
 import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
@@ -1152,19 +1153,12 @@ contract ProposePendingBundlesTest is Test {
     /// run. Nothing else registers a script with the combiner. The backfill records every migration before it on every
     /// chain.
     function testEveryMigrationToRunIsACombinableScript() external {
-        uint256[6] memory chains = [
-            LibSafeInvariants.BASE_CHAIN_ID,
-            LibSafeInvariants.ETHEREUM_CHAIN_ID,
-            LibSafeInvariants.HYPEREVM_CHAIN_ID,
-            LibSafeInvariants.ROBINHOOD_CHAIN_ID,
-            LibSafeInvariants.BSC_CHAIN_ID,
-            LibSafeInvariants.ZEROG_CHAIN_ID
-        ];
+        SupportedNetwork[] memory networks = LibStoxMigrations.lineNetworks();
         BuildMigrations build = new BuildMigrations();
         uint256 checked = 0;
-        for (uint256 c = 0; c < chains.length; c++) {
+        for (uint256 c = 0; c < networks.length; c++) {
             (string[] memory paths, ScriptDeclaration[] memory declared, address[] memory instances) =
-                build.discover("script", chains[c]);
+                build.discover("script", networks[c].chainId);
             uint256[] memory pendingAfterBackfill =
                 LibPendingBundles.pendingAfter(declared, LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5);
             for (uint256 j = 0; j < pendingAfterBackfill.length; j++) {
