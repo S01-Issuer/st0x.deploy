@@ -1263,8 +1263,8 @@ contract ProposePendingBundlesShellTest is Test {
         assertNothingGranted("grant", true);
     }
 
-    /// The grant is asked for with the entitlement for 30 minutes, the default, and its justification names the network, the
-    /// chain, the Safe, the proposer, the commit, the run and each transaction's nonce and hash.
+    /// The grant is asked for with the entitlement for 30 minutes, the default, and its justification names the
+    /// commit, the run and each transaction's network, nonce and hash.
     function testTheGrantJustificationNamesTheRun() external {
         prepare("justify", true);
         string memory path = string.concat(dir("justify"), "/summary.json");
@@ -1285,15 +1285,11 @@ contract ProposePendingBundlesShellTest is Test {
             argv
         );
         string memory justification = vm.readFile(string.concat(stub("justify"), "/justification"));
-        string[8] memory named = [
-            "stub-rpc (chain 16661), Safe",
-            vm.toString(SAFE),
-            vm.toString(sProposer.addr),
+        string[4] memory named = [
             string.concat("Commit: ", commit),
             "Run: https://github.test/runs/7",
-            string.concat("nonce 9: ", vm.toString(FIRST)),
-            string.concat("nonce 10: ", vm.toString(SECOND)),
-            "propose Safe transactions, signed by proposer"
+            string.concat("stub-rpc nonce 9 ", vm.toString(FIRST)),
+            string.concat("stub-rpc nonce 10 ", vm.toString(SECOND))
         ];
         for (uint256 i = 0; i < named.length; i++) {
             assertTrue(vm.contains(justification, named[i]), named[i]);
@@ -1414,7 +1410,7 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// A run over several chains asks for one grant: `--check-only` checks a chain with nothing from Google,
-    /// `--request-grant` asks once for every chain given, naming each chain's Safe and hashes, and `--grant` proposes
+    /// `--request-grant` asks once for every chain given, naming each chain's hashes, and `--grant` proposes
     /// each chain under that grant without asking for another.
     function testOneGrantServesEveryChain() external {
         prepare("chain-a", true);
@@ -1441,13 +1437,8 @@ contract ProposePendingBundlesShellTest is Test {
             vm.contains(vm.readFile(string.concat(stub("chain-a"), "/argv.log")), "withdraw"), "kept for the chains"
         );
         string memory justification = vm.readFile(string.concat(stub("chain-a"), "/justification"));
-        assertTrue(
-            vm.contains(justification, string.concat("zerog (chain 16661), Safe ", vm.toString(SAFE))), justification
-        );
-        assertTrue(
-            vm.contains(justification, string.concat("base (chain 16661), Safe ", vm.toString(SAFE))), justification
-        );
-        assertEq(vm.split(justification, string.concat("nonce 9: ", vm.toString(FIRST))).length, 3, justification);
+        assertTrue(vm.contains(justification, string.concat("zerog nonce 9 ", vm.toString(FIRST))), justification);
+        assertTrue(vm.contains(justification, string.concat("base nonce 9 ", vm.toString(FIRST))), justification);
         assertFalse(
             vm.contains(vm.readFile(string.concat(stub("chain-a"), "/requests.log")), "SIGN "), "nothing signed"
         );
@@ -1622,21 +1613,6 @@ contract ProposePendingBundlesShellTest is Test {
         result = proposeArgs("only", args);
         assertEq(result.exitCode, 1, "another entitlement");
         assertFalse(vm.exists(string.concat(stub("only"), "/argv.log")), "nothing called");
-    }
-
-    /// A justification over PAM's 1000 characters is refused before anything is requested.
-    function testAJustificationOverPamsLimitRequestsNothing() external {
-        prepare("long", true);
-        bytes memory url = new bytes(1000);
-        for (uint256 i = 0; i < url.length; i++) {
-            url[i] = "a";
-        }
-        sOriginUrl = string(url);
-        Vm.FfiResult memory result = propose("long");
-        sOriginUrl = "";
-        assertEq(result.exitCode, 1, "refused");
-        assertTrue(vm.contains(string(result.stderr), "over PAM's 1000"), string(result.stderr));
-        assertNothingGranted("long", false);
     }
 
     /// The approvers read one line per transaction, its network, nonce and full `safeTxHash`, with the commit and the

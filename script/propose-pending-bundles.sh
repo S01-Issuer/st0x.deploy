@@ -287,23 +287,22 @@ kms_public_key() {
 }
 
 # `pam_justification <rpc>:<dir>...` prints what the approvers read before
-# they approve: the proposer, the commit, the run, and per chain its Safe and
-# every `safeTxHash` the grant is for. ASCII only.
+# they approve: the commit and the run, then one line per transaction with its
+# network, nonce and `safeTxHash`. ASCII only. PAM documents no limit on its
+# length, so none is enforced.
 pam_justification() {
-  local pair network summary_file
-  printf 'st0x.deploy: propose Safe transactions, signed by proposer %s.\n' "${proposer}"
-  printf 'Commit: %s\nRun: %s\nApprove only if each safeTxHash below is one the run lists:\n' \
+  local pair network
+  printf 'st0x.deploy: approve only if the run lists each safeTxHash below.\nCommit: %s\nRun: %s\n' \
     "$(jq -r '.commit // "not recorded"' "${1#*:}/summary.json")" \
     "${PROPOSAL_ORIGIN_URL:-run by hand}"
   for pair in "$@"; do
     network=${pair%%:*}
-    summary_file="${pair#*:}/summary.json"
     if [[ ! "${network}" =~ ^[a-z0-9-]+$ ]]; then
       # A URL given by hand can hold an RPC key; only an alias is named.
       network="chain"
     fi
-    jq -r --arg network "${network}" '"\($network) (chain \(.chainId)), Safe \(.safe):",
-      ([.partNonces, .partSafeTxHashes] | transpose[] | "  nonce \(.[0]): \(.[1])")' "${summary_file}"
+    jq -r --arg network "${network}" \
+      '[.partNonces, .partSafeTxHashes] | transpose[] | "\($network) nonce \(.[0]) \(.[1])"' "${pair#*:}/summary.json"
   done
 }
 
@@ -314,8 +313,6 @@ pam_justification() {
 # signed-in identity, not a run, which can hold one open grant and cannot end
 # it, so a grant already open, approved or awaiting approval, is another run's:
 # it is named with what the operator does, and nothing is requested or signed.
-# PAM refuses a justification over 1000 characters, so a run with more
-# transactions than fit is refused before it asks.
 pam_request() {
   local justification open
   if ! open=$("${gcloud_cmd}" pam grants list --entitlement="${pam_entitlement}" --format='value(name,state)'); then
@@ -338,11 +335,6 @@ pam_request() {
     exit 1
   fi
   justification=$(pam_justification "$@" | LC_ALL=C tr -cd '\11\12\40-\176')
-  if [[ "${#justification}" -gt 1000 ]]; then
-    echo "The grant justification would be ${#justification} characters, over PAM's 1000: nothing requested or" \
-      "proposed. Propose fewer transactions per run." >&2
-    exit 1
-  fi
   echo "Requesting a grant of ${pam_entitlement}; the approvers read:"
   echo "${justification}"
   if ! grant=$("${gcloud_cmd}" pam grants create --entitlement="${pam_entitlement}" \
