@@ -16,14 +16,20 @@ error ZeroOrchestratorInitialAdmin();
 /// root authority: the same account on every chain, so a consumer's creation
 /// code is chain-invariant while each chain binds its own value.
 library LibStoxConfig {
+    /// @notice Preimage of `VAULT_BEACON_NAME`.
+    string internal constant VAULT_BEACON_LABEL = "st0x.vault-beacon.v1";
     /// @notice `abi.encode(address)`: the beacon production tokens proxy.
-    bytes32 internal constant VAULT_BEACON_NAME = keccak256("st0x.vault-beacon.v1");
+    bytes32 internal constant VAULT_BEACON_NAME = keccak256(bytes(VAULT_BEACON_LABEL));
 
+    /// @notice Preimage of `RECEIPT_BEACON_NAME`.
+    string internal constant RECEIPT_BEACON_LABEL = "st0x.receipt-beacon.v1";
     /// @notice `abi.encode(address)`: the beacon production receipts proxy.
-    bytes32 internal constant RECEIPT_BEACON_NAME = keccak256("st0x.receipt-beacon.v1");
+    bytes32 internal constant RECEIPT_BEACON_NAME = keccak256(bytes(RECEIPT_BEACON_LABEL));
 
+    /// @notice Preimage of `WRAPPER_BEACON_NAME`.
+    string internal constant WRAPPER_BEACON_LABEL = "st0x.wrapper-beacon.v1";
     /// @notice `abi.encode(address)`: the beacon production wrappers proxy.
-    bytes32 internal constant WRAPPER_BEACON_NAME = keccak256("st0x.wrapper-beacon.v1");
+    bytes32 internal constant WRAPPER_BEACON_NAME = keccak256(bytes(WRAPPER_BEACON_LABEL));
 
     /// @notice `abi.encode(OffchainAssetReceiptVaultRbacV1)`: the RBAC US
     /// production tokens initialize with.
