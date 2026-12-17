@@ -3,6 +3,9 @@
 pragma solidity =0.8.25;
 
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
 
 import {ZerogOrchestratorRolesNotReady} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {LibProposerSignature} from "../../src/lib/LibProposerSignature.sol";
@@ -1886,6 +1889,60 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.exitCode, 0, string(result.stderr));
         (withdrawn, revoked) = endings("revoke", grant);
         assertEq(revoked, 1, "--withdraw-grant revokes it too");
+    }
+
+    /// End to end through the real combiner's KMS conversions: the hash KMS is asked to sign is the hash the Safe itself
+    /// computes for exactly the fields posted, and the posted signature recovers the proposer from it. The summary's
+    /// hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal` holds them
+    /// to; `checkProposal` itself stays a stand-in, as it reads the Safe's policy and the migration registry's head on a
+    /// live chain.
+    function testTheHashSignedIsTheSafesHashOfThePostedFields() external {
+        vm.chainId(16661);
+        vm.etch(SAFE, address(new Safe()).code);
+        Safe chainSafe = Safe(payable(SAFE));
+        prepare("e2e", true);
+        string memory path = string.concat(dir("e2e"), "/summary.json");
+        string memory summary = vm.readFile(path);
+        bytes32[2] memory placeholders = [FIRST, SECOND];
+        for (uint256 k = 0; k < 2; k++) {
+            string memory at = string.concat("[", vm.toString(k), "]");
+            SafeTx memory txn = SafeTx({
+                to: vm.parseJsonAddress(summary, string.concat(".partTo", at)),
+                value: 0,
+                data: vm.parseJsonBytes(summary, string.concat(".partData", at)),
+                operation: Enum.Operation(vm.parseJsonUint(summary, string.concat(".partOperation", at)))
+            });
+            bytes32 hash = LibSafeTx.safeTxHash(chainSafe, txn, 9 + k);
+            summary = vm.replace(summary, vm.toString(placeholders[k]), vm.toString(hash));
+            writeKmsSignature("e2e", sProposer, hash, k == 1);
+            vm.writeFile(string.concat(stub("e2e"), "/hash-", vm.toString(9 + k)), vm.toString(hash));
+        }
+        vm.writeFile(path, summary);
+        vm.writeFile(string.concat(stub("e2e"), "/real-forge"), "");
+
+        Vm.FfiResult memory result = propose("e2e");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string[] memory signed = vm.split(vm.readFile(string.concat(stub("e2e"), "/requests.log")), "SIGN ");
+        assertEq(signed.length, 3, "two hashes signed");
+        for (uint256 k = 0; k < 2; k++) {
+            string memory posted_ = vm.readFile(string.concat(stub("e2e"), "/posted-", vm.toString(k), ".json"));
+            bytes32 onChain = chainSafe.getTransactionHash(
+                vm.parseJsonAddress(posted_, ".to"),
+                vm.parseJsonUint(posted_, ".value"),
+                vm.parseJsonBytes(posted_, ".data"),
+                Enum.Operation(vm.parseJsonUint(posted_, ".operation")),
+                vm.parseJsonUint(posted_, ".safeTxGas"),
+                vm.parseJsonUint(posted_, ".baseGas"),
+                vm.parseJsonUint(posted_, ".gasPrice"),
+                vm.parseJsonAddress(posted_, ".gasToken"),
+                vm.parseJsonAddress(posted_, ".refundReceiver"),
+                vm.parseJsonUint(posted_, ".nonce")
+            );
+            assertEq(
+                vm.parseBytes32(string.concat("0x", vm.split(signed[k + 1], "\n")[0])), onChain, "the hash KMS signed"
+            );
+            assertSignedBy(posted_, onChain);
+        }
     }
 
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
