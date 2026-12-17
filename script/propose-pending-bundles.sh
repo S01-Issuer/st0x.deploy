@@ -4,26 +4,36 @@
 
 # Proposes to the Safe Queue Service the transactions that
 # `script/ProposePendingBundles.sol` wrote to <dir>, in nonce order, signed by
-# the proposer key, which must be registered as a delegate (a "proposer" in the
-# Safe web app) of one of the Safe's owners. A delegate's signature proposes
-# only: it is not a confirmation.
+# the proposer key, a Cloud KMS key version whose address must be registered as
+# a delegate (a "proposer" in the Safe web app) of one of the Safe's owners. A
+# delegate's signature proposes only: it is not a confirmation.
 #
 # Usage: script/propose-pending-bundles.sh
 #          [--allow-partial-at <rpc-url-or-alias>:<script>]
-#          [--verify-only | --verified --expect-digest <sha256>]
+#          [--verify-only | --verified --expect-digest <sha256>
+#            [--check-only | --grant <grant>]]
 #          <rpc-url-or-alias> <dir>
+#        script/propose-pending-bundles.sh --request-grant <rpc-url-or-alias>:<dir>...
 #        script/propose-pending-bundles.sh --digest <dir>
 #
 # Without a mode flag one run verifies and then proposes; that is how to run it
 # by hand. The workflow splits the run so that `verify`, which runs every
-# pending script with `ffi` on, runs in a job without either secret, and the
-# keyed job on another runner gets only files that job verified:
+# pending script with `ffi` on, runs in a job without cloud credentials, and the
+# signing job on another runner gets only files that job verified:
 # --verify-only stops after `verify`, needs no key, and prints, as its last
 # line, `Digest: <sha256>` over <dir>'s summary.json and part files, refusing if
 # they changed while `verify` ran. --verified skips `verify`, refuses unless the same
 # files in <dir> have the digest --expect-digest gives, and does the rest.
 # --digest prints that digest of <dir> and does nothing else: no key, no
 # network, no forge.
+#
+# The signed-in identity can hold one Privileged Access Manager grant at a
+# time, so a run over several chains asks for one: --check-only, with
+# --verified, stops after `checkProposal`, before anything reaches Google;
+# --request-grant checks the key's address and asks for one grant naming every
+# chain and `safeTxHash` given, waits for it and prints `Grant: <name>`; and
+# --grant, with --verified, proposes one chain under that grant, refusing
+# unless it is active, instead of asking for its own.
 #
 # A summary whose authoring stopped at a script after some transactions is not
 # proposed unless --allow-partial-at names that stop: the <rpc-url-or-alias>
@@ -43,42 +53,57 @@
 # re-authors and re-executes every proposal against the live chain and that
 # queue. `verify` takes minutes, so it then reads the nonce and queue again,
 # refuses again on any difference, and runs `checkProposal(string)` on that
-# fresh read; only then does it use the key, signing every transaction, and it
-# reads the nonce and queue once more right before the first POST, refusing on
-# any difference. Neither combiner run gets a key in its environment, but a
-# process it starts can still read the environment this script was started
-# with, and write to the files and the job's environment: hence --verify-only
-# in a job without the secrets. Each proposal is read back
+# fresh read; only then does it turn to the key: it
+# reads the KMS key version's public key and refuses unless its address is
+# SAFE_PROPOSER_ADDRESS, requests a Privileged Access Manager grant naming the
+# chain, the commit, the run and every `safeTxHash`, and waits for an approver.
+# Once the grant is active it reads the Safe API key from Secret Manager, checks
+# the proposer is a delegate, has KMS sign every transaction and turns each DER
+# signature into `r || s || v` with the combiner's
+# `proposerSignature(bytes32,bytes,address)`, which refuses one that does not
+# recover the proposer; then it reads the nonce and queue once more right before
+# the first POST, refusing on any difference. No process this script starts but
+# gcloud and curl gets the Google credentials in its environment, and none gets
+# the access token or the Safe API key, but a process can still read the files
+# of the job: hence --verify-only in a job without cloud credentials. Each
+# proposal is read back
 # from the service after its POST, whatever the POST answered: one that reads
 # back is proposed; one that does not is refused when the POST answered a 4xx
 # other than 409, and of unknown state otherwise. It stops at the first proposal
 # that is not accepted with a 201 and read back, so a later one is never
-# proposed without the one before it, and records each proposal's nonce, hash
-# and state in <dir>/proposals.json as it goes: `posting` before its POST, so a
-# run cancelled during a POST or its read-back still shows it, then `proposed`,
-# `refused` or `unknown`.
-#
-# The proposer key is read from PROPOSER_PRIVATE_KEY and unset at once, so the
-# processes this script starts do not inherit it: only the forge processes that
-# derive its address and sign (`proposer()` and `proposerSignature(bytes32)` of
-# the combiner) get it, in their environment, never on a command line, and
-# their output is printed only as the address or signature.
+# proposed without the one before it, and records each proposal in
+# <dir>/proposals.json as it goes: `posting` before its POST, so a run cancelled
+# during a POST or its read-back still shows it, then `proposed`, `refused` or
+# `unknown`.
 #
 # The queue is read with `rainix-static safe-queue`, the reader the author job
-# runs, at the revision the workflow pins (RAINIX_SHA), which sends SAFE_API_KEY
-# to the Safe Queue Service.
+# runs, at the revision the workflow pins (RAINIX_SHA). The reads before the
+# grant send it SAFE_API_KEY, a read-only key, when set; those after it send
+# the Safe API key from Secret Manager.
 #
-# Environment: PROPOSER_PRIVATE_KEY and SAFE_API_KEY (required, except with
-# --verify-only), SAFE_API_URL (default https://api.safe.global/queue), CURL,
-# CAST, FORGE and RAINIX_STATIC (default curl, cast, forge and rainix-static),
-# PROPOSAL_ORIGIN_URL (optional, stored with each proposal), READ_BACK_DELAY
-# (seconds between read-back attempts, default 5).
+# Environment, required to turn to the key: SAFE_PROPOSER_KMS_KEY
+# (projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>/cryptoKeyVersions/<n>),
+# SAFE_PROPOSER_PAM_ENTITLEMENT (projects/<p>/locations/<l>/entitlements/<e>),
+# SAFE_PROPOSER_ADDRESS (the address of that key) and SAFE_API_KEY_SECRET
+# (projects/<p>/secrets/<s>, of which the latest version is read), with gcloud
+# signed in as the identity the entitlement names. Optional:
+# SAFE_PROPOSER_GRANT_SECONDS (1800 to 3600, default 1800), SAFE_API_KEY,
+# SAFE_API_URL (default https://api.safe.global/queue), CURL, CAST, FORGE,
+# GCLOUD and RAINIX_STATIC (default curl, cast, forge, gcloud and
+# rainix-static), PROPOSAL_ORIGIN_URL (the run, stored with each proposal and
+# named to the approvers), READ_BACK_DELAY (seconds between read-back attempts,
+# default 5), and
+# PAM_POLL_SECONDS, PAM_TIMEOUT_SECONDS and GRANT_PROPAGATION_DELAY (below).
 
 set -euo pipefail
+# A trace would print the access token and the Safe API key as they are
+# written to their header files.
+set +o xtrace
 
 usage() {
   echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
-    "[--verify-only | --verified --expect-digest <sha256>] <rpc-url-or-alias> <dir> | $0 --digest <dir>" >&2
+    "[--verify-only | --verified --expect-digest <sha256> [--check-only | --grant <grant>]] <rpc-url-or-alias> <dir>" \
+    "| $0 --request-grant <rpc-url-or-alias>:<dir>... | $0 --digest <dir>" >&2
   exit 2
 }
 # `digest <dir>` prints a sha256 over <dir>'s summary.json and part files, by
@@ -94,8 +119,386 @@ if [[ "${1:-}" == "--digest" ]]; then
   digest "$2"
   exit 0
 fi
+api=${SAFE_API_URL:-https://api.safe.global/queue}
+curl_cmd=${CURL:-curl}
+cast_cmd=${CAST:-cast}
+forge_cmd=${FORGE:-forge}
+gcloud_cmd=${GCLOUD:-gcloud}
+rainix_static=${RAINIX_STATIC:-rainix-static}
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# A read-only key for the queue reads before the grant, when set.
+read_key=${SAFE_API_KEY:-}
+unset SAFE_API_KEY
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
+headers="${work}/headers"
+grant=""
+
+# `settings` refuses a run that would turn to the key while one of its
+# settings is missing or malformed, naming it, before anything is read.
+settings() {
+  setting SAFE_PROPOSER_KMS_KEY \
+    '^projects/[a-z0-9-]+/locations/[a-z0-9-]+/keyRings/[A-Za-z0-9_-]+/cryptoKeys/[A-Za-z0-9_-]+/cryptoKeyVersions/[0-9]+$' \
+    'the resource name of a KMS key version'
+  setting SAFE_PROPOSER_PAM_ENTITLEMENT '^projects/[a-z0-9-]+/locations/[a-z0-9-]+/entitlements/[a-z0-9-]+$' \
+    'the resource name of a PAM entitlement'
+  setting SAFE_PROPOSER_ADDRESS '^0x[0-9a-fA-F]{40}$' 'an address'
+  setting SAFE_API_KEY_SECRET '^projects/[a-z0-9-]+/secrets/[A-Za-z0-9_-]+$' 'the resource name of a Secret Manager secret'
+  # The shortest grant PAM gives is 1800s; the entitlement's longest is 3600s.
+  grant_seconds=${SAFE_PROPOSER_GRANT_SECONDS:-1800}
+  if [[ ! "${grant_seconds}" =~ ^[0-9]+$ ]] || ((grant_seconds < 1800 || grant_seconds > 3600)); then
+    echo "SAFE_PROPOSER_GRANT_SECONDS is not between 1800 and 3600: nothing proposed." >&2
+    exit 1
+  fi
+  kms_key_version=${SAFE_PROPOSER_KMS_KEY:-}
+  pam_entitlement=${SAFE_PROPOSER_PAM_ENTITLEMENT:-}
+  safe_api_key_secret=${SAFE_API_KEY_SECRET:-}
+}
+
+# `setting <name> <pattern> <format>` refuses a setting that is unset or does
+# not match <pattern>, naming it, before anything is read from the network.
+setting() {
+  if [[ -z "${!1:-}" ]]; then
+    echo "$1 is not set: nothing proposed. Set it to $3." >&2
+    exit 1
+  fi
+  if [[ ! "${!1}" =~ $2 ]]; then
+    echo "$1 is not $3: nothing proposed." >&2
+    exit 1
+  fi
+}
+# The variables that let a process act as the signed-in identity: gcloud gets
+# them, and no other process this script starts.
+google_credentials=(GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN)
+
+# `returned <sig> [arg...]` prints what the combiner's <sig> returns, run
+# without the Google credentials. Its output is printed only on failure.
+returned() {
+  local out value
+  if ! out=$(
+    cd "${here}/.." || exit 1
+    unset "${google_credentials[@]}"
+    "${forge_cmd}" script script/ProposePendingBundles.sol --sig "$@" 2>&1
+  ); then
+    echo "${out}" >&2
+    echo "$1 refused: nothing proposed." >&2
+    return 1
+  fi
+  value=$(awk '/^== Return ==$/ { found = 1; next } found && /^0: / { print $3; exit }' <<<"${out}")
+  if [[ -z "${value}" ]]; then
+    echo "forge returned nothing for $1: nothing proposed." >&2
+    return 1
+  fi
+  echo "${value}"
+}
+
+# The proposer's side in Google Cloud. The proposer key is a Cloud KMS
+# EC_SIGN_SECP256K1_SHA256 key version; the signed-in identity reads its public
+# key, requests a Privileged Access Manager grant and waits for an approver, and
+# only while the grant is active reads the Safe API key from Secret Manager and
+# has KMS sign each `safeTxHash`. gcloud gets the access token and the grant,
+# curl calls the REST APIs. The access token and the Safe API key go into header
+# files readable by this user only, never into an argument, the output or an
+# error message.
+
+# `google_token` writes a fresh access token of the signed-in identity to
+# ${work}/google-headers. A token lasts an hour and the wait for an approver
+# can be longer, so it is fetched again once the grant is active.
+google_token() {
+  local token
+  if ! token=$("${gcloud_cmd}" auth print-access-token 2>/dev/null) || [[ ! "${token}" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
+    echo "Could not get a Google access token for the signed-in identity: nothing proposed." >&2
+    exit 1
+  fi
+  (
+    umask 077
+    printf 'Accept: application/json\nContent-Type: application/json\nAuthorization: Bearer %s\n' \
+      "${token}" >"${work}/google-headers"
+  )
+}
+
+# `google <method> <url> [body]` prints the HTTP status of a Google API call,
+# 000 when curl fails; the body is in ${work}/google.json.
+google() {
+  local args=(-sS --proto "=https" --connect-timeout 15 --max-time 60 -A st0x.deploy -H "@${work}/google-headers"
+    -o "${work}/google.json" -w '%{http_code}' -X "$1")
+  local status
+  if [[ $# -eq 3 ]]; then
+    args+=(--data-binary "@$3")
+  fi
+  rm -f "${work}/google.json"
+  status=$("${curl_cmd}" "${args[@]}" "$2" 2>/dev/null) || true
+  printf '%s' "${status:-000}"
+}
+
+# `google_granted <method> <url> [body]` is `google` for KMS and Secret Manager
+# under the active grant: its access reaches each service a little after the
+# grant turns active, so a 403 (PERMISSION_DENIED), and only that, is tried
+# again, twelve times, GRANT_PROPAGATION_DELAY seconds apart (default 10: two
+# minutes).
+google_granted() {
+  local attempt status
+  for ((attempt = 1; attempt <= 12; attempt++)); do
+    status=$(google "$@")
+    if [[ "${status}" != "403" ]]; then
+      break
+    fi
+    sleep "${GRANT_PROPAGATION_DELAY:-10}"
+  done
+  printf '%s' "${status}"
+}
+
+# `base64_to_hex` prints the bytes of the base64 on stdin as hex.
+base64_to_hex() {
+  base64 -d | od -An -v -tx1 | tr -d ' \n'
+}
+
+# `kms_public_key` sets public_key to the hex of the DER SubjectPublicKeyInfo
+# in the PEM of the key version, after checking it is the configured version of
+# an EC_SIGN_SECP256K1_SHA256 key.
+kms_public_key() {
+  local status
+  status=$(google GET "https://cloudkms.googleapis.com/v1/${kms_key_version}/publicKey")
+  if [[ "${status}" != "200" ]] || ! jq -e --arg name "${kms_key_version}" '
+    .name == $name and .algorithm == "EC_SIGN_SECP256K1_SHA256" and (.pem | type == "string")
+  ' "${work}/google.json" >/dev/null; then
+    echo "Could not read an EC_SIGN_SECP256K1_SHA256 public key at SAFE_PROPOSER_KMS_KEY (HTTP ${status}):" \
+      "nothing requested or proposed." >&2
+    exit 1
+  fi
+  if ! public_key=$(jq -r .pem "${work}/google.json" | sed '/^-----/d' | tr -d ' \r\n' | base64_to_hex) \
+    || [[ -z "${public_key}" ]]; then
+    echo "The PEM at SAFE_PROPOSER_KMS_KEY is not base64: nothing requested or proposed." >&2
+    exit 1
+  fi
+}
+
+# `pam_justification <rpc>:<dir>...` prints what the approvers read before
+# they approve: the proposer, the commit, the run, and per chain its Safe and
+# every `safeTxHash` the grant is for. ASCII only.
+pam_justification() {
+  local pair network summary_file
+  printf 'st0x.deploy: propose Safe transactions, signed by proposer %s.\n' "${proposer}"
+  printf 'Commit: %s\nRun: %s\nApprove only if each safeTxHash below is one the run lists:\n' \
+    "$(jq -r '.commit // "not recorded"' "${1#*:}/summary.json")" \
+    "${PROPOSAL_ORIGIN_URL:-run by hand}"
+  for pair in "$@"; do
+    network=${pair%%:*}
+    summary_file="${pair#*:}/summary.json"
+    if [[ ! "${network}" =~ ^[a-z0-9-]+$ ]]; then
+      # A URL given by hand can hold an RPC key; only an alias is named.
+      network="chain"
+    fi
+    jq -r --arg network "${network}" '"\($network) (chain \(.chainId)), Safe \(.safe):",
+      ([.partNonces, .partSafeTxHashes] | transpose[] | "  nonce \(.[0]): \(.[1])")' "${summary_file}"
+  done
+}
+
+# `pam_request <rpc>:<dir>...` requests one grant of
+# SAFE_PROPOSER_PAM_ENTITLEMENT for SAFE_PROPOSER_GRANT_SECONDS (default 1800,
+# PAM's shortest) for every chain given, and sets grant to the name its own
+# request returns: it is the only grant the run uses. A grant binds the
+# signed-in identity, not a run, which can hold one open grant and cannot end
+# it, so a grant already open, approved or awaiting approval, is another run's:
+# it is named with what the operator does, and nothing is requested or signed.
+# PAM refuses a justification over 1000 characters, so a run with more
+# transactions than fit is refused before it asks.
+pam_request() {
+  local justification open
+  if ! open=$("${gcloud_cmd}" pam grants list --entitlement="${pam_entitlement}" --format='value(name,state)'); then
+    echo "Could not list the grants of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing requested or proposed." >&2
+    exit 1
+  fi
+  open=$(awk '$2 ~ /^(ACTIVE|ACTIVATING|APPROVAL_AWAITED|SCHEDULED)$/ { print $1 " (" $2 ")"; exit }' <<<"${open}")
+  if [[ -n "${open}" ]]; then
+    echo "A grant of ${pam_entitlement} that this run did not request is already open: ${open}." >&2
+    case "${open}" in
+      *"(APPROVAL_AWAITED)")
+        echo "An approver denies it (Security > Privileged Access Manager > Grants), then dispatch again." >&2
+        ;;
+      *)
+        echo "Wait until it ends at its duration, or have an approver revoke it (Security > Privileged Access" \
+          "Manager > Grants), then dispatch again." >&2
+        ;;
+    esac
+    echo "Nothing requested, signed or proposed." >&2
+    exit 1
+  fi
+  justification=$(pam_justification "$@" | LC_ALL=C tr -cd '\11\12\40-\176')
+  if [[ "${#justification}" -gt 1000 ]]; then
+    echo "The grant justification would be ${#justification} characters, over PAM's 1000: nothing requested or" \
+      "proposed. Propose fewer transactions per run." >&2
+    exit 1
+  fi
+  echo "Requesting a grant of ${pam_entitlement}; the approvers read:"
+  echo "${justification}"
+  if ! grant=$("${gcloud_cmd}" pam grants create --entitlement="${pam_entitlement}" \
+    --requested-duration="${grant_seconds}s" \
+    --justification="${justification}" --format='value(name)') \
+    || [[ "${grant}" != "${pam_entitlement}/grants/"* || ! "${grant##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "Could not request a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
+    exit 1
+  fi
+}
+
+# `pam_await` returns once the grant is ACTIVE, polling every PAM_POLL_SECONDS
+# (default 30) for at most PAM_TIMEOUT_SECONDS (default 14400, four hours).
+# A grant denied, expired, revoked, ended, withdrawn or failed, a state it does
+# not know, a wait past the timeout and ten failed lookups in a row each stop
+# the run. A run stopped or cancelled while its grant awaits approval leaves the
+# grant open: the proposer cannot withdraw it.
+pam_await() {
+  local timeout=${PAM_TIMEOUT_SECONDS:-14400} state errors=0
+  local deadline=$((SECONDS + timeout))
+  echo "Waiting up to $((timeout / 60)) min for an approver to approve ${grant}."
+  while true; do
+    if state=$("${gcloud_cmd}" pam grants describe "${grant}" --format='value(state)'); then
+      errors=0
+    else
+      errors=$((errors + 1))
+      if [[ "${errors}" -ge 10 ]]; then
+        echo "Could not read the grant ${grant} ${errors} times in a row: nothing proposed." >&2
+        exit 1
+      fi
+      state=""
+    fi
+    case "${state}" in
+      ACTIVE)
+        echo "The grant ${grant} is active."
+        return 0
+        ;;
+      DENIED)
+        echo "An approver denied the grant ${grant}: nothing proposed." >&2
+        exit 1
+        ;;
+      EXPIRED)
+        echo "The grant ${grant} expired before an approver approved it: nothing proposed." >&2
+        exit 1
+        ;;
+      REVOKED)
+        echo "An approver revoked the grant ${grant}: nothing proposed." >&2
+        exit 1
+        ;;
+      ENDED)
+        echo "The grant ${grant} ended at its duration: nothing proposed." >&2
+        exit 1
+        ;;
+      WITHDRAWN)
+        echo "The grant ${grant} was withdrawn: nothing proposed." >&2
+        exit 1
+        ;;
+      ACTIVATION_FAILED)
+        echo "PAM could not activate the grant ${grant}: nothing proposed." >&2
+        exit 1
+        ;;
+      APPROVAL_AWAITED | SCHEDULED | ACTIVATING | "") ;;
+      *)
+        echo "The grant ${grant} is in a state this script does not know, ${state}: nothing proposed." >&2
+        exit 1
+        ;;
+    esac
+    if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+      echo "No approval of the grant ${grant} within $((timeout / 60)) min: nothing proposed. The grant stays open" \
+        "until it expires, and the proposer cannot withdraw it: an approver denies it before the next run." >&2
+      exit 1
+    fi
+    sleep "${PAM_POLL_SECONDS:-30}"
+  done
+}
+
+# `safe_api_key_headers` reads the Safe API key, the latest version of
+# SAFE_API_KEY_SECRET, with
+# the granted identity and writes the Safe service's headers to ${headers}.
+safe_api_key_headers() {
+  local status key
+  status=$(google_granted GET "https://secretmanager.googleapis.com/v1/${safe_api_key_secret}/versions/latest:access")
+  if [[ "${status}" != "200" ]] || ! key=$(jq -er '.payload.data' "${work}/google.json" | base64 -d) \
+    || [[ ! "${key}" =~ ^[[:graph:]]+$ ]]; then
+    rm -f "${work}/google.json"
+    echo "Could not read a Safe API key from SAFE_API_KEY_SECRET (HTTP ${status}): nothing proposed." >&2
+    exit 1
+  fi
+  rm -f "${work}/google.json"
+  (
+    umask 077
+    printf 'Accept: application/json\nContent-Type: application/json\nAuthorization: Bearer %s\n' \
+      "${key}" >"${headers}"
+  )
+}
+
+# `kms_sign <hash>` sets der to the hex of the DER signature KMS makes of the
+# 32 bytes of <hash> under the grant: the hash is the digest, not hashed again.
+kms_sign() {
+  local status digest escaped="" i
+  if [[ ! "$1" =~ ^0x[0-9a-fA-F]{64}$ ]]; then
+    echo "Not a 32-byte hash: $1. Nothing proposed." >&2
+    exit 1
+  fi
+  for ((i = 2; i < 66; i += 2)); do
+    escaped+="\\x${1:i:2}"
+  done
+  digest=$(printf '%b' "${escaped}" | base64 | tr -d '\n')
+  printf '{"digest":{"sha256":"%s"}}' "${digest}" >"${work}/sign.json"
+  status=$(google_granted POST "https://cloudkms.googleapis.com/v1/${kms_key_version}:asymmetricSign" \
+    "${work}/sign.json")
+  if [[ "${status}" != "200" ]] || ! jq -e --arg name "${kms_key_version}" '
+    .name == $name and (.signature | type == "string")
+  ' "${work}/google.json" >/dev/null; then
+    echo "KMS did not sign $1 (HTTP ${status}): nothing proposed." >&2
+    exit 1
+  fi
+  der=$(jq -r .signature "${work}/google.json" | base64_to_hex)
+}
+
+# `pam_active` refuses unless the grant given with --grant, one of
+# SAFE_PROPOSER_PAM_ENTITLEMENT, is ACTIVE.
+pam_active() {
+  local state
+  if [[ "${grant}" != "${pam_entitlement}/grants/"* || ! "${grant##*/}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "--grant is not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT: nothing proposed." >&2
+    exit 1
+  fi
+  if ! state=$("${gcloud_cmd}" pam grants describe "${grant}" --format='value(state)') || [[ "${state}" != "ACTIVE" ]]; then
+    echo "The grant ${grant} is ${state:-unreadable}, not active: nothing proposed." >&2
+    exit 1
+  fi
+}
+
+# `check_proposer` sets proposer to the KMS key version's address, refusing
+# unless it is SAFE_PROPOSER_ADDRESS: checked before any grant is asked for, so
+# approvers are never asked to let another key sign, and again before signing.
+check_proposer() {
+  google_token
+  kms_public_key
+  if ! proposer=$(returned 'proposerAddress(bytes,address)' "0x${public_key}" "${SAFE_PROPOSER_ADDRESS}"); then
+    echo "The KMS key version's address is not SAFE_PROPOSER_ADDRESS: nothing requested or proposed." >&2
+    exit 1
+  fi
+}
+
+
+# `--request-grant <rpc>:<dir>...` checks the key's address, requests one
+# grant for every chain given and waits for it, printing `Grant: <name>` last.
+if [[ "${1:-}" == "--request-grant" ]]; then
+  if [[ $# -lt 2 ]]; then
+    usage
+  fi
+  for pair in "${@:2}"; do
+    if [[ "${pair}" != *:* || ! -f "${pair#*:}/summary.json" ]]; then
+      usage
+    fi
+  done
+  settings
+  check_proposer
+  pam_request "${@:2}"
+  pam_await
+  echo "Grant: ${grant}"
+  exit 0
+fi
 allow_partial_at=""
 expected_digest=""
+check_only=""
 mode=both
 while [[ $# -gt 0 && "$1" == --* ]]; do
   case "$1" in
@@ -113,6 +516,16 @@ while [[ $# -gt 0 && "$1" == --* ]]; do
       expected_digest=$2
       shift
       ;;
+    --grant)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        usage
+      fi
+      grant=$2
+      shift
+      ;;
+    --check-only)
+      check_only=1
+      ;;
     --verify-only | --verified)
       if [[ "${mode}" != "both" ]]; then
         usage
@@ -129,6 +542,9 @@ fi
 if [[ -n "${expected_digest}" && "${mode}" != "verified" ]]; then
   usage
 fi
+if [[ (-n "${check_only}" || -n "${grant}") && "${mode}" != "verified" || -n "${check_only}" && -n "${grant}" ]]; then
+  usage
+fi
 if [[ "${mode}" == "verified" && ! "${expected_digest}" =~ ^[0-9a-f]{64}$ ]]; then
   echo "--verified needs --expect-digest with the sha256 --verify-only printed for <dir>: nothing proposed." >&2
   exit 1
@@ -137,14 +553,6 @@ rpc=$1
 # Absolute, as the forge runs below start from the repo root.
 dir=$(cd "$2" && pwd)
 summary="${dir}/summary.json"
-api=${SAFE_API_URL:-https://api.safe.global/queue}
-curl_cmd=${CURL:-curl}
-cast_cmd=${CAST:-cast}
-forge_cmd=${FORGE:-forge}
-rainix_static=${RAINIX_STATIC:-rainix-static}
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-proposer_key=${PROPOSER_PRIVATE_KEY:-}
-unset PROPOSER_PRIVATE_KEY
 
 chain_id=$(jq -r .chainId "${summary}")
 safe=$(jq -r .safe "${summary}")
@@ -193,49 +601,9 @@ if [[ "${mode}" == "verified" && "${verified_digest}" != "${expected_digest}" ]]
     "${expected_digest}. Nothing proposed." >&2
   exit 1
 fi
-
-if [[ "${mode}" != "verify-only" ]]; then
-  if [[ ! "${proposer_key}" =~ ^(0x)?[0-9a-fA-F]{64}$ ]]; then
-    echo "PROPOSER_PRIVATE_KEY is not set to a 32-byte hex key." >&2
-    exit 1
-  fi
-  proposer_key="0x${proposer_key#0x}"
-  : "${SAFE_API_KEY:?SAFE_API_KEY is not set}"
+if [[ "${mode}" != "verify-only" && -z "${check_only}" ]]; then
+  settings
 fi
-
-work=$(mktemp -d)
-trap 'rm -rf "${work}"' EXIT
-headers="${work}/headers"
-if [[ "${mode}" != "verify-only" ]]; then
-  (
-    umask 077
-    printf 'Accept: application/json\nContent-Type: application/json\nAuthorization: Bearer %s\n' \
-      "${SAFE_API_KEY}" >"${headers}"
-  )
-fi
-
-# `with_key <sig> [arg]` prints what the combiner's <sig> returns, run with the
-# proposer key in its environment only, and without SAFE_API_KEY. The key is a
-# shell assignment in a subshell, so no process's arguments hold it. Not
-# `--json`: its traces would carry the key. The output is never printed, and
-# nothing at all on failure.
-with_key() {
-  local out value
-  if ! out=$(
-    cd "${here}/.." || exit 1
-    unset SAFE_API_KEY
-    PROPOSER_PRIVATE_KEY="${proposer_key}" "${forge_cmd}" script script/ProposePendingBundles.sol --sig "$@" 2>/dev/null
-  ); then
-    echo "forge could not run $1 with the proposer key." >&2
-    return 1
-  fi
-  value=$(awk '/^== Return ==$/ { found = 1; next } found && /^0: / { print $3; exit }' <<<"${out}")
-  if [[ -z "${value}" ]]; then
-    echo "forge returned nothing for $1." >&2
-    return 1
-  fi
-  echo "${value}"
-}
 
 # `request <method> <url> [body]` prints the HTTP status; the body is in ${work}/response.json.
 request() {
@@ -257,7 +625,10 @@ read_live_queue() {
     echo "The Safe's nonce moved from ${authored_nonce} to ${live_nonce} since authoring: nothing proposed." >&2
     exit 1
   fi
-  if ! SAFE_API_URL="${api}" "${rainix_static}" safe-queue "${rpc}" "${safe}" "$1"; then
+  if ! (
+    unset "${google_credentials[@]}"
+    SAFE_API_KEY=${queue_key} SAFE_API_URL="${api}" "${rainix_static}" safe-queue "${rpc}" "${safe}" "$1"
+  ); then
     echo "rainix-static safe-queue could not read the Safe's queue: nothing proposed." >&2
     exit 1
   fi
@@ -272,9 +643,9 @@ read_live_queue() {
 }
 
 # `combiner <sig> <queue>` runs the combiner's <sig> on <dir> with the queue in
-# <queue>, without SAFE_API_KEY; the proposer key is not in the environment.
+# <queue>, without the Google credentials or any Safe API key.
 combiner() {
-  if ! (cd "${here}/.." && unset SAFE_API_KEY && SAFE_QUEUE="$2" "${forge_cmd}" script \
+  if ! (cd "${here}/.." && unset "${google_credentials[@]}" && SAFE_QUEUE="$2" "${forge_cmd}" script \
     script/ProposePendingBundles.sol --sig "$1" "${dir}" --rpc-url "${rpc}" --no-storage-caching); then
     echo "$1 refused the transactions in ${dir}: nothing proposed." >&2
     exit 1
@@ -284,9 +655,12 @@ combiner() {
 # Cleared before the first read, so a run that stops early never shows the
 # proposals of an earlier run as its own.
 proposals="${dir}/proposals.json"
-if [[ "${mode}" != "verify-only" ]]; then
+if [[ "${mode}" != "verify-only" && -z "${check_only}" ]]; then
   echo '[]' >"${proposals}"
 fi
+
+# Until the grant, the queue is read with the read-only key, if any.
+queue_key=${read_key}
 
 # The combiner reads the queue only under `out/`, as the summary's directory is.
 if [[ "${mode}" != "verified" ]]; then
@@ -305,7 +679,21 @@ fi
 read_live_queue "${dir}/safe-queue-live.json"
 combiner 'checkProposal(string)' "${dir}/safe-queue-live.json"
 
-proposer=$(with_key 'proposer()')
+if [[ -n "${check_only}" ]]; then
+  echo "Checked the transactions in ${dir} on the live chain; propose them under one grant with --grant."
+  exit 0
+fi
+check_proposer
+if [[ -n "${grant}" ]]; then
+  pam_active
+else
+  pam_request "${rpc}:${dir}"
+  pam_await
+fi
+google_token
+safe_api_key_headers
+queue_key=$(sed -n 's/^Authorization: Bearer //p' "${headers}")
+
 status=$(request GET "${api}/api/v1/delegates?delegate=${proposer}&limit=100")
 if [[ "${status}" != "200" ]]; then
   echo "GET delegates: HTTP ${status}" >&2
@@ -340,10 +728,20 @@ read_back() {
   return 1
 }
 
-# `record <nonce> <hash>` adds a proposal to <dir>/proposals.json as `posting`.
+# `record <k> <signature>` adds the summary's proposal <k> to
+# <dir>/proposals.json as `posting`. Each entry is what a watcher checks offline
+# that this proposer made the proposal: the chain, the Safe, the nonce, the
+# `safeTxHash`, the proposer and its signature of that hash, with the commit and
+# the run.
 record() {
-  jq --argjson nonce "$1" --arg hash "$2" '. + [{nonce: $nonce, safeTxHash: $hash, state: "posting"}]' \
-    "${proposals}" >"${work}/proposals.json"
+  jq --argjson k "$1" --arg signature "$2" --arg proposer "${proposer}" \
+    --arg runUrl "${PROPOSAL_ORIGIN_URL:-}" --slurpfile summary "${summary}" '
+    . + [$summary[0] | {
+      chainId: .chainId, safe: .safe, nonce: .partNonces[$k], safeTxHash: .partSafeTxHashes[$k],
+      proposer: $proposer, signature: $signature, commit: (.commit // null),
+      runUrl: (if $runUrl == "" then null else $runUrl end), state: "posting"
+    }]
+  ' "${proposals}" >"${work}/proposals.json"
   mv "${work}/proposals.json" "${proposals}"
 }
 
@@ -358,14 +756,22 @@ field() {
   jq -r --argjson k "$2" ".$1[\$k]" "${summary}"
 }
 
-# Every proposal is signed before the first POST, so the nonce and queue are
-# read for the last time right before it.
+# Every proposal is signed, and its signature recovered to the proposer, before
+# the first POST, so the nonce and queue are read for the last time right
+# before it.
 zero=0x0000000000000000000000000000000000000000
+signatures=()
 for ((k = 0; k < parts; k++)); do
+  hash=$(field partSafeTxHashes "${k}")
+  kms_sign "${hash}"
+  if ! signature=$(returned 'proposerSignature(bytes32,bytes,address)' "${hash}" "0x${der}" "${proposer}"); then
+    echo "The KMS signature of ${hash} does not recover the proposer ${proposer}: nothing proposed." >&2
+    exit 1
+  fi
+  signatures+=("${signature}")
   # The proposal is the summary's fields that `checkProposal` checked, the Safe
   # hashing them to the summary's hash, taken from the summary file itself: the
   # data never passes through a command argument, which Linux caps at 128 KiB.
-  signature=$(with_key 'proposerSignature(bytes32)' "$(field partSafeTxHashes "${k}")")
   jq --argjson k "${k}" --arg signature "${signature}" --arg zero "${zero}" \
     --arg notes "ST0x pending migrations $((k + 1)) of ${parts}" --arg originUrl "${PROPOSAL_ORIGIN_URL:-}" '
     {
@@ -381,7 +787,7 @@ read_live_queue "${dir}/safe-queue-post.json"
 for ((k = 0; k < parts; k++)); do
   nonce=$(field partNonces "${k}")
   hash=$(field partSafeTxHashes "${k}")
-  record "${nonce}" "${hash}"
+  record "${k}" "${signatures[k]}"
 
   # A POST that fails, in transit or with an error status, may still have stored
   # the proposal, so its state is read back either way.

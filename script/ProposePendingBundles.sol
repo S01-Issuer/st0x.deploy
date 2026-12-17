@@ -14,6 +14,7 @@ import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJ
 
 import {ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibPendingBundles, Touched} from "../src/lib/LibPendingBundles.sol";
+import {LibProposerSignature} from "../src/lib/LibProposerSignature.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibSafeQueue, SafeQueue} from "../src/lib/LibSafeQueue.sol";
 import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../src/lib/LibStoxMigrations.sol";
@@ -293,18 +294,28 @@ contract ProposePendingBundles is Script {
         if (!ok) revert LibSafeFork.ExecFailed(address(chainSafe));
     }
 
-    /// @return The address of the proposer key in `PROPOSER_PRIVATE_KEY`.
-    function proposer() external view returns (address) {
-        return vm.addr(vm.envUint("PROPOSER_PRIVATE_KEY"));
+    /// @notice The proposer's address, from the public key of its KMS key version, reverting unless it is `expected`,
+    /// so that no grant is asked for and nothing is signed with another key.
+    /// @param publicKey The DER SubjectPublicKeyInfo in the PEM KMS returns for the key version.
+    /// @param expected The proposer the run is configured with.
+    /// @return The proposer.
+    function proposerAddress(bytes calldata publicKey, address expected) external pure returns (address) {
+        return LibProposerSignature.checkProposer(publicKey, expected);
     }
 
-    /// @notice The proposer's signature of `safeTxHash` as the Safe Queue Service takes a delegate's: ECDSA over the
-    /// hash itself, `r || s || v`. The key is read from `PROPOSER_PRIVATE_KEY`, so it is never on a command line.
+    /// @notice The proposer's signature of `safeTxHash` as the Safe Queue Service takes a delegate's, `r || s || v`,
+    /// from the DER signature KMS made over the hash itself: `s` low and `v` the one that recovers `proposer`. The
+    /// signature, with the hash and the proposer, is what `proposals.json` records for a watcher to verify offline.
     /// @param safeTxHash The proposal's hash.
+    /// @param der The DER signature.
+    /// @param proposer The proposer.
     /// @return The signature.
-    function proposerSignature(bytes32 safeTxHash) external view returns (bytes memory) {
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(vm.envUint("PROPOSER_PRIVATE_KEY"), safeTxHash);
-        return abi.encodePacked(r, s, v);
+    function proposerSignature(bytes32 safeTxHash, bytes calldata der, address proposer)
+        external
+        pure
+        returns (bytes memory)
+    {
+        return LibProposerSignature.toSafeSignature(safeTxHash, der, proposer);
     }
 
     /// @notice Every script under `script/` with its declaration on `chainId` and its declaring contract, deployed.

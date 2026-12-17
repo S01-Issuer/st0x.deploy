@@ -31,6 +31,7 @@ import {
 } from "../../script/ProposePendingBundles.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {HeadNotDeclared, LibPendingBundles, Touched} from "../../src/lib/LibPendingBundles.sol";
+import {LibProposerSignature, ProposerNotRecovered, UnexpectedProposer} from "../../src/lib/LibProposerSignature.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../../src/lib/LibStoxMigrations.sol";
 import {GasBurner} from "../concrete/GasBurner.sol";
@@ -1355,27 +1356,46 @@ contract ProposePendingBundlesTest is Test {
         );
     }
 
-    /// The proposer's address and signature come from the key in `PROPOSER_PRIVATE_KEY`: ECDSA over the hash itself,
-    /// `r || s || v`, recovering to that address. `vm.setEnv` is process-wide; no other test reads this variable.
-    function testTheProposerSignsTheHashWithTheKeyFromTheEnvironment() external {
+    /// The proposer's address comes from the public key of its KMS key version and must be the one configured; its
+    /// signature of a hash comes from the DER signature KMS returns, high `s` or low, as `r || s || v` with `s` low,
+    /// recovering the proposer from the hash itself, and one that recovers another signer is refused.
+    function testTheProposerSignsTheHashThroughKms() external {
         Vm.Wallet memory wallet = vm.createWallet("proposer");
-        vm.setEnv("PROPOSER_PRIVATE_KEY", vm.toString(bytes32(wallet.privateKey)));
         ProposePendingBundlesHarness script = new ProposePendingBundlesHarness("", "", 0);
-        assertEq(script.proposer(), wallet.addr, "the key's address");
+        bytes memory publicKey =
+            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(wallet.publicKeyX), bytes32(wallet.publicKeyY));
+        assertEq(script.proposerAddress(publicKey, wallet.addr), wallet.addr, "the key's address");
+        address other = vm.createWallet("other").addr;
+        vm.expectRevert(abi.encodeWithSelector(UnexpectedProposer.selector, other, wallet.addr));
+        script.proposerAddress(publicKey, other);
 
         bytes32 hash = keccak256("a proposal");
-        bytes memory signature = script.proposerSignature(hash);
-        assertEq(signature.length, 65, "r, s and v");
-        bytes32 r;
-        bytes32 sigS;
-        assembly ("memory-safe") {
-            r := mload(add(signature, 0x20))
-            sigS := mload(add(signature, 0x40))
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(wallet, hash);
+        bytes memory expected = abi.encodePacked(r, s, v);
+        assertEq(script.proposerSignature(hash, der(r, s), wallet.addr), expected, "from a low s");
+        bytes32 high = bytes32(LibProposerSignature.N - uint256(s));
+        assertEq(script.proposerSignature(hash, der(r, high), wallet.addr), expected, "from a high s");
+        vm.expectRevert(abi.encodeWithSelector(ProposerNotRecovered.selector, other));
+        script.proposerSignature(hash, der(r, s), other);
+    }
+
+    /// `r` and `s` as the DER ECDSA signature KMS returns: two minimal INTEGERs in a SEQUENCE.
+    function der(bytes32 r, bytes32 s) internal pure returns (bytes memory) {
+        bytes memory body = abi.encodePacked(derInteger(r), derInteger(s));
+        return abi.encodePacked(bytes1(0x30), uint8(body.length), body);
+    }
+
+    function derInteger(bytes32 value) internal pure returns (bytes memory) {
+        uint256 skip = 0;
+        while (skip < 31 && value[skip] == 0) {
+            skip++;
         }
-        uint8 v = uint8(signature[64]);
-        assertTrue(v == 27 || v == 28, "v as 27 or 28");
-        assertEq(ecrecover(hash, v, r, sigS), wallet.addr, "signed over the hash itself");
-        vm.setEnv("PROPOSER_PRIVATE_KEY", "");
+        bool pad = uint8(value[skip]) >= 0x80;
+        bytes memory body = new bytes(32 - skip + (pad ? 1 : 0));
+        for (uint256 i = skip; i < 32; i++) {
+            body[i - skip + (pad ? 1 : 0)] = value[i];
+        }
+        return abi.encodePacked(bytes1(0x02), uint8(body.length), body);
     }
 
     /// The build artifact under `out/` of the contract deployed at `instance`, which `BuildMigrations.discover`

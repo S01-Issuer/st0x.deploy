@@ -11,7 +11,7 @@
 # Safe's queue in the Safe web app, and, once `script/propose-pending-bundles.sh`
 # has run on <dir>, the state of each transaction it proposed (`proposals.json`),
 # one still `posting`, as a run stopped during its POST leaves it, shown as of
-# unknown state.
+# unknown state, with the proposer and its signature.
 #
 # Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
 #        script/pending-bundles-summary.sh --stop-line <dir>
@@ -166,8 +166,14 @@ else
 fi
 if [[ -f "${dir}/proposals.json" ]]; then
   echo
-  jq -r '"| Nonce | SafeTxHash | Proposal |", "| --- | --- | --- |",
-    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end) |")' \
+  # What a watcher checks offline: each signature recovers the proposer from
+  # its SafeTxHash.
+  jq -r 'if length > 0 then (first | "Proposed to Safe `\(.safe)` on chain \(.chainId) by `\(.proposer)`"
+    + " from commit `\(.commit // "not recorded")` in \(.runUrl // "a run by hand"); each signature is the"
+    + " proposer'"'"'s over its SafeTxHash.", "") else empty end' "${dir}/proposals.json"
+  jq -r '"| Nonce | SafeTxHash | Proposal | Signature |", "| --- | --- | --- | --- |",
+    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end)"
+      + " | `\(.signature)` |")' \
     "${dir}/proposals.json"
 fi
 echo
