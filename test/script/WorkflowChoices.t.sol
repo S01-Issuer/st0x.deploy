@@ -268,25 +268,120 @@ contract WorkflowChoicesTest is Test {
         assertFalse(vm.contains(text, "sha256sum"), "no hashing in the workflow");
     }
 
-    /// The keyed job's first step, before any step holds a key, refuses a verification from another attempt of the
-    /// run: it reads its network's attempt from `verify` through `env` and fails unless it is this attempt.
+    /// The pending-bundles workflow's job `name`: the text after its header up to the next job.
+    function job(string memory name) internal view returns (string memory) {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        string[] memory after_ = vm.split(text, string.concat("\n  ", name, ":\n"));
+        assertEq(after_.length, 2, string.concat("one job ", name));
+        string memory body = after_[1];
+        // The job ends where the next line indented by two spaces starts a key.
+        string[] memory lines = vm.split(body, "\n");
+        string memory out = "";
+        for (uint256 i = 0; i < lines.length; i++) {
+            bytes memory line = bytes(lines[i]);
+            if (line.length > 2 && line[0] == " " && line[1] == " " && line[2] != " ") break;
+            out = string.concat(out, lines[i], "\n");
+        }
+        return out;
+    }
+
+    /// The proposing job's steps, each the text after its `- ` up to the next step.
+    function proposeSteps() internal view returns (string[] memory steps) {
+        string[] memory parts = vm.split(vm.split(job("propose"), "\n    steps:\n")[1], "\n      - ");
+        steps = new string[](parts.length);
+        for (uint256 i = 0; i < parts.length; i++) {
+            steps[i] = parts[i];
+        }
+    }
+
+    /// The proposing job's first step, before anything reaches Google, refuses a verification from another attempt of
+    /// the run: it reads every network's attempt from `verify` through `env` and fails unless each is this attempt.
     function testProposeRefusesAVerificationFromAnotherAttempt() external view {
-        string memory job = vm.split(vm.readFile(PROPOSE_PENDING), "\n  propose:\n")[1];
-        string memory steps = vm.split(job, "\n    steps:\n")[1];
-        string memory first = vm.split(string.concat("\n", steps), "\n      - ")[1];
+        string memory text = job("propose");
+        string memory first = vm.split(string.concat("\n", vm.split(text, "\n    steps:\n")[1]), "\n      - ")[1];
         assertTrue(vm.contains(first, "name: Refuse a verification from another attempt\n"), "first step");
+        assertTrue(vm.contains(text, "VERIFY_OUTPUTS: ${{ toJSON(needs.verify.outputs) }}\n"), "reads the attempts");
         assertTrue(
-            vm.contains(
-                first,
-                "env:\n          VERIFIED_ATTEMPT: ${{ needs.verify.outputs[format('attempt-{0}', matrix.network)] }}\n"
-            ),
-            "reads its network's attempt"
+            vm.contains(first, "--arg key \"attempt-${NETWORK}\" '.[$key] // \"\"' <<<\"${VERIFY_OUTPUTS}\")"),
+            "each network's attempt"
         );
         assertTrue(
             vm.contains(first, "if [[ \"${VERIFIED_ATTEMPT}\" != \"${GITHUB_RUN_ATTEMPT}\" ]]; then"), "compares it"
         );
         assertTrue(vm.contains(first, "exit 1\n"), "fails");
-        assertFalse(vm.contains(first, "secrets."), "holds no secret");
+    }
+
+    /// Only the proposing job can sign in to Google Cloud: it alone holds `id-token: write`, runs in the
+    /// `safe-proposer` environment the workload identity pool requires, and is a job of this file, whose name the
+    /// pool names; the sign-in comes after every chain is checked and before the one grant is requested.
+    function testOnlyTheProposingJobSignsIn() external view {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        assertEq(PROPOSE_PENDING, ".github/workflows/manual-propose-pending-bundles.yaml", "the file the pool names");
+        assertEq(vm.split(text, "id-token: write").length, 2, "one id-token: write");
+        assertEq(vm.split(text, "google-github-actions/auth@").length, 2, "one sign-in");
+        assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
+        string memory propose = job("propose");
+        assertTrue(vm.contains(propose, "\n      id-token: write\n"), "in propose");
+        assertTrue(vm.contains(propose, "\n    environment: safe-proposer\n"), "in the pool's environment");
+        assertTrue(
+            vm.contains(propose, "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0"),
+            "the pinned sign-in"
+        );
+        assertFalse(vm.contains(propose, "\n    uses:"), "not a reusable workflow");
+        assertTrue(vm.contains(propose, "group: manual-propose-pending-bundles-propose\n"), "one run at a time");
+        assertFalse(vm.contains(propose, "matrix"), "one job for every chain, so one grant");
+
+        string[] memory steps = proposeSteps();
+        uint256 checked = type(uint256).max;
+        uint256 signIn = type(uint256).max;
+        uint256 grant = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "name: Check each chain\n")) checked = i;
+            if (vm.contains(steps[i], "google-github-actions/auth@")) signIn = i;
+            if (vm.contains(steps[i], "name: Request the grant\n")) grant = i;
+        }
+        assertLt(checked, signIn, "every chain checked before the sign-in");
+        assertLt(signIn, grant, "the sign-in before the grant");
+        assertTrue(vm.contains(steps[checked], "--check-only"), "checked without Google");
+        assertLt(grant, steps.length, "a grant");
+    }
+
+    /// The proposing job and `verify` hold no secret but the RPC URLs (and, in `verify`, the optional read-only Safe
+    /// API key): the proposer's settings are repository variables, read through `env`, and no `run:` interpolates an
+    /// expression.
+    function testProposeAndVerifyHoldNoSecretButTheRpc() external view {
+        string[2] memory names = ["propose", "verify"];
+        for (uint256 n = 0; n < names.length; n++) {
+            string[] memory uses = vm.split(job(names[n]), "secrets.");
+            for (uint256 i = 1; i < uses.length; i++) {
+                bool rpc = vm.contains(vm.split(uses[i], " ")[0], "RPC_URL_");
+                bool readKey = n == 1 && vm.contains(vm.split(uses[i], " ")[0], "SAFE_API_READ_KEY");
+                assertTrue(rpc || readKey, string.concat(names[n], ": secrets.", vm.split(uses[i], "\n")[0]));
+            }
+        }
+        string memory propose = job("propose");
+        string[6] memory settings = [
+            "SAFE_PROPOSER_WIF_PROVIDER",
+            "SAFE_PROPOSER_SERVICE_ACCOUNT",
+            "SAFE_PROPOSER_KMS_KEY",
+            "SAFE_PROPOSER_PAM_ENTITLEMENT",
+            "SAFE_PROPOSER_ADDRESS",
+            "SAFE_API_KEY_SECRET"
+        ];
+        for (uint256 i = 0; i < settings.length; i++) {
+            assertTrue(
+                vm.contains(propose, string.concat(settings[i], ": ${{ vars.", settings[i], " }}\n")), settings[i]
+            );
+        }
+        string[] memory steps = proposeSteps();
+        for (uint256 i = 0; i < steps.length; i++) {
+            string[] memory run = vm.split(steps[i], "run: ");
+            if (run.length > 1) assertFalse(vm.contains(run[1], "${{"), steps[i]);
+        }
+        assertTrue(vm.contains(steps[2], "name: Refuse a missing setting\n"), "settings checked second");
+        for (uint256 i = 0; i < 6; i++) {
+            assertTrue(vm.contains(steps[2], settings[i]), settings[i]);
+        }
     }
 
     function externalAllNetworks(string memory text) external pure returns (string[] memory) {
