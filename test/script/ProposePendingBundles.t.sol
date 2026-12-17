@@ -1123,12 +1123,12 @@ contract ProposePendingBundlesTest is Test {
         edits[0] = edit(".stoppedAt", '""', stopMismatch("stoppedAt"));
         edits[1] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
         edits[2] = edit(".stopReason", quoted("0x12345678"), stopMismatch("stopReason"));
-        assertEditsRefused(script, "stop-edited", written, edits);
+        assertEditsRefused(script, "stop-edited", written, edits, false);
 
         sMocks[1].setMode(MockMode.Author);
         edits = new SummaryEdit[](1);
         edits[0] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
-        assertEditsRefused(script, "stop-edited", written, edits);
+        assertEditsRefused(script, "stop-edited", written, edits, false);
         script.verify(dir("stop-edited"));
     }
 
