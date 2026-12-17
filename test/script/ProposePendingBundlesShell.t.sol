@@ -1761,33 +1761,27 @@ contract ProposePendingBundlesShellTest is Test {
         }
     }
 
-    /// A grant PAM creates under a name that is not of the entitlement is still recorded as soon as it is created, so
-    /// that it is not left open unnamed, and the run stops there.
-    function testAGrantOfAnotherEntitlementIsRecordedAndRefused() external {
-        prepare("foreign", true);
-        vm.writeFile(
-            string.concat(stub("foreign"), "/grant-name"),
-            "projects/st0x-test/locations/global/entitlements/other/grants/run-1\n"
-        );
-        // Refused, so that the record stays for the workflow's last step.
-        vm.writeFile(string.concat(stub("foreign"), "/withdraw-exit"), "");
-        vm.writeFile(string.concat(stub("foreign"), "/revoke-exit"), "");
-        Vm.FfiResult memory result = propose("foreign");
-        assertEq(result.exitCode, 1, string(result.stderr));
-        assertTrue(vm.contains(string(result.stderr), "Could not request a grant"), string(result.stderr));
-        assertEq(
-            vm.trim(vm.readFile(grantFile("foreign"))),
-            "projects/st0x-test/locations/global/entitlements/other/grants/run-1",
-            "recorded"
-        );
-        assertTrue(
-            vm.contains(
-                vm.readFile(string.concat(stub("foreign"), "/argv.log")),
-                "gcloud beta pam grants withdraw projects/st0x-test/locations/global/entitlements/other/grants/run-1\n"
-            ),
-            "a run by hand withdraws it"
-        );
-        assertNothingGranted("foreign", true);
+    /// A grant PAM creates under a name that is not of the entitlement stops the run, named in its error, and is
+    /// neither recorded nor withdrawn or revoked, by a run by hand as by `--request-grant`: the script acts on a grant
+    /// of the entitlement only, so the workflow's last step finds nothing to end either.
+    function testAGrantOfAnotherEntitlementIsRefusedAndNeverEnded() external {
+        string memory foreign = "projects/st0x-test/locations/global/entitlements/other/grants/run-1";
+        string[] memory request = new string[](2);
+        request[0] = "--request-grant";
+        request[1] = string.concat("zerog:", dir("foreign"));
+        for (uint256 i = 0; i < 2; i++) {
+            prepare("foreign", true);
+            vm.writeFile(string.concat(stub("foreign"), "/grant-name"), string.concat(foreign, "\n"));
+            Vm.FfiResult memory result = i == 0 ? propose("foreign") : proposeArgs("foreign", request);
+            assertEq(result.exitCode, 1, string(result.stderr));
+            assertTrue(vm.contains(string(result.stderr), "Could not request a grant"), string(result.stderr));
+            assertTrue(vm.contains(string(result.stderr), foreign), "named");
+            assertFalse(vm.exists(grantFile("foreign")), "not recorded");
+            string memory argv = vm.readFile(string.concat(stub("foreign"), "/argv.log"));
+            assertFalse(vm.contains(argv, "withdraw"), "not withdrawn");
+            assertFalse(vm.contains(argv, "revoke"), "not revoked");
+            assertNothingGranted("foreign", true);
+        }
     }
 
     /// The run can wait hours for an approver after `checkProposal`: a summary that changes after it is refused before
