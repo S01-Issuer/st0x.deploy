@@ -361,16 +361,16 @@ contract WorkflowChoicesTest is Test {
         assertEq(vm.split(propose, "--withdraw-grant").length, 2, "nowhere else");
     }
 
-    /// The proposing job and `verify` hold no secret but the RPC URLs (and, in `verify`, the optional read-only Safe
-    /// API key): the proposer's settings are repository variables, read through `env`, and no `run:` interpolates an
-    /// expression.
+    /// The proposing job and `verify` hold no secret but the RPC URLs and the optional read-only Safe API key, which
+    /// the proposing job gives only to the steps that read the queue before the Safe API key in Secret Manager: the
+    /// proposer's settings are repository variables, read through `env`, and no `run:` interpolates an expression.
     function testProposeAndVerifyHoldNoSecretButTheRpc() external view {
         string[2] memory names = ["propose", "verify"];
         for (uint256 n = 0; n < names.length; n++) {
             string[] memory uses = vm.split(job(names[n]), "secrets.");
             for (uint256 i = 1; i < uses.length; i++) {
                 bool rpc = vm.contains(vm.split(uses[i], " ")[0], "RPC_URL_");
-                bool readKey = n == 1 && vm.contains(vm.split(uses[i], " ")[0], "SAFE_API_READ_KEY");
+                bool readKey = vm.contains(vm.split(uses[i], " ")[0], "SAFE_API_READ_KEY");
                 assertTrue(rpc || readKey, string.concat(names[n], ": secrets.", vm.split(uses[i], "\n")[0]));
             }
         }
@@ -399,6 +399,36 @@ contract WorkflowChoicesTest is Test {
         for (uint256 i = 0; i < 6; i++) {
             assertTrue(vm.contains(steps[2], settings[i]), settings[i]);
         }
+    }
+
+    /// The proposing job's steps that read the queue before the script reads the Safe API key from Secret Manager,
+    /// checking each chain and the start of proposing each, pass the optional read-only key to the script as
+    /// `SAFE_API_KEY`, as `verify` does; no other step of the job has it.
+    function testProposeReadsTheQueueWithTheReadOnlyKey() external view {
+        string[] memory steps = proposeSteps();
+        uint256 found = 0;
+        for (uint256 i = 0; i < steps.length; i++) {
+            bool reads = vm.contains(steps[i], "name: Check each chain\n")
+                || vm.contains(steps[i], "name: Propose chain by chain\n");
+            if (reads) {
+                found++;
+                assertTrue(
+                    vm.contains(steps[i], "\n          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}\n"), steps[i]
+                );
+                assertTrue(
+                    vm.contains(
+                        steps[i],
+                        "SAFE_API_KEY=\"${SAFE_API_READ_KEY}\" nix develop --command script/propose-pending-bundles.sh"
+                    ),
+                    steps[i]
+                );
+            } else {
+                assertFalse(vm.contains(steps[i], "SAFE_API_READ_KEY"), steps[i]);
+                assertFalse(vm.contains(steps[i], "SAFE_API_KEY="), steps[i]);
+            }
+        }
+        assertEq(found, 2, "both steps");
+        assertFalse(vm.contains(vm.split(job("propose"), "\n    steps:\n")[0], "SAFE_API_READ_KEY"), "not job-wide");
     }
 
     function externalAllNetworks(string memory text) external pure returns (string[] memory) {
