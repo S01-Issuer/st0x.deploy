@@ -394,6 +394,8 @@ contract WorkflowChoicesTest is Test {
             if (run.length > 1) assertFalse(vm.contains(run[1], "${{"), steps[i]);
         }
         assertTrue(vm.contains(steps[2], "name: Refuse a missing setting\n"), "settings checked second");
+        assertFalse(vm.contains(steps[1], "\n        if:"), "the attempt check always runs");
+        assertFalse(vm.contains(steps[2], "\n        if:"), "the settings check always runs");
         for (uint256 i = 0; i < 6; i++) {
             assertTrue(vm.contains(steps[2], settings[i]), settings[i]);
         }
