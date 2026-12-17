@@ -93,8 +93,9 @@ library LibProposerSignature {
         if (r == 0 || r >= N || s == 0 || s >= N) revert SignatureOutOfRange();
     }
 
-    /// @notice `s`, or `N - s` when `s` is in the upper half of the group order: the canonical form of EIP-2, which
-    /// KMS does not promise. Both recover the same signer, each with its own `v`.
+    /// @notice `s`, or `N - s` when `s` is in the upper half of the group order: the canonical form of EIP-2. Cloud KMS
+    /// documents that its secp256k1 keys sign in this lower-S form only; this keeps it so whatever the signer. Both
+    /// recover the same signer, each with its own `v`.
     /// @param s The signature's `s`, below `N`.
     /// @return The low `s`.
     function lowS(uint256 s) internal pure returns (uint256) {
