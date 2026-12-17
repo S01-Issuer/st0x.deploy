@@ -13,13 +13,14 @@ import {LibPendingBundles} from "../../src/lib/LibPendingBundles.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
+import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
 import {ProposePendingBundlesHarness} from "./ProposePendingBundlesHarness.sol";
 
 /// @title ProposePendingBundlesZerogTest
-/// @notice On 0G at a pinned block, before the nine migrations after the 0G orchestrator roles schedule, the combiner
-/// authors them from the repo's scripts in line order and combines them into one transaction at nonce 8 that
-/// reproduces a known `safeTxHash`. With that transaction in the queue file, only what the line declares after them
-/// is pending.
+/// @notice On 0G at a pinned block, before the nine migrations after the 0G orchestrator roles schedule, with the
+/// Safe's pinned added owners, the combiner authors them from the repo's scripts in line order and combines them into
+/// one transaction at nonce 8 that reproduces a known `safeTxHash`. With that transaction in the queue file, only what
+/// the line declares after them is pending.
 contract ProposePendingBundlesZerogTest is Test {
     /// A pinned 0G block at which the Safe's nonce is 8 and the line's head is the orchestrator roles schedule.
     uint256 internal constant ZEROG_BLOCK = 53_155_000;
@@ -90,6 +91,7 @@ contract ProposePendingBundlesZerogTest is Test {
 
     function setUp() public {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_BLOCK);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
     }
 
     function zerogSafe() internal pure returns (Safe) {

@@ -853,7 +853,7 @@ contract ProposePendingBundlesTest is Test {
     /// owner on a Safe without it authors and verifies; a queued addition of an owner off the pin is refused.
     function testAQueuedOwnerChangeIsCheckedAfterTheQueue() external {
         ProposePendingBundlesHarness script = harness("owner-queued", three(), noSlots(3), type(uint256).max);
-        address added = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7;
+        address added = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_8;
         vm.prank(address(sSafe));
         sSafe.removeOwner(address(1), added, LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_THRESHOLD);
         uint256 nonce = sSafe.nonce();
