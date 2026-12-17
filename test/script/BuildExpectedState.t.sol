@@ -80,7 +80,7 @@ string constant AUTHORISER_JSON = "AuthoriserJson(address address,bytes32 codeha
 string constant REGISTRY_DELEGATE_JSON =
     "RegistryDelegateJson(address account,address delegate,address registry,bool unscoped)";
 string constant BEACON_BINDING_JSON =
-    "BeaconBindingJson(address authority,bytes32 name,address registry,address value)";
+    "BeaconBindingJson(address authority,string label,bytes32 name,address registry,address value)";
 string constant V2_BEACON_JSON = "V2BeaconJson(address beacon,address implementation,address owner)";
 
 struct ExpectedToken {
@@ -191,6 +191,7 @@ struct ExpectedRegistryDelegate {
 
 struct ExpectedBeaconBinding {
     address authority;
+    string label;
     bytes32 name;
     address registry;
     address value;
@@ -891,6 +892,8 @@ contract BuildExpectedStateTest is Test {
         SupportedNetwork[] memory nets = networks();
         bytes32[3] memory beaconNames =
             [LibStoxConfig.RECEIPT_BEACON_NAME, LibStoxConfig.VAULT_BEACON_NAME, LibStoxConfig.WRAPPER_BEACON_NAME];
+        string[3] memory beaconLabels =
+            [LibStoxConfig.RECEIPT_BEACON_LABEL, LibStoxConfig.VAULT_BEACON_LABEL, LibStoxConfig.WRAPPER_BEACON_LABEL];
         for (uint256 c = 0; c < nets.length; c++) {
             ExpectedBeaconBinding[] memory rows = abi.decode(
                 vm.parseJsonTypeArray(json, string.concat(chain(nets[c]), ".beaconBindings"), BEACON_BINDING_JSON),
@@ -904,6 +907,7 @@ contract BuildExpectedStateTest is Test {
                 assertEq(rows[i].registry, CONFIG_REGISTRY_ADDRESS);
                 assertEq(rows[i].authority, LibRegistryAuthority.ROOT_AUTHORITY);
                 assertEq(rows[i].name, beaconNames[i]);
+                assertEq(rows[i].label, beaconLabels[i]);
                 (bytes memory bound,) =
                     LibConfigRegistry.resolve(LibRegistryAuthority.ROOT_AUTHORITY, beaconNames[i], keccak256("address"));
                 assertEq(rows[i].value, abi.decode(bound, (address)));
@@ -1104,11 +1108,12 @@ contract BuildExpectedStateTest is Test {
     }
 
     function beaconBindingFields() internal pure returns (string[] memory) {
-        string[] memory fields = new string[](4);
+        string[] memory fields = new string[](5);
         fields[0] = "registry";
         fields[1] = "authority";
         fields[2] = "name";
-        fields[3] = "value";
+        fields[3] = "label";
+        fields[4] = "value";
         return fields;
     }
 
