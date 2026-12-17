@@ -167,6 +167,15 @@ owners sign once per transaction instead of once per migration. Actions →
 With `propose` checked, the workflow also proposes the verified transactions to
 each chain's Safe from the `safe-proposer` environment.
 
+At the same time, its `declare` job adds the same verified transactions to
+`planned-safe-txs.json` (`script/declare-planned-safe-txs.sh`) and opens a pull
+request to `main`, so the S01 admin-events exporter treats their executions as
+planned. GitHub starts no workflow on a pull request a run's token opens: close
+and reopen it to run CI, which checks every hash. Owners sign the proposals at
+any time, and execute only after that pull request merged and the exporter
+publishes `admin_planned_safe_tx` for each transaction. The repository setting
+"Allow GitHub Actions to create and approve pull requests" must be on.
+
 One-time setup, before the first run with `propose` checked:
 
 - the `safe-proposer` environment, restricted to `main` with required reviewers
