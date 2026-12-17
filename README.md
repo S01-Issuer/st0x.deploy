@@ -173,8 +173,9 @@ transaction makes send a notice instead of a page.
    in that form, the Safe v1.4.1 code computes that `safeTxHash` from those
    fields at that Safe and chain, the Safe is the chain's token-owner Safe, no
    other entry takes the same nonce on that chain, a DELEGATECALL goes only to
-   MultiSendCallOnly v1.4.1, and no call to the Safe itself adds a module or a
-   guard, removes a module, changes the fallback handler or calls `setup`.
+   MultiSendCallOnly v1.4.1 with a `multiSend` payload of whole packed calls,
+   and no call to the Safe itself adds a module or a guard, removes a module,
+   changes the fallback handler or calls `setup`.
 3. Merge, and wait until the exporter publishes `admin_planned_safe_tx` for the
    entry. It reads `main` through GitHub's raw file cache, so this can take
    about 15 minutes.

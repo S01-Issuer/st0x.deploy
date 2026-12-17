@@ -45,6 +45,11 @@ error PlannedSafeTxDelegateCallTarget(uint256 index, address to);
 /// @param selector The refused function.
 error PlannedSafeTxBreaksLockdown(uint256 index, bytes4 selector);
 
+/// @notice An entry delegate-calls MultiSendCallOnly with a `multiSend` payload that is not whole packed calls: too
+/// short to decode, a call whose data runs past the end, or bytes left after the last call.
+/// @param index The entry.
+error PlannedSafeTxBundleMalformed(uint256 index);
+
 /// @notice An entry's `safeTxHash` is not the hash its Safe computes for its fields.
 /// @param index The entry.
 /// @param declared The declared hash.
@@ -133,6 +138,8 @@ contract PlannedSafeTxsTest is Test {
             return;
         }
         if (entry.data.length < 4 || bytes4(entry.data) != MultiSendCallOnly.multiSend.selector) return;
+        // The selector, the payload's offset and its length.
+        if (entry.data.length < 68) revert PlannedSafeTxBundleMalformed(i);
         bytes memory arguments = new bytes(entry.data.length - 4);
         for (uint256 k = 0; k < arguments.length; k++) {
             arguments[k] = entry.data[k + 4];
@@ -143,10 +150,12 @@ contract PlannedSafeTxsTest is Test {
         while (offset + 85 <= packed.length) {
             address to = address(bytes20(slice(packed, offset + 1, 20)));
             uint256 length = uint256(bytes32(slice(packed, offset + 53, 32)));
+            if (length > packed.length - offset - 85) revert PlannedSafeTxBundleMalformed(i);
             bytes memory data = slice(packed, offset + 85, length);
             if (to == entry.safe) refuseLockdownCall(i, data);
             offset += 85 + length;
         }
+        if (offset != packed.length) revert PlannedSafeTxBundleMalformed(i);
     }
 
     function refuseLockdownCall(uint256 i, bytes memory data) internal pure {
@@ -491,6 +500,83 @@ contract PlannedSafeTxsTest is Test {
         );
         bundle.safeTxHash = hashOf(bundle);
         assertEq(this.check(secondBad(bundle)), 2);
+    }
+
+    function testRefusesALockdownCallAfterACallWithData() external {
+        address safe = LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        bytes memory enable = abi.encodeCall(ModuleManager.enableModule, (address(0xbeef)));
+        bytes4 selector = ModuleManager.enableModule.selector;
+        bytes[2] memory firstData = [LibTestSafeOwnerAddition.zerogOwnerAdditionData(), bytes(hex"00")];
+        for (uint256 k = 0; k < firstData.length; k++) {
+            Entry memory bundle =
+                bundleOf(abi.encodePacked(packedCall(address(0xdead), firstData[k]), packedCall(safe, enable)));
+            vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBreaksLockdown.selector, 1, selector));
+            this.check(secondBad(bundle));
+        }
+    }
+
+    function testAcceptsABundleEndingInACallWithoutData() external {
+        address safe = LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        Entry memory bundle = bundleOf(
+            abi.encodePacked(
+                packedCall(safe, LibTestSafeOwnerAddition.zerogOwnerAdditionData()), packedCall(address(0xdead), "")
+            )
+        );
+        assertEq(this.check(secondBad(bundle)), 2);
+    }
+
+    function testAcceptsACallToMultiSendAsAPlainCall() external {
+        address safe = LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID);
+        Entry memory entry = nextNonce();
+        entry.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+        entry.data = abi.encodeCall(
+            MultiSendCallOnly.multiSend,
+            (packedCall(safe, abi.encodeCall(ModuleManager.enableModule, (address(0xbeef)))))
+        );
+        entry.safeTxHash = hashOf(entry);
+        assertEq(this.check(secondBad(entry)), 2);
+    }
+
+    function testRefusesAMalformedBundle() external {
+        Entry memory bare = nextNonce();
+        bare.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+        bare.operation = uint256(Enum.Operation.DelegateCall);
+        bare.data = abi.encodePacked(MultiSendCallOnly.multiSend.selector);
+        bare.safeTxHash = hashOf(bare);
+        vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBundleMalformed.selector, 1));
+        this.check(secondBad(bare));
+
+        bytes memory header = abi.encodePacked(uint8(0), address(0xdead), uint256(0), uint256(4));
+        bytes[2] memory payloads = [
+            abi.encodePacked(packedCall(address(0xdead), ""), header),
+            abi.encodePacked(packedCall(address(0xdead), ""), bytes3(0))
+        ];
+        for (uint256 k = 0; k < payloads.length; k++) {
+            string memory json = secondBad(bundleOf(payloads[k]));
+            vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBundleMalformed.selector, 1));
+            this.check(json);
+        }
+    }
+
+    function testRefusesAToNotChecksummed() external {
+        Entry memory entry = nextNonce();
+        entry.to = address(0xdEad000000000000000000000000000000000000);
+        entry.safeTxHash = hashOf(entry);
+        string memory to = vm.toString(entry.to);
+        string memory json =
+            vm.replace(toJson(entry), string.concat("\"to\":\"", to), string.concat("\"to\":\"", vm.toLowercase(to)));
+        vm.expectRevert(PlannedSafeTxsShape.selector);
+        this.check(string.concat("{\"version\":1,\"transactions\":[", json, "]}"));
+    }
+
+    /// @dev The 0G owner addition one nonce later, as a DELEGATECALL to MultiSendCallOnly over `payload`, with its own
+    /// hash.
+    function bundleOf(bytes memory payload) internal returns (Entry memory bundle) {
+        bundle = nextNonce();
+        bundle.to = LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY;
+        bundle.operation = uint256(Enum.Operation.DelegateCall);
+        bundle.data = abi.encodeCall(MultiSendCallOnly.multiSend, (payload));
+        bundle.safeTxHash = hashOf(bundle);
     }
 
     /// @dev One CALL of a `multiSend` payload.
