@@ -147,11 +147,22 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = summarize("partial", "zerog", dir("partial"));
         assertEq(result.exitCode, 0, string(result.stderr));
         string memory out = string(result.stdout);
-        assertTrue(vm.contains(out, vm.toString(FIRST)), out);
+        string memory table = string.concat(
+            "| Nonce | SafeTxHash | Gas estimate (budget 15099494) | Migrations |\n",
+            "| --- | --- | --- | --- |\n",
+            "| 9 | `",
+            vm.toString(FIRST),
+            "` | 1 | 20990101-a |\n",
+            "| 10 | `",
+            vm.toString(SECOND),
+            "` | 2 | 20990102-b |\n"
+        );
+        assertTrue(vm.contains(out, table), out);
         assertTrue(vm.contains(out, "Stopped at `script/20990103-c.s.sol`: 0x12345678"), out);
 
         prepare("pending-none", false);
         result = summarize("pending-none", "zerog", dir("pending-none"));
+        assertEq(result.exitCode, 0, string(result.stderr));
         assertTrue(vm.contains(string(result.stdout), "Nothing pending"), string(result.stdout));
         result = stopLine("pending-none");
         assertEq(result.exitCode, 0, string(result.stderr));
