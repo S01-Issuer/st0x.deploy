@@ -64,6 +64,14 @@ import {
     DEPENDENCY_HASHES as StoxReceipt_0_1_35_DEPENDENCY_HASHES
 } from "./0_1_35/StoxReceipt.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceipt_0_1_36_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceipt_0_1_36_BYTECODE_HASH,
+    CREATION_CODE as StoxReceipt_0_1_36_CREATION_CODE,
+    RUNTIME_CODE as StoxReceipt_0_1_36_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxReceipt_0_1_36_DEPENDENCY_HASHES
+} from "./0_1_36/StoxReceipt.sol";
+
 /// @title LibStoxReceiptReleased
 /// @notice Every frozen release of `StoxReceipt`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -85,7 +93,7 @@ library LibStoxReceiptReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](6);
+        DeploySuite[] memory suites = new DeploySuite[](7);
         suites[0] = DeploySuite({
             suite: "stox-receipt@0_1_1",
             creationCode: LazyBytes(creationCode, 0),
@@ -158,6 +166,18 @@ library LibStoxReceiptReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[6] = DeploySuite({
+            suite: "stox-receipt@0_1_36",
+            creationCode: LazyBytes(creationCode, 6),
+            storedDeployedAddress: StoxReceipt_0_1_36_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceipt_0_1_36_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 6),
+            artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
+            dependencies: LazyDependencies(dependencies, 6),
+            mechanismData: LazyBytes(mechanismData, 6),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -168,6 +188,7 @@ library LibStoxReceiptReleased {
         if (i == 3) return StoxReceipt_0_1_32_CREATION_CODE;
         if (i == 4) return StoxReceipt_0_1_34_CREATION_CODE;
         if (i == 5) return StoxReceipt_0_1_35_CREATION_CODE;
+        if (i == 6) return StoxReceipt_0_1_36_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -178,6 +199,7 @@ library LibStoxReceiptReleased {
         if (i == 3) return StoxReceipt_0_1_32_RUNTIME_CODE;
         if (i == 4) return StoxReceipt_0_1_34_RUNTIME_CODE;
         if (i == 5) return StoxReceipt_0_1_35_RUNTIME_CODE;
+        if (i == 6) return StoxReceipt_0_1_36_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -188,6 +210,7 @@ library LibStoxReceiptReleased {
         if (i == 3) return LibRainDeploy.decodedDependencies(StoxReceipt_0_1_32_DEPENDENCIES);
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_34_DEPENDENCY_HASHES);
         if (i == 5) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_35_DEPENDENCY_HASHES);
+        if (i == 6) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_36_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -198,6 +221,7 @@ library LibStoxReceiptReleased {
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

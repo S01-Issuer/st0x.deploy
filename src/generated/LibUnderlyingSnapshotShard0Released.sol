@@ -32,6 +32,14 @@ import {
     DEPENDENCY_HASHES as UnderlyingSnapshotShard0_0_1_35_DEPENDENCY_HASHES
 } from "./0_1_35/UnderlyingSnapshotShard0.sol";
 
+import {
+    DEPLOYED_ADDRESS as UnderlyingSnapshotShard0_0_1_36_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as UnderlyingSnapshotShard0_0_1_36_BYTECODE_HASH,
+    CREATION_CODE as UnderlyingSnapshotShard0_0_1_36_CREATION_CODE,
+    RUNTIME_CODE as UnderlyingSnapshotShard0_0_1_36_RUNTIME_CODE,
+    DEPENDENCY_HASHES as UnderlyingSnapshotShard0_0_1_36_DEPENDENCY_HASHES
+} from "./0_1_36/UnderlyingSnapshotShard0.sol";
+
 /// @title LibUnderlyingSnapshotShard0Released
 /// @notice Every frozen release of `UnderlyingSnapshotShard0`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -53,7 +61,7 @@ library LibUnderlyingSnapshotShard0Released {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](2);
+        DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = DeploySuite({
             suite: "stox-underlying-snapshot-shard-a@0_1_34",
             creationCode: LazyBytes(creationCode, 0),
@@ -78,30 +86,46 @@ library LibUnderlyingSnapshotShard0Released {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[2] = DeploySuite({
+            suite: "stox-underlying-snapshot-shard-a@0_1_36",
+            creationCode: LazyBytes(creationCode, 2),
+            storedDeployedAddress: UnderlyingSnapshotShard0_0_1_36_DEPLOYED_ADDRESS,
+            storedBytecodeHash: UnderlyingSnapshotShard0_0_1_36_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 2),
+            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotShard",
+            dependencies: LazyDependencies(dependencies, 2),
+            mechanismData: LazyBytes(mechanismData, 2),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
     function creationCode(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return UnderlyingSnapshotShard0_0_1_34_CREATION_CODE;
         if (i == 1) return UnderlyingSnapshotShard0_0_1_35_CREATION_CODE;
+        if (i == 2) return UnderlyingSnapshotShard0_0_1_36_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
     function runtimeCode(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return UnderlyingSnapshotShard0_0_1_34_RUNTIME_CODE;
         if (i == 1) return UnderlyingSnapshotShard0_0_1_35_RUNTIME_CODE;
+        if (i == 2) return UnderlyingSnapshotShard0_0_1_36_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
     function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {
         if (i == 0) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotShard0_0_1_34_DEPENDENCY_HASHES);
         if (i == 1) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotShard0_0_1_35_DEPENDENCY_HASHES);
+        if (i == 2) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotShard0_0_1_36_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
     function mechanismData(uint256 i) internal pure returns (bytes memory) {
         if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
