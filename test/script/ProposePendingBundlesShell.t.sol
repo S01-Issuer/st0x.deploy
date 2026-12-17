@@ -1228,18 +1228,30 @@ contract ProposePendingBundlesShellTest is Test {
         assertNothingGranted("other-key", false);
     }
 
-    /// A grant an approver denies, one that expires unapproved, one ended or withdrawn, a wait past the timeout and
-    /// a grant that cannot be read each stop the run, saying which, with nothing signed, no Safe API key read and
-    /// nothing proposed.
+    /// A grant an approver denies, one that expires unapproved, one ending, ended or withdrawn, a wait past the
+    /// timeout and a grant that cannot be read each stop the run, saying which, with nothing signed, no Safe API key
+    /// read and nothing proposed.
     function testAGrantThatDoesNotTurnActiveProposesNothing() external {
-        string[7] memory states = ["DENIED", "EXPIRED", "WITHDRAWN", "ENDED", "REVOKED", "ACTIVATION_FAILED", "PAUSED"];
-        string[7] memory messages = [
+        string[9] memory states = [
+            "DENIED",
+            "EXPIRED",
+            "WITHDRAWN",
+            "ENDED",
+            "REVOKED",
+            "ACTIVATION_FAILED",
+            "REVOKING",
+            "WITHDRAWING",
+            "PAUSED"
+        ];
+        string[9] memory messages = [
             "An approver denied the grant",
             "expired before an approver approved it",
             "was withdrawn: nothing proposed",
             "ended at its duration: nothing proposed",
             "An approver revoked the grant",
             "PAM could not activate the grant",
+            "is ending (REVOKING): nothing proposed",
+            "is ending (WITHDRAWING): nothing proposed",
             "a state this script does not know, PAUSED"
         ];
         for (uint256 i = 0; i < states.length; i++) {
