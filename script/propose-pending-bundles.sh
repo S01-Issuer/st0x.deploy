@@ -862,14 +862,14 @@ read_back() {
   return 1
 }
 
-# `record <k> <signature>` adds the summary's proposal <k> to
+# `record <k> <signature>` adds the checked summary's proposal <k> to
 # <dir>/proposals.json as `posting`. Each entry is what a watcher checks offline
 # that this proposer made the proposal: the chain, the Safe, the nonce, the
 # `safeTxHash`, the proposer and its signature of that hash, with the commit and
 # the run.
 record() {
   jq --argjson k "$1" --arg signature "$2" --arg proposer "${proposer}" \
-    --arg runUrl "${PROPOSAL_ORIGIN_URL:-}" --slurpfile summary "${summary}" '
+    --arg runUrl "${PROPOSAL_ORIGIN_URL:-}" --slurpfile summary "${checked}" '
     . + [$summary[0] | {
       chainId: .chainId, safe: .safe, nonce: .partNonces[$k], safeTxHash: .partSafeTxHashes[$k],
       proposer: $proposer, signature: $signature, commit: (.commit // null),
@@ -885,9 +885,9 @@ settle() {
   mv "${work}/proposals.json" "${proposals}"
 }
 
-# `field <name> <k>` prints the summary's <name>[k].
+# `field <name> <k>` prints the checked summary's <name>[k].
 field() {
-  jq -r --argjson k "$2" ".$1[\$k]" "${summary}"
+  jq -r --argjson k "$2" ".$1[\$k]" "${checked}"
 }
 
 # `unchanged` refuses unless the summary and part files in <dir> still have the
@@ -903,8 +903,12 @@ unchanged() {
 
 # Every proposal is signed, and its signature recovered to the proposer, before
 # the first POST, so the nonce and queue are read for the last time right
-# before it, as are the files.
+# before it, as are the files. The summary the proposals are built, recorded
+# and read back from is a copy taken between the two digest checks around
+# signing, so no read of it comes after the last check.
 unchanged
+checked="${work}/summary.json"
+cp "${summary}" "${checked}"
 zero=0x0000000000000000000000000000000000000000
 signatures=()
 for ((k = 0; k < parts; k++)); do
@@ -917,7 +921,7 @@ for ((k = 0; k < parts; k++)); do
   fi
   signatures+=("${signature}")
   # The proposal is the summary's fields that `checkProposal` checked, the Safe
-  # hashing them to the summary's hash, taken from the summary file itself: the
+  # hashing them to the summary's hash, taken from the checked copy itself: the
   # data never passes through a command argument, which Linux caps at 128 KiB.
   jq --argjson k "${k}" --arg signature "${signature}" --arg zero "${zero}" \
     --arg notes "ST0x pending migrations $((k + 1)) of ${parts}" --arg originUrl "${PROPOSAL_ORIGIN_URL:-}" '
@@ -927,7 +931,7 @@ for ((k = 0; k < parts; k++)); do
       refundReceiver: $zero, nonce: .partNonces[$k], signatures: [$signature], originName: "st0x.deploy",
       notes: $notes
     } + (if $originUrl == "" then {} else {originUrl: $originUrl} end)
-  ' "${summary}" >"${work}/proposal-${k}.json"
+  ' "${checked}" >"${work}/proposal-${k}.json"
 done
 unchanged
 read_live_queue "${dir}/safe-queue-post.json"
