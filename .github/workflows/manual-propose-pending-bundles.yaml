@@ -62,7 +62,8 @@ on:
 # one Privileged Access Manager grant at a time: it refuses a verification from
 # another attempt of the run, as "Re-run failed jobs" would reuse it; checks
 # every setting; downloads each chain's artifact, refuses unless its files have
-# the digest `verify` output, reads the queue again and checks the nonce, line
+# the digest `verify` output, reads the queue again (with the optional read-only
+# Safe API key, until it reads the key in Secret Manager) and checks the nonce, line
 # head and queue have not moved since authoring (`checkProposal`, which runs no
 # pending script); and only then signs in to Google Cloud, checks the KMS key's
 # address, requests one grant naming every chain and `safeTxHash` and waits for
@@ -454,6 +455,8 @@ jobs:
         env:
           AUTHORED: ${{ runner.temp }}/authored
           RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
+          # Optional: the script gives it to the queue reader only.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
         run: |
           set -euo pipefail
           FLAGS=()
@@ -467,7 +470,7 @@ jobs:
             DIR="out/pending-bundles/${CHAIN_ID}"
             cp -R "${AUTHORED}/pending-bundles-${NETWORK}/${CHAIN_ID}" "${DIR}"
             DIGEST=$(jq -r --arg key "digest-${NETWORK}" '.[$key]' <<<"${VERIFY_OUTPUTS}")
-            nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
+            SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
               --verified --expect-digest "${DIGEST}" --check-only "${NETWORK}" "${DIR}"
             CHAINS+=" ${NETWORK}:${DIR}"
           done
@@ -496,6 +499,9 @@ jobs:
       - name: Propose chain by chain
         env:
           RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
+          # Optional: for the queue read before the script reads the Safe API
+          # key from Secret Manager; it gives it to the queue reader only.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
         run: |
           set -euo pipefail
           FLAGS=()
@@ -507,7 +513,7 @@ jobs:
             NETWORK=${PAIR%%:*}
             DIR=${PAIR#*:}
             DIGEST=$(jq -r --arg key "digest-${NETWORK}" '.[$key]' <<<"${VERIFY_OUTPUTS}")
-            nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
+            SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
               --verified --expect-digest "${DIGEST}" --grant "${GRANT}" "${NETWORK}" "${DIR}"
           done
       # Also after a failure, to show what was proposed before it.

@@ -188,12 +188,13 @@ One-time setup, before the first run with `propose` checked:
 - a run withdraws the grant it requested when it ends, also when cancelled; if
   PAM refuses that, the next run refuses to start until an approver denies or
   revokes the grant or it expires at its duration;
-- the `author` and `verify` jobs read the queue without a key unless the
-  repository secret `SAFE_API_READ_KEY` is set. The first dry run confirms the
-  Safe services answer keyless reads from the CI runners. If it fails with
-  "Keyless read refused or rate-limited by the Safe Queue Service", add a
-  read-only Safe API key, not the one in Secret Manager, as the repository
-  secret `SAFE_API_READ_KEY`: both jobs pass it to `rainix-static safe-queue` as
+- the `author`, `verify` and `propose` jobs read the queue without a key unless
+  the repository secret `SAFE_API_READ_KEY` is set; `propose` reads it so only
+  until it reads the Safe API key from Secret Manager. The first dry run
+  confirms the Safe services answer keyless reads from the CI runners. If it
+  fails with "Keyless read refused or rate-limited by the Safe Queue Service",
+  add a read-only Safe API key, not the one in Secret Manager, as the repository
+  secret `SAFE_API_READ_KEY`: the jobs pass it to `rainix-static safe-queue` as
   `SAFE_API_KEY`, which the reader sends to the Safe Queue Service. A run by
   hand sets `SAFE_API_KEY` itself.
 
