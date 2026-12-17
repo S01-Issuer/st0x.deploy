@@ -5,12 +5,14 @@ pragma solidity =0.8.25;
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 
 import {ZerogOrchestratorRolesNotReady} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
+import {LibProposerSignature} from "../../src/lib/LibProposerSignature.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 
 /// @title ProposePendingBundlesShellTest
-/// @notice `script/propose-pending-bundles.sh` and `script/pending-bundles-summary.sh` against a stub Safe Queue Service
-/// and stub chain reads, with a throwaway proposer key: proposals go out in nonce order, signed over their hash by the
-/// proposer, only while the nonce, queue and delegation hold, and stop at the first the service refuses; the summary
+/// @notice `script/propose-pending-bundles.sh` and `script/pending-bundles-summary.sh` against a stub Safe Queue Service,
+/// stub chain reads and stand-ins for gcloud, Cloud KMS and Secret Manager that answer as Google does for a throwaway
+/// proposer key: proposals go out in nonce order, signed over their hash by the proposer, only once a grant is
+/// active and while the nonce, queue and delegation hold, and stop at the first the service refuses; the summary
 /// names each transaction, where authoring stopped, and the commands that check the transactions before signing.
 contract ProposePendingBundlesShellTest is Test {
     string internal constant ROOT = "out/test-propose-shell/";
@@ -18,6 +20,15 @@ contract ProposePendingBundlesShellTest is Test {
     bytes32 internal constant QUEUED = keccak256("queued at 8");
     bytes32 internal constant FIRST = keccak256("proposal at 9");
     bytes32 internal constant SECOND = keccak256("proposal at 10");
+    string internal constant KEY_VERSION =
+        "projects/st0x-test/locations/global/keyRings/safe/cryptoKeys/proposer/cryptoKeyVersions/1";
+    string internal constant ENTITLEMENT = "projects/st0x-test/locations/global/entitlements/safe-proposer";
+    string internal constant SECRET = "projects/st0x-test/secrets/safe-api-key";
+    /// The access token gcloud prints and the Safe API key in Secret Manager.
+    string internal constant TOKEN = "ya29.test-access-token";
+    string internal constant API_KEY = "test-safe-api-key";
+    /// The read-only key the queue reads before the grant get.
+    string internal constant READ_KEY = "test-read-key";
 
     Vm.Wallet internal sProposer;
     /// `GITHUB_ACTIONS` in the scripts' environment, empty outside a workflow run.
@@ -25,8 +36,17 @@ contract ProposePendingBundlesShellTest is Test {
     /// `PROPOSAL_ORIGIN_URL` in the scripts' environment, empty for none.
     string internal sOriginUrl;
 
+    /// `SAFE_PROPOSER_ADDRESS` in the scripts' environment, the proposer's unless a test sets another.
+    string internal sExpectedProposer;
+    /// `PAM_TIMEOUT_SECONDS` in the scripts' environment.
+    string internal sPamTimeout = "60";
+    /// A variable the scripts' environment sets to `sOverrideValue` instead, when not empty.
+    string internal sOverride;
+    string internal sOverrideValue;
+
     function setUp() public {
         sProposer = vm.createWallet("proposer");
+        sExpectedProposer = vm.toString(sProposer.addr);
     }
 
     function stub(string memory name) internal pure returns (string memory) {
@@ -145,48 +165,123 @@ contract ProposePendingBundlesShellTest is Test {
         vm.writeFile(string.concat(stub(name), "/delegates.json"), delegation(SAFE, "16661"));
         vm.writeFile(string.concat(stub(name), "/hash-9"), string.concat(vm.toString(FIRST), "\n"));
         vm.writeFile(string.concat(stub(name), "/hash-10"), string.concat(vm.toString(SECOND), "\n"));
+        vm.writeFile(string.concat(stub(name), "/token"), TOKEN);
+        vm.writeFile(string.concat(stub(name), "/safe-api-key"), API_KEY);
+        vm.writeFile(string.concat(stub(name), "/grant-states"), "APPROVAL_AWAITED\nACTIVE\n");
+        writeKms(name, sProposer);
+        writeKmsSignature(name, sProposer, FIRST, false);
+        writeKmsSignature(name, sProposer, SECOND, true);
     }
 
-    /// The scripts' environment, with the stand-in for `env` first on the PATH. The proposer key is not in it: only
-    /// `proposeWith` passes it, from a file, so no `env` argument holds it.
+    /// The KMS key version is `key`: its public key as KMS returns it, and as the combiner takes it.
+    function writeKms(string memory name, Vm.Wallet memory key) internal {
+        bytes memory publicKey =
+            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(key.publicKeyX), bytes32(key.publicKeyY));
+        vm.writeFile(
+            string.concat(stub(name), "/kms-public-key.json"),
+            string.concat(
+                '{"pem":"-----BEGIN PUBLIC KEY-----\\n',
+                vm.toBase64(publicKey),
+                '\\n-----END PUBLIC KEY-----\\n","algorithm":"EC_SIGN_SECP256K1_SHA256","name":"',
+                KEY_VERSION,
+                '","protectionLevel":"HSM"}'
+            )
+        );
+        vm.writeFile(string.concat(stub(name), "/public-key.hex"), vm.replace(vm.toString(publicKey), "0x", ""));
+        vm.writeFile(string.concat(stub(name), "/kms-address"), vm.toString(key.addr));
+    }
+
+    /// KMS signs `hash` with `key`: the DER it returns, with `s` in the upper half of the group order when `high`, and
+    /// the `r || s || v` the combiner makes of it.
+    function writeKmsSignature(string memory name, Vm.Wallet memory key, bytes32 hash, bool high) internal {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, hash);
+        bytes memory signature = der(r, high ? bytes32(LibProposerSignature.N - uint256(s)) : s);
+        string memory hex_ = vm.replace(vm.toString(hash), "0x", "");
+        vm.writeFile(string.concat(stub(name), "/kms-sig-", hex_, ".b64"), vm.toBase64(signature));
+        vm.writeFile(string.concat(stub(name), "/kms-sig-", hex_, ".der"), vm.replace(vm.toString(signature), "0x", ""));
+        vm.writeFile(string.concat(stub(name), "/sig-", hex_), vm.toString(abi.encodePacked(r, s, v)));
+    }
+
+    /// `r` and `s` as the DER ECDSA signature KMS returns: two minimal INTEGERs in a SEQUENCE.
+    function der(bytes32 r, bytes32 s) internal pure returns (bytes memory) {
+        bytes memory body = abi.encodePacked(derInteger(r), derInteger(s));
+        return abi.encodePacked(bytes1(0x30), uint8(body.length), body);
+    }
+
+    function derInteger(bytes32 value) internal pure returns (bytes memory) {
+        uint256 skip = 0;
+        while (skip < 31 && value[skip] == 0) {
+            skip++;
+        }
+        bool pad = uint8(value[skip]) >= 0x80;
+        bytes memory body = new bytes(32 - skip + (pad ? 1 : 0));
+        for (uint256 i = skip; i < 32; i++) {
+            body[i - skip + (pad ? 1 : 0)] = value[i];
+        }
+        return abi.encodePacked(bytes1(0x02), uint8(body.length), body);
+    }
+
+    /// The scripts' environment, with the stand-ins, the proposer's settings and Google
+    /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](13);
+        command = new string[](25);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
         command[3] = "FORGE=test/fixture/pending-bundles/forge.sh";
         command[4] = string.concat("STUB_DIR=", stub(name));
         command[5] = "SAFE_API_URL=https://queue.test";
-        command[6] =
-            string.concat("PATH=", vm.projectRoot(), "/test/fixture/pending-bundles/bin:", vm.envString("PATH"));
-        command[7] = "SAFE_API_KEY=test-key";
+        command[6] = string.concat("PATH=", vm.envString("PATH"));
+        command[7] = string.concat("SAFE_API_KEY=", READ_KEY);
         command[8] = "SAFE_CONFIG_URL=https://safe-config.test";
         command[9] = string.concat("GITHUB_ACTIONS=", sGithubActions);
         command[10] = "READ_BACK_DELAY=0";
         command[11] = string.concat("PROPOSAL_ORIGIN_URL=", sOriginUrl);
         command[12] = "RAINIX_STATIC=test/fixture/pending-bundles/rainix-static.sh";
+        command[13] = "GCLOUD=test/fixture/pending-bundles/gcloud.sh";
+        command[14] = string.concat("SAFE_PROPOSER_KMS_KEY=", KEY_VERSION);
+        command[15] = string.concat("SAFE_PROPOSER_PAM_ENTITLEMENT=", ENTITLEMENT);
+        command[16] = string.concat("SAFE_PROPOSER_ADDRESS=", sExpectedProposer);
+        command[17] = string.concat("SAFE_API_KEY_SECRET=", SECRET);
+        command[18] = "PAM_POLL_SECONDS=0";
+        command[19] = "GRANT_PROPAGATION_DELAY=0";
+        command[20] = "GOOGLE_APPLICATION_CREDENTIALS=gha-creds-test.json";
+        command[21] = "ACTIONS_ID_TOKEN_REQUEST_TOKEN=test-oidc-request";
+        command[22] = "ACTIONS_ID_TOKEN_REQUEST_URL=https://oidc.test";
+        command[23] = string.concat("PAM_TIMEOUT_SECONDS=", sPamTimeout);
+        // Empty: the default.
+        command[24] = "SAFE_PROPOSER_GRANT_SECONDS=";
+        if (bytes(sOverride).length > 0) {
+            for (uint256 i = 1; i < command.length; i++) {
+                if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
+                    command[i] = string.concat(sOverride, "=", sOverrideValue);
+                }
+            }
+        }
     }
 
     function propose(string memory name) internal returns (Vm.FfiResult memory) {
         return proposeWith(name, new string[](0));
     }
 
-    /// `propose` with `flags` before the arguments. The proposer key reaches the script's environment from a file
-    /// through a shell assignment, never as a command argument.
+    /// `propose` with `flags` before the arguments.
     function proposeWith(string memory name, string[] memory flags) internal returns (Vm.FfiResult memory) {
-        string memory keyFile = string.concat(stub(name), "/proposer-key");
-        vm.writeFile(keyFile, vm.toString(bytes32(sProposer.privateKey)));
+        return proposeTraced(name, flags, false);
+    }
+
+    /// `proposeWith`, run with `bash -x` when `traced`.
+    function proposeTraced(string memory name, string[] memory flags, bool traced)
+        internal
+        returns (Vm.FfiResult memory)
+    {
         string[] memory base = env(name);
-        string[] memory command = new string[](base.length + flags.length + 8);
+        string[] memory command = new string[](base.length + flags.length + 5);
         for (uint256 i = 0; i < base.length; i++) {
             command[i] = base[i];
         }
         uint256 at = base.length;
         command[at++] = "bash";
-        command[at++] = "-c";
-        command[at++] = 'PROPOSER_PRIVATE_KEY=$(<"$1") exec bash "${@:2}"';
-        command[at++] = "with-key";
-        command[at++] = keyFile;
+        command[at++] = traced ? "-x" : "--";
         command[at++] = "script/propose-pending-bundles.sh";
         for (uint256 i = 0; i < flags.length; i++) {
             command[at++] = flags[i];
@@ -265,9 +360,10 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(vm.parseJsonString(vm.readFile(path), ".originUrl"), "https://github.test/runs/1", "originUrl");
     }
 
-    /// `verify` and then `checkProposal` run before anything touches the proposer key, with the live queue and
-    /// without either key in their environment; when either fails, the key is never used and nothing is proposed.
-    function testVerifyAndCheckProposalRunBeforeTheKey() external {
+    /// `verify` and then `checkProposal` run before anything reaches Google, with the live queue and without the
+    /// Google credentials or a Safe API key in their environment; when either fails, nothing reaches Google and
+    /// nothing is proposed.
+    function testVerifyAndCheckProposalRunBeforeGoogle() external {
         prepare("checks", true);
         Vm.FfiResult memory result = propose("checks");
         assertEq(result.exitCode, 0, string(result.stderr));
@@ -276,9 +372,10 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(afterVerify.length, 2, "verify once");
         string[] memory afterCheck = vm.split(afterVerify[1], "checkProposal(string)");
         assertEq(afterCheck.length, 2, "checkProposal once, after verify");
-        assertFalse(vm.contains(afterVerify[0], "proposer()"), "the key is not used before verify");
-        assertFalse(vm.contains(afterCheck[0], "proposer()"), "nor before checkProposal");
-        assertTrue(vm.contains(afterCheck[1], "proposer()"), "but after both");
+        assertFalse(vm.contains(afterVerify[0], "gcloud "), "nothing from Google before verify");
+        assertFalse(vm.contains(afterCheck[0], "gcloud "), "nor before checkProposal");
+        assertFalse(vm.contains(afterCheck[0], "googleapis"), "no Google API call either");
+        assertTrue(vm.contains(afterCheck[1], "gcloud auth print-access-token"), "but after both");
 
         string[2] memory names = ["verify", "checkProposal"];
         for (uint256 i = 0; i < names.length; i++) {
@@ -286,49 +383,71 @@ contract ProposePendingBundlesShellTest is Test {
             vm.writeFile(string.concat(stub("checks"), "/forge-", names[i], "-status"), "1");
             result = propose("checks");
             assertEq(result.exitCode, 1, names[i]);
-            assertFalse(
-                vm.contains(vm.readFile(string.concat(stub("checks"), "/argv.log")), "proposer()"), "the key unused"
-            );
+            argv = vm.readFile(string.concat(stub("checks"), "/argv.log"));
+            assertFalse(vm.contains(argv, "gcloud "), "nothing from Google");
+            assertFalse(vm.contains(argv, "googleapis"), "no Google API call");
             assertFalse(posted("checks", 0), "nothing proposed");
         }
     }
 
-    /// The proposer key reaches no command line, no output and no request: the stand-ins for cast, forge and `env`
-    /// log their arguments, and the key's hex is in none of them. The forge runs that hold it get no `SAFE_API_KEY`:
-    /// the stand-in for forge fails if one does.
-    function testTheProposerKeyReachesNoCommandLine() external {
+    /// Reverts if `secret` is in any file under `name`'s stub directory or its record, or in `result`'s output.
+    function assertNowhere(string memory name, Vm.FfiResult memory result, string memory secret) internal {
+        string[3] memory files = ["/argv.log", "/requests.log", "/queue-reads.log"];
+        for (uint256 i = 0; i < files.length; i++) {
+            assertFalse(vm.contains(vm.readFile(string.concat(stub(name), files[i])), secret), files[i]);
+        }
+        assertFalse(vm.contains(string(result.stdout), secret), "not in the output");
+        assertFalse(vm.contains(string(result.stderr), secret), "not in the error output");
+        assertFalse(vm.contains(proposals(name), secret), "not in the record");
+        Vm.FfiResult memory summary = summarize(name, "zerog", dir(name));
+        assertFalse(vm.contains(string(summary.stdout), secret), "not in the job summary");
+    }
+
+    /// The access token and the Safe API key reach no command line, no request URL, no output, no record and no job
+    /// summary, also under `bash -x`: the stand-ins log their arguments and the requests, and neither is in any.
+    /// Forge and the queue reader never get the Google credentials: their stand-ins fail if they do.
+    function testTheTokenAndTheApiKeyReachNoArgumentOrOutput() external {
         prepare("argv", true);
         Vm.FfiResult memory result = propose("argv");
         assertEq(result.exitCode, 0, string(result.stderr));
-        string memory key = vm.replace(vm.toString(bytes32(sProposer.privateKey)), "0x", "");
-        string memory argv = vm.toLowercase(vm.readFile(string.concat(stub("argv"), "/argv.log")));
-        assertFalse(vm.contains(argv, key), "not in any argv");
-        assertFalse(vm.contains(vm.readFile(string.concat(stub("argv"), "/requests.log")), key), "not in a request");
-        assertFalse(vm.contains(vm.toLowercase(string(result.stdout)), key), "not in the output");
-        assertFalse(vm.contains(vm.toLowercase(string(result.stderr)), key), "not in the error output");
+        assertNowhere("argv", result, TOKEN);
+        assertNowhere("argv", result, API_KEY);
         assertSignedBy(vm.readFile(string.concat(stub("argv"), "/posted-0.json")), FIRST);
+
+        prepare("traced", true);
+        result = proposeTraced("traced", new string[](0), true);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertNowhere("traced", result, TOKEN);
+        assertNowhere("traced", result, API_KEY);
+        assertTrue(posted("traced", 1), "both proposed");
     }
 
-    /// `SAFE_API_KEY` goes with every request to the Safe Queue Service and to every queue read, which reads the Safe
-    /// named in the summary.
-    function testTheApiKeyGoesToTheQueueServiceAndTheQueueReads() external {
+    /// The access token goes with every Google call and nowhere else; the Safe API key from Secret Manager goes with
+    /// every request to the Safe Queue Service and with the queue read before the first POST. The queue reads before
+    /// the grant get the read-only key, and every read is of the Safe named in the summary.
+    function testEachKeyGoesOnlyWhereItBelongs() external {
         prepare("auth", true);
         Vm.FfiResult memory result = propose("auth");
         assertEq(result.exitCode, 0, string(result.stderr));
         string[] memory requests = vm.split(vm.readFile(string.concat(stub("auth"), "/requests.log")), "\n");
-        uint256 sent = 0;
+        uint256 toSafe = 0;
+        uint256 toGoogle = 0;
         for (uint256 i = 0; i < requests.length; i++) {
-            if (bytes(requests[i]).length == 0) continue;
-            assertTrue(vm.contains(requests[i], " https://queue.test/"), requests[i]);
-            assertTrue(vm.contains(requests[i], " auth"), requests[i]);
-            sent++;
+            if (bytes(requests[i]).length == 0 || vm.contains(requests[i], "SIGN ")) continue;
+            bool safeService = vm.contains(requests[i], " https://queue.test/");
+            bool google = vm.contains(requests[i], ".googleapis.com/");
+            assertTrue(safeService || google, requests[i]);
+            assertTrue(vm.contains(requests[i], safeService ? " auth" : " google"), requests[i]);
+            if (safeService) toSafe++;
+            else toGoogle++;
         }
-        assertGt(sent, 0, "requests to the Queue Service");
+        assertGt(toSafe, 0, "requests to the Queue Service");
+        assertEq(toGoogle, 4, "the public key, the secret and two signatures");
         string[] memory reads = vm.split(vm.readFile(string.concat(stub("auth"), "/queue-reads.log")), "\n");
         assertEq(reads.length, 4, "three queue reads");
-        for (uint256 i = 0; i < 3; i++) {
-            assertEq(reads[i], string.concat("safe-queue ", vm.toString(SAFE), " key"), reads[i]);
-        }
+        assertEq(reads[0], string.concat("safe-queue ", vm.toString(SAFE), " read-key"), reads[0]);
+        assertEq(reads[1], string.concat("safe-queue ", vm.toString(SAFE), " read-key"), reads[1]);
+        assertEq(reads[2], string.concat("safe-queue ", vm.toString(SAFE), " api-key"), reads[2]);
     }
 
     /// A queue the reader refuses proposes nothing.
@@ -446,12 +565,15 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
         assertEq(
-            vm.split(vm.readFile(string.concat(stub("before-post"), "/argv.log")), "proposerSignature(bytes32)").length,
+            vm.split(
+                vm.readFile(string.concat(stub("before-post"), "/argv.log")), "proposerSignature(bytes32,bytes,address)"
+            )
+            .length,
             3,
             "both signed first"
         );
         string memory requests = vm.readFile(string.concat(stub("before-post"), "/requests.log"));
-        assertFalse(vm.contains(requests, "POST "), "no POST");
+        assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
         string memory reads = vm.readFile(string.concat(stub("before-post"), "/queue-reads.log"));
         assertEq(vm.split(reads, "safe-queue ").length, 4, "the queue read last before the POST");
     }
@@ -526,7 +648,7 @@ contract ProposePendingBundlesShellTest is Test {
         string memory argv = vm.readFile(string.concat(stub("split"), "/argv.log"));
         assertTrue(vm.contains(argv, "verify(string)"), "verify ran");
         assertFalse(vm.contains(argv, "checkProposal(string)"), "nothing after it");
-        assertFalse(vm.contains(argv, "proposer()"), "no key");
+        assertFalse(vm.contains(argv, "gcloud "), "nothing from Google");
         assertFalse(posted("split", 0), "nothing proposed");
 
         vm.removeFile(string.concat(stub("split"), "/argv.log"));
@@ -614,7 +736,7 @@ contract ProposePendingBundlesShellTest is Test {
             Vm.FfiResult memory result = proposeWith("digest", verified(digest));
             assertEq(result.exitCode, 1, files[i]);
             assertTrue(vm.contains(string(result.stderr), "not the ones verified"), string(result.stderr));
-            assertFalse(vm.exists(string.concat(stub("digest"), "/argv.log")), "no check and no key");
+            assertFalse(vm.exists(string.concat(stub("digest"), "/argv.log")), "no check and nothing from Google");
             assertFalse(posted("digest", 0), "nothing proposed");
         }
 
@@ -681,7 +803,7 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = propose("refused");
         assertEq(result.exitCode, 1, "refused");
         string memory log = vm.readFile(string.concat(stub("refused"), "/requests.log"));
-        assertEq(vm.split(log, "POST ").length, 2, "one POST");
+        assertEq(vm.split(log, "POST https://queue.test/").length, 2, "one POST");
         assertFalse(posted("refused", 0), "nothing kept");
         assertTrue(vm.contains(string(result.stderr), "HTTP 422"), string(result.stderr));
         assertTrue(vm.contains(string(result.stderr), "refused, not proposed"), string(result.stderr));
@@ -737,7 +859,11 @@ contract ProposePendingBundlesShellTest is Test {
             vm.contains(string(result.stderr), "state unknown, check the queue before rerunning"), string(result.stderr)
         );
         assertEq(vm.parseJsonString(proposals("lost"), "[0].state"), "unknown", "unknown");
-        assertEq(vm.split(vm.readFile(string.concat(stub("lost"), "/requests.log")), "POST ").length, 2, "one POST");
+        assertEq(
+            vm.split(vm.readFile(string.concat(stub("lost"), "/requests.log")), "POST https://queue.test/").length,
+            2,
+            "one POST"
+        );
     }
 
     /// A summary without a `partNonces` array is malformed, not one with nothing to propose: proposing and the
@@ -999,5 +1125,403 @@ contract ProposePendingBundlesShellTest is Test {
             ),
             out
         );
+    }
+
+    /// Each proposal's record holds what a watcher needs to check offline that the proposer made it: the chain, the
+    /// Safe, the nonce, the hash, the proposer and its signature, which recovers the proposer from the hash, with the
+    /// commit and the run; the job summary shows them.
+    function testTheRecordHoldsWhatAWatcherChecks() external {
+        prepare("record", true);
+        string memory path = string.concat(dir("record"), "/summary.json");
+        string memory commit = "0123456789abcdef0123456789abcdef01234567";
+        vm.writeFile(
+            path, vm.replace(vm.readFile(path), '{"chainId"', string.concat('{"commit":"', commit, '","chainId"'))
+        );
+        sOriginUrl = "https://github.test/runs/7";
+        Vm.FfiResult memory result = propose("record");
+        sOriginUrl = "";
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory record = proposals("record");
+        bytes32[2] memory hashes = [FIRST, SECOND];
+        for (uint256 k = 0; k < 2; k++) {
+            string memory at = string.concat("[", vm.toString(k), "]");
+            assertEq(vm.parseJsonUint(record, string.concat(at, ".chainId")), 16661, "chain");
+            assertEq(vm.parseJsonAddress(record, string.concat(at, ".safe")), SAFE, "Safe");
+            assertEq(vm.parseJsonUint(record, string.concat(at, ".nonce")), 9 + k, "nonce");
+            assertEq(vm.parseJsonBytes32(record, string.concat(at, ".safeTxHash")), hashes[k], "hash");
+            assertEq(vm.parseJsonAddress(record, string.concat(at, ".proposer")), sProposer.addr, "proposer");
+            assertEq(vm.parseJsonString(record, string.concat(at, ".commit")), commit, "commit");
+            assertEq(vm.parseJsonString(record, string.concat(at, ".runUrl")), "https://github.test/runs/7", "run");
+            bytes memory signature = vm.parseJsonBytes(record, string.concat(at, ".signature"));
+            assertEq(recovered(hashes[k], signature), sProposer.addr, "the signature recovers the proposer");
+        }
+        string memory summaryOut = string(summarize("record", "zerog", dir("record")).stdout);
+        assertTrue(vm.contains(summaryOut, vm.toString(sProposer.addr)), summaryOut);
+        assertTrue(vm.contains(summaryOut, vm.parseJsonString(record, "[1].signature")), summaryOut);
+        assertTrue(vm.contains(summaryOut, "https://github.test/runs/7"), summaryOut);
+    }
+
+    function recovered(bytes32 hash, bytes memory signature) internal pure returns (address) {
+        assertEq(signature.length, 65, "r, s and v");
+        bytes32 r;
+        bytes32 s;
+        assembly ("memory-safe") {
+            r := mload(add(signature, 0x20))
+            s := mload(add(signature, 0x40))
+        }
+        assertLe(uint256(s), LibProposerSignature.N / 2, "low s");
+        return ecrecover(hash, uint8(signature[64]), r, s);
+    }
+
+    /// Reverts unless `name`'s run asked for no grant, had nothing signed, read no Safe API key and proposed nothing.
+    function assertNothingGranted(string memory name, bool requested) internal view {
+        string memory argv = vm.readFile(string.concat(stub(name), "/argv.log"));
+        assertEq(vm.contains(argv, "gcloud pam grants create"), requested, "a grant requested");
+        string memory requests = vm.exists(string.concat(stub(name), "/requests.log"))
+            ? vm.readFile(string.concat(stub(name), "/requests.log"))
+            : "";
+        assertFalse(vm.contains(requests, "SIGN "), "nothing signed");
+        assertFalse(vm.contains(requests, "secretmanager"), "no Safe API key read");
+        assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
+        assertFalse(posted(name, 0), "nothing proposed");
+    }
+
+    /// A KMS key version whose address is not `SAFE_PROPOSER_ADDRESS`, or that is not a secp256k1 signing key, or
+    /// whose public key cannot be read, stops the run before any grant is asked for.
+    function testAnotherKeyRequestsNoGrant() external {
+        prepare("other-key", true);
+        sExpectedProposer = vm.toString(vm.createWallet("expected").addr);
+        Vm.FfiResult memory result = propose("other-key");
+        sExpectedProposer = vm.toString(sProposer.addr);
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "address is not SAFE_PROPOSER_ADDRESS"), string(result.stderr));
+        assertNothingGranted("other-key", false);
+
+        prepare("other-key", true);
+        string memory path = string.concat(stub("other-key"), "/kms-public-key.json");
+        vm.writeFile(path, vm.replace(vm.readFile(path), "EC_SIGN_SECP256K1_SHA256", "EC_SIGN_P256_SHA256"));
+        result = propose("other-key");
+        assertEq(result.exitCode, 1, "another algorithm");
+        assertTrue(vm.contains(string(result.stderr), "EC_SIGN_SECP256K1_SHA256 public key"), string(result.stderr));
+        assertNothingGranted("other-key", false);
+
+        prepare("other-key", true);
+        vm.writeFile(string.concat(stub("other-key"), "/kms-public-key-status"), "403");
+        result = propose("other-key");
+        assertEq(result.exitCode, 1, "unreadable");
+        assertTrue(vm.contains(string(result.stderr), "(HTTP 403)"), string(result.stderr));
+        assertNothingGranted("other-key", false);
+
+        prepare("other-key", true);
+        vm.writeFile(string.concat(stub("other-key"), "/token-exit"), "");
+        result = propose("other-key");
+        assertEq(result.exitCode, 1, "not signed in");
+        assertTrue(vm.contains(string(result.stderr), "Could not get a Google access token"), string(result.stderr));
+        assertNothingGranted("other-key", false);
+    }
+
+    /// A grant an approver denies, one that expires unapproved, one ended or withdrawn, a wait past the timeout and
+    /// a grant that cannot be read each stop the run, saying which, with nothing signed, no Safe API key read and
+    /// nothing proposed.
+    function testAGrantThatDoesNotTurnActiveProposesNothing() external {
+        string[7] memory states = ["DENIED", "EXPIRED", "WITHDRAWN", "ENDED", "REVOKED", "ACTIVATION_FAILED", "PAUSED"];
+        string[7] memory messages = [
+            "An approver denied the grant",
+            "expired before an approver approved it",
+            "was withdrawn: nothing proposed",
+            "ended at its duration: nothing proposed",
+            "An approver revoked the grant",
+            "PAM could not activate the grant",
+            "a state this script does not know, PAUSED"
+        ];
+        for (uint256 i = 0; i < states.length; i++) {
+            prepare("grant", true);
+            vm.writeFile(
+                string.concat(stub("grant"), "/grant-states"), string.concat("APPROVAL_AWAITED\n", states[i], "\n")
+            );
+            Vm.FfiResult memory result = propose("grant");
+            assertEq(result.exitCode, 1, states[i]);
+            assertTrue(vm.contains(string(result.stderr), messages[i]), string(result.stderr));
+            assertNothingGranted("grant", true);
+        }
+
+        prepare("grant", true);
+        vm.writeFile(string.concat(stub("grant"), "/grant-states"), "APPROVAL_AWAITED\n");
+        sPamTimeout = "0";
+        Vm.FfiResult memory timedOut = propose("grant");
+        sPamTimeout = "60";
+        assertEq(timedOut.exitCode, 1, "timed out");
+        assertTrue(vm.contains(string(timedOut.stderr), "No approval of the grant"), string(timedOut.stderr));
+        assertTrue(
+            vm.contains(string(timedOut.stderr), "an approver denies it before the next run"), string(timedOut.stderr)
+        );
+        assertNothingGranted("grant", true);
+
+        prepare("grant", true);
+        vm.writeFile(string.concat(stub("grant"), "/grant-describe-exit"), "");
+        Vm.FfiResult memory unread = propose("grant");
+        assertEq(unread.exitCode, 1, "unreadable");
+        assertTrue(vm.contains(string(unread.stderr), "10 times in a row"), string(unread.stderr));
+        assertNothingGranted("grant", true);
+    }
+
+    /// The grant is asked for with the entitlement for 30 minutes, the default, and its justification names the network, the
+    /// chain, the Safe, the proposer, the commit, the run and each transaction's nonce and hash.
+    function testTheGrantJustificationNamesTheRun() external {
+        prepare("justify", true);
+        string memory path = string.concat(dir("justify"), "/summary.json");
+        string memory commit = "0123456789abcdef0123456789abcdef01234567";
+        vm.writeFile(
+            path, vm.replace(vm.readFile(path), '{"chainId"', string.concat('{"commit":"', commit, '","chainId"'))
+        );
+        sOriginUrl = "https://github.test/runs/7";
+        Vm.FfiResult memory result = propose("justify");
+        sOriginUrl = "";
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory argv = vm.readFile(string.concat(stub("justify"), "/argv.log"));
+        assertTrue(
+            vm.contains(
+                argv,
+                string.concat("gcloud pam grants create --entitlement=", ENTITLEMENT, " --requested-duration=1800s")
+            ),
+            argv
+        );
+        string memory justification = vm.readFile(string.concat(stub("justify"), "/justification"));
+        string[8] memory named = [
+            "stub-rpc (chain 16661), Safe",
+            vm.toString(SAFE),
+            vm.toString(sProposer.addr),
+            string.concat("Commit: ", commit),
+            "Run: https://github.test/runs/7",
+            string.concat("nonce 9: ", vm.toString(FIRST)),
+            string.concat("nonce 10: ", vm.toString(SECOND)),
+            "propose Safe transactions, signed by proposer"
+        ];
+        for (uint256 i = 0; i < named.length; i++) {
+            assertTrue(vm.contains(justification, named[i]), named[i]);
+        }
+    }
+
+    /// A setting that is missing or malformed stops the run before anything is read, naming it.
+    function testAMissingSettingProposesNothing() external {
+        string[4] memory names =
+            ["SAFE_PROPOSER_KMS_KEY", "SAFE_PROPOSER_PAM_ENTITLEMENT", "SAFE_PROPOSER_ADDRESS", "SAFE_API_KEY_SECRET"];
+        for (uint256 i = 0; i < names.length; i++) {
+            prepare("settings", true);
+            sOverride = names[i];
+            sOverrideValue = "";
+            Vm.FfiResult memory missing = propose("settings");
+            sOverrideValue = "projects/x";
+            Vm.FfiResult memory malformed = propose("settings");
+            sOverride = "";
+            assertEq(missing.exitCode, 1, names[i]);
+            assertTrue(
+                vm.contains(string(missing.stderr), string.concat(names[i], " is not set")), string(missing.stderr)
+            );
+            assertEq(malformed.exitCode, 1, names[i]);
+            assertTrue(
+                vm.contains(string(malformed.stderr), string.concat(names[i], " is not ")), string(malformed.stderr)
+            );
+            assertFalse(vm.exists(string.concat(stub("settings"), "/argv.log")), "nothing run");
+            assertFalse(vm.exists(string.concat(stub("settings"), "/requests.log")), "nothing requested");
+        }
+    }
+
+    /// A KMS signature the combiner does not recover to the proposer stops the run before the first POST: every
+    /// transaction is signed and recovered first.
+    function testASignatureThatDoesNotRecoverProposesNothing() external {
+        prepare("unrecovered", true);
+        string memory hex_ = vm.replace(vm.toString(SECOND), "0x", "");
+        vm.writeFile(string.concat(stub("unrecovered"), "/kms-sig-", hex_, ".der"), "00");
+        Vm.FfiResult memory result = propose("unrecovered");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "does not recover the proposer"), string(result.stderr));
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("unrecovered"), "/requests.log")), "POST https://queue.test/"),
+            "no POST"
+        );
+        assertFalse(posted("unrecovered", 0), "nothing proposed");
+    }
+
+    /// With the real combiner turning what KMS returns into signatures, a low-s and a high-s DER signature both
+    /// become `r || s || v` that recover the proposer from the hash.
+    function testTheCombinerTurnsKmsSignaturesIntoSafeSignatures() external {
+        prepare("real", true);
+        vm.writeFile(string.concat(stub("real"), "/real-forge"), "");
+        Vm.FfiResult memory result = propose("real");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertSignedBy(vm.readFile(string.concat(stub("real"), "/posted-0.json")), FIRST);
+        assertSignedBy(vm.readFile(string.concat(stub("real"), "/posted-1.json")), SECOND);
+        assertEq(
+            vm.parseJsonBytes(vm.readFile(string.concat(stub("real"), "/posted-1.json")), ".signatures[0]"),
+            vm.parseBytes(vm.readFile(string.concat(stub("real"), "/sig-", vm.replace(vm.toString(SECOND), "0x", "")))),
+            "the low-s form of the high-s DER"
+        );
+    }
+
+    /// A grant of the entitlement already open, approved or awaiting approval, stops the run before it asks for
+    /// another, naming it and what the operator does.
+    function testAnOpenGrantIsNamedWithWhatToDo() external {
+        string[2] memory states = ["APPROVAL_AWAITED", "ACTIVE"];
+        for (uint256 i = 0; i < states.length; i++) {
+            prepare("open", true);
+            vm.writeFile(
+                string.concat(stub("open"), "/open-grants"),
+                string.concat(ENTITLEMENT, "/grants/earlier\tENDED\n", ENTITLEMENT, "/grants/open\t", states[i], "\n")
+            );
+            Vm.FfiResult memory result = propose("open");
+            assertEq(result.exitCode, 1, states[i]);
+            assertTrue(
+                vm.contains(
+                    string(result.stderr),
+                    string.concat("already open: ", ENTITLEMENT, "/grants/open (", states[i], ")")
+                ),
+                string(result.stderr)
+            );
+            assertTrue(vm.contains(string(result.stderr), "then dispatch again"), string(result.stderr));
+            assertNothingGranted("open", false);
+        }
+    }
+
+    /// `name`'s run with `args` after the script, as the workflow's proposing job runs it.
+    function proposeArgs(string memory name, string[] memory args) internal returns (Vm.FfiResult memory) {
+        string[] memory base = env(name);
+        base[7] = "SAFE_API_KEY=";
+        string[] memory command = new string[](base.length + 2 + args.length);
+        for (uint256 i = 0; i < base.length; i++) {
+            command[i] = base[i];
+        }
+        command[base.length] = "bash";
+        command[base.length + 1] = "script/propose-pending-bundles.sh";
+        for (uint256 i = 0; i < args.length; i++) {
+            command[base.length + 2 + i] = args[i];
+        }
+        return vm.tryFfi(command);
+    }
+
+    /// `--verified --expect-digest` the digest of `name`'s directory, then `extra`, then the network and directory.
+    function verifiedArgs(string memory name, string[] memory extra) internal returns (string[] memory args) {
+        string memory digest = digestOf(verifyOnly(name));
+        args = new string[](5 + extra.length);
+        args[0] = "--verified";
+        args[1] = "--expect-digest";
+        args[2] = digest;
+        for (uint256 i = 0; i < extra.length; i++) {
+            args[3 + i] = extra[i];
+        }
+        args[3 + extra.length] = "stub-rpc";
+        args[4 + extra.length] = dir(name);
+    }
+
+    /// A run over several chains asks for one grant: `--check-only` checks a chain with nothing from Google,
+    /// `--request-grant` asks once for every chain given, naming each chain's Safe and hashes, and `--grant` proposes
+    /// each chain under that grant without asking for another.
+    function testOneGrantServesEveryChain() external {
+        prepare("chain-a", true);
+        prepare("chain-b", true);
+        string[] memory checkOnly = new string[](1);
+        checkOnly[0] = "--check-only";
+        Vm.FfiResult memory result = proposeArgs("chain-a", verifiedArgs("chain-a", checkOnly));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory argv = vm.readFile(string.concat(stub("chain-a"), "/argv.log"));
+        assertTrue(vm.contains(argv, "checkProposal(string)"), "checked");
+        assertFalse(vm.contains(argv, "gcloud "), "nothing from Google");
+        assertFalse(vm.exists(string.concat(dir("chain-a"), "/proposals.json")), "nothing recorded");
+
+        string[] memory request = new string[](3);
+        request[0] = "--request-grant";
+        request[1] = string.concat("zerog:", dir("chain-a"));
+        request[2] = string.concat("base:", dir("chain-b"));
+        result = proposeArgs("chain-a", request);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory grant = string.concat(ENTITLEMENT, "/grants/run-1");
+        assertTrue(vm.contains(string(result.stdout), string.concat("Grant: ", grant)), string(result.stdout));
+        string memory justification = vm.readFile(string.concat(stub("chain-a"), "/justification"));
+        assertTrue(
+            vm.contains(justification, string.concat("zerog (chain 16661), Safe ", vm.toString(SAFE))), justification
+        );
+        assertTrue(
+            vm.contains(justification, string.concat("base (chain 16661), Safe ", vm.toString(SAFE))), justification
+        );
+        assertEq(vm.split(justification, string.concat("nonce 9: ", vm.toString(FIRST))).length, 3, justification);
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("chain-a"), "/requests.log")), "SIGN "), "nothing signed"
+        );
+
+        string[] memory withGrant = new string[](2);
+        withGrant[0] = "--grant";
+        withGrant[1] = grant;
+        string[2] memory names = ["chain-a", "chain-b"];
+        for (uint256 i = 0; i < names.length; i++) {
+            string memory log = string.concat(stub(names[i]), "/argv.log");
+            if (vm.exists(log)) vm.removeFile(log);
+            // The grant the run asked for is active by now, seen from each chain.
+            vm.writeFile(string.concat(stub(names[i]), "/grant-states"), "ACTIVE\n");
+            result = proposeArgs(names[i], verifiedArgs(names[i], withGrant));
+            assertEq(result.exitCode, 0, string(result.stderr));
+            argv = vm.readFile(string.concat(stub(names[i]), "/argv.log"));
+            assertFalse(vm.contains(argv, "gcloud pam grants create"), "no grant of its own");
+            assertTrue(vm.contains(argv, string.concat("gcloud pam grants describe ", grant)), "the grant checked");
+            assertSignedBy(vm.readFile(string.concat(stub(names[i]), "/posted-1.json")), SECOND);
+        }
+    }
+
+    /// `--grant` with a grant that is not active, or not of the entitlement, proposes nothing.
+    function testAGrantGivenThatIsNotActiveProposesNothing() external {
+        string[] memory withGrant = new string[](2);
+        withGrant[0] = "--grant";
+        withGrant[1] = string.concat(ENTITLEMENT, "/grants/run-1");
+        prepare("given", true);
+        vm.writeFile(string.concat(stub("given"), "/grant-states"), "ENDED\n");
+        Vm.FfiResult memory result = proposeArgs("given", verifiedArgs("given", withGrant));
+        assertEq(result.exitCode, 1, "ended");
+        assertTrue(vm.contains(string(result.stderr), "is ENDED, not active"), string(result.stderr));
+        assertNothingGranted("given", false);
+
+        prepare("given", true);
+        withGrant[1] = "projects/st0x-test/locations/global/entitlements/other/grants/run-1";
+        result = proposeArgs("given", verifiedArgs("given", withGrant));
+        assertEq(result.exitCode, 1, "another entitlement");
+        assertTrue(
+            vm.contains(string(result.stderr), "not a grant of SAFE_PROPOSER_PAM_ENTITLEMENT"), string(result.stderr)
+        );
+        assertNothingGranted("given", false);
+    }
+
+    /// Right after the grant turns active, KMS may still refuse with PERMISSION_DENIED: a 403 is tried again a bounded
+    /// number of times, then stops the run; any other error stops it at once. Nothing is posted either way.
+    function testOnlyPermissionDeniedIsTriedAgain() external {
+        string[2] memory statuses = ["403", "500"];
+        uint256[2] memory tries = [uint256(12), 1];
+        for (uint256 i = 0; i < statuses.length; i++) {
+            prepare("denied", true);
+            vm.writeFile(string.concat(stub("denied"), "/kms-sign-status"), statuses[i]);
+            Vm.FfiResult memory result = propose("denied");
+            assertEq(result.exitCode, 1, statuses[i]);
+            assertTrue(
+                vm.contains(string(result.stderr), string.concat("(HTTP ", statuses[i], ")")), string(result.stderr)
+            );
+            string memory requests = vm.readFile(string.concat(stub("denied"), "/requests.log"));
+            assertEq(vm.split(requests, "SIGN ").length, tries[i] + 1, statuses[i]);
+            assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
+        }
+    }
+
+    /// A grant duration outside PAM's shortest and the entitlement's longest is refused before anything is read.
+    function testTheGrantDurationIsBounded() external {
+        string[3] memory values = ["1799", "3601", "1h"];
+        for (uint256 i = 0; i < values.length; i++) {
+            prepare("duration", true);
+            sOverride = "SAFE_PROPOSER_GRANT_SECONDS";
+            sOverrideValue = values[i];
+            Vm.FfiResult memory result = propose("duration");
+            sOverride = "";
+            assertEq(result.exitCode, 1, values[i]);
+            assertTrue(
+                vm.contains(string(result.stderr), "SAFE_PROPOSER_GRANT_SECONDS is not between 1800 and 3600"),
+                string(result.stderr)
+            );
+            assertFalse(vm.exists(string.concat(stub("duration"), "/argv.log")), "nothing run");
+        }
     }
 }

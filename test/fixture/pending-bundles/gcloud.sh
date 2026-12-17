@@ -1,0 +1,58 @@
+#!/bin/bash
+# SPDX-License-Identifier: LicenseRef-DCL-1.0
+# SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
+
+# Stands in for gcloud in tests, logging its arguments to STUB_DIR/argv.log.
+# `auth print-access-token` prints STUB_DIR/token, or fails when
+# STUB_DIR/token-exit exists. `pam grants create` keeps the justification in
+# STUB_DIR/justification and prints a grant of the entitlement.
+# `pam grants list` prints STUB_DIR/open-grants, nothing when it is missing.
+# `pam grants describe` prints the first state left in STUB_DIR/grant-states,
+# one per line, ACTIVE when none is left, and drops it unless it is the last;
+# it fails when STUB_DIR/grant-describe-exit exists. Once it prints ACTIVE,
+# STUB_DIR/grant-active exists: the stand-in for curl answers the calls a grant
+# allows only then.
+
+set -euo pipefail
+
+echo "gcloud $*" >>"${STUB_DIR}/argv.log"
+
+case "${1:-} ${2:-} ${3:-}" in
+  "auth print-access-token "*)
+    if [[ -f "${STUB_DIR}/token-exit" ]]; then
+      exit 1
+    fi
+    cat "${STUB_DIR}/token"
+    ;;
+  "pam grants create")
+    entitlement=""
+    for arg in "$@"; do
+      case "${arg}" in
+        --entitlement=*) entitlement=${arg#--entitlement=} ;;
+        --justification=*) printf '%s' "${arg#--justification=}" >"${STUB_DIR}/justification" ;;
+      esac
+    done
+    echo "${entitlement}/grants/run-1"
+    ;;
+  "pam grants list")
+    cat "${STUB_DIR}/open-grants" 2>/dev/null || true
+    ;;
+  "pam grants describe")
+    if [[ -f "${STUB_DIR}/grant-describe-exit" ]]; then
+      exit 1
+    fi
+    state=ACTIVE
+    if [[ -s "${STUB_DIR}/grant-states" ]]; then
+      state=$(head -n 1 "${STUB_DIR}/grant-states")
+      if [[ "$(wc -l <"${STUB_DIR}/grant-states")" -gt 1 ]]; then
+        tail -n +2 "${STUB_DIR}/grant-states" >"${STUB_DIR}/grant-states.next"
+        mv "${STUB_DIR}/grant-states.next" "${STUB_DIR}/grant-states"
+      fi
+    fi
+    if [[ "${state}" == "ACTIVE" ]]; then
+      touch "${STUB_DIR}/grant-active"
+    fi
+    echo "${state}"
+    ;;
+  *) exit 1 ;;
+esac

@@ -5,16 +5,31 @@
 # Stands in for `rainix-static safe-queue <rpc> <safe> <out>` in tests: writes
 # STUB_DIR/queue.json, already in the reader's format, to <out>, or fails with
 # the status in STUB_DIR/queue-exit when that exists. Its arguments are logged
-# to STUB_DIR/argv.log, and each read to STUB_DIR/queue-reads.log, with whether
-# SAFE_API_KEY was in its environment (" key" at the end of the line).
+# to STUB_DIR/argv.log, and each read to STUB_DIR/queue-reads.log, with the
+# SAFE_API_KEY in its environment at the end of the line: " api-key" for the
+# Safe API key in STUB_DIR/safe-api-key, " read-key" for another, nothing for
+# none. It fails when the Google credentials are in its environment.
 
 set -euo pipefail
 
 echo "rainix-static $*" >>"${STUB_DIR}/argv.log"
+for name in GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
+  if [[ -n "${!name:-}" ]]; then
+    echo "${name} reached rainix-static" >&2
+    exit 3
+  fi
+done
 if [[ "$1" != "safe-queue" || $# -ne 4 ]]; then
   exit 2
 fi
-echo "safe-queue $3${SAFE_API_KEY:+ key}" >>"${STUB_DIR}/queue-reads.log"
+key=""
+if [[ -n "${SAFE_API_KEY:-}" && "${SAFE_API_KEY}" == "$(cat "${STUB_DIR}/safe-api-key")" ]]; then
+  key=" api-key"
+elif [[ -n "${SAFE_API_KEY:-}" ]]; then
+  key=" read-key"
+fi
+echo "safe-queue $3${key}" >>"${STUB_DIR}/queue-reads.log"
 if [[ -f "${STUB_DIR}/queue-exit" ]]; then
   echo "safe-queue: refused" >&2
   exit "$(cat "${STUB_DIR}/queue-exit")"
