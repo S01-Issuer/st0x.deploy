@@ -347,7 +347,8 @@ contract WorkflowChoicesTest is Test {
             if (vm.contains(steps[i], "name: Request the grant\n")) grant = i;
         }
         assertLt(checked, signIn, "every chain checked before the sign-in");
-        // Builds run before the sign-in writes its credentials file and variables.
+        // Builds run before the sign-in writes its credentials file and variables. GitHub's
+        // ACTIONS_ID_TOKEN_REQUEST_* are in every step of the job, these included.
         string[3] memory builds = [
             "nix develop --command forge soldeer install\n",
             "nix develop --command forge build script\n",

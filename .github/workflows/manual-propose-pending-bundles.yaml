@@ -435,6 +435,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      # The install and the builds run before the sign-in, so they never get its
+      # credentials file or the variables it sets. GitHub sets
+      # ACTIONS_ID_TOKEN_REQUEST_URL and _TOKEN in every step of this job, as it
+      # has `id-token: write`, so these steps get those too.
       - name: Install Soldeer dependencies
         run: nix develop --command forge soldeer install
       # `checkProposal` and the KMS conversions read the combiner's build

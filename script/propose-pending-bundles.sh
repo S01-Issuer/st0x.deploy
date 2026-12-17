@@ -79,7 +79,12 @@
 # read-only key before the Safe API key is read from Secret Manager and that
 # key after; forge, cast and everything else get none of them. A process can
 # still read the files of the job, the sign-in's credentials file included:
-# hence --verify-only in a job without cloud credentials.
+# hence --verify-only in a job without cloud credentials. This keeps the
+# variables only from what this script starts: GitHub sets
+# ACTIONS_ID_TOKEN_REQUEST_* in every step of a job with `id-token: write`, so
+# the proposing job's dependency install and builds get them too, and running
+# those before the sign-in keeps from them only its credentials file and the
+# variables it sets.
 #
 # Each proposal is read back
 # from the service after its POST, whatever the POST answered: one that reads

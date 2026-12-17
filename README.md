@@ -181,7 +181,9 @@ One-time setup, before the first run with `propose` checked:
 - the `safe-proposer` environment, restricted to `main` with required reviewers
   and "Prevent self-reviews" on, "Allow administrators to bypass configured
   protection rules" off, holding no secret: the pool admits only this workflow
-  file's proposing job in it;
+  file's proposing job in it. GitHub gives every step of that job the variables
+  that request its OIDC token, the dependency install and builds included; those
+  run before the sign-in, so they do not get its credentials file;
 - on each chain's Safe, an owner adds the key's address as a proposer in the
   Safe web app (Settings → Setup → Proposers). Safe's documentation of the Queue
   Service's `delegates` endpoint describes the same registration through its
