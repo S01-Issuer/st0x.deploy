@@ -36,6 +36,9 @@ on:
 # Safe service and can author the same migration again.
 permissions: {}
 env:
+  # For the queue reader only: the dev shell's rainix in flake.lock has no
+  # `rainix-static safe-queue`. Drop this pin, and read the queue in
+  # `nix develop`, once a flake.lock bump brings it in.
   RAINIX_SHA: 47ce39b1729b2991d02388042a077733cd3c31c4
 jobs:
   plan:
