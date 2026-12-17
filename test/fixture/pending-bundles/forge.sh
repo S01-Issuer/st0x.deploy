@@ -12,7 +12,8 @@
 # it exists, into the queue the reader returns, as a proposal made while it runs
 # would, and, when STUB_DIR/rewrite-during-verify exists, appends to the summary
 # it verifies. `checkProposal(string)` moves STUB_DIR/queue-after-check.json in
-# the same way.
+# the same way, and, when STUB_DIR/rewrite-after-check exists, appends to the
+# summary it checked once it has checked it.
 #
 # `proposerAddress(bytes,address)` and `proposerSignature(bytes32,bytes,address)`
 # run the real forge when STUB_DIR/real-forge exists. Otherwise they answer as
@@ -65,6 +66,9 @@ case "${sig}" in
       mv "${STUB_DIR}/queue-after-check.json" "${STUB_DIR}/queue.json"
     fi
     if [[ "${sig}" == 'verify(string)' && -f "${STUB_DIR}/rewrite-during-verify" ]]; then
+      echo " " >>"${params[0]}/summary.json"
+    fi
+    if [[ "${sig}" == 'checkProposal(string)' && -f "${STUB_DIR}/rewrite-after-check" ]]; then
       echo " " >>"${params[0]}/summary.json"
     fi
     exit "$(cat "${STUB_DIR}/forge-${sig%%(*}-status" 2>/dev/null || echo 0)"

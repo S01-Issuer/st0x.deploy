@@ -1728,6 +1728,30 @@ contract ProposePendingBundlesShellTest is Test {
         assertNothingGranted("foreign", true);
     }
 
+    /// The run can wait hours for an approver after `checkProposal`: a summary that changes after it is refused before
+    /// anything is signed, and one that changes while the transactions are signed is refused before the first POST.
+    function testASummaryThatChangesAfterTheCheckIsNotProposed() external {
+        prepare("after-check", true);
+        vm.writeFile(string.concat(stub("after-check"), "/rewrite-after-check"), "");
+        Vm.FfiResult memory result = propose("after-check");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "not the ones checked"), string(result.stderr));
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("after-check"), "/requests.log")), "SIGN "), "nothing signed"
+        );
+        assertFalse(posted("after-check", 0), "nothing proposed");
+
+        prepare("after-check", true);
+        vm.writeFile(string.concat(stub("after-check"), "/rewrite-at-sign"), "");
+        result = propose("after-check");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(vm.contains(string(result.stderr), "not the ones checked"), string(result.stderr));
+        string memory requests = vm.readFile(string.concat(stub("after-check"), "/requests.log"));
+        assertTrue(vm.contains(requests, "SIGN "), "signed");
+        assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
+        assertFalse(posted("after-check", 0), "nothing proposed");
+    }
+
     /// Secret Manager answering anything but 200 stops the run, whatever its body holds.
     function testASecretReadThatFailsProposesNothing() external {
         prepare("secret", true);

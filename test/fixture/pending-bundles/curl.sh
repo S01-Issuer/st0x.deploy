@@ -12,7 +12,8 @@
 # STUB_DIR/config.json. KMS answers the public key with
 # STUB_DIR/kms-public-key.json and a signature of a digest with
 # STUB_DIR/kms-sig-<digest hex>.b64, the base64 DER KMS returns, logging
-# "SIGN <digest hex>"; Secret Manager answers with STUB_DIR/safe-api-key. Both
+# "SIGN <digest hex>" and, when STUB_DIR/rewrite-at-sign exists, appending to
+# the summary in the directory above STUB_DIR; Secret Manager answers with STUB_DIR/safe-api-key. Both
 # answer a signature or a secret 403 until STUB_DIR/grant-active exists, a
 # signature with the status in STUB_DIR/kms-sign-status when that exists, a
 # secret with the status in STUB_DIR/secret-status, and the secret, when that
@@ -84,6 +85,9 @@ case "${method} ${url}" in
   "POST https://cloudkms.googleapis.com/v1/"*":asymmetricSign")
     digest=$(jq -r .digest.sha256 "${body}" | base64 -d | od -An -v -tx1 | tr -d ' \n')
     echo "SIGN ${digest}" >>"${STUB_DIR}/requests.log"
+    if [[ -f "${STUB_DIR}/rewrite-at-sign" ]]; then
+      echo " " >>"${STUB_DIR}/../summary.json"
+    fi
     name=${url#https://cloudkms.googleapis.com/v1/}
     if [[ ! -f "${STUB_DIR}/grant-active" ]]; then
       google 403
