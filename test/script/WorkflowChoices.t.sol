@@ -344,6 +344,23 @@ contract WorkflowChoicesTest is Test {
         assertLt(grant, steps.length, "a grant");
     }
 
+    /// The proposing job's last step, which runs whatever came before, also on a cancel, withdraws the grant the run
+    /// requested, read from the file the script writes its name to as soon as it has one, and no other.
+    function testProposeWithdrawsItsOwnGrantLast() external view {
+        string memory propose = job("propose");
+        assertTrue(vm.contains(propose, "PAM_GRANT_FILE: ${{ runner.temp }}/grant\n"), "the run's grant file");
+        string[] memory steps = proposeSteps();
+        string memory last = steps[steps.length - 1];
+        assertTrue(vm.contains(last, "name: Withdraw the grant\n"), "last step");
+        assertTrue(vm.contains(last, "if: ${{ always() }}\n"), "whatever came before");
+        assertTrue(vm.contains(last, "if [[ -s \"${PAM_GRANT_FILE}\" ]]; then"), "only once a grant was requested");
+        assertTrue(
+            vm.contains(last, "script/propose-pending-bundles.sh --withdraw-grant \"$(cat \"${PAM_GRANT_FILE}\")\""),
+            "the run's own grant"
+        );
+        assertEq(vm.split(propose, "--withdraw-grant").length, 2, "nowhere else");
+    }
+
     /// The proposing job and `verify` hold no secret but the RPC URLs (and, in `verify`, the optional read-only Safe
     /// API key): the proposer's settings are repository variables, read through `env`, and no `run:` interpolates an
     /// expression.
