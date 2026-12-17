@@ -365,7 +365,7 @@ contract ProposePendingBundlesTest is Test {
     }
 
     /// A later part that takes a second bundle still charges the slots an earlier part wrote: b and c together after
-    /// a cost at least what b alone after a does. A bound measured against this forge, not a fixed one, as forge
+    /// a cost more than b alone after a does. A bound measured against this forge, not a fixed one, as forge
     /// versions charge the recorded accesses differently.
     function testAnExtensionChargesSlotsWrittenEarlier() external {
         uint256[] memory slots = new uint256[](3);
@@ -406,7 +406,7 @@ contract ProposePendingBundlesTest is Test {
         script.run();
         string memory json = summary("extension-three");
         assertEq(vm.parseJsonUintArray(json, ".migrationParts")[2], 1, "b and c share the second");
-        assertGe(vm.parseJsonUintArray(json, ".partGas")[1], bAfterA, "c adds to b's estimate");
+        assertGt(vm.parseJsonUintArray(json, ".partGas")[1], bAfterA, "c adds to b's estimate");
     }
 
     /// The slots the queue writes are written earlier too: a pending bundle that rewrites the slots a queued bundle
