@@ -574,9 +574,12 @@ contract PlannedSafeTxsTest is Test {
     }
 
     function testRefusesAPayloadHeadPastTheEnd() external {
-        bytes[2] memory overrun = [
+        bytes[4] memory overrun = [
             abi.encodePacked(MultiSendCallOnly.multiSend.selector, uint256(0x20), uint256(5)),
-            abi.encodePacked(MultiSendCallOnly.multiSend.selector, uint256(0x1000), uint256(0))
+            abi.encodePacked(MultiSendCallOnly.multiSend.selector, uint256(0x1000), uint256(0)),
+            // An offset one byte past the last whole length word, and a length one byte longer than the data.
+            abi.encodePacked(MultiSendCallOnly.multiSend.selector, uint256(33), uint256(0)),
+            abi.encodePacked(MultiSendCallOnly.multiSend.selector, uint256(0x20), uint256(1))
         ];
         for (uint256 k = 0; k < overrun.length; k++) {
             string memory json = secondBad(delegateCallWith(overrun[k]));
@@ -586,7 +589,11 @@ contract PlannedSafeTxsTest is Test {
     }
 
     function testRefusesADelegateCallThatIsNotMultiSend() external {
-        bytes[2] memory other = [bytes(""), abi.encodePacked(bytes4(0xdeadbeef))];
+        bytes[3] memory other = [
+            bytes(""),
+            abi.encodePacked(bytes4(0xdeadbeef)),
+            abi.encodeWithSelector(bytes4(0xdeadbeef), uint256(0x20), uint256(0))
+        ];
         for (uint256 k = 0; k < other.length; k++) {
             string memory json = secondBad(delegateCallWith(other[k]));
             vm.expectRevert(abi.encodeWithSelector(PlannedSafeTxBundleMalformed.selector, 1));
