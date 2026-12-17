@@ -69,7 +69,7 @@ contract DeployZerogNetworksTest is Test {
     /// included.
     function testEveryReleaseRunsOnEveryNetwork() external view {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
-        assertEq(released.length, 183, "every release");
+        assertEq(released.length, 324, "every release");
         for (uint256 i = 0; i < released.length; i++) {
             assertRunsOnEveryNetwork(released[i].suite);
         }
