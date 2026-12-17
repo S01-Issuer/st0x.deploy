@@ -136,6 +136,9 @@ else
     echo
     echo "Before the first of these executes, check every one of them, from a clone of this repo:"
     echo
+    echo "Set \`$(tr '[:lower:]' '[:upper:]' <<<"${network}")_RPC_URL\` (and \`SAFE_API_KEY\`, a read-only Safe API" \
+      "key, if the keyless queue read is refused)."
+    echo
     echo "1. \`git checkout ${commit}\`"
     echo "2. \`unzip -o pending-bundles-${network}.zip -d out/pending-bundles\` (the run's artifact)"
     echo "3. \`nix develop github:rainlanguage/rainix/${rainix}#sol-shell -c rainix-static safe-queue ${network} ${safe}" \

@@ -158,9 +158,9 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(result.stdout.length, 0, string(result.stdout));
     }
 
-    /// The summary names the commit the run was on and, with it, the commands that check the transactions before
-    /// signing, reading the queue at the recorded rainix, and the warning against `run-script` while they are queued;
-    /// without a commit it has neither.
+    /// The summary names the commit the run was on and, with it, the variables the network alias and the queue read
+    /// need, the commands that check the transactions before signing, reading the queue at the recorded rainix, and the
+    /// warning against `run-script` while they are queued; without a commit it has none of them.
     function testTheSummaryShowsTheCommit() external {
         prepare("commit", true);
         Vm.FfiResult memory result = summarize("commit", "zerog", dir("commit"));
@@ -185,6 +185,8 @@ contract ProposePendingBundlesShellTest is Test {
         assertTrue(vm.contains(out, string.concat("Commit: `", commit, "`.")), out);
         string memory steps = string.concat(
             "Before the first of these executes, check every one of them, from a clone of this repo:\n\n",
+            "Set `ZEROG_RPC_URL` (and `SAFE_API_KEY`, a read-only Safe API key, if the keyless queue read is",
+            " refused).\n\n",
             "1. `git checkout ",
             commit,
             "`\n",
