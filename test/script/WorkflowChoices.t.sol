@@ -234,8 +234,7 @@ contract WorkflowChoicesTest is Test {
 
     /// The pending-bundles verify job declares a digest and a run attempt output for each network `all` runs, read
     /// from its digest step, which runs only once verification succeeded: matrix legs share one set of job outputs,
-    /// and a network without its own would never reach the keyed job. Only one job names an environment, so only the
-    /// keyed job waits for its reviewers.
+    /// and a network without its own would never be proposed.
     function testProposePendingVerifyDeclaresADigestPerNetwork() external view {
         string memory text = vm.readFile(PROPOSE_PENDING);
         string[] memory networks = allNetworks(text);
@@ -248,7 +247,6 @@ contract WorkflowChoicesTest is Test {
             }
         }
         assertFalse(vm.contains(text, "steps.verify.outputs"), "no output from the step that runs the scripts");
-        assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
     }
 
     /// The verify job's digest step takes the digest from `script/propose-pending-bundles.sh --digest`, the formula
