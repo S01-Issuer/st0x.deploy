@@ -291,6 +291,9 @@ jobs:
       # `verify` re-authors every pending script from its build artifacts.
       - name: Build the scripts
         run: nix develop --command forge build script
+      # The queue reader the author job runs, at the same revision.
+      - name: Build the queue reader
+        run: nix build "github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static" --out-link "${RUNNER_TEMP}/rainix-static"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pending-bundles-${{ matrix.network }}
@@ -307,6 +310,7 @@ jobs:
           # Optional: sent to the Safe Queue Service only when the repository
           # secret is set (README); never to the combiner.
           SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
+          RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
         run: |
           set -euo pipefail
           FLAGS=()
@@ -409,6 +413,9 @@ jobs:
       # `checkProposal` reads the combiner's build artifacts.
       - name: Build the scripts
         run: nix develop --command forge build script
+      # The queue reader the author job runs, at the same revision.
+      - name: Build the queue reader
+        run: nix build "github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static" --out-link "${RUNNER_TEMP}/rainix-static"
       # The artifact `author` uploaded, as `verify` downloaded it; the
       # proposing step refuses it unless it has the digest `verify` output.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -431,6 +438,7 @@ jobs:
           PROPOSAL_ORIGIN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
           EXPECTED_DIGEST: ${{ needs.verify.outputs[format('digest-{0}', matrix.network)] }}
+          RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
         run: |
           set -euo pipefail
           FLAGS=()

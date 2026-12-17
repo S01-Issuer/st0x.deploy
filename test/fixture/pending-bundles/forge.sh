@@ -9,8 +9,9 @@
 # SAFE_QUEUE names a file and neither key is in their environment, and
 # otherwise exit with the status in STUB_DIR/forge-<name>-status, 0 by default.
 # `verify(string)` then moves STUB_DIR/queue-after-verify.json, when it exists,
-# into both services' queues, as a proposal made while it runs would, and, when
-# STUB_DIR/rewrite-during-verify exists, appends to the summary it verifies.
+# into the queue the reader returns, as a proposal made while it runs would,
+# and, when STUB_DIR/rewrite-during-verify exists, appends to the summary it
+# verifies.
 # `checkProposal(string)` moves STUB_DIR/queue-after-check.json in the same way.
 # `proposer()` and `proposerSignature(bytes32)` fail when SAFE_API_KEY is in
 # their environment.
@@ -48,11 +49,9 @@ case "${sig}" in
       exit 3
     fi
     if [[ "${sig}" == 'verify(string)' && -f "${STUB_DIR}/queue-after-verify.json" ]]; then
-      mv "${STUB_DIR}/tx-queue-after-verify.json" "${STUB_DIR}/tx-queue.json"
       mv "${STUB_DIR}/queue-after-verify.json" "${STUB_DIR}/queue.json"
     fi
     if [[ "${sig}" == 'checkProposal(string)' && -f "${STUB_DIR}/queue-after-check.json" ]]; then
-      mv "${STUB_DIR}/tx-queue-after-check.json" "${STUB_DIR}/tx-queue.json"
       mv "${STUB_DIR}/queue-after-check.json" "${STUB_DIR}/queue.json"
     fi
     if [[ "${sig}" == 'verify(string)' && -f "${STUB_DIR}/rewrite-during-verify" ]]; then

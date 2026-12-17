@@ -64,11 +64,15 @@
 # the combiner) get it, in their environment, never on a command line, and
 # their output is printed only as the address or signature.
 #
+# The queue is read with `rainix-static safe-queue`, the reader the author job
+# runs, at the revision the workflow pins (RAINIX_SHA), which sends SAFE_API_KEY
+# to the Safe Queue Service.
+#
 # Environment: PROPOSER_PRIVATE_KEY and SAFE_API_KEY (required, except with
 # --verify-only), SAFE_API_URL (default https://api.safe.global/queue), CURL,
-# CAST and FORGE (default curl, cast and forge), PROPOSAL_ORIGIN_URL (optional,
-# stored with each proposal), READ_BACK_DELAY (seconds between read-back
-# attempts, default 5).
+# CAST, FORGE and RAINIX_STATIC (default curl, cast, forge and rainix-static),
+# PROPOSAL_ORIGIN_URL (optional, stored with each proposal), READ_BACK_DELAY
+# (seconds between read-back attempts, default 5).
 
 set -euo pipefail
 
@@ -137,6 +141,7 @@ api=${SAFE_API_URL:-https://api.safe.global/queue}
 curl_cmd=${CURL:-curl}
 cast_cmd=${CAST:-cast}
 forge_cmd=${FORGE:-forge}
+rainix_static=${RAINIX_STATIC:-rainix-static}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 proposer_key=${PROPOSER_PRIVATE_KEY:-}
 unset PROPOSER_PRIVATE_KEY
@@ -252,7 +257,10 @@ read_live_queue() {
     echo "The Safe's nonce moved from ${authored_nonce} to ${live_nonce} since authoring: nothing proposed." >&2
     exit 1
   fi
-  CAST="${cast_cmd}" CURL="${curl_cmd}" SAFE_API_URL="${api}" "${here}/safe-queue.sh" "${rpc}" "${safe}" "$1"
+  if ! SAFE_API_URL="${api}" "${rainix_static}" safe-queue "${rpc}" "${safe}" "$1"; then
+    echo "rainix-static safe-queue could not read the Safe's queue: nothing proposed." >&2
+    exit 1
+  fi
   authored_queue=$(jq -c '{nonce: .queueNonces, safeTxHash: [.queueSafeTxHashes[] | ascii_downcase]}' "${summary}")
   live_queue=$(jq -c '{nonce: .nonce, safeTxHash: [.safeTxHash[] | ascii_downcase]}' "$1")
   if [[ "${authored_queue}" != "${live_queue}" ]]; then

@@ -37,73 +37,38 @@ contract ProposePendingBundlesShellTest is Test {
         return string.concat(ROOT, name);
     }
 
-    /// A queue page of the Safe Queue Service holding `nonces`, each with `hashes[i]`, as it answers them: a decimal
-    /// string nonce, a null `data` for a call without data.
-    function page(uint256[] memory nonces, bytes32[] memory hashes, bool more) internal pure returns (string memory) {
-        string memory results = "";
+    /// The queue `rainix-static safe-queue` writes for `nonces`, each with `hashes[i]`: parallel arrays, each queued
+    /// transaction a call without data.
+    function queue(uint256[] memory nonces, bytes32[] memory hashes) internal pure returns (string memory) {
+        string memory nonceList = "";
+        string memory hashList = "";
+        string memory rest = "";
         for (uint256 i = 0; i < nonces.length; i++) {
-            results = string.concat(
-                results,
-                i == 0 ? "" : ",",
-                '{"safe":"',
-                vm.toString(SAFE),
-                '","chainId":"16661","nonce":"',
-                vm.toString(nonces[i]),
-                '","to":"',
-                vm.toString(QUEUED_TO),
-                '","value":"0","data":null,"operation":0,"safeTxHash":"',
-                vm.toString(hashes[i]),
-                '"}'
-            );
+            string memory sep = i == 0 ? "" : ",";
+            nonceList = string.concat(nonceList, sep, vm.toString(nonces[i]));
+            hashList = string.concat(hashList, sep, '"', vm.toString(hashes[i]), '"');
+            rest = string.concat(rest, sep, '"0"');
         }
         return string.concat(
-            '{"count":',
-            vm.toString(nonces.length),
-            ',"next":',
-            more ? '"https://queue.test/next"' : "null",
-            ',"previous":null,"results":[',
-            results,
+            '{"nonce":[',
+            nonceList,
+            '],"safeTxHash":[',
+            hashList,
+            '],"value":[',
+            rest,
+            '],"data":[',
+            vm.replace(rest, '"0"', '"0x"'),
+            '],"operation":[',
+            vm.replace(rest, '"0"', "0"),
+            '],"to":[',
+            vm.replace(rest, '"0"', '"0x9641d764fc13c8B624c04430C7356C1C7C8102e2"'),
             "]}"
         );
     }
 
-    /// The queued address every stub transaction calls.
-    address internal constant QUEUED_TO = 0x9641d764fc13c8B624c04430C7356C1C7C8102e2;
-
-    /// A page of the Safe Transaction Service's multisig transactions holding `nonces`, each with `hashes[i]`, as it
-    /// answers them: an integer nonce, a null `data` for a call without data.
-    function txPage(uint256[] memory nonces, bytes32[] memory hashes, bool more) internal pure returns (string memory) {
-        string memory results = "";
-        for (uint256 i = 0; i < nonces.length; i++) {
-            results = string.concat(
-                results,
-                i == 0 ? "" : ",",
-                '{"safe":"',
-                vm.toString(SAFE),
-                '","to":"',
-                vm.toString(QUEUED_TO),
-                '","value":"0","data":null,"operation":0,"nonce":',
-                vm.toString(nonces[i]),
-                ',"safeTxHash":"',
-                vm.toString(hashes[i]),
-                '","isExecuted":false}'
-            );
-        }
-        return string.concat(
-            '{"count":',
-            vm.toString(nonces.length),
-            ',"next":',
-            more ? '"https://tx.test/next"' : "null",
-            ',"previous":null,"results":[',
-            results,
-            "]}"
-        );
-    }
-
-    /// Both services' queues holding `nonces`, each with `hashes[i]`.
-    function writeQueues(string memory name, uint256[] memory nonces, bytes32[] memory hashes, bool more) internal {
-        vm.writeFile(string.concat(stub(name), "/queue.json"), page(nonces, hashes, more));
-        vm.writeFile(string.concat(stub(name), "/tx-queue.json"), txPage(nonces, hashes, more));
+    /// The Safe's queue, as the reader answers it, holding `nonces`, each with `hashes[i]`.
+    function writeQueue(string memory name, uint256[] memory nonces, bytes32[] memory hashes) internal {
+        vm.writeFile(string.concat(stub(name), "/queue.json"), queue(nonces, hashes));
     }
 
     function one(uint256 value) internal pure returns (uint256[] memory list) {
@@ -175,13 +140,8 @@ contract ProposePendingBundlesShellTest is Test {
         }
         vm.writeFile(string.concat(stub(name), "/chain-id"), "16661\n");
         vm.writeFile(string.concat(stub(name), "/nonce"), "8\n");
-        writeQueues(name, one(8), oneHash(QUEUED), false);
-        vm.writeFile(
-            string.concat(stub(name), "/config.json"), '{"shortName":"0g","transactionService":"https://tx.test/"}'
-        );
-        vm.writeFile(
-            string.concat(stub(name), "/tx-safe.json"), string.concat('{"address":"', vm.toString(SAFE), '","nonce":8}')
-        );
+        writeQueue(name, one(8), oneHash(QUEUED));
+        vm.writeFile(string.concat(stub(name), "/config.json"), '{"shortName":"0g"}');
         vm.writeFile(string.concat(stub(name), "/delegates.json"), delegation(SAFE, "16661"));
         vm.writeFile(string.concat(stub(name), "/hash-9"), string.concat(vm.toString(FIRST), "\n"));
         vm.writeFile(string.concat(stub(name), "/hash-10"), string.concat(vm.toString(SECOND), "\n"));
@@ -190,7 +150,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-in for `env` first on the PATH. The proposer key is not in it: only
     /// `proposeWith` passes it, from a file, so no `env` argument holds it.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](12);
+        command = new string[](13);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -204,6 +164,7 @@ contract ProposePendingBundlesShellTest is Test {
         command[9] = string.concat("GITHUB_ACTIONS=", sGithubActions);
         command[10] = "READ_BACK_DELAY=0";
         command[11] = string.concat("PROPOSAL_ORIGIN_URL=", sOriginUrl);
+        command[12] = "RAINIX_STATIC=test/fixture/pending-bundles/rainix-static.sh";
     }
 
     function propose(string memory name) internal returns (Vm.FfiResult memory) {
@@ -348,25 +309,42 @@ contract ProposePendingBundlesShellTest is Test {
         assertSignedBy(vm.readFile(string.concat(stub("argv"), "/posted-0.json")), FIRST);
     }
 
-    /// `SAFE_API_KEY` goes to the Safe Queue Service only: every request to it carries the key, and none to the Safe
-    /// config service or the Transaction Service does.
-    function testTheApiKeyGoesOnlyToTheQueueService() external {
+    /// `SAFE_API_KEY` goes with every request to the Safe Queue Service and to every queue read, which reads the Safe
+    /// named in the summary.
+    function testTheApiKeyGoesToTheQueueServiceAndTheQueueReads() external {
         prepare("auth", true);
         Vm.FfiResult memory result = propose("auth");
         assertEq(result.exitCode, 0, string(result.stderr));
         string[] memory requests = vm.split(vm.readFile(string.concat(stub("auth"), "/requests.log")), "\n");
-        uint256 toQueue = 0;
-        uint256 elsewhere = 0;
+        uint256 sent = 0;
         for (uint256 i = 0; i < requests.length; i++) {
             if (bytes(requests[i]).length == 0) continue;
-            bool queueService = vm.contains(requests[i], " https://queue.test/");
-            bool withKey = vm.contains(requests[i], " auth");
-            assertEq(withKey, queueService, requests[i]);
-            if (queueService) toQueue++;
-            else elsewhere++;
+            assertTrue(vm.contains(requests[i], " https://queue.test/"), requests[i]);
+            assertTrue(vm.contains(requests[i], " auth"), requests[i]);
+            sent++;
         }
-        assertGt(toQueue, 0, "requests to the Queue Service");
-        assertGt(elsewhere, 0, "requests elsewhere");
+        assertGt(sent, 0, "requests to the Queue Service");
+        string[] memory reads = vm.split(vm.readFile(string.concat(stub("auth"), "/queue-reads.log")), "\n");
+        assertEq(reads.length, 4, "three queue reads");
+        for (uint256 i = 0; i < 3; i++) {
+            assertEq(reads[i], string.concat("safe-queue ", vm.toString(SAFE), " key"), reads[i]);
+        }
+    }
+
+    /// A queue the reader refuses proposes nothing.
+    function testARefusedQueueReadProposesNothing() external {
+        prepare("unread", true);
+        vm.writeFile(string.concat(stub("unread"), "/queue-exit"), "1");
+        Vm.FfiResult memory result = propose("unread");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(
+            vm.contains(string(result.stderr), "could not read the Safe's queue: nothing proposed"),
+            string(result.stderr)
+        );
+        assertFalse(posted("unread", 0), "nothing proposed");
+        assertFalse(
+            vm.contains(vm.readFile(string.concat(stub("unread"), "/argv.log")), "--sig verify(string)"), "no verify"
+        );
     }
 
     /// Reverts unless `filter` holds on the JSON file at `path`.
@@ -427,7 +405,7 @@ contract ProposePendingBundlesShellTest is Test {
         bytes32[] memory hashes = new bytes32[](2);
         hashes[0] = QUEUED;
         hashes[1] = keccak256("someone else's");
-        writeQueues("queue", nonces, hashes, false);
+        writeQueue("queue", nonces, hashes);
         Vm.FfiResult memory result = propose("queue");
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
@@ -444,16 +422,13 @@ contract ProposePendingBundlesShellTest is Test {
         bytes32[] memory hashes = new bytes32[](2);
         hashes[0] = QUEUED;
         hashes[1] = keccak256("proposed meanwhile");
-        vm.writeFile(string.concat(stub("during"), "/queue-after-verify.json"), page(nonces, hashes, false));
-        vm.writeFile(string.concat(stub("during"), "/tx-queue-after-verify.json"), txPage(nonces, hashes, false));
+        vm.writeFile(string.concat(stub("during"), "/queue-after-verify.json"), queue(nonces, hashes));
         Vm.FfiResult memory result = propose("during");
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
         assertFalse(posted("during", 0), "nothing proposed");
-        string memory requests = vm.readFile(string.concat(stub("during"), "/requests.log"));
-        assertEq(
-            vm.split(requests, "/multisig-transactions/queue?").length, 3, "the queue read before and after verify"
-        );
+        string memory reads = vm.readFile(string.concat(stub("during"), "/queue-reads.log"));
+        assertEq(vm.split(reads, "safe-queue ").length, 3, "the queue read before and after verify");
     }
 
     /// Every proposal is signed before the first POST, and the queue is read once more right before it: a proposal
@@ -466,8 +441,7 @@ contract ProposePendingBundlesShellTest is Test {
         bytes32[] memory hashes = new bytes32[](2);
         hashes[0] = QUEUED;
         hashes[1] = keccak256("proposed meanwhile");
-        vm.writeFile(string.concat(stub("before-post"), "/queue-after-check.json"), page(nonces, hashes, false));
-        vm.writeFile(string.concat(stub("before-post"), "/tx-queue-after-check.json"), txPage(nonces, hashes, false));
+        vm.writeFile(string.concat(stub("before-post"), "/queue-after-check.json"), queue(nonces, hashes));
         Vm.FfiResult memory result = propose("before-post");
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "queue changed"), string(result.stderr));
@@ -478,7 +452,8 @@ contract ProposePendingBundlesShellTest is Test {
         );
         string memory requests = vm.readFile(string.concat(stub("before-post"), "/requests.log"));
         assertFalse(vm.contains(requests, "POST "), "no POST");
-        assertEq(vm.split(requests, "/multisig-transactions/queue?").length, 4, "the queue read last before the POST");
+        string memory reads = vm.readFile(string.concat(stub("before-post"), "/queue-reads.log"));
+        assertEq(vm.split(reads, "safe-queue ").length, 4, "the queue read last before the POST");
     }
 
     /// Each proposal is recorded as `posting` before its POST, so a run cancelled during the POST or its read-back

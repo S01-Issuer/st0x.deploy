@@ -181,8 +181,8 @@ One-time setup, before the first run with `propose` checked:
   Safe services answer keyless reads from the CI runners. If it fails with
   "Keyless read refused or rate-limited by the Safe Queue Service", add a
   read-only Safe API key, not the one in `safe-proposer`, as the repository
-  secret `SAFE_API_READ_KEY`: both jobs pass it to `script/safe-queue.sh` as
-  `SAFE_API_KEY`, which the script sends to the Safe Queue Service. A run by
+  secret `SAFE_API_READ_KEY`: both jobs pass it to `rainix-static safe-queue` as
+  `SAFE_API_KEY`, which the reader sends to the Safe Queue Service. A run by
   hand sets `SAFE_API_KEY` itself.
 
 ## License
