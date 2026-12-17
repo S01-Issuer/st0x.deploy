@@ -638,14 +638,11 @@ contract ProposePendingBundlesTest is Test {
         bytes[] memory data = vm.parseJsonBytesArray(json, ".partData");
         assertEq(data[0].length, limit, "the first at the limit");
         assertLe(data[1].length, limit, "the second within it");
+        string[2] memory names = [
+            "ST0x pending migrations 1 of 2: 1 20990101-a; 2 20990102-b", "ST0x pending migrations 2 of 2: 1 20990103-c"
+        ];
         for (uint256 k = 0; k < 2; k++) {
-            assertEq(
-                vm.parseJsonString(
-                    vm.readFile(string.concat(dir("data-split"), "/part-", vm.toString(k), ".json")), ".meta.name"
-                ),
-                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of 2"),
-                "the name a signer sees in the Transaction Builder"
-            );
+            assertEq(partName("data-split", k), names[k], "the name a signer sees in the Transaction Builder");
         }
         vm.revertToState(before);
         script.verify(dir("data-split"));
