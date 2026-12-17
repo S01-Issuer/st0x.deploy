@@ -270,21 +270,33 @@ google() {
   printf '%s' "${status:-000}"
 }
 
+# The tries of a call to KMS or Secret Manager under the active grant: the first
+# and 30 more, GRANT_PROPAGATION_DELAY seconds apart (default 10), five minutes
+# in all, as a grant's conditioned bindings can take that long to propagate.
+readonly GRANT_PROPAGATION_TRIES=31
+
 # `google_granted <method> <url> [body]` is `google` for KMS and Secret Manager
 # under the active grant: its access reaches each service a little after the
 # grant turns active, so a 403 (PERMISSION_DENIED), and only that, is tried
-# again, twelve times, GRANT_PROPAGATION_DELAY seconds apart (default 10: two
-# minutes).
+# again, GRANT_PROPAGATION_TRIES times in all.
 google_granted() {
   local attempt status
-  for ((attempt = 1; attempt <= 12; attempt++)); do
+  for ((attempt = 1; attempt <= GRANT_PROPAGATION_TRIES; attempt++)); do
     status=$(google "$@")
-    if [[ "${status}" != "403" ]]; then
+    if [[ "${status}" != "403" || "${attempt}" -eq "${GRANT_PROPAGATION_TRIES}" ]]; then
       break
     fi
     sleep "${GRANT_PROPAGATION_DELAY:-10}"
   done
   printf '%s' "${status}"
+}
+
+# `still_denied <status> <binding>` names, after a 403 that outlasted the
+# propagation window, the binding condition to check.
+still_denied() {
+  if [[ "$1" == "403" ]]; then
+    echo "Still refused five minutes after the grant turned active: check $2." >&2
+  fi
 }
 
 # `base64_to_hex` prints the bytes of the base64 on stdin as hex.
@@ -491,6 +503,7 @@ safe_api_key_headers() {
     || [[ ! "${key}" =~ ^[[:graph:]]+$ ]]; then
     rm -f "${work}/google.json"
     echo "Could not read a Safe API key from SAFE_API_KEY_SECRET (HTTP ${status}): nothing proposed." >&2
+    still_denied "${status}" "the Secret Manager binding's condition, which names the project by its number"
     exit 1
   fi
   rm -f "${work}/google.json"
@@ -520,6 +533,7 @@ kms_sign() {
     .name == $name and (.signature | type == "string")
   ' "${work}/google.json" >/dev/null; then
     echo "KMS did not sign $1 (HTTP ${status}): nothing proposed." >&2
+    still_denied "${status}" "the KMS binding's condition, which names the project by its id"
     exit 1
   fi
   der=$(jq -r .signature "${work}/google.json" | base64_to_hex)
