@@ -1052,6 +1052,18 @@ contract ProposePendingBundlesShellTest is Test {
         assertTrue(vm.contains(out, "` | 2 | 1-4 20990103-c |"), out);
     }
 
+    /// The Migrations column is the list in each transaction's part file name, which `verify` checks, so it shows
+    /// what the Transaction Builder title and the note show even where `summary.json` would read otherwise.
+    function testTheMigrationsColumnIsThePartName() external {
+        prepare("part-name", true);
+        writePart("part-name", 0, "ST0x pending migrations 1 of 2: 1-2 20990101-x; 3 20990109-y", "first");
+        Vm.FfiResult memory result = summarize("part-name", "zerog", dir("part-name"));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory out = string(result.stdout);
+        assertTrue(vm.contains(out, "` | 1 | 1-2 20990101-x<br>3 20990109-y |\n"), out);
+        assertTrue(vm.contains(out, "` | 2 | 1-2 20990102-b |"), out);
+    }
+
     function stopLine(string memory name) internal returns (Vm.FfiResult memory) {
         string[] memory base = env(name);
         base[29] = "SAFE_API_READ_KEY=";
