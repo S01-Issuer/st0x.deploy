@@ -237,6 +237,14 @@ contract BuildExpectedStateTest is Test {
             if (nets[c].chainId == LibSafeInvariants.BASE_CHAIN_ID) {
                 assertKeys(json, string.concat(at, ".qsep"), qsepFields());
             }
+            if (nets[c].chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+                assertRowKeys(
+                    json,
+                    string.concat(at, ".pendingTokens"),
+                    LibTokenInvariants.productionTokensZerogPending().length,
+                    tokenFields()
+                );
+            }
             assertRowKeys(json, string.concat(at, ".beacons"), 4, beaconFields());
             assertKeys(json, string.concat(at, ".safe"), safeFields());
             assertKeys(json, string.concat(at, ".timelock"), timelockFields());
@@ -671,6 +679,70 @@ contract BuildExpectedStateTest is Test {
         assertEq(qsep.authoriser, vm.parseJsonAddress(json, ".chains.8453.authoriser.address"));
     }
 
+    /// tANT and tZSTK, outside the 0G table, are on 0G only: each row's legs and names as created, on 0G's beacon
+    /// rows and proxy pins, owned by 0G's timelock and with the vault as its own authoriser.
+    function testPendingTokensAreZerogOnlyEachItsOwnAuthoriser() external {
+        string memory json = build.render();
+        SupportedNetwork[] memory nets = networks();
+        bool sawZerog;
+        for (uint256 c = 0; c < nets.length; c++) {
+            bool isZerog = nets[c].chainId == LibSafeInvariants.ZEROG_CHAIN_ID;
+            sawZerog = sawZerog || isZerog;
+            assertEq(vm.keyExistsJson(json, string.concat(chain(nets[c]), ".pendingTokens")), isZerog, nets[c].name);
+        }
+        assertTrue(sawZerog);
+        uint256 id = LibSafeInvariants.ZEROG_CHAIN_ID;
+        ExpectedToken[] memory rows =
+            abi.decode(vm.parseJsonTypeArray(json, ".chains.16661.pendingTokens", TOKEN_JSON), (ExpectedToken[]));
+        TokenInstance[] memory tokens = LibTokenInvariants.productionTokensZerogPending();
+        TokenConfig[] memory configs = LibProdTokenConfig.zerogPendingTokenConfigs();
+        address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(id);
+        bytes32[4] memory codehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(id);
+        assertEq(rows.length, tokens.length, "one row per pending token");
+        for (uint256 i = 0; i < rows.length; i++) {
+            ExpectedToken memory row = rows[i];
+            assertEq(row.underlying, tokens[i].underlying, "underlying");
+            assertEq(row.assetId, configs[i].assetId.id, "assetId");
+            assertEq(row.name, configs[i].name, "name");
+            assertEq(row.symbol, configs[i].symbol, "symbol");
+            assertEq(row.wrappedTokenVaultName, string.concat("Wrapped ", configs[i].name), "wrapper name");
+            assertEq(row.wrappedTokenVaultSymbol, string.concat("w", configs[i].symbol), "wrapper symbol");
+            assertEq(row.receiptVault, tokens[i].receiptVault, "vault");
+            assertEq(row.receipt, tokens[i].receipt, "receipt");
+            assertEq(row.wrappedTokenVault, tokens[i].wrappedTokenVault, "wrapper");
+            assertEq(row.receiptVaultBeacon, beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX], "vault beacon");
+            assertEq(row.receiptBeacon, beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX], "receipt beacon");
+            assertEq(
+                row.wrappedTokenVaultBeacon,
+                beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+                "wrapper beacon"
+            );
+            assertEq(
+                row.receiptVaultCodehash, codehashes[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX], "vault codehash"
+            );
+            assertEq(row.receiptCodehash, codehashes[LibBeaconInvariants.RECEIPT_BEACON_INDEX], "receipt codehash");
+            assertEq(
+                row.wrappedTokenVaultCodehash,
+                codehashes[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+                "wrapper codehash"
+            );
+            assertTrue(row.receiptCodehash != row.wrappedTokenVaultCodehash, "legs have distinct codehashes");
+            assertEq(row.receiptVaultReceipt, tokens[i].receipt, "vault's receipt");
+            assertEq(row.receiptManager, tokens[i].receiptVault, "receipt manager");
+            assertEq(row.wrappedTokenVaultAsset, tokens[i].receiptVault, "wrapper asset");
+            assertEq(row.decimals, 18, "decimals");
+            assertEq(row.wrappedTokenVaultDecimals, 18, "wrapper decimals");
+            assertEq(row.region, "US", "region");
+            assertEq(row.listingTicker, configs[i].listingTicker, "listing ticker");
+            assertEq(row.listingName, configs[i].listingName, "listing name");
+            assertEq(row.owner, LibTimelockInvariants.timelockForChainId(id), "owner");
+            assertEq(
+                row.owner, vm.parseJsonAddress(json, ".chains.16661.timelock.address"), "owner is the timelock row"
+            );
+            assertEq(row.authoriser, tokens[i].receiptVault, "own authoriser");
+        }
+    }
+
     /// Each tQSEP leg's beacon is Base's beacon row for that leg, as Base's set deployer getters resolve it.
     function assertQsepBeacons(string memory json, ExpectedQsep memory qsep) internal {
         address[4] memory resolved = resolvedBeacons(LibSafeInvariants.BASE_CHAIN_ID);
@@ -1088,7 +1160,8 @@ contract BuildExpectedStateTest is Test {
 
     function chainFields(uint256 chainId) internal pure returns (string[] memory) {
         bool isBase = chainId == LibSafeInvariants.BASE_CHAIN_ID;
-        string[] memory fields = new string[](isBase ? 13 : 12);
+        bool isZerog = chainId == LibSafeInvariants.ZEROG_CHAIN_ID;
+        string[] memory fields = new string[](isBase || isZerog ? 13 : 12);
         fields[0] = "network";
         fields[1] = "beaconSetDeployer";
         fields[2] = "beacons";
@@ -1103,6 +1176,9 @@ contract BuildExpectedStateTest is Test {
         fields[11] = "beaconBindings";
         if (isBase) {
             fields[12] = "qsep";
+        }
+        if (isZerog) {
+            fields[12] = "pendingTokens";
         }
         return fields;
     }
