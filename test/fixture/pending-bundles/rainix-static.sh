@@ -8,7 +8,8 @@
 # to STUB_DIR/argv.log, and each read to STUB_DIR/queue-reads.log, with the
 # SAFE_API_KEY in its environment at the end of the line: " api-key" for the
 # Safe API key in STUB_DIR/safe-api-key, " read-key" for another, nothing for
-# none. It fails when the Google credentials are in its environment. When
+# none. It fails when the Google credentials or SAFE_API_READ_KEY are in its
+# environment. When
 # STUB_DIR/rewrite-at-last-read exists, the read to safe-queue-post.json, the
 # last before the first POST, also moves every nonce and hash in the summary
 # next to <out>.
@@ -17,7 +18,7 @@ set -euo pipefail
 
 echo "rainix-static $*" >>"${STUB_DIR}/argv.log"
 for name in GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
-  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN SAFE_API_READ_KEY; do
   if [[ -n "${!name:-}" ]]; then
     echo "${name} reached rainix-static" >&2
     exit 3

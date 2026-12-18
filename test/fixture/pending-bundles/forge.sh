@@ -4,7 +4,7 @@
 
 # Stands in for `forge script script/ProposePendingBundles.sol` in tests, and
 # logs its arguments to STUB_DIR/argv.log. Every signature fails when the Google
-# credentials or SAFE_API_KEY are in its environment.
+# credentials, SAFE_API_KEY or SAFE_API_READ_KEY are in its environment.
 #
 # `verify(string)` and `checkProposal(string)` fail unless SAFE_QUEUE names a
 # file, and otherwise exit with the status in STUB_DIR/forge-<name>-status, 0
@@ -28,7 +28,7 @@ set -euo pipefail
 echo "forge $*" >>"${STUB_DIR}/argv.log"
 
 for name in GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
-  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN SAFE_API_KEY; do
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN SAFE_API_KEY SAFE_API_READ_KEY; do
   if [[ -n "${!name:-}" ]]; then
     echo "${name} reached forge" >&2
     exit 3

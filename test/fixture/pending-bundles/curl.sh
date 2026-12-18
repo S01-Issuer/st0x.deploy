@@ -27,12 +27,13 @@
 # as STUB_DIR/proposals-at-post-<n>.json. A proposal reads back
 # under the hash STUB_DIR/hash-<nonce> holds for its nonce, or as
 # STUB_DIR/readback.json when that exists. It fails when the Google credentials
-# are in its environment: it gets the access token from its header file only.
+# or SAFE_API_READ_KEY are in its environment: it gets the access token and the
+# Safe API key from its header files only.
 
 set -euo pipefail
 
 for name in GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
-  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN SAFE_API_READ_KEY; do
   if [[ -n "${!name:-}" ]]; then
     echo "${name} reached curl" >&2
     exit 3

@@ -227,7 +227,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-ins, the proposer's settings and Google
     /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](29);
+        command = new string[](30);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -258,6 +258,8 @@ contract ProposePendingBundlesShellTest is Test {
         command[26] = string.concat("GITHUB_STEP_SUMMARY=", stepSummary(name));
         command[27] = "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=gha-creds-test.json";
         command[28] = "GOOGLE_GHA_CREDS_PATH=gha-creds-test.json";
+        // The workflow's copy of the read-only key, which no process the scripts start may get.
+        command[29] = string.concat("SAFE_API_READ_KEY=", READ_KEY);
         if (bytes(sOverride).length > 0) {
             for (uint256 i = 1; i < command.length; i++) {
                 if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
@@ -412,7 +414,8 @@ contract ProposePendingBundlesShellTest is Test {
 
     /// The access token and the Safe API key reach no command line, no request URL, no output, no record and no job
     /// summary, also under `bash -x`: the stand-ins log their arguments and the requests, and neither is in any.
-    /// Forge and the queue reader never get the Google credentials: their stand-ins fail if they do.
+    /// Forge and the queue reader never get the Google credentials, and neither they, cast nor curl get the
+    /// workflow's `SAFE_API_READ_KEY`: their stand-ins fail if they do.
     function testTheTokenAndTheApiKeyReachNoArgumentOrOutput() external {
         prepare("argv", true);
         Vm.FfiResult memory result = propose("argv");
@@ -902,6 +905,8 @@ contract ProposePendingBundlesShellTest is Test {
         returns (Vm.FfiResult memory)
     {
         string[] memory base = env(name);
+        // The workflow's summary steps get no read-only key.
+        base[29] = "SAFE_API_READ_KEY=";
         string[] memory command = new string[](base.length + 5);
         for (uint256 i = 0; i < base.length; i++) {
             command[i] = base[i];
@@ -916,6 +921,7 @@ contract ProposePendingBundlesShellTest is Test {
 
     function stopLine(string memory name) internal returns (Vm.FfiResult memory) {
         string[] memory base = env(name);
+        base[29] = "SAFE_API_READ_KEY=";
         string[] memory command = new string[](base.length + 4);
         for (uint256 i = 0; i < base.length; i++) {
             command[i] = base[i];
