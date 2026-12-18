@@ -20,7 +20,9 @@ import {
 /// address, and a DER signature becomes the 65-byte `r || s || v` that recovers the proposer, with `s` low, whatever
 /// the parity, and strictly DER or refused.
 contract LibProposerSignatureTest is Test {
-    uint256 internal constant N = LibProposerSignature.N;
+    /// The secp256k1 group order and field prime, as SEC 2 gives them.
+    uint256 internal constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+    uint256 internal constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F;
 
     function externalAddressOf(bytes memory publicKey) external pure returns (address) {
         return LibProposerSignature.addressOf(publicKey);
@@ -80,6 +82,22 @@ contract LibProposerSignatureTest is Test {
         assertEq(this.externalCheckProposer(spki(key), key.addr), key.addr, "the expected proposer");
     }
 
+    /// The library's curve constants are secp256k1's.
+    function testCurveConstantsAreSecp256k1s() external pure {
+        assertEq(LibProposerSignature.N, N, "the group order");
+        assertEq(LibProposerSignature.P, P, "the field prime");
+    }
+
+    /// A public key as `openssl ec -pubout -outform DER` writes it for a secp256k1 key gives that key's address.
+    function testAddressOfReadsAnOpensslPublicKey() external view {
+        // As PEM: MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEdMdevkG1yBlb2wpXldGIPC7Km7c/H+Jq
+        //         hSRNwMDuzUE5QPXYrFqJUiMIsiQbZyTl3Q/Btlf5ktca5tOetgJozw==
+        bytes memory publicKey = hex"3056301006072a8648ce3d020106052b8104000a03420004"
+            hex"74c75ebe41b5c8195bdb0a5795d1883c2eca9bb73f1fe26a85244dc0c0eecd41"
+            hex"3940f5d8ac5a89522308b2241b6724e5dd0fc1b657f992d71ae6d39eb60268cf";
+        assertEq(this.externalAddressOf(publicKey), 0xD60717c0F7Db30F610E84fA0ca4959BA6815C26e, "the key's address");
+    }
+
     /// Another key's address is refused, naming both.
     function testCheckProposerRefusesAnotherKey() external {
         Vm.Wallet memory key = vm.createWallet("kms");
@@ -120,16 +138,12 @@ contract LibProposerSignatureTest is Test {
         uint256 y = 0x4218f20ae6c646b363db68605822fb14264ca8d2587fdd6fbc750d587e76a7ee;
         this.externalAddressOf(abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(uint256(1)), bytes32(y)));
         vm.expectRevert(PublicKeyNotOnCurve.selector);
-        this.externalAddressOf(
-            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(1 + LibProposerSignature.P), bytes32(y))
-        );
+        this.externalAddressOf(abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(1 + P), bytes32(y)));
         // A cube root of 1 - 7 modulo `P`.
         uint256 x = 0x146d3b65add9f54ccca28533c88e2cbc63f7443e1658783ab41f8ef97c2a10b5;
         this.externalAddressOf(abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(x), bytes32(uint256(1))));
         vm.expectRevert(PublicKeyNotOnCurve.selector);
-        this.externalAddressOf(
-            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(x), bytes32(1 + LibProposerSignature.P))
-        );
+        this.externalAddressOf(abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(x), bytes32(1 + P)));
     }
 
     /// A DER signature parses to its `r` and `s`, padded or not.
@@ -183,6 +197,17 @@ contract LibProposerSignatureTest is Test {
             this.externalParseDer(bad[i]);
         }
         this.externalParseDer(good);
+    }
+
+    /// A first byte of exactly 0x80 is a negative INTEGER, as `r` or as `s`; `00 80` is 128.
+    function testParseDerRefusesTheSignBoundary() external {
+        vm.expectRevert(MalformedDerSignature.selector);
+        this.externalParseDer(hex"3006020180020101");
+        vm.expectRevert(MalformedDerSignature.selector);
+        this.externalParseDer(hex"3006020101020180");
+        (uint256 r, uint256 s) = this.externalParseDer(hex"30080202008002020080");
+        assertEq(r, 0x80, "a padded r");
+        assertEq(s, 0x80, "a padded s");
     }
 
     /// `r` and `s` of zero, or of the group order, are refused.
