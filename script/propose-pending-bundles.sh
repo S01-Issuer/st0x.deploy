@@ -97,6 +97,12 @@
 # during a POST or its read-back still shows it, then `proposed`, `refused` or
 # `unknown`.
 #
+# Each proposal's note, which the Safe web app shows with the transaction, is
+# its Transaction Builder name, listing its migrations and the positions of
+# their calls. The service takes a note of at most 200 characters; past that the
+# note gives the migration count and PROPOSAL_ORIGIN_URL, or the count alone,
+# and the record marks the proposal `notesShortened`.
+#
 # The queue is read with `rainix-static safe-queue`, the reader the author job
 # runs, at the revision the workflow pins (RAINIX_SHA). The reads before the
 # grant send it SAFE_API_KEY, a read-only key, when set; those after it send
@@ -885,18 +891,18 @@ read_back() {
   return 1
 }
 
-# `record <k> <signature>` adds the checked summary's proposal <k> to
-# <dir>/proposals.json as `posting`. Each entry is what a watcher checks offline
-# that this proposer made the proposal: the chain, the Safe, the nonce, the
-# `safeTxHash`, the proposer and its signature of that hash, with the commit and
-# the run.
+# `record <k> <signature> <shortened>` adds the checked summary's proposal <k>
+# to <dir>/proposals.json as `posting`. Each entry is what a watcher checks
+# offline that this proposer made the proposal: the chain, the Safe, the nonce,
+# the `safeTxHash`, the proposer and its signature of that hash, with the commit
+# and the run; and whether its note lost the list of its migrations.
 record() {
-  jq --argjson k "$1" --arg signature "$2" --arg proposer "${proposer}" \
+  jq --argjson k "$1" --arg signature "$2" --argjson shortened "$3" --arg proposer "${proposer}" \
     --arg runUrl "${PROPOSAL_ORIGIN_URL:-}" --slurpfile summary "${checked}" '
     . + [$summary[0] | {
       chainId: .chainId, safe: .safe, nonce: .partNonces[$k], safeTxHash: .partSafeTxHashes[$k],
       proposer: $proposer, signature: $signature, commit: (.commit // null),
-      runUrl: (if $runUrl == "" then null else $runUrl end), state: "posting"
+      runUrl: (if $runUrl == "" then null else $runUrl end), notesShortened: $shortened, state: "posting"
     }]
   ' "${proposals}" >"${work}/proposals.json"
   mv "${work}/proposals.json" "${proposals}"
@@ -934,6 +940,7 @@ checked="${work}/summary.json"
 cp "${summary}" "${checked}"
 zero=0x0000000000000000000000000000000000000000
 signatures=()
+shortened=()
 for ((k = 0; k < parts; k++)); do
   hash=$(field partSafeTxHashes "${k}")
   kms_sign "${hash}"
@@ -943,11 +950,26 @@ for ((k = 0; k < parts; k++)); do
     exit 1
   fi
   signatures+=("${signature}")
+  # The note is the transaction's name in the part file `verify` checked, or,
+  # past the service's 200 characters, the first shorter form that fits: the
+  # name up to its first ": ", then the migration count.
+  name=$(jq -er '.meta.name | strings' "${dir}/part-${k}.json")
+  notes=$(jq -rn --arg name "${name}" \
+    --argjson count "$(jq --argjson k "${k}" '[.migrationParts[] | select(. == $k)] | length' "${checked}")" \
+    --arg url "${PROPOSAL_ORIGIN_URL:-}" '
+    "\($name | split(": ")[0]): \($count) migration\(if $count == 1 then "" else "s" end)" as $short
+    | [$name, (if $url == "" then empty else "\($short), listed at \($url)" end), $short]
+    | map(select(length <= 200)) | first')
+  if [[ "${notes}" == "${name}" ]]; then
+    shortened+=(false)
+  else
+    shortened+=(true)
+  fi
   # The proposal is the summary's fields that `checkProposal` checked, the Safe
   # hashing them to the summary's hash, taken from the checked copy itself: the
   # data never passes through a command argument, which Linux caps at 128 KiB.
   jq --argjson k "${k}" --arg signature "${signature}" --arg zero "${zero}" \
-    --arg notes "ST0x pending migrations $((k + 1)) of ${parts}" --arg originUrl "${PROPOSAL_ORIGIN_URL:-}" '
+    --arg notes "${notes}" --arg originUrl "${PROPOSAL_ORIGIN_URL:-}" '
     {
       chainId: .chainId, safe: .safe, to: .partTo[$k], value: 0, data: .partData[$k],
       operation: .partOperation[$k], safeTxGas: 0, baseGas: 0, gasPrice: 0, gasToken: $zero,
@@ -962,7 +984,7 @@ read_live_queue "${dir}/safe-queue-post.json"
 for ((k = 0; k < parts; k++)); do
   nonce=$(field partNonces "${k}")
   hash=$(field partSafeTxHashes "${k}")
-  record "${k}" "${signatures[k]}"
+  record "${k}" "${signatures[k]}" "${shortened[k]}"
 
   # A POST that fails, in transit or with an error status, may still have stored
   # the proposal, so its state is read back either way.

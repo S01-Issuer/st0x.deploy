@@ -141,8 +141,8 @@ struct Part {
 /// concatenated into consecutive `MultiSendCallOnly` transactions from the Safe's next free nonce, starting a new
 /// transaction only where the next bundle would take one past `txGasBudget()` or `txDataLimit()`, and requires the
 /// line to end at the last migration, each recorded, the nonce past the last transaction and the Safe on its pinned
-/// policy. It writes, under `outDir()`, one Safe Transaction Builder JSON per transaction (`part-<k>.json`) and
-/// `summary.json`.
+/// policy. It writes, under `outDir()`, one Safe Transaction Builder JSON per transaction (`part-<k>.json`), named
+/// with the migrations it holds (`partName`), and `summary.json`.
 ///
 /// `verify(dir)` re-derives the same transactions from the scripts at this commit, the live chain and the queue
 /// below the first proposal, and refuses any difference. `checkProposal(dir)` refuses a summary whose chain, Safe,
@@ -189,7 +189,7 @@ contract ProposePendingBundles is Script {
 
         vm.stopAndReturnStateDiff();
 
-        writeParts(dir, chainSafe, parts);
+        writeParts(dir, chainSafe, authored, parts);
         writeSummary(dir, chainSafe, liveNonce, liveHead, queue, authored, parts);
         logParts(chainSafe, authored, parts);
     }
@@ -218,7 +218,14 @@ contract ProposePendingBundles is Script {
         for (uint256 k = 0; k < parts.length; k++) {
             if (parts[k].nonce != partNonces[k]) revert ProposalMismatch(k, "nonce");
             if (parts[k].safeTxHash != partHashes[k]) revert ProposalMismatch(k, "safeTxHash");
-            LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(partPath(dir, k)), address(chainSafe), parts[k].inner);
+            string memory json = vm.readFile(partPath(dir, k));
+            LibSafeTxBuilderJson.requireMatches(vm, json, address(chainSafe), parts[k].inner);
+            if (
+                keccak256(bytes(vm.parseJsonString(json, ".meta.name")))
+                    != keccak256(bytes(partName(authored, parts, k)))
+            ) {
+                revert ProposalMismatch(k, "name");
+            }
         }
         if (partNonces.length != parts.length) revert ProposalMismatch(parts.length, "count");
         assertCombined(chainSafe, authored, parts);
@@ -752,15 +759,41 @@ contract ProposePendingBundles is Script {
         return string.concat(dir, "/part-", vm.toString(k), ".json");
     }
 
-    /// @notice Writes each transaction's Safe Transaction Builder JSON.
-    function writeParts(string memory dir, Safe chainSafe, Part[] memory parts) internal {
+    /// @notice Writes each transaction's Safe Transaction Builder JSON, named by `partName`.
+    function writeParts(string memory dir, Safe chainSafe, Authored memory authored, Part[] memory parts) internal {
         for (uint256 k = 0; k < parts.length; k++) {
-            string memory name =
-                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of ", vm.toString(parts.length));
             vm.writeFile(
                 partPath(dir, k),
-                LibSafeTxBuilderJson.toJson(vm, address(chainSafe), block.chainid, name, parts[k].inner)
+                LibSafeTxBuilderJson.toJson(
+                    vm, address(chainSafe), block.chainid, partName(authored, parts, k), parts[k].inner
+                )
             );
+        }
+    }
+
+    /// @notice The name of transaction `k`, which the Transaction Builder shows as the batch's title and the proposal
+    /// carries as its note when it fits the Safe service's 200 characters (`script/propose-pending-bundles.sh`
+    /// shortens it otherwise): `ST0x pending migrations <k + 1> of <n>: ` then its migrations in order, each as the
+    /// positions of its calls among the transaction's calls, from 1 as the Safe app numbers them, and its script
+    /// without `script/` and `.s.sol`, as in `1-3 20261111-qsep-set-fleet-authoriser; 4 20261123-...`.
+    function partName(Authored memory authored, Part[] memory parts, uint256 k)
+        internal
+        pure
+        returns (string memory name)
+    {
+        name = string.concat("ST0x pending migrations ", vm.toString(k + 1), " of ", vm.toString(parts.length), ": ");
+        uint256 first = 1;
+        for (uint256 i = parts[k].from; i < parts[k].to; i++) {
+            uint256 last = first + authored.bundles[i].length - 1;
+            name = string.concat(
+                name,
+                i == parts[k].from ? "" : "; ",
+                vm.toString(first),
+                last == first ? "" : string.concat("-", vm.toString(last)),
+                " ",
+                vm.replace(vm.replace(authored.paths[i], "script/", ""), ".s.sol", "")
+            );
+            first = last + 1;
         }
     }
 

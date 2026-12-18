@@ -303,6 +303,54 @@ contract ProposePendingBundlesTest is Test {
         assertEq(LibStoxMigrations.head(), id("20990103-c"), "the line ends at the last");
     }
 
+    /// The Transaction Builder name of the transaction `k` that `run()` wrote under `dir(name)`.
+    function partName(string memory name, uint256 k) internal view returns (string memory) {
+        return
+            vm.parseJsonString(vm.readFile(string.concat(dir(name), "/part-", vm.toString(k), ".json")), ".meta.name");
+    }
+
+    /// Each transaction's name lists its migrations in order, each with the positions of its calls among the
+    /// transaction's calls, from 1 as the Safe app numbers them; in a split they restart at 1 in each transaction.
+    function testEachPartNamesItsMigrationsAndTheirCalls() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+        uint256 budget = splitBudget("named");
+        ProposePendingBundlesHarness script = harness("named", three(), slots, type(uint256).max);
+        script.setBudget(budget);
+        script.run();
+        assertEq(partName("named", 0), "ST0x pending migrations 1 of 2: 1-2 20990101-a; 3-4 20990102-b", "first");
+        assertEq(partName("named", 1), "ST0x pending migrations 2 of 2: 1-2 20990103-c", "second");
+    }
+
+    /// A migration of one call names its one position.
+    function testAMigrationOfOneCallNamesOnePosition() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = 1;
+        slots[2] = 1;
+        harness("named-one", three(), slots, type(uint256).max).run();
+        assertEq(
+            partName("named-one", 0), "ST0x pending migrations 1 of 1: 1-2 20990101-a; 3 20990102-b; 4-5 20990103-c"
+        );
+    }
+
+    /// `verify` refuses a transaction whose name was edited, as it does one whose calls were.
+    function testVerifyRefusesAnEditedName() external {
+        (ProposePendingBundlesHarness script,) = twoParts("renamed");
+        uint256 clean = vm.snapshotState();
+        script.verify(dir("renamed"));
+        vm.revertToState(clean);
+        for (uint256 k = 0; k < 2; k++) {
+            string memory path = string.concat(dir("renamed"), "/part-", vm.toString(k), ".json");
+            string memory written = vm.readFile(path);
+            vm.writeFile(path, vm.replace(written, "ST0x pending migrations", "ST0x pending migrations (other order)"));
+            vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, k, "name"));
+            script.verify(dir("renamed"));
+            vm.writeFile(path, written);
+        }
+    }
+
     /// A slot an earlier transaction of the same run wrote, dirty on the fork, is charged as the chain charges it,
     /// where that transaction executes on its own: a cold read and a write of a clean non-zero slot, not the warm write
     /// of a slot already written in the same forge transaction.
@@ -590,14 +638,11 @@ contract ProposePendingBundlesTest is Test {
         bytes[] memory data = vm.parseJsonBytesArray(json, ".partData");
         assertEq(data[0].length, limit, "the first at the limit");
         assertLe(data[1].length, limit, "the second within it");
+        string[2] memory names = [
+            "ST0x pending migrations 1 of 2: 1 20990101-a; 2 20990102-b", "ST0x pending migrations 2 of 2: 1 20990103-c"
+        ];
         for (uint256 k = 0; k < 2; k++) {
-            assertEq(
-                vm.parseJsonString(
-                    vm.readFile(string.concat(dir("data-split"), "/part-", vm.toString(k), ".json")), ".meta.name"
-                ),
-                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of 2"),
-                "the name a signer sees in the Transaction Builder"
-            );
+            assertEq(partName("data-split", k), names[k], "the name a signer sees in the Transaction Builder");
         }
         vm.revertToState(before);
         script.verify(dir("data-split"));

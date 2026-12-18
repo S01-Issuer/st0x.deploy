@@ -4,7 +4,8 @@
 
 # Prints, as markdown, what `script/ProposePendingBundles.sol` wrote to <dir>:
 # per Safe transaction its nonce, the `safeTxHash` signers compare on their
-# device, the gas estimate and the migrations inside, the commit the run was
+# device, the gas estimate and the migrations inside, each with the positions
+# of its calls in the transaction as its name gives them, the commit the run was
 # on (`commit`) and the rainix revision that read the queue (`rainix`), when the
 # workflow recorded them, with the commands that check the transactions before
 # signing, plus where authoring stopped, with the script's decoded error, the
@@ -124,15 +125,15 @@ if [[ "${parts}" == "0" ]]; then
       "${summary}"
   fi
 else
-  jq -r '
-    "| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |",
-    "| --- | --- | --- | --- |",
-    (. as $s | range(0; .partNonces | length) as $k
-      | "| \($s.partNonces[$k]) | `\($s.partSafeTxHashes[$k])` | \($s.partGas[$k]) | "
-        + ([range(0; $s.migrations | length) | select($s.migrationParts[.] == $k) | $s.migrations[.]
-            | sub("^script/"; "") | sub("\\.s\\.sol$"; "")] | join("<br>"))
-        + " |")
-  ' "${summary}"
+  jq -r '"| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |", "| --- | --- | --- | --- |"' \
+    "${summary}"
+  for ((k = 0; k < parts; k++)); do
+    # The list in the transaction's name, which `verify` checks and the title and the note show.
+    migrations=$(jq -er '.meta.name | strings | sub("^[^:]*: "; "") | split("; ") | join("<br>")' \
+      "${dir}/part-${k}.json")
+    jq -r --argjson k "${k}" --arg migrations "${migrations}" \
+      '"| \(.partNonces[$k]) | `\(.partSafeTxHashes[$k])` | \(.partGas[$k]) | \($migrations) |"' "${summary}"
+  done
   if [[ -n "${stop}" ]]; then
     echo
     echo "${stop}"
@@ -178,6 +179,11 @@ if [[ -f "${dir}/proposals.json" ]]; then
   jq -r '"| Nonce | SafeTxHash | Proposal | Signature |", "| --- | --- | --- | --- |",
     (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end)"
       + " | `\(.signature)` |")' \
+    "${dir}/proposals.json"
+  # A refused proposal's note is not stored; one of another state may be.
+  jq -r '.[] | select(.notesShortened == true and .state != "refused") | "", "The note of nonce \(.nonce) gives the"
+    + " migration count, with the link to the run when it fits, instead of their list, which is longer than the 200"
+    + " characters the Safe service takes; the Migrations column above lists them."' \
     "${dir}/proposals.json"
 fi
 echo
