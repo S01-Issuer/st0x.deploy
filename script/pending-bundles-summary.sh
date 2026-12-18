@@ -125,19 +125,15 @@ if [[ "${parts}" == "0" ]]; then
       "${summary}"
   fi
 else
-  jq -r '
-    "| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |",
-    "| --- | --- | --- | --- |",
-    (. as $s | range(0; .partNonces | length) as $k
-      | "| \($s.partNonces[$k]) | `\($s.partSafeTxHashes[$k])` | \($s.partGas[$k]) | "
-        + (reduce (range(0; $s.migrations | length) | select($s.migrationParts[.] == $k)) as $i
-            ({first: 1, out: []}; (.first + $s.migrationCalls[$i] - 1) as $last
-              | .out += ["\(.first)\(if $last == .first then "" else "-\($last)" end) "
-                + ($s.migrations[$i] | sub("^script/"; "") | sub("\\.s\\.sol$"; ""))]
-              | .first = $last + 1)
-          | .out | join("<br>"))
-        + " |")
-  ' "${summary}"
+  jq -r '"| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |", "| --- | --- | --- | --- |"' \
+    "${summary}"
+  for ((k = 0; k < parts; k++)); do
+    # The list in the transaction's name, which `verify` checks and the title and the note show.
+    migrations=$(jq -er '.meta.name | strings | sub("^[^:]*: "; "") | split("; ") | join("<br>")' \
+      "${dir}/part-${k}.json")
+    jq -r --argjson k "${k}" --arg migrations "${migrations}" \
+      '"| \(.partNonces[$k]) | `\(.partSafeTxHashes[$k])` | \(.partGas[$k]) | \($migrations) |"' "${summary}"
+  done
   if [[ -n "${stop}" ]]; then
     echo
     echo "${stop}"

@@ -1020,8 +1020,8 @@ contract ProposePendingBundlesShellTest is Test {
         return vm.tryFfi(command);
     }
 
-    /// `name`'s summary with three migrations instead: `20990101-a` of two calls and `20990102-b` of one in the first
-    /// transaction, `20990103-c` of four in the second.
+    /// `name`'s summary and part names with three migrations instead: `20990101-a` of two calls and `20990102-b` of
+    /// one in the first transaction, `20990103-c` of four in the second.
     function groupThree(string memory name) internal {
         string memory path = string.concat(dir(name), "/summary.json");
         vm.writeFile(
@@ -1038,6 +1038,8 @@ contract ProposePendingBundlesShellTest is Test {
                 )
             )
         );
+        writePart(name, 0, "ST0x pending migrations 1 of 2: 1-2 20990101-a; 3 20990102-b", "first");
+        writePart(name, 1, "ST0x pending migrations 2 of 2: 1-4 20990103-c", "second");
     }
 
     /// The Migrations column lists each transaction's migrations in order, each with the positions of its calls among
