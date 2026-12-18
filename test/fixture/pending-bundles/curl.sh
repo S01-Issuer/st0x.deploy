@@ -15,7 +15,8 @@
 # "SIGN <digest hex>" and, when STUB_DIR/rewrite-at-sign exists, appending to
 # the summary in the directory above STUB_DIR; Secret Manager answers with STUB_DIR/safe-api-key. Both
 # answer a signature or a secret 403 until STUB_DIR/grant-active exists, a
-# signature with the status in STUB_DIR/kms-sign-status when that exists, once
+# signature with the status in STUB_DIR/kms-sign-status when that exists (000
+# fails in transit, as curl does on a timeout, printing no status), once
 # with the status in STUB_DIR/kms-sign-status-once, which it then removes, a
 # secret with the status in STUB_DIR/secret-status, and the secret, when that
 # exists, and
@@ -102,6 +103,9 @@ case "${method} ${url}" in
     name=${url#https://cloudkms.googleapis.com/v1/}
     if [[ ! -f "${STUB_DIR}/grant-active" ]]; then
       google 403
+    elif [[ "$(cat "${STUB_DIR}/kms-sign-status" 2>/dev/null)" == "000" ]]; then
+      echo "curl: (28) Operation timed out" >&2
+      exit 28
     elif [[ -f "${STUB_DIR}/kms-sign-status" ]]; then
       google "$(cat "${STUB_DIR}/kms-sign-status")"
     elif [[ -f "${STUB_DIR}/kms-sign-status-once" ]]; then

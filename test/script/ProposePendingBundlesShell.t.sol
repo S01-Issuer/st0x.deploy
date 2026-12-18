@@ -1547,8 +1547,8 @@ contract ProposePendingBundlesShellTest is Test {
     /// can be tried again after, is tried three times; any other error stops the run at once. Nothing is signed after
     /// a refused secret, and nothing is posted after a refused signature; one 503 only delays it.
     function testPermissionDeniedAndTransientErrorsAreTriedAgain() external {
-        string[3] memory statuses = ["403", "503", "400"];
-        uint256[3] memory tries = [uint256(31), 3, 1];
+        string[5] memory statuses = ["403", "503", "429", "000", "400"];
+        uint256[5] memory tries = [uint256(31), 3, 3, 3, 1];
         for (uint256 i = 0; i < statuses.length; i++) {
             prepare("denied", true);
             vm.writeFile(string.concat(stub("denied"), "/kms-sign-status"), statuses[i]);
