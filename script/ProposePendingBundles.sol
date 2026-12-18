@@ -772,7 +772,8 @@ contract ProposePendingBundles is Script {
     }
 
     /// @notice The name of transaction `k`, which the Transaction Builder shows as the batch's title and the proposal
-    /// carries as its note: `ST0x pending migrations <k + 1> of <n>: ` then its migrations in order, each as the
+    /// carries as its note when it fits the Safe service's 200 characters (`script/propose-pending-bundles.sh`
+    /// shortens it otherwise): `ST0x pending migrations <k + 1> of <n>: ` then its migrations in order, each as the
     /// positions of its calls among the transaction's calls, from 1 as the Safe app numbers them, and its script
     /// without `script/` and `.s.sol`, as in `1-3 20261111-qsep-set-fleet-authoriser; 4 20261123-...`.
     function partName(Authored memory authored, Part[] memory parts, uint256 k)
