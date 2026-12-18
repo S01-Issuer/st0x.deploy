@@ -419,8 +419,23 @@ contract ProposePendingBundlesShellTest is Test {
         assertTrue(vm.parseJsonBool(proposals("long"), "[0].notesShortened"), "the first shortened");
         assertFalse(vm.parseJsonBool(proposals("long"), "[1].notesShortened"), "the second not");
         string memory out = string(summarize("long", "zerog", dir("long")).stdout);
-        assertTrue(vm.contains(out, "The note of nonce 9 gives its migration count only"), out);
+        assertTrue(
+            vm.contains(
+                out,
+                "The note of nonce 9 gives the migration count, with the link to the run when it fits, instead of their list"
+            ),
+            out
+        );
         assertFalse(vm.contains(out, "The note of nonce 10"), out);
+
+        prepare("long", true);
+        writePart("long", 0, padded(prefix, 201), "first");
+        vm.writeFile(string.concat(stub("long"), "/post-status-0"), "400");
+        result = propose("long");
+        assertEq(result.exitCode, 1, "refused");
+        assertEq(vm.parseJsonString(proposals("long"), "[0].state"), "refused", "the first refused");
+        out = string(summarize("long", "zerog", dir("long")).stdout);
+        assertFalse(vm.contains(out, "The note of nonce 9"), out);
 
         prepare("long", true);
         writePart("long", 0, padded(prefix, 201), "first");
