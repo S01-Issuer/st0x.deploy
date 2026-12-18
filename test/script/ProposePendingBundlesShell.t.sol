@@ -1512,11 +1512,12 @@ contract ProposePendingBundlesShellTest is Test {
 
     /// Right after the grant turns active, KMS and Secret Manager may still refuse with PERMISSION_DENIED while the
     /// grant's conditioned bindings propagate: a 403 is tried again for five minutes, 31 tries 10 seconds apart by
-    /// default, then stops the run, naming the binding condition to check; any other error stops it at once. Nothing is
-    /// signed after a refused secret, and nothing is posted either way.
-    function testOnlyPermissionDeniedIsTriedAgain() external {
-        string[2] memory statuses = ["403", "500"];
-        uint256[2] memory tries = [uint256(31), 1];
+    /// default, then stops the run, naming the binding condition to check. A 429 or a 5xx, which a read or a signature
+    /// can be tried again after, is tried three times; any other error stops the run at once. Nothing is signed after
+    /// a refused secret, and nothing is posted after a refused signature; one 503 only delays it.
+    function testPermissionDeniedAndTransientErrorsAreTriedAgain() external {
+        string[3] memory statuses = ["403", "503", "400"];
+        uint256[3] memory tries = [uint256(31), 3, 1];
         for (uint256 i = 0; i < statuses.length; i++) {
             prepare("denied", true);
             vm.writeFile(string.concat(stub("denied"), "/kms-sign-status"), statuses[i]);
@@ -1534,6 +1535,17 @@ contract ProposePendingBundlesShellTest is Test {
             assertEq(vm.split(requests, "SIGN ").length, tries[i] + 1, statuses[i]);
             assertFalse(vm.contains(requests, "POST https://queue.test/"), "no POST");
         }
+
+        prepare("denied", true);
+        vm.writeFile(string.concat(stub("denied"), "/kms-sign-status-once"), "503");
+        Vm.FfiResult memory once = propose("denied");
+        assertEq(once.exitCode, 0, string(once.stderr));
+        assertEq(
+            vm.split(vm.readFile(string.concat(stub("denied"), "/requests.log")), "SIGN ").length,
+            4,
+            "two signatures, one tried again"
+        );
+        assertTrue(posted("denied", 1), "both proposed");
 
         prepare("denied", true);
         vm.writeFile(string.concat(stub("denied"), "/secret-status"), "403");

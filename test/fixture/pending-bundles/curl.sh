@@ -15,7 +15,8 @@
 # "SIGN <digest hex>" and, when STUB_DIR/rewrite-at-sign exists, appending to
 # the summary in the directory above STUB_DIR; Secret Manager answers with STUB_DIR/safe-api-key. Both
 # answer a signature or a secret 403 until STUB_DIR/grant-active exists, a
-# signature with the status in STUB_DIR/kms-sign-status when that exists, a
+# signature with the status in STUB_DIR/kms-sign-status when that exists, once
+# with the status in STUB_DIR/kms-sign-status-once, which it then removes, a
 # secret with the status in STUB_DIR/secret-status, and the secret, when that
 # exists, and
 # 401 to a request without the access token. A POST is answered with
@@ -103,6 +104,10 @@ case "${method} ${url}" in
       google 403
     elif [[ -f "${STUB_DIR}/kms-sign-status" ]]; then
       google "$(cat "${STUB_DIR}/kms-sign-status")"
+    elif [[ -f "${STUB_DIR}/kms-sign-status-once" ]]; then
+      once=$(cat "${STUB_DIR}/kms-sign-status-once")
+      rm "${STUB_DIR}/kms-sign-status-once"
+      google "${once}"
     elif [[ -f "${STUB_DIR}/kms-sig-${digest}.b64" ]]; then
       jq -n --arg name "${name%:asymmetricSign}" --rawfile signature "${STUB_DIR}/kms-sig-${digest}.b64" \
         '{name: $name, signature: ($signature | rtrimstr("\n")), protectionLevel: "HSM"}' >"${STUB_DIR}/kms-sign.json"
