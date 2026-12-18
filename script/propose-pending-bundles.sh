@@ -285,18 +285,34 @@ google() {
 # and 30 more, GRANT_PROPAGATION_DELAY seconds apart (default 10), five minutes
 # in all, as a grant's conditioned bindings can take that long to propagate.
 readonly GRANT_PROPAGATION_TRIES=31
+# The tries of such a call that fails in transit or with a 429 or a 5xx.
+readonly TRANSIENT_TRIES=3
 
 # `google_granted <method> <url> [body]` is `google` for KMS and Secret Manager
 # under the active grant: its access reaches each service a little after the
-# grant turns active, so a 403 (PERMISSION_DENIED), and only that, is tried
-# again, GRANT_PROPAGATION_TRIES times in all.
+# grant turns active, so a 403 (PERMISSION_DENIED) is tried again,
+# GRANT_PROPAGATION_TRIES times in all, and a failure in transit, a 429 or a
+# 5xx TRANSIENT_TRIES times, GRANT_PROPAGATION_DELAY seconds apart. Each call is
+# a read or a signature, which changes nothing when made twice.
 google_granted() {
-  local attempt status
-  for ((attempt = 1; attempt <= GRANT_PROPAGATION_TRIES; attempt++)); do
+  local denied=0 transient=0 status
+  while true; do
     status=$(google "$@")
-    if [[ "${status}" != "403" || "${attempt}" -eq "${GRANT_PROPAGATION_TRIES}" ]]; then
-      break
-    fi
+    case "${status}" in
+      403)
+        denied=$((denied + 1))
+        if [[ "${denied}" -ge "${GRANT_PROPAGATION_TRIES}" ]]; then
+          break
+        fi
+        ;;
+      000 | 429 | 5??)
+        transient=$((transient + 1))
+        if [[ "${transient}" -ge "${TRANSIENT_TRIES}" ]]; then
+          break
+        fi
+        ;;
+      *) break ;;
+    esac
     sleep "${GRANT_PROPAGATION_DELAY:-10}"
   done
   printf '%s' "${status}"
