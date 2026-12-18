@@ -369,6 +369,26 @@ contract WorkflowChoicesTest is Test {
         assertLt(grant, steps.length, "a grant");
     }
 
+    /// The proposing job installs the gcloud its script runs, with the `beta` component its withdrawal uses, pinned,
+    /// before the sign-in, so that it configures no credentials: the script hands them to gcloud itself.
+    function testProposeInstallsGcloudBeforeTheSignIn() external view {
+        string[] memory steps = proposeSteps();
+        uint256 install = type(uint256).max;
+        uint256 signIn = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "google-github-actions/setup-gcloud@")) install = i;
+            if (vm.contains(steps[i], "google-github-actions/auth@")) signIn = i;
+        }
+        assertLt(install, signIn, "installed before the sign-in");
+        assertTrue(
+            vm.contains(
+                steps[install], "google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1"
+            ),
+            "the pinned installer"
+        );
+        assertTrue(vm.contains(steps[install], "\n          install_components: beta\n"), "with beta");
+    }
+
     /// Right after proposing, the first of the steps that run whatever came before, also on a cancel, which GitHub
     /// ends a few minutes later, withdraws the grant the run requested, read from the file the script writes its name
     /// to as soon as it has one, and no other; only steps that also always run come after it.
