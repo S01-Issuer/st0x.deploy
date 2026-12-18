@@ -181,6 +181,22 @@ contract LibProdTokenConfigIsinTest is Test {
         }
     }
 
+    /// The 0G pending rows' ISINs, each built on the common stock CUSIP:
+    /// - ANT: CUSIP 03703U107, Class A common stock on Nasdaq, from `metadata/ant.json` of the open
+    ///   ST0x-Technology/sft-ops PR #61 at commit 6749e1c.
+    /// - ZSTK: CUSIP 98957E106, which the 8-K12B of 2026-08-18 (accession 0001062993-26-004492) gives the common
+    ///   stock after the continuance to Texas.
+    function testZerogPendingRowsCarryTheIsinOfTheirCusip() external pure {
+        TokenConfig[] memory rows = LibProdTokenConfig.zerogPendingTokenConfigs();
+        string[2] memory cusips = ["03703U107", "98957E106"];
+        assertEq(rows.length, cusips.length, "count");
+        for (uint256 i = 0; i < rows.length; i++) {
+            assertTrue(LibTestCusip.cusipCheckDigitHolds(bytes(cusips[i])), cusips[i]);
+            assertEq(rows[i].assetId.id, LibTestCusip.isinOf(cusips[i]), rows[i].underlying);
+            assertEq(rows[i].isin, rows[i].assetId.id, rows[i].underlying);
+        }
+    }
+
     function assertRowsHaveIsins(UnderlyingIsin[] memory isins) internal pure {
         for (uint256 i = 0; i < isins.length; i++) {
             TokenConfig memory config = LibProdTokenConfig.configOf(isins[i].underlying);
