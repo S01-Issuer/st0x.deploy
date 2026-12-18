@@ -4,7 +4,8 @@
 
 # Prints, as markdown, what `script/ProposePendingBundles.sol` wrote to <dir>:
 # per Safe transaction its nonce, the `safeTxHash` signers compare on their
-# device, the gas estimate and the migrations inside, the commit the run was
+# device, the gas estimate and the migrations inside, each with the positions
+# of its calls in the transaction as its name gives them, the commit the run was
 # on (`commit`) and the rainix revision that read the queue (`rainix`), when the
 # workflow recorded them, with the commands that check the transactions before
 # signing, plus where authoring stopped, with the script's decoded error, the
@@ -129,8 +130,12 @@ else
     "| --- | --- | --- | --- |",
     (. as $s | range(0; .partNonces | length) as $k
       | "| \($s.partNonces[$k]) | `\($s.partSafeTxHashes[$k])` | \($s.partGas[$k]) | "
-        + ([range(0; $s.migrations | length) | select($s.migrationParts[.] == $k) | $s.migrations[.]
-            | sub("^script/"; "") | sub("\\.s\\.sol$"; "")] | join("<br>"))
+        + (reduce (range(0; $s.migrations | length) | select($s.migrationParts[.] == $k)) as $i
+            ({first: 1, out: []}; (.first + $s.migrationCalls[$i] - 1) as $last
+              | .out += ["\(.first)\(if $last == .first then "" else "-\($last)" end) "
+                + ($s.migrations[$i] | sub("^script/"; "") | sub("\\.s\\.sol$"; ""))]
+              | .first = $last + 1)
+          | .out | join("<br>"))
         + " |")
   ' "${summary}"
   if [[ -n "${stop}" ]]; then
