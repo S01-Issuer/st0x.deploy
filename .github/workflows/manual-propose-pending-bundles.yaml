@@ -479,12 +479,13 @@ jobs:
             CHAINS+=" ${NETWORK}:${DIR}"
           done
           echo "CHAINS=${CHAINS# }" >>"${GITHUB_ENV}"
-      # The gcloud the script runs, with the `beta` component its withdrawal
-      # uses. Before the sign-in, so it configures no credentials: the script
-      # hands them to gcloud on each call.
+      # The gcloud the script runs, an exact version bumped on purpose, with
+      # the `beta` component its withdrawal uses. Before the sign-in, so it
+      # configures no credentials: the script hands them to gcloud on each call.
       - name: Install gcloud
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
+          version: '596.0.1'
           install_components: beta
       # Credentials file only, no token: gcloud exchanges GitHub's OIDC token
       # for the service account's when it first needs one.
