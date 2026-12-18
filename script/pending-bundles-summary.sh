@@ -1,0 +1,162 @@
+#!/bin/bash
+# SPDX-License-Identifier: LicenseRef-DCL-1.0
+# SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
+
+# Prints, as markdown, what `script/ProposePendingBundles.sol` wrote to <dir>:
+# per Safe transaction its nonce, the `safeTxHash` signers compare on their
+# device, the gas estimate and the migrations inside, the commit the run was
+# on (`commit`) and the rainix revision that read the queue (`rainix`), when the
+# workflow recorded them, with the commands that check the transactions before
+# signing, plus where authoring stopped, with the script's decoded error, and
+# the Safe's queue in the Safe web app.
+#
+# Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
+#        script/pending-bundles-summary.sh --stop-line <dir>
+#
+# With --stop-line it prints only "Stopped at `<script>`: <error>", or nothing
+# when authoring did not stop.
+#
+# The error is decoded with the error signatures in the stopping script's build
+# artifacts under out/, so run it after `forge build`; an error it cannot decode
+# is printed as hex. Environment: CURL and CAST (default curl and cast),
+# SAFE_CONFIG_URL (default https://safe-config.safe.global).
+
+set -euo pipefail
+
+curl_cmd=${CURL:-curl}
+cast_cmd=${CAST:-cast}
+config_api=${SAFE_CONFIG_URL:-https://safe-config.safe.global}
+
+# `decode <script> <revert data>` prints the revert data as `Name(arg, ...)`.
+decode() {
+  local script=$1 data=$2 selector signature
+  if [[ "${data}" == "0x" || -z "${data}" ]]; then
+    echo "no revert data"
+    return
+  fi
+  selector=${data:0:10}
+  case "${selector}" in
+    0x08c379a0) signature="Error(string)" ;;
+    0x4e487b71) signature="Panic(uint256)" ;;
+    *)
+      signature=""
+      local artifacts candidate
+      artifacts="out/$(basename "${script}")"
+      if [[ -d "${artifacts}" ]]; then
+        while IFS= read -r candidate; do
+          if [[ "$("${cast_cmd}" sig "${candidate}" 2>/dev/null)" == "${selector}" ]]; then
+            signature=${candidate}
+            break
+          fi
+        done < <(jq -r '
+          def type: if (.type | startswith("tuple"))
+            then "(" + ([.components[] | type] | join(",")) + ")" + (.type | ltrimstr("tuple"))
+            else .type end;
+          .abi[]? | select(.type == "error") | .name + "(" + ([.inputs[] | type] | join(",")) + ")"
+        ' "${artifacts}"/*.json | sort -u)
+      fi
+      ;;
+  esac
+  local values
+  if [[ -n "${signature}" ]] && values=$("${cast_cmd}" decode-error --sig "${signature}" "${data}" 2>/dev/null); then
+    echo "${signature%%(*}($(paste -sd, - <<<"${values}" | sed 's/,/, /g'))"
+  else
+    echo "${data}"
+  fi
+}
+
+# `stop_line <summary>` prints where authoring stopped and why, or nothing.
+stop_line() {
+  local stopped
+  stopped=$(jq -r .stoppedAt "$1")
+  if [[ -n "${stopped}" ]]; then
+    echo "Stopped at \`${stopped}\`: $(decode "${stopped}" "$(jq -r .stopReason "$1")")"
+  fi
+}
+
+if [[ $# -eq 2 && "$1" == "--stop-line" ]]; then
+  stop_line "$2/summary.json"
+  exit 0
+fi
+if [[ $# -ne 3 ]]; then
+  echo "usage: $0 <network> <dir> <verb> | $0 --stop-line <dir>" >&2
+  exit 2
+fi
+network=$1
+dir=$2
+verb=$3
+summary="${dir}/summary.json"
+
+chain_id=$(jq -r .chainId "${summary}")
+safe=$(jq -r .safe "${summary}")
+short_name=$("${curl_cmd}" -sS --proto "=https" --max-time 30 -A st0x.deploy \
+  "${config_api}/api/v1/chains/${chain_id}/" | jq -r '.shortName // empty' || true)
+stop=$(stop_line "${summary}")
+
+echo "### ${network} (chain ${chain_id}): ${verb}"
+echo
+commit=$(jq -r '.commit // empty' "${summary}")
+rainix=$(jq -r '.rainix // empty' "${summary}")
+if [[ -n "${commit}" ]]; then
+  echo "Commit: \`${commit}\`."
+  echo
+fi
+if [[ -n "${short_name}" ]]; then
+  echo "Safe queue: https://app.safe.global/transactions/queue?safe=${short_name}:${safe}"
+  echo
+fi
+parts=$(jq -e '.partNonces | arrays | length' "${summary}")
+if [[ "${parts}" == "0" ]]; then
+  if [[ -n "${stop}" ]]; then
+    echo "${stop}"
+    echo
+    echo "Authoring stopped at the first pending script: nothing is proposed for this chain."
+  else
+    jq -r '"Nothing pending after the Safe'"'"'s queue (\(.queueNonces | length) queued from nonce \(.liveNonce))."' \
+      "${summary}"
+  fi
+else
+  jq -r '
+    "| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |",
+    "| --- | --- | --- | --- |",
+    (. as $s | range(0; .partNonces | length) as $k
+      | "| \($s.partNonces[$k]) | `\($s.partSafeTxHashes[$k])` | \($s.partGas[$k]) | "
+        + ([range(0; $s.migrations | length) | select($s.migrationParts[.] == $k) | $s.migrations[.]
+            | sub("^script/"; "") | sub("\\.s\\.sol$"; "")] | join("<br>"))
+        + " |")
+  ' "${summary}"
+  if [[ -n "${stop}" ]]; then
+    echo
+    echo "${stop}"
+    echo
+    echo "The scripts from there on are not included: rerun once its condition clears."
+  fi
+  if [[ -n "${commit}" && -z "${rainix}" ]]; then
+    echo
+    echo "This summary does not record the rainix revision that read the queue: do not sign these transactions" \
+      "from it."
+    exit 1
+  fi
+  if [[ -n "${commit}" ]]; then
+    out="out/pending-bundles/${chain_id}"
+    echo
+    echo "Before the first of these executes, check every one of them, from a clone of this repo:"
+    echo
+    echo "Set \`$(tr '[:lower:]' '[:upper:]' <<<"${network}")_RPC_URL\` (and \`SAFE_API_KEY\`, a read-only Safe API" \
+      "key, if the keyless queue read is refused)."
+    echo
+    echo "1. \`git checkout ${commit}\`"
+    echo "2. \`nix develop --command forge soldeer install\`"
+    echo "3. \`nix develop --command forge build script\`"
+    echo "4. \`unzip -o pending-bundles-${network}.zip -d out/pending-bundles\` (the run's artifact)"
+    echo "5. \`nix develop github:rainlanguage/rainix/${rainix}#sol-shell -c rainix-static safe-queue ${network} ${safe}" \
+      "out/safe-queue.json\`"
+    echo "6. \`SAFE_QUEUE=out/safe-queue.json nix develop --command forge script script/ProposePendingBundles.sol" \
+      "--rpc-url ${network} --sig 'verify(string)' ${out}\`"
+    echo "7. Compare the device only with the \`SIGN THIS\` lines it logs."
+    echo
+    echo "A local \`run()\` rewrites \`${out}\`: unzip again after one. Do not use \`run-script\` on this" \
+      "chain while these are queued: it reads the queue from another Safe service and can author a migration again."
+  fi
+fi
+echo

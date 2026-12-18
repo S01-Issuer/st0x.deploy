@@ -9,10 +9,12 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 
 /// @title WorkflowChoicesTest
 /// @notice The `run-script` and `manual-broadcast` dispatch choices name existing scripts and the deploy networks, and
-/// every script is offered by one of them unless it is history-only.
+/// every script is offered by one of them unless it is history-only; `manual-propose-pending-bundles` offers every
+/// deploy network and all of them.
 contract WorkflowChoicesTest is Test {
     string internal constant RUN_SCRIPT = ".github/workflows/run-script.yaml";
     string internal constant MANUAL_BROADCAST = ".github/workflows/manual-broadcast.yaml";
+    string internal constant PROPOSE_PENDING = ".github/workflows/manual-propose-pending-bundles.yaml";
 
     /// The scripts whose `run()` refuses because the V5 backfill writes their root-line record.
     function historyOnly() internal pure returns (string[] memory) {
@@ -199,6 +201,68 @@ contract WorkflowChoicesTest is Test {
     function testNetworkChoicesAreTheDeployNetworks() external view {
         assertNetworkChoices(RUN_SCRIPT);
         assertNetworkChoices(MANUAL_BROADCAST);
+    }
+
+    /// The pending-bundles workflow offers `all`, then exactly the deploy networks, and `all` runs exactly the deploy
+    /// networks.
+    function testProposePendingNetworksAreTheDeployNetworks() external view {
+        string[] memory offered = choices(PROPOSE_PENDING, "network");
+        assertEq(offered[0], "all", "all first");
+        string[] memory networks = new string[](offered.length - 1);
+        for (uint256 i = 0; i < networks.length; i++) {
+            networks[i] = offered[i + 1];
+        }
+        assertNetworks(PROPOSE_PENDING, networks);
+        assertNetworks(PROPOSE_PENDING, allNetworks(vm.readFile(PROPOSE_PENDING)));
+    }
+
+    /// The JSON list of the workflow's one active `ALL_NETWORKS` key; comments and other keys are not read, and a
+    /// second active `ALL_NETWORKS` is refused.
+    function allNetworks(string memory text) internal pure returns (string[] memory networks) {
+        string[] memory lines = vm.split(text, "\n");
+        bool found = false;
+        for (uint256 i = 0; i < lines.length; i++) {
+            if (isInert(lines[i])) continue;
+            string memory line = vm.trim(lines[i]);
+            if (keccak256(bytes(vm.split(line, ":")[0])) != keccak256("ALL_NETWORKS")) continue;
+            if (found) revert("duplicate ALL_NETWORKS");
+            found = true;
+            networks = vm.parseJsonStringArray(unquote(vm.replace(line, "ALL_NETWORKS:", "")), ".");
+        }
+        if (!found) revert("no ALL_NETWORKS");
+    }
+
+    function externalAllNetworks(string memory text) external pure returns (string[] memory) {
+        return allNetworks(text);
+    }
+
+    /// The `ALL_NETWORKS` list is read from its line, and a workflow without one is refused.
+    function testAllNetworksReadsItsLine() external {
+        string[] memory found =
+            this.externalAllNetworks("env:\n  NETWORK: x\n  ALL_NETWORKS: '[\"base\",\"bsc\"]'\nrun: |\n");
+        assertEq(found.length, 2, "two networks");
+        assertEq(found[1], "bsc", "in order");
+        vm.expectRevert(bytes("no ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  NETWORK: x\n");
+    }
+
+    /// Only the active `ALL_NETWORKS` key is read: not a commented list before it, nor another key holding its name,
+    /// and a second active one is refused.
+    function testAllNetworksReadsOnlyTheActiveKey() external {
+        string[] memory found = this.externalAllNetworks(
+            string.concat(
+                "env:\n",
+                "  # ALL_NETWORKS: '[\"base\",\"ethereum\"]'\n",
+                "  NOT_ALL_NETWORKS: '[\"base\",\"hyperevm\"]'\n",
+                "  ALL_NETWORKS: '[\"bsc\"]'\n"
+            )
+        );
+        assertEq(found.length, 1, "the active list");
+        assertEq(found[0], "bsc", "its network");
+        vm.expectRevert(bytes("no ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  # ALL_NETWORKS: '[\"base\"]'\n  NOT_ALL_NETWORKS: '[\"base\"]'\n");
+        vm.expectRevert(bytes("duplicate ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  ALL_NETWORKS: '[\"base\"]'\n  ALL_NETWORKS: '[\"bsc\"]'\n");
     }
 
     /// Every script under `script/` is offered by a workflow, or is history-only and exists.

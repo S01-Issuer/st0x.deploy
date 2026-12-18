@@ -157,6 +157,13 @@ to a Base head fork and exercises corporate-action fallback routing,
 backwards-compatible reads, authoriser and receipt wiring, and certification
 against a real on-chain receipt vault.
 
+### Pending migrations in one Safe transaction
+
+`script/ProposePendingBundles.sol` combines every migration a chain has still to
+record into the fewest Safe transactions that fit the chain's gas limit, so the
+owners sign once per transaction instead of once per migration. Actions →
+`manual-propose-pending-bundles` runs it for one network or `all`.
+
 ## License
 
 LicenseRef-DCL-1.0 (DecentraLicense). REUSE-compliant.
