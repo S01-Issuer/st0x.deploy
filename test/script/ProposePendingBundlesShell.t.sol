@@ -136,11 +136,12 @@ contract ProposePendingBundlesShellTest is Test {
                 vm.toString(SECOND),
                 '"],"partTo":["0x9641d764fc13c8B624c04430C7356C1C7C8102e2","0xd708186f68D527B64c001398550627508205EE31"],',
                 '"partValue":[0,0],"partData":["0x8d80ff0a","0xc8b0506e"],"partOperation":[1,0],"partGas":[1,2],',
-                '"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol"],"migrationParts":[0,1]'
+                '"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol"],"migrationParts":[0,1],',
+                '"migrationCalls":[3,2]'
             )
             : string.concat(
                 '"partNonces":[],"partSafeTxHashes":[],"partTo":[],"partValue":[],"partData":[],"partOperation":[],',
-                '"partGas":[],"migrations":[],"migrationParts":[]'
+                '"partGas":[],"migrations":[],"migrationParts":[],"migrationCalls":[]'
             );
         parts = string.concat(
             parts, ',"txGasBudget":15099494,"stoppedAt":"', stoppedAt, '","stopReason":"', vm.toString(stopReason), '"'
@@ -986,6 +987,38 @@ contract ProposePendingBundlesShellTest is Test {
         return vm.tryFfi(command);
     }
 
+    /// `name`'s summary with three migrations instead: `20990101-a` of two calls and `20990102-b` of one in the first
+    /// transaction, `20990103-c` of four in the second.
+    function groupThree(string memory name) internal {
+        string memory path = string.concat(dir(name), "/summary.json");
+        vm.writeFile(
+            path,
+            vm.replace(
+                vm.readFile(path),
+                string.concat(
+                    '"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol"],',
+                    '"migrationParts":[0,1],"migrationCalls":[3,2]'
+                ),
+                string.concat(
+                    '"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol","script/20990103-c.s.sol"],',
+                    '"migrationParts":[0,0,1],"migrationCalls":[2,1,4]'
+                )
+            )
+        );
+    }
+
+    /// The Migrations column lists each transaction's migrations in order, each with the positions of its calls among
+    /// the transaction's calls, as its Transaction Builder name does.
+    function testTheMigrationsColumnListsThePositionsOfTheirCalls() external {
+        prepare("positions", true);
+        groupThree("positions");
+        Vm.FfiResult memory result = summarize("positions", "zerog", dir("positions"));
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory out = string(result.stdout);
+        assertTrue(vm.contains(out, "` | 1 | 1-2 20990101-a<br>3 20990102-b |\n"), out);
+        assertTrue(vm.contains(out, "` | 2 | 1-4 20990103-c |"), out);
+    }
+
     function stopLine(string memory name) internal returns (Vm.FfiResult memory) {
         string[] memory base = env(name);
         base[29] = "SAFE_API_READ_KEY=";
@@ -1039,10 +1072,10 @@ contract ProposePendingBundlesShellTest is Test {
             "| --- | --- | --- | --- |\n",
             "| 9 | `",
             vm.toString(FIRST),
-            "` | 1 | 20990101-a |\n",
+            "` | 1 | 1-3 20990101-a |\n",
             "| 10 | `",
             vm.toString(SECOND),
-            "` | 2 | 20990102-b |\n"
+            "` | 2 | 1-2 20990102-b |\n"
         );
         assertTrue(vm.contains(out, table), out);
         assertTrue(vm.contains(out, "Stopped at `script/20990103-c.s.sol`: 0x12345678"), out);
