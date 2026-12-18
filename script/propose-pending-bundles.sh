@@ -951,12 +951,13 @@ for ((k = 0; k < parts; k++)); do
   fi
   signatures+=("${signature}")
   # The note is the transaction's name in the part file `verify` checked, or,
-  # past the service's 200 characters, the first shorter form that fits.
+  # past the service's 200 characters, the first shorter form that fits: the
+  # name up to its first ": ", then the migration count.
   name=$(jq -er '.meta.name | strings' "${dir}/part-${k}.json")
-  notes=$(jq -rn --arg name "${name}" --arg prefix "ST0x pending migrations $((k + 1)) of ${parts}" \
+  notes=$(jq -rn --arg name "${name}" \
     --argjson count "$(jq --argjson k "${k}" '[.migrationParts[] | select(. == $k)] | length' "${checked}")" \
     --arg url "${PROPOSAL_ORIGIN_URL:-}" '
-    "\($prefix): \($count) migration\(if $count == 1 then "" else "s" end)" as $short
+    "\($name | split(": ")[0]): \($count) migration\(if $count == 1 then "" else "s" end)" as $short
     | [$name, (if $url == "" then empty else "\($short), listed at \($url)" end), $short]
     | map(select(length <= 200)) | first')
   if [[ "${notes}" == "${name}" ]]; then
