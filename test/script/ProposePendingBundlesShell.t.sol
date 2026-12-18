@@ -437,6 +437,24 @@ contract ProposePendingBundlesShellTest is Test {
         out = string(summarize("long", "zerog", dir("long")).stdout);
         assertFalse(vm.contains(out, "The note of nonce 9"), out);
 
+        // Each count is of its own transaction's migrations.
+        prepare("long", true);
+        groupThree("long");
+        writePart("long", 0, padded("ST0x pending migrations 1 of 2: 1-2 ", 201), "first");
+        writePart("long", 1, padded("ST0x pending migrations 2 of 2: 1-4 ", 201), "second");
+        result = propose("long");
+        assertEq(result.exitCode, 0, string(result.stderr));
+        assertEq(
+            postedNote("long", 0),
+            "ST0x pending migrations 1 of 2: 2 migrations, listed at https://github.test/runs/1",
+            "two in the first"
+        );
+        assertEq(
+            postedNote("long", 1),
+            "ST0x pending migrations 2 of 2: 1 migration, listed at https://github.test/runs/1",
+            "one in the second"
+        );
+
         prepare("long", true);
         writePart("long", 0, padded(prefix, 201), "first");
         sOriginUrl = padded("https://github.test/runs/", 160);
