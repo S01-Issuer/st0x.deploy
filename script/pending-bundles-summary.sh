@@ -184,8 +184,10 @@ if [[ -f "${dir}/proposals.json" ]]; then
     (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end)"
       + " | `\(.signature)` |")' \
     "${dir}/proposals.json"
-  jq -r '.[] | select(.notesShortened == true) | "", "The note of nonce \(.nonce) gives its migration count only:"
-    + " their list is longer than the 200 characters the Safe service takes; the Migrations column above lists them."' \
+  # A refused proposal's note is not stored; one of another state may be.
+  jq -r '.[] | select(.notesShortened == true and .state != "refused") | "", "The note of nonce \(.nonce) gives the"
+    + " migration count, with the link to the run when it fits, instead of their list, which is longer than the 200"
+    + " characters the Safe service takes; the Migrations column above lists them."' \
     "${dir}/proposals.json"
 fi
 echo
