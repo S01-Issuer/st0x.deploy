@@ -77,7 +77,8 @@
 # access token and the Safe API key through header files readable by this user
 # only, never through an argument; the queue reader gets SAFE_API_KEY, the
 # read-only key before the Safe API key is read from Secret Manager and that
-# key after; forge, cast and everything else get none of them. A process can
+# key after; forge, cast and everything else get none of them, nor the
+# workflow's SAFE_API_READ_KEY. A process can
 # still read the files of the job, the sign-in's credentials file included:
 # hence --verify-only in a job without cloud credentials. This keeps the
 # variables only from what this script starts: GitHub sets
@@ -132,9 +133,10 @@ for name in "${google_credentials[@]}"; do
   fi
 done
 unset "${google_credentials[@]}"
-# A read-only key for the queue reads before the grant, when set.
+# A read-only key for the queue reads before the grant, when set. The workflow
+# passes it as SAFE_API_KEY from SAFE_API_READ_KEY, which goes too.
 read_key=${SAFE_API_KEY:-}
-unset SAFE_API_KEY
+unset SAFE_API_KEY SAFE_API_READ_KEY
 
 usage() {
   echo "usage: $0 [--allow-partial-at <rpc-url-or-alias>:<script>]" \
