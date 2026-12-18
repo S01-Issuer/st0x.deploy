@@ -369,8 +369,9 @@ contract WorkflowChoicesTest is Test {
         assertLt(grant, steps.length, "a grant");
     }
 
-    /// The proposing job installs the gcloud its script runs, with the `beta` component its withdrawal uses, pinned,
-    /// before the sign-in, so that it configures no credentials: the script hands them to gcloud itself.
+    /// The proposing job installs the gcloud its script runs, an exact Cloud SDK version through a pinned installer,
+    /// with the `beta` component its withdrawal uses, before the sign-in, so that it configures no credentials: the
+    /// script hands them to gcloud itself.
     function testProposeInstallsGcloudBeforeTheSignIn() external view {
         string[] memory steps = proposeSteps();
         uint256 install = type(uint256).max;
@@ -386,6 +387,7 @@ contract WorkflowChoicesTest is Test {
             ),
             "the pinned installer"
         );
+        assertTrue(vm.contains(steps[install], "\n          version: '596.0.1'\n"), "an exact Cloud SDK version");
         assertTrue(vm.contains(steps[install], "\n          install_components: beta\n"), "with beta");
     }
 
