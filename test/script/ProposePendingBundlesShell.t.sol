@@ -1488,6 +1488,37 @@ contract ProposePendingBundlesShellTest is Test {
         }
     }
 
+    /// The justification names each chain's own nonces and hashes under its network, read from its own summary.
+    function testTheJustificationTellsTheChainsApart() external {
+        prepare("apart-a", true);
+        prepare("apart-b", true);
+        bytes32 otherFirst = keccak256("proposal at 20 on base");
+        bytes32 otherSecond = keccak256("proposal at 21 on base");
+        string memory path = string.concat(dir("apart-b"), "/summary.json");
+        string memory summary = vm.replace(vm.readFile(path), '"partNonces":[9,10]', '"partNonces":[20,21]');
+        summary = vm.replace(summary, vm.toString(FIRST), vm.toString(otherFirst));
+        vm.writeFile(path, vm.replace(summary, vm.toString(SECOND), vm.toString(otherSecond)));
+        string[] memory request = new string[](3);
+        request[0] = "--request-grant";
+        request[1] = string.concat("zerog:", dir("apart-a"));
+        request[2] = string.concat("base:", dir("apart-b"));
+        Vm.FfiResult memory result = proposeArgs("apart-a", request);
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory justification = vm.readFile(string.concat(stub("apart-a"), "/justification"));
+        string[4] memory lines = [
+            string.concat("zerog nonce 9 ", vm.toString(FIRST), "\n"),
+            string.concat("zerog nonce 10 ", vm.toString(SECOND), "\n"),
+            string.concat("base nonce 20 ", vm.toString(otherFirst), "\n"),
+            string.concat("base nonce 21 ", vm.toString(otherSecond))
+        ];
+        for (uint256 i = 0; i < lines.length; i++) {
+            assertTrue(vm.contains(justification, lines[i]), justification);
+        }
+        assertFalse(vm.contains(justification, "base nonce 9 "), justification);
+        assertFalse(vm.contains(justification, "zerog nonce 20 "), justification);
+        assertEq(vm.split(justification, vm.toString(FIRST)).length, 2, "the first chain's hash once");
+    }
+
     /// `--grant` with a grant that is not active, or not of the entitlement, proposes nothing.
     function testAGrantGivenThatIsNotActiveProposesNothing() external {
         string[] memory withGrant = new string[](2);
