@@ -25,7 +25,6 @@ import {
     QueueBelowProposalsMissing,
     ProposePendingBundles,
     QueueChanged,
-    RunHashMismatch,
     SummaryChainMismatch,
     SummarySafeMismatch
 } from "../../script/ProposePendingBundles.sol";
@@ -873,8 +872,8 @@ contract ProposePendingBundlesTest is Test {
         assertEditsRefused(script, "edited-part", written, edits, true);
     }
 
-    /// A script whose `run()` executes a bundle that does not record its migration, or executes nothing, is refused.
-    function testRefusesARunThatDoesNotRecordOrExecute() external {
+    /// A script whose `bundle()` does not record its migration, or holds no transactions, is refused.
+    function testRefusesABundleThatDoesNotRecordOrIsEmpty() external {
         uint256[] memory slots = new uint256[](3);
         slots[0] = 1;
         uint256 clean = vm.snapshotState();
@@ -883,7 +882,7 @@ contract ProposePendingBundlesTest is Test {
         script.run();
         vm.revertToState(clean);
 
-        script = harnessWith("no-exec", three(), noSlots(3), 0, MockMode.NoExecution);
+        script = harnessWith("empty", three(), noSlots(3), 0, MockMode.EmptyBundle);
         vm.expectRevert(abi.encodeWithSelector(NoBundleExecuted.selector, "script/20990101-a.s.sol"));
         script.run();
     }
@@ -1059,8 +1058,8 @@ contract ProposePendingBundlesTest is Test {
         assertEq(vm.parseJsonString(summary("static"), ".stoppedAt"), "script/20990102-b.s.sol", "a refusal");
     }
 
-    /// Authoring stops at the first script that refuses; what comes before it is combined, and the summary names
-    /// where it stopped and why.
+    /// Authoring stops at the first script whose `bundle()` refuses with a custom error; what comes before it is
+    /// combined, and the summary names where it stopped and why.
     function testStopsAtTheFirstScriptThatRefuses() external {
         ProposePendingBundlesHarness script = harness("refuse", three(), noSlots(3), 1);
         script.run();
@@ -1099,12 +1098,10 @@ contract ProposePendingBundlesTest is Test {
         assertEq(sSafe.nonce(), nonce, "nothing executed");
     }
 
-    /// A script whose `run()` fails other than by a custom error from its pre-flight stops the whole chain: a failed
-    /// post-state after its bundle executed, a Panic, a reason string, or no revert data.
-    function testAFailureThatIsNotAPreflightRefusalStopsTheChain() external {
-        MockMode[4] memory modes = [MockMode.FailPostState, MockMode.Panic, MockMode.StringRevert, MockMode.EmptyRevert];
-        bytes[4] memory reasons = [
-            abi.encodeWithSelector(MockPostStateFailed.selector),
+    /// A script whose `bundle()` reverts with a Panic, a reason string or no revert data stops the whole chain.
+    function testABundleThatFailsOtherThanByACustomErrorStopsTheChain() external {
+        MockMode[3] memory modes = [MockMode.Panic, MockMode.StringRevert, MockMode.EmptyRevert];
+        bytes[3] memory reasons = [
             abi.encodeWithSignature("Panic(uint256)", 1),
             abi.encodeWithSignature("Error(string)", "mock refused"),
             bytes("")
@@ -1119,12 +1116,21 @@ contract ProposePendingBundlesTest is Test {
         }
     }
 
-    /// A pending script without a `run()` stops the whole chain.
-    function testAScriptWithoutRunStopsTheChain() external {
-        vm.createDir(dir("no-run"), true);
-        string memory queue = string.concat(dir("no-run"), "-queue.json");
+    /// A script whose `run()` reverts after its `bundle()` succeeded stops the whole chain, a custom error included.
+    function testARunThatRevertsAfterItsBundleStopsTheChain() external {
+        ProposePendingBundlesHarness script = harnessWith("fatal-run", three(), noSlots(3), 1, MockMode.FailPostState);
+        vm.expectRevert(
+            scriptFailed("script/20990102-b.s.sol", abi.encodeWithSelector(MockPostStateFailed.selector))
+        );
+        script.run();
+    }
+
+    /// A pending script without a `bundle()` stops the whole chain.
+    function testAScriptWithoutBundleStopsTheChain() external {
+        vm.createDir(dir("no-bundle"), true);
+        string memory queue = string.concat(dir("no-bundle"), "-queue.json");
         writeQueue(queue, new SafeTx[](0), 0);
-        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("no-run"), queue, 0);
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("no-bundle"), queue, 0);
         bytes32 first = id("20990101-a");
         script.addScript(
             "script/20990101-a.s.sol",
@@ -1175,22 +1181,6 @@ contract ProposePendingBundlesTest is Test {
         edits[0] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
         assertEditsRefused(script, "stop-edited", written, edits, false);
         script.verify(dir("stop-edited"));
-    }
-
-    /// A script whose `run()` returns another hash than the one the Safe executed is refused.
-    function testRefusesARunThatMisreportsItsHash() external {
-        vm.createDir(dir("hash"), true);
-        string memory queue = string.concat(dir("hash"), "-queue.json");
-        writeQueue(queue, new SafeTx[](0), 0);
-        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("hash"), queue, 0);
-        bytes32 first = id("20990101-a");
-        script.addScript(
-            "script/20990101-a.s.sol",
-            ScriptDeclaration({id: first, onto: MIGRATION_HEAD_GENESIS, history: false}),
-            address(new MockMigrationScript(first, MIGRATION_HEAD_GENESIS, false, 0, MockMode.WrongHash))
-        );
-        vm.expectPartialRevert(RunHashMismatch.selector);
-        script.run();
     }
 
     /// A line head no script declares is refused.
