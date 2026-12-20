@@ -31,7 +31,6 @@ import {
 import {LibProdDeployCurrent} from "../../src/generated/LibProdDeployCurrent.sol";
 import {LibTimelockController} from "rain-deploy-0.1.62/src/lib/LibTimelockController.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
-import {LibTestBeaconInitialOwnerBind} from "../lib/LibTestBeaconInitialOwnerBind.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibLiveBeaconUpgrade} from "../../src/lib/LibLiveBeaconUpgrade.sol";
 import {LibProdTokenConfig, Region, TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
@@ -117,9 +116,13 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         return false;
     }
 
-    /// Deploys the governance timelock with `proposer` as its proposer.
-    function deployTimelock(address proposer) internal {
-        LibTestBeaconInitialOwnerBind.deployTimelock(vm, proposer);
+    /// Deploys, at the chain's timelock address, the timelock with `proposer` as its proposer.
+    function deployChainTimelockWithProposer(address proposer) internal {
+        address where = chainTimelock();
+        vm.etch(where, LibTimelockInvariants.timelockInitCode(proposer));
+        (bool success, bytes memory runtime) = where.call("");
+        assertTrue(success, "constructor");
+        vm.etch(where, runtime);
     }
 
     function bindAddress(bytes32 name, address value) internal {
@@ -521,7 +524,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 snapshot = vm.snapshotState();
             uint256 chainId = networks[i].chainId;
             onNetwork(chainId);
-            deployTimelock(LibSafeInvariants.safeForChainId(chainId));
+            LibLocalProdState.timelock(vm, chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 bindPinned(chainId);
                 Region other = configs[j].region == Region.US ? Region.EU : Region.US;
@@ -540,7 +543,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 snapshot = vm.snapshotState();
             onNetwork(networks[i].chainId);
             bindPinned(networks[i].chainId);
-            deployTimelock(LibSafeInvariants.safeForChainId(networks[i].chainId));
+            LibLocalProdState.timelock(vm, networks[i].chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
@@ -559,10 +562,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             bindPinned(networks[i].chainId);
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
-                    abi.encodeWithSelector(
-                        LibTimelockController.TimelockNotDeployed.selector,
-                        LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-                    )
+                    abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, chainTimelock())
                 );
                 harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
@@ -578,12 +578,12 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         onNetwork(networks[0].chainId);
         bindPinned(networks[0].chainId);
-        vm.etch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, code);
+        vm.etch(chainTimelock(), code);
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockCodehashMismatch.selector,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK_CODEHASH,
+                chainTimelock(),
+                LibTimelockInvariants.timelockCodehash(chainTimelock()),
                 keccak256(code)
             )
         );
@@ -598,11 +598,11 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         DeploySuite[] memory tokens = candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         onNetwork(networks[0].chainId);
         bindPinned(networks[0].chainId);
-        deployTimelock(proposer);
+        deployChainTimelockWithProposer(proposer);
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMissingRole.selector,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+                chainTimelock(),
                 LibTimelockInvariants.TIMELOCK_PROPOSER_ROLE,
                 safe
             )
@@ -674,7 +674,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 snapshot = vm.snapshotState();
             onNetwork(networks[i].chainId);
             bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
-            deployTimelock(LibSafeInvariants.safeForChainId(networks[i].chainId));
+            LibLocalProdState.timelock(vm, networks[i].chainId);
             for (uint256 j = 0; j < wrappers.length; j++) {
                 harness.exposedPreDeployCheck(wrappers[j].suite, networks[i]);
             }
@@ -688,11 +688,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
         onNetwork(networks[0].chainId);
         bindAddress(LibStoxConfig.WRAPPER_BEACON_NAME, LibProdTokenParams.wrapperBeacon());
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibTimelockController.TimelockNotDeployed.selector, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
-            )
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, chainTimelock()));
         harness.exposedPreDeployCheck(wrappers[0].suite, networks[0]);
     }
 
