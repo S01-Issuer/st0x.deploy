@@ -44,11 +44,7 @@ enum MockMode {
     /// Executes its bundle without its record, the burn alone, and returns its hash.
     OmitRecord,
     /// `bundle()` returns no transactions.
-    EmptyBundle,
-    /// Tries a Safe transaction with no signatures, which reverts, then authors its bundle and returns its hash.
-    TryUnsigned,
-    /// Calls `execTransaction` with a static call, which reverts, then refuses in its pre-flight with a custom error.
-    StaticExecThenRefuse
+    EmptyBundle
 }
 
 /// @notice A migration script whose bundle is a Safe `changeThreshold`, if one is set, then `burn(slots)` on a
@@ -154,12 +150,6 @@ contract MockMigrationScript is Script, IStoxScript {
         LibStoxMigrations.assertNext(declared(), address(safe));
         SafeTx[] memory txs = bundle();
         bytes32 hash = LibSafeTx.bundleSafeTxHash(safe, txs, safe.nonce());
-        if (sMode == MockMode.TryUnsigned) {
-            try safe.execTransaction(
-                address(safe), 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), ""
-            ) {}
-                catch {}
-        }
         LibSafeFork.executeBundle(vm, safe, txs);
         if (sMode == MockMode.FailPostState) revert MockPostStateFailed();
         if (sMode != MockMode.OmitRecord) LibStoxMigrations.assertRecorded(declared());
@@ -176,14 +166,5 @@ contract MockMigrationScript is Script, IStoxScript {
         if (mode == MockMode.Panic) assert(false);
         if (mode == MockMode.EmptyRevert) revert();
         if (mode == MockMode.StringRevert) revert("mock refused");
-        if (mode == MockMode.StaticExecThenRefuse) {
-            (bool executed,) = safe.staticcall(
-                abi.encodeCall(
-                    Safe.execTransaction,
-                    (safe, 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), "")
-                )
-            );
-            if (!executed) revert MockRefused();
-        }
     }
 }

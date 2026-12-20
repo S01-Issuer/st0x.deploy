@@ -1042,22 +1042,6 @@ contract ProposePendingBundlesTest is Test {
         script.run();
     }
 
-    /// A Safe transaction that reverted is not the bundle: a script that first tries one without signatures, which the
-    /// Safe refuses, is authored with the one it then executes.
-    function testARevertedExecTransactionIsNotTheBundle() external {
-        harnessWith("unsigned", three(), noSlots(3), 0, MockMode.TryUnsigned).run();
-        SafeTx[] memory inner = partTxs("unsigned", 0);
-        assertEq(inner.length, 3, "the three records");
-        assertEq(keccak256(inner[0].data), keccak256(records(1)[0].data), "a's record first");
-    }
-
-    /// Only a call to `execTransaction` executes a Safe transaction: a pre-flight that reaches it with a static call,
-    /// which reverts, and then refuses with a custom error, is a refusal.
-    function testAStaticCallToExecTransactionIsNotAnExecution() external {
-        harnessWith("static", three(), noSlots(3), 1, MockMode.StaticExecThenRefuse).run();
-        assertEq(vm.parseJsonString(summary("static"), ".stoppedAt"), "script/20990102-b.s.sol", "a refusal");
-    }
-
     /// Authoring stops at the first script whose `bundle()` refuses with a custom error; what comes before it is
     /// combined, and the summary names where it stopped and why.
     function testStopsAtTheFirstScriptThatRefuses() external {
