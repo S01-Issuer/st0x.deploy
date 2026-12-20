@@ -18,6 +18,16 @@ on:
           - 'robinhood'
           - 'bsc'
           - 'zerog'
+      propose:
+        description: 'Propose the combined transactions to the Safe (default: dry run, artifacts only)'
+        required: true
+        type: boolean
+        default: false
+      allow_partial_at:
+        description: 'Also propose the one chain whose authoring stopped after some transactions at this stop: its network and the script the dry run names, as <network>:script/<name>.s.sol; any other chain that stopped is refused, and empty proposes no partial chain'
+        required: false
+        type: string
+        default: ''
 # Combines every migration still to be recorded on a chain into the fewest Safe
 # transactions that fit the chain's gas limit, so the owners sign once per
 # transaction instead of once per migration.
@@ -29,11 +39,43 @@ on:
 # pre-flight and post-state, the combined transactions simulated and their gas
 # checked) and uploads the Safe Transaction Builder JSON and `summary.json`,
 # which records the commit it ran on and `RAINIX_SHA`. A chain whose authoring
-# stopped at a script that refused gets a warning. Nothing is proposed: signers check the
-# artifact with the script's `verify(string)`. One chain failing does not stop
-# the others; the run ends red if any failed. Do not use `run-script` on a chain
-# while a combined proposal is queued there: it reads the queue from another
-# Safe service and can author the same migration again.
+# stopped at a script that refused gets a warning. A fault in a script can stop
+# authoring as a refusal does, so such a chain is proposed only when
+# `allow_partial_at` names that chain and the script it stopped at
+# (`<network>:<script>`): every chain's line holds the same scripts, and one
+# stop read is not another chain's.
+#
+# `gate`, only with `propose: true`, lists the chains whose artifact holds a
+# transaction to propose, leaving out with an error, as a failed author leg, a
+# chain whose stop `allow_partial_at` does not name.
+#
+# `verify` runs for those chains, with no environment, no cloud credentials
+# and no secret beyond the RPC and the optional read-only Safe API key: on a
+# fresh runner it downloads the chain's artifact, refuses if the Safe's nonce or
+# queue moved since authoring, re-authors and re-simulates everything against
+# the live chain and queue (`verify`, which runs every pending script with
+# `ffi` on), and, from a later step that runs only when that succeeded, outputs
+# a sha256 over the summary and part files it verified. `verified` lists the
+# chains with a digest.
+#
+# `propose` is one job for all of them, as the proposer's service account holds
+# one Privileged Access Manager grant at a time: it refuses a verification from
+# another attempt of the run, as "Re-run failed jobs" would reuse it; checks
+# every setting; downloads each chain's artifact, refuses unless its files have
+# the digest `verify` output, reads the queue again (with the optional read-only
+# Safe API key, until it reads the key in Secret Manager) and checks the nonce, line
+# head and queue have not moved since authoring (`checkProposal`, which runs no
+# pending script); and only then signs in to Google Cloud, checks the KMS key's
+# address, requests one grant naming every chain and `safeTxHash` and waits for
+# an approver. Under that grant only it proposes chain by chain, each signed by
+# KMS, and stops at the first chain that fails. It runs in the `safe-proposer`
+# environment, which holds no secret: the workload identity pool admits only a
+# token from it, so no other job can sign in. A dry run never reaches it, and
+# two runs never propose at once. `verify` runs before the wait for the grant:
+# what the wait can change outside the Safe's nonce, queue and line head is not
+# simulated again. Do not use `run-script` on a chain while a combined proposal
+# is queued there: it reads the queue from another Safe service and can author
+# the same migration again.
 permissions: {}
 env:
   # For the queue reader only: the dev shell's rainix in flake.lock has no
@@ -147,3 +189,365 @@ jobs:
           name: pending-bundles-${{ matrix.network }}
           path: out/pending-bundles/
           if-no-files-found: error
+  gate:
+    name: Chains to propose
+    needs: [plan, author]
+    # Runs whatever the author legs did: a leg that failed uploaded nothing and
+    # is not listed.
+    if: ${{ !cancelled() && inputs.propose && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      networks: ${{ steps.networks.outputs.networks }}
+    # The runner's own jq reads the summaries.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pending-bundles-*
+          path: ${{ runner.temp }}/authored
+      # A chain whose authoring stopped after some transactions is listed only
+      # when `allow_partial_at` is `<network>:<script>` for that chain and the
+      # script it stopped at; any other is
+      # left out with an error, as a failed author leg is, and fails the run
+      # once the list is written, so the other chains still go on.
+      - name: Networks with a transaction to propose
+        id: networks
+        env:
+          AUTHORED: ${{ runner.temp }}/authored
+          ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+        run: |
+          set -euo pipefail
+          NETWORKS='[]'
+          REFUSED=''
+          for SUMMARY in "${AUTHORED}"/pending-bundles-*/*/summary.json; do
+            [[ -f "${SUMMARY}" ]] || continue
+            NETWORK=$(basename "$(dirname "$(dirname "${SUMMARY}")")")
+            NETWORK=${NETWORK#pending-bundles-}
+            PARTS=$(jq -e '.partNonces | arrays | length' "${SUMMARY}")
+            STOPPED=$(jq -r '.stoppedAt' "${SUMMARY}")
+            if [[ "${PARTS}" == "0" ]]; then
+              continue
+            fi
+            if [[ -n "${STOPPED}" && "${NETWORK}:${STOPPED}" != "${ALLOW_PARTIAL_AT}" ]]; then
+              echo "::error title=${NETWORK}: not proposed::Authoring stopped at ${STOPPED} after ${PARTS} transaction(s), and allow_partial_at does not name this stop. Read the stop on this run's page, then rerun with allow_partial_at set to ${NETWORK}:${STOPPED} to propose the transactions before it."
+              REFUSED+=" ${NETWORK}"
+              continue
+            fi
+            NETWORKS=$(jq -c --arg network "${NETWORK}" '. + [$network]' <<<"${NETWORKS}")
+          done
+          echo "Networks to propose: ${NETWORKS}"
+          {
+            echo "networks=${NETWORKS}"
+            echo "refused=${REFUSED# }"
+          } >>"${GITHUB_OUTPUT}"
+      - name: Fail for the chains left out
+        if: ${{ steps.networks.outputs.refused != '' }}
+        env:
+          REFUSED: ${{ steps.networks.outputs.refused }}
+        run: |
+          echo "::error::Not proposed, allow_partial_at does not name where authoring stopped: ${REFUSED}."
+          exit 1
+  verify:
+    name: Verify (${{ matrix.network }})
+    needs: [plan, gate]
+    # Only the chains `gate` lists, also when it failed for a chain it left
+    # out: a chain whose authoring failed, that has nothing to propose, or
+    # whose stop `allow_partial_at` does not name, is never
+    # verified or proposed.
+    if: ${{ !cancelled() && inputs.propose && needs.gate.outputs.networks != '' && needs.gate.outputs.networks != '[]' }}
+    runs-on: ubuntu-latest
+    # Reads the repo and public chain and Safe service data; no environment,
+    # so no secret but the RPC ones and the optional read-only Safe API key.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        network: ${{ fromJSON(needs.gate.outputs.networks) }}
+    # Matrix legs share one set of job outputs, and an empty output does not
+    # overwrite another leg's, so each network has its own. `WorkflowChoicesTest`
+    # holds this list to `ALL_NETWORKS`.
+    outputs:
+      digest-base: ${{ steps.digest.outputs.digest-base }}
+      digest-ethereum: ${{ steps.digest.outputs.digest-ethereum }}
+      digest-hyperevm: ${{ steps.digest.outputs.digest-hyperevm }}
+      digest-robinhood: ${{ steps.digest.outputs.digest-robinhood }}
+      digest-bsc: ${{ steps.digest.outputs.digest-bsc }}
+      digest-zerog: ${{ steps.digest.outputs.digest-zerog }}
+      attempt-base: ${{ steps.digest.outputs.attempt-base }}
+      attempt-ethereum: ${{ steps.digest.outputs.attempt-ethereum }}
+      attempt-hyperevm: ${{ steps.digest.outputs.attempt-hyperevm }}
+      attempt-robinhood: ${{ steps.digest.outputs.attempt-robinhood }}
+      attempt-bsc: ${{ steps.digest.outputs.attempt-bsc }}
+      attempt-zerog: ${{ steps.digest.outputs.attempt-zerog }}
+    env:
+      NETWORK: ${{ matrix.network }}
+      BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
+      ETHEREUM_RPC_URL: ${{ secrets.RPC_URL_ETHEREUM_FORK }}
+      HYPEREVM_RPC_URL: ${{ secrets.RPC_URL_HYPEREVM_FORK }}
+      ROBINHOOD_RPC_URL: ${{ secrets.RPC_URL_ROBINHOOD_FORK }}
+      BSC_RPC_URL: ${{ secrets.RPC_URL_BSC_FORK }}
+      ZEROG_RPC_URL: ${{ secrets.RPC_URL_ZEROG_FORK }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      - name: Install Soldeer dependencies
+        run: nix develop --command forge soldeer install
+      # `verify` re-authors every pending script from its build artifacts.
+      - name: Build the scripts
+        run: nix develop --command forge build script
+      # The queue reader the author job runs, at the same revision.
+      - name: Build the queue reader
+        run: nix build "github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static" --out-link "${RUNNER_TEMP}/rainix-static"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pending-bundles-${{ matrix.network }}
+          path: out/pending-bundles/
+      - name: Locate the summary
+        run: |
+          set -euo pipefail
+          CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
+          echo "DIR=out/pending-bundles/${CHAIN_ID}" >>"${GITHUB_ENV}"
+      - name: Re-simulate
+        id: verify
+        env:
+          ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+          # Optional: sent to the Safe Queue Service only when the repository
+          # secret is set (README); never to the combiner.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
+          RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
+            FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
+          fi
+          # The scripts run with `ffi` on here, so this step's outputs are
+          # never read, and the runner's file commands are not handed to them.
+          env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH SAFE_API_KEY="${SAFE_API_READ_KEY}" \
+            nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" --verify-only "${NETWORK}" "${DIR}" \
+            | tee "${RUNNER_TEMP}/verify.log"
+      # Only after a successful verification, so a verification that failed
+      # outputs no digest, whatever its processes wrote. It hashes the files
+      # again with the script's `--digest`, and requires the digest
+      # verification printed last. Residual limit: a process the scripts start
+      # runs as this job's user on this runner and can outlive its step, so it
+      # can still reach this step; what it can change here, through the files
+      # in `${DIR}` or the script that hashes them, is only the digest this step
+      # outputs, and `propose` hashes its own download of the author artifact,
+      # so any other digest makes it refuse.
+      - name: Digest
+        id: digest
+        run: |
+          set -euo pipefail
+          DIGEST=$(nix develop --command script/propose-pending-bundles.sh --digest "${DIR}")
+          if [[ "$(tail -n 1 "${RUNNER_TEMP}/verify.log")" != "Digest: ${DIGEST}" ]]; then
+            echo "::error::The files in ${DIR} do not have the digest verification printed."
+            exit 1
+          fi
+          {
+            echo "digest-${NETWORK}=${DIGEST}"
+            echo "attempt-${NETWORK}=${GITHUB_RUN_ATTEMPT}"
+          } >>"${GITHUB_OUTPUT}"
+  verified:
+    name: Chains verified
+    needs: verify
+    if: ${{ !cancelled() && inputs.propose && needs.verify.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      networks: ${{ steps.networks.outputs.networks }}
+    steps:
+      # A chain whose verification failed has no digest, as only a step after
+      # a successful one outputs it, and is not listed.
+      - name: Networks with a digest
+        id: networks
+        env:
+          OUTPUTS: ${{ toJSON(needs.verify.outputs) }}
+        run: |
+          set -euo pipefail
+          NETWORKS=$(jq -c '[to_entries[] | select(.key | startswith("digest-"))
+            | select(.value | type == "string" and test("^[0-9a-f]{64}$")) | .key | ltrimstr("digest-")]' <<<"${OUTPUTS}")
+          echo "Networks verified: ${NETWORKS}"
+          echo "networks=${NETWORKS}" >>"${GITHUB_OUTPUT}"
+  propose:
+    name: Propose
+    needs: [verify, verified]
+    # Only the chains `verified` lists: a chain that `gate` left out or whose
+    # verification failed is never proposed.
+    if: ${{ !cancelled() && inputs.propose && needs.verified.result == 'success' && needs.verified.outputs.networks != '[]' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    # Holds no secret. The workload identity pool admits only a token from this
+    # environment, so this is the one job that can sign in.
+    environment: safe-proposer
+    # One proposing run at a time: the service account holds one grant.
+    concurrency:
+      group: manual-propose-pending-bundles-propose
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NETWORKS: ${{ needs.verified.outputs.networks }}
+      VERIFY_OUTPUTS: ${{ toJSON(needs.verify.outputs) }}
+      ALLOW_PARTIAL_AT: ${{ inputs.allow_partial_at }}
+      SAFE_PROPOSER_WIF_PROVIDER: ${{ vars.SAFE_PROPOSER_WIF_PROVIDER }}
+      SAFE_PROPOSER_SERVICE_ACCOUNT: ${{ vars.SAFE_PROPOSER_SERVICE_ACCOUNT }}
+      SAFE_PROPOSER_KMS_KEY: ${{ vars.SAFE_PROPOSER_KMS_KEY }}
+      SAFE_PROPOSER_PAM_ENTITLEMENT: ${{ vars.SAFE_PROPOSER_PAM_ENTITLEMENT }}
+      SAFE_PROPOSER_ADDRESS: ${{ vars.SAFE_PROPOSER_ADDRESS }}
+      SAFE_PROPOSER_GRANT_SECONDS: ${{ vars.SAFE_PROPOSER_GRANT_SECONDS }}
+      SAFE_API_KEY_SECRET: ${{ vars.SAFE_API_KEY_SECRET }}
+      PROPOSAL_ORIGIN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      BASE_RPC_URL: ${{ secrets.RPC_URL_BASE_FORK }}
+      ETHEREUM_RPC_URL: ${{ secrets.RPC_URL_ETHEREUM_FORK }}
+      HYPEREVM_RPC_URL: ${{ secrets.RPC_URL_HYPEREVM_FORK }}
+      ROBINHOOD_RPC_URL: ${{ secrets.RPC_URL_ROBINHOOD_FORK }}
+      BSC_RPC_URL: ${{ secrets.RPC_URL_BSC_FORK }}
+      ZEROG_RPC_URL: ${{ secrets.RPC_URL_ZEROG_FORK }}
+    steps:
+      # "Re-run failed jobs" runs this job again with the outputs of a `verify`
+      # from an earlier attempt, which simulated the transactions then.
+      - name: Refuse a verification from another attempt
+        run: |
+          set -euo pipefail
+          for NETWORK in $(jq -r '.[]' <<<"${NETWORKS}"); do
+            VERIFIED_ATTEMPT=$(jq -r --arg key "attempt-${NETWORK}" '.[$key] // ""' <<<"${VERIFY_OUTPUTS}")
+            if [[ "${VERIFIED_ATTEMPT}" != "${GITHUB_RUN_ATTEMPT}" ]]; then
+              echo "::error title=${NETWORK}: not proposed::Verified in attempt ${VERIFIED_ATTEMPT:-none} of this run, not in this attempt (${GITHUB_RUN_ATTEMPT}). Dispatch a new run of the workflow instead of re-running jobs of this one."
+              exit 1
+            fi
+          done
+      - name: Refuse a missing setting
+        run: |
+          set -euo pipefail
+          for NAME in SAFE_PROPOSER_WIF_PROVIDER SAFE_PROPOSER_SERVICE_ACCOUNT SAFE_PROPOSER_KMS_KEY \
+            SAFE_PROPOSER_PAM_ENTITLEMENT SAFE_PROPOSER_ADDRESS SAFE_API_KEY_SECRET; do
+            if [[ -z "${!NAME}" ]]; then
+              echo "::error::The repository variable ${NAME} is not set (README, one-time setup): nothing proposed."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@21a544727d0c62386e78b4befe52d19ad12692e3 # v17
+      # The install and the builds run before the sign-in, so they never get its
+      # credentials file or the variables it sets. GitHub sets
+      # ACTIONS_ID_TOKEN_REQUEST_URL and _TOKEN in every step of this job, as it
+      # may request an OIDC token, so these steps get those too.
+      - name: Install Soldeer dependencies
+        run: nix develop --command forge soldeer install
+      # `checkProposal` and the KMS conversions read the combiner's build
+      # artifacts.
+      - name: Build the scripts
+        run: nix develop --command forge build script
+      # The queue reader the author job runs, at the same revision.
+      - name: Build the queue reader
+        run: nix build "github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static" --out-link "${RUNNER_TEMP}/rainix-static"
+      # The artifacts `author` uploaded, as `verify` downloaded them.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pending-bundles-*
+          path: ${{ runner.temp }}/authored
+      # Before anything reaches Google: each chain's files are the ones
+      # `verify` verified, and nothing moved since authoring.
+      - name: Check each chain
+        env:
+          AUTHORED: ${{ runner.temp }}/authored
+          RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
+          # Optional: the script gives it to the queue reader only.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
+            FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
+          fi
+          CHAINS=""
+          mkdir -p out/pending-bundles
+          for NETWORK in $(jq -r '.[]' <<<"${NETWORKS}"); do
+            CHAIN_ID=$(nix develop --command cast chain-id --rpc-url "${NETWORK}")
+            DIR="out/pending-bundles/${CHAIN_ID}"
+            cp -R "${AUTHORED}/pending-bundles-${NETWORK}/${CHAIN_ID}" "${DIR}"
+            DIGEST=$(jq -r --arg key "digest-${NETWORK}" '.[$key]' <<<"${VERIFY_OUTPUTS}")
+            SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
+              --verified --expect-digest "${DIGEST}" --check-only "${NETWORK}" "${DIR}"
+            CHAINS+=" ${NETWORK}:${DIR}"
+          done
+          echo "CHAINS=${CHAINS# }" >>"${GITHUB_ENV}"
+      # The gcloud the script runs, an exact version bumped on purpose, with
+      # the `beta` component its withdrawal uses. Before the sign-in, so it
+      # configures no credentials: the script hands them to gcloud on each call.
+      - name: Install gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          version: '596.0.1'
+          install_components: beta
+      # Credentials file only, no token: gcloud exchanges GitHub's OIDC token
+      # for the service account's when it first needs one.
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.SAFE_PROPOSER_WIF_PROVIDER }}
+          service_account: ${{ vars.SAFE_PROPOSER_SERVICE_ACCOUNT }}
+      # One grant for every chain: an approver reads each chain and
+      # `safeTxHash` in its justification.
+      - name: Request the grant
+        env:
+          # The script writes the grant's name here as soon as PAM returns one of
+          # the entitlement.
+          PAM_GRANT_FILE: ${{ runner.temp }}/grant
+        run: |
+          set -euo pipefail
+          read -ra PAIRS <<<"${CHAINS}"
+          nix develop --command script/propose-pending-bundles.sh --request-grant "${PAIRS[@]}" \
+            | tee "${RUNNER_TEMP}/grant.log"
+          GRANT=$(sed -n 's/^Grant: //p' "${RUNNER_TEMP}/grant.log" | tail -n 1)
+          echo "GRANT=${GRANT}" >>"${GITHUB_ENV}"
+      # Under that grant only, chain by chain, stopping at the first that fails.
+      - name: Propose chain by chain
+        env:
+          RAINIX_STATIC: ${{ runner.temp }}/rainix-static/bin/rainix-static
+          # Optional: for the queue read before the script reads the Safe API
+          # key from Secret Manager; it gives it to the queue reader only.
+          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [[ -n "${ALLOW_PARTIAL_AT}" ]]; then
+            FLAGS+=(--allow-partial-at "${ALLOW_PARTIAL_AT}")
+          fi
+          read -ra PAIRS <<<"${CHAINS}"
+          for PAIR in "${PAIRS[@]}"; do
+            NETWORK=${PAIR%%:*}
+            DIR=${PAIR#*:}
+            DIGEST=$(jq -r --arg key "digest-${NETWORK}" '.[$key]' <<<"${VERIFY_OUTPUTS}")
+            SAFE_API_KEY="${SAFE_API_READ_KEY}" nix develop --command script/propose-pending-bundles.sh "${FLAGS[@]}" \
+              --verified --expect-digest "${DIGEST}" --grant "${GRANT}" "${NETWORK}" "${DIR}"
+          done
+      # First of the steps that run whatever came before, also on a cancel,
+      # which GitHub ends a few minutes later: so that no approval outlives the
+      # run, the grant this run requested, and no other, is withdrawn, or
+      # revoked when its withdrawal is refused. Both refused fails nothing and
+      # is a `Grant still open` warning and a line of the job summary.
+      - name: Withdraw the grant
+        if: ${{ always() }}
+        env:
+          PAM_GRANT_FILE: ${{ runner.temp }}/grant
+        run: |
+          if [[ -s "${PAM_GRANT_FILE}" ]]; then
+            nix develop --command script/propose-pending-bundles.sh --withdraw-grant "$(cat "${PAM_GRANT_FILE}")"
+          fi
+      # Also after a failure, to show what was proposed before it.
+      - name: Summary
+        if: ${{ always() && env.CHAINS != '' }}
+        run: |
+          read -ra PAIRS <<<"${CHAINS}"
+          for PAIR in "${PAIRS[@]}"; do
+            nix develop --command script/pending-bundles-summary.sh "${PAIR%%:*}" "${PAIR#*:}" Propose \
+              >>"${GITHUB_STEP_SUMMARY}" || true
+          done

@@ -6,27 +6,31 @@ import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.61/src/interface/IMigrationRegistryV5.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.62/src/interface/IMigrationRegistryV5.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJson.sol";
 
 import {
     AuthoredMigrationsMismatch,
     BundleOverGasBudget,
     CombinedNonceMismatch,
     CompetingProposal,
-    NoBundleExecuted,
+    LiveHeadMoved,
+    LiveNonceMoved,
+    EmptyBundle,
     ProposalMismatch,
     QueueBelowProposalsMissing,
     ProposePendingBundles,
-    RunHashMismatch,
+    QueueChanged,
     SummaryChainMismatch,
     SummarySafeMismatch
 } from "../../script/ProposePendingBundles.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {HeadNotDeclared, LibPendingBundles, Touched} from "../../src/lib/LibPendingBundles.sol";
+import {LibProposerSignature, ProposerNotRecovered, UnexpectedProposer} from "../../src/lib/LibProposerSignature.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../../src/lib/LibStoxMigrations.sol";
 import {GasBurner} from "../concrete/GasBurner.sol";
@@ -55,7 +59,8 @@ struct SummaryEdit {
 /// @title ProposePendingBundlesTest
 /// @notice On a local token-owner Safe and registry, the combiner authors every migration after the line's head once
 /// the queue has executed, each on top of the one before, combines them into the fewest transactions that fit the gas
-/// budget from the Safe's next free nonce, and writes what a signer checks; `verify` refuses what differs.
+/// budget from the Safe's next free nonce, and writes what a signer and the proposer check; `verify` and
+/// `checkProposal` refuse what moved.
 contract ProposePendingBundlesTest is Test {
     uint256 internal constant CHAIN_ID = LibSafeInvariants.ZEROG_CHAIN_ID;
     /// Slots one burning bundle writes, each a cold first write from zero: millions of gas, so that two such bundles
@@ -295,6 +300,54 @@ contract ProposePendingBundlesTest is Test {
         assertEq(partTxs("split", 1).length, 2, "a burn and a record");
         assertEq(sSafe.nonce(), nonce + 2, "two Safe transactions");
         assertEq(LibStoxMigrations.head(), id("20990103-c"), "the line ends at the last");
+    }
+
+    /// The Transaction Builder name of the transaction `k` that `run()` wrote under `dir(name)`.
+    function partName(string memory name, uint256 k) internal view returns (string memory) {
+        return
+            vm.parseJsonString(vm.readFile(string.concat(dir(name), "/part-", vm.toString(k), ".json")), ".meta.name");
+    }
+
+    /// Each transaction's name lists its migrations in order, each with the positions of its calls among the
+    /// transaction's calls, from 1 as the Safe app numbers them; in a split they restart at 1 in each transaction.
+    function testEachPartNamesItsMigrationsAndTheirCalls() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = SLOTS;
+        slots[1] = SLOTS;
+        slots[2] = SLOTS;
+        uint256 budget = splitBudget("named");
+        ProposePendingBundlesHarness script = harness("named", three(), slots, type(uint256).max);
+        script.setBudget(budget);
+        script.run();
+        assertEq(partName("named", 0), "ST0x pending migrations 1 of 2: 1-2 20990101-a; 3-4 20990102-b", "first");
+        assertEq(partName("named", 1), "ST0x pending migrations 2 of 2: 1-2 20990103-c", "second");
+    }
+
+    /// A migration of one call names its one position.
+    function testAMigrationOfOneCallNamesOnePosition() external {
+        uint256[] memory slots = new uint256[](3);
+        slots[0] = 1;
+        slots[2] = 1;
+        harness("named-one", three(), slots, type(uint256).max).run();
+        assertEq(
+            partName("named-one", 0), "ST0x pending migrations 1 of 1: 1-2 20990101-a; 3 20990102-b; 4-5 20990103-c"
+        );
+    }
+
+    /// `verify` refuses a transaction whose name was edited, as it does one whose calls were.
+    function testVerifyRefusesAnEditedName() external {
+        (ProposePendingBundlesHarness script,) = twoParts("renamed");
+        uint256 clean = vm.snapshotState();
+        script.verify(dir("renamed"));
+        vm.revertToState(clean);
+        for (uint256 k = 0; k < 2; k++) {
+            string memory path = string.concat(dir("renamed"), "/part-", vm.toString(k), ".json");
+            string memory written = vm.readFile(path);
+            vm.writeFile(path, vm.replace(written, "ST0x pending migrations", "ST0x pending migrations (other order)"));
+            vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, k, "name"));
+            script.verify(dir("renamed"));
+            vm.writeFile(path, written);
+        }
     }
 
     /// A slot an earlier transaction of the same run wrote, dirty on the fork, is charged as the chain charges it,
@@ -584,14 +637,11 @@ contract ProposePendingBundlesTest is Test {
         bytes[] memory data = vm.parseJsonBytesArray(json, ".partData");
         assertEq(data[0].length, limit, "the first at the limit");
         assertLe(data[1].length, limit, "the second within it");
+        string[2] memory names = [
+            "ST0x pending migrations 1 of 2: 1 20990101-a; 2 20990102-b", "ST0x pending migrations 2 of 2: 1 20990103-c"
+        ];
         for (uint256 k = 0; k < 2; k++) {
-            assertEq(
-                vm.parseJsonString(
-                    vm.readFile(string.concat(dir("data-split"), "/part-", vm.toString(k), ".json")), ".meta.name"
-                ),
-                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of 2"),
-                "the name a signer sees in the Transaction Builder"
-            );
+            assertEq(partName("data-split", k), names[k], "the name a signer sees in the Transaction Builder");
         }
         vm.revertToState(before);
         script.verify(dir("data-split"));
@@ -668,13 +718,14 @@ contract ProposePendingBundlesTest is Test {
         assertEq(vm.parseJsonUintArray(written, ".partNonces").length, 2, "two transactions");
     }
 
-    /// `edits[i]` applied to the summary `written`, each alone, makes `verify` revert with
+    /// `edits[i]` applied to the summary `written`, each alone, makes `verify` (or `checkProposal`) revert with
     /// `edits[i].expected`.
     function assertEditsRefused(
         ProposePendingBundlesHarness script,
         string memory name,
         string memory written,
-        SummaryEdit[] memory edits
+        SummaryEdit[] memory edits,
+        bool check
     ) internal {
         string memory path = string.concat(dir(name), "/summary.json");
         for (uint256 i = 0; i < edits.length; i++) {
@@ -682,7 +733,8 @@ contract ProposePendingBundlesTest is Test {
             editSummary(name, edits[i].key, edits[i].value);
             if (bytes(edits[i].otherKey).length > 0) editSummary(name, edits[i].otherKey, edits[i].otherValue);
             vm.expectRevert(edits[i].expected);
-            script.verify(dir(name));
+            if (check) script.checkProposal(dir(name));
+            else script.verify(dir(name));
         }
         vm.writeFile(path, written);
     }
@@ -741,7 +793,7 @@ contract ProposePendingBundlesTest is Test {
             quoted(vm.toString(makeAddr("another Safe"))),
             abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
         );
-        assertEditsRefused(script, "edited", written, edits);
+        assertEditsRefused(script, "edited", written, edits, false);
 
         uint256 firstGas = vm.parseJsonUintArray(written, ".partGas")[0];
         script.setBudget(firstGas - 1);
@@ -751,8 +803,77 @@ contract ProposePendingBundlesTest is Test {
         script.verify(dir("edited"));
     }
 
-    /// A script whose `run()` executes a bundle that does not record its migration, or executes nothing, is refused.
-    function testRefusesARunThatDoesNotRecordOrExecute() external {
+    /// `checkProposal` refuses a summary with any one field of a proposal edited, or for another chain or Safe, or
+    /// authored on a queue with another transaction at the same nonce.
+    function testCheckProposalRefusesAnEditedPart() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("edited-part");
+        uint256 nonce = sSafe.nonce();
+        string memory next = vm.toString(nonce + 1);
+        address to = vm.parseJsonAddressArray(written, ".partTo")[0];
+        bytes[] memory data = vm.parseJsonBytesArray(written, ".partData");
+        string memory second = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[1]));
+        string memory secondOperation = vm.toString(vm.parseJsonUintArray(written, ".partOperation")[1]);
+        bytes32 asCall = LibSafeTx.safeTxHash(
+            sSafe, SafeTx({to: to, value: 0, data: data[0], operation: Enum.Operation.Call}), nonce
+        );
+        bytes32 otherData = LibSafeTx.safeTxHash(
+            sSafe, SafeTx({to: to, value: 0, data: hex"1234", operation: Enum.Operation.DelegateCall}), nonce
+        );
+        SummaryEdit[] memory edits = new SummaryEdit[](7);
+        edits[0] = edit(".partNonces", pair(next, next), abi.encodeWithSelector(ProposalMismatch.selector, 0, "nonce"));
+        edits[1] = edit(
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(keccak256("other"))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "safeTxHash")
+        );
+        edits[2] = edit(
+            ".partOperation",
+            pair("2", secondOperation),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "operation")
+        );
+        edits[3] = SummaryEdit(
+            ".partOperation",
+            pair("0", secondOperation),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(asCall)), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        edits[4] = SummaryEdit(
+            ".partData",
+            pair(quoted("0x1234"), quoted(vm.toString(data[1]))),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(otherData)), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "data")
+        );
+        edits[5] = edit(
+            ".chainId",
+            vm.toString(CHAIN_ID + 1),
+            abi.encodeWithSelector(SummaryChainMismatch.selector, CHAIN_ID, CHAIN_ID + 1)
+        );
+        edits[6] = edit(
+            ".safe",
+            quoted(vm.toString(makeAddr("another Safe"))),
+            abi.encodeWithSelector(SummarySafeMismatch.selector, address(sSafe), makeAddr("another Safe"))
+        );
+        assertEditsRefused(script, "edited-part", written, edits, true);
+
+        // A queue as long as the one the summary names, with another transaction at the same nonce.
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        writeQueue(string.concat(dir("edited-part"), "-queue.json"), queued, nonce);
+        edits = new SummaryEdit[](1);
+        edits[0] = SummaryEdit(
+            ".queueNonces",
+            string.concat("[", vm.toString(nonce), "]"),
+            ".queueSafeTxHashes",
+            string.concat("[", quoted(vm.toString(keccak256("other"))), "]"),
+            abi.encodeWithSelector(QueueChanged.selector, 0)
+        );
+        assertEditsRefused(script, "edited-part", written, edits, true);
+    }
+
+    /// A script whose `bundle()` does not record its migration, or holds no transactions, is refused.
+    function testRefusesABundleThatDoesNotRecordOrIsEmpty() external {
         uint256[] memory slots = new uint256[](3);
         slots[0] = 1;
         uint256 clean = vm.snapshotState();
@@ -761,8 +882,8 @@ contract ProposePendingBundlesTest is Test {
         script.run();
         vm.revertToState(clean);
 
-        script = harnessWith("no-exec", three(), noSlots(3), 0, MockMode.NoExecution);
-        vm.expectRevert(abi.encodeWithSelector(NoBundleExecuted.selector, "script/20990101-a.s.sol"));
+        script = harnessWith("empty", three(), noSlots(3), 0, MockMode.EmptyBundle);
+        vm.expectRevert(abi.encodeWithSelector(EmptyBundle.selector, "script/20990101-a.s.sol"));
         script.run();
     }
 
@@ -851,7 +972,8 @@ contract ProposePendingBundlesTest is Test {
     }
 
     /// The owner policy holds once the queue has executed, not before it: a queued addition of the pinned newest
-    /// owner on a Safe without it authors and verifies; a queued addition of an owner off the pin is refused.
+    /// owner on a Safe without it authors, verifies and passes the proposal check; a queued addition of an owner off
+    /// the pin is refused.
     function testAQueuedOwnerChangeIsCheckedAfterTheQueue() external {
         ProposePendingBundlesHarness script = harness("owner-queued", three(), noSlots(3), type(uint256).max);
         address added = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_8;
@@ -871,6 +993,7 @@ contract ProposePendingBundlesTest is Test {
         script.run();
         assertEq(vm.parseJsonUintArray(summary("owner-queued"), ".partNonces")[0], nonce + 1, "after the queue");
         vm.revertToState(before);
+        script.checkProposal(dir("owner-queued"));
         script.verify(dir("owner-queued"));
         vm.revertToState(before);
 
@@ -919,24 +1042,8 @@ contract ProposePendingBundlesTest is Test {
         script.run();
     }
 
-    /// A Safe transaction that reverted is not the bundle: a script that first tries one without signatures, which the
-    /// Safe refuses, is authored with the one it then executes.
-    function testARevertedExecTransactionIsNotTheBundle() external {
-        harnessWith("unsigned", three(), noSlots(3), 0, MockMode.TryUnsigned).run();
-        SafeTx[] memory inner = partTxs("unsigned", 0);
-        assertEq(inner.length, 3, "the three records");
-        assertEq(keccak256(inner[0].data), keccak256(records(1)[0].data), "a's record first");
-    }
-
-    /// Only a call to `execTransaction` executes a Safe transaction: a pre-flight that reaches it with a static call,
-    /// which reverts, and then refuses with a custom error, is a refusal.
-    function testAStaticCallToExecTransactionIsNotAnExecution() external {
-        harnessWith("static", three(), noSlots(3), 1, MockMode.StaticExecThenRefuse).run();
-        assertEq(vm.parseJsonString(summary("static"), ".stoppedAt"), "script/20990102-b.s.sol", "a refusal");
-    }
-
-    /// Authoring stops at the first script that refuses; what comes before it is combined, and the summary names
-    /// where it stopped and why.
+    /// Authoring stops at the first script whose `bundle()` refuses with a custom error; what comes before it is
+    /// combined, and the summary names where it stopped and why.
     function testStopsAtTheFirstScriptThatRefuses() external {
         ProposePendingBundlesHarness script = harness("refuse", three(), noSlots(3), 1);
         script.run();
@@ -975,12 +1082,10 @@ contract ProposePendingBundlesTest is Test {
         assertEq(sSafe.nonce(), nonce, "nothing executed");
     }
 
-    /// A script whose `run()` fails other than by a custom error from its pre-flight stops the whole chain: a failed
-    /// post-state after its bundle executed, a Panic, a reason string, or no revert data.
-    function testAFailureThatIsNotAPreflightRefusalStopsTheChain() external {
-        MockMode[4] memory modes = [MockMode.FailPostState, MockMode.Panic, MockMode.StringRevert, MockMode.EmptyRevert];
-        bytes[4] memory reasons = [
-            abi.encodeWithSelector(MockPostStateFailed.selector),
+    /// A script whose `bundle()` reverts with a Panic, a reason string or no revert data stops the whole chain.
+    function testABundleThatFailsOtherThanByACustomErrorStopsTheChain() external {
+        MockMode[3] memory modes = [MockMode.Panic, MockMode.StringRevert, MockMode.EmptyRevert];
+        bytes[3] memory reasons = [
             abi.encodeWithSignature("Panic(uint256)", 1),
             abi.encodeWithSignature("Error(string)", "mock refused"),
             bytes("")
@@ -995,12 +1100,19 @@ contract ProposePendingBundlesTest is Test {
         }
     }
 
-    /// A pending script without a `run()` stops the whole chain.
-    function testAScriptWithoutRunStopsTheChain() external {
-        vm.createDir(dir("no-run"), true);
-        string memory queue = string.concat(dir("no-run"), "-queue.json");
+    /// A script whose `run()` reverts after its `bundle()` succeeded stops the whole chain, a custom error included.
+    function testARunThatRevertsAfterItsBundleStopsTheChain() external {
+        ProposePendingBundlesHarness script = harnessWith("fatal-run", three(), noSlots(3), 1, MockMode.FailPostState);
+        vm.expectRevert(scriptFailed("script/20990102-b.s.sol", abi.encodeWithSelector(MockPostStateFailed.selector)));
+        script.run();
+    }
+
+    /// A pending script without a `bundle()` stops the whole chain.
+    function testAScriptWithoutBundleStopsTheChain() external {
+        vm.createDir(dir("no-bundle"), true);
+        string memory queue = string.concat(dir("no-bundle"), "-queue.json");
         writeQueue(queue, new SafeTx[](0), 0);
-        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("no-run"), queue, 0);
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("no-bundle"), queue, 0);
         bytes32 first = id("20990101-a");
         script.addScript(
             "script/20990101-a.s.sol",
@@ -1044,29 +1156,13 @@ contract ProposePendingBundlesTest is Test {
         edits[0] = edit(".stoppedAt", '""', stopMismatch("stoppedAt"));
         edits[1] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
         edits[2] = edit(".stopReason", quoted("0x12345678"), stopMismatch("stopReason"));
-        assertEditsRefused(script, "stop-edited", written, edits);
+        assertEditsRefused(script, "stop-edited", written, edits, false);
 
         sMocks[1].setMode(MockMode.Author);
         edits = new SummaryEdit[](1);
         edits[0] = edit(".stoppedAt", quoted("script/20990103-c.s.sol"), stopMismatch("stoppedAt"));
-        assertEditsRefused(script, "stop-edited", written, edits);
+        assertEditsRefused(script, "stop-edited", written, edits, false);
         script.verify(dir("stop-edited"));
-    }
-
-    /// A script whose `run()` returns another hash than the one the Safe executed is refused.
-    function testRefusesARunThatMisreportsItsHash() external {
-        vm.createDir(dir("hash"), true);
-        string memory queue = string.concat(dir("hash"), "-queue.json");
-        writeQueue(queue, new SafeTx[](0), 0);
-        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness(dir("hash"), queue, 0);
-        bytes32 first = id("20990101-a");
-        script.addScript(
-            "script/20990101-a.s.sol",
-            ScriptDeclaration({id: first, onto: MIGRATION_HEAD_GENESIS, history: false}),
-            address(new MockMigrationScript(first, MIGRATION_HEAD_GENESIS, false, 0, MockMode.WrongHash))
-        );
-        vm.expectPartialRevert(RunHashMismatch.selector);
-        script.run();
     }
 
     /// A line head no script declares is refused.
@@ -1117,6 +1213,154 @@ contract ProposePendingBundlesTest is Test {
         script.verify(dir("verify"));
     }
 
+    /// `checkProposal` accepts a summary that still holds and refuses one whose queue, nonce or line head moved.
+    function testCheckProposalRefusesWhatMoved() external {
+        ProposePendingBundlesHarness script = harness("check", three(), noSlots(3), type(uint256).max);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        script.checkProposal(dir("check"));
+
+        string memory queue = string.concat(dir("check"), "-queue.json");
+        SafeTx[] memory other = new SafeTx[](1);
+        other[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        writeQueue(queue, other, sSafe.nonce());
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 0));
+        script.checkProposal(dir("check"));
+        writeQueue(queue, new SafeTx[](0), 0);
+
+        uint256 atLive = vm.snapshotState();
+        LibSafeFork.execute(vm, sSafe, other[0]);
+        vm.expectPartialRevert(LiveNonceMoved.selector);
+        script.checkProposal(dir("check"));
+        vm.revertToState(atLive);
+
+        LibTestRootLine.write(vm, address(sSafe), id("20990101-a"), MIGRATION_HEAD_GENESIS);
+        vm.expectPartialRevert(LiveHeadMoved.selector);
+        script.checkProposal(dir("check"));
+    }
+
+    /// `checkProposal` refuses a part whose Transaction Builder JSON is for another chain or another Safe.
+    function testCheckProposalRefusesAPartForAnotherChainOrSafe() external {
+        ProposePendingBundlesHarness script = harness("part", three(), noSlots(3), type(uint256).max);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        string memory part = string.concat(dir("part"), "/part-0.json");
+        (uint256 chainId, address safe, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(part));
+
+        vm.writeFile(part, LibSafeTxBuilderJson.toJson(vm, safe, chainId + 1, "another chain", txs));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "chainId"));
+        script.checkProposal(dir("part"));
+
+        vm.writeFile(part, LibSafeTxBuilderJson.toJson(vm, makeAddr("another Safe"), chainId, "another Safe", txs));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "safe"));
+        script.checkProposal(dir("part"));
+    }
+
+    /// `checkProposal` refuses a proposal whose `to` or `value` differs from its Transaction Builder JSON, even with
+    /// the summary's hash recomputed to match.
+    function testCheckProposalRefusesAnotherTargetOrValue() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("target");
+        string memory second = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[1]));
+        SafeTx memory outer = SafeTx({
+            to: makeAddr("other target"),
+            value: 0,
+            data: vm.parseJsonBytesArray(written, ".partData")[0],
+            operation: Enum.Operation(vm.parseJsonUintArray(written, ".partOperation")[0])
+        });
+        address to = vm.parseJsonAddressArray(written, ".partTo")[1];
+        SummaryEdit[] memory edits = new SummaryEdit[](2);
+        edits[0] = SummaryEdit(
+            ".partTo",
+            pair(quoted(vm.toString(outer.to)), quoted(vm.toString(to))),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, sSafe.nonce()))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        outer.to = vm.parseJsonAddressArray(written, ".partTo")[0];
+        outer.value = 1;
+        edits[1] = SummaryEdit(
+            ".partValue",
+            pair("1", "0"),
+            ".partSafeTxHashes",
+            pair(quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, sSafe.nonce()))), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "outer")
+        );
+        assertEditsRefused(script, "target", written, edits, true);
+    }
+
+    /// `checkProposal` checks every proposal, not only the first.
+    function testCheckProposalChecksTheSecondPart() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("second-part");
+        uint256 nonce = sSafe.nonce();
+        string memory first = quoted(vm.toString(vm.parseJsonBytes32Array(written, ".partSafeTxHashes")[0]));
+        SafeTx memory outer = SafeTx({
+            to: vm.parseJsonAddressArray(written, ".partTo")[1],
+            value: 0,
+            data: hex"1234",
+            operation: Enum.Operation(vm.parseJsonUintArray(written, ".partOperation")[1])
+        });
+        SummaryEdit[] memory edits = new SummaryEdit[](3);
+        edits[0] = edit(
+            ".partSafeTxHashes",
+            pair(first, quoted(vm.toString(keccak256("other")))),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "safeTxHash")
+        );
+        edits[1] = SummaryEdit(
+            ".partData",
+            pair(quoted(vm.toString(vm.parseJsonBytesArray(written, ".partData")[0])), quoted("0x1234")),
+            ".partSafeTxHashes",
+            pair(first, quoted(vm.toString(LibSafeTx.safeTxHash(sSafe, outer, nonce + 1)))),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "data")
+        );
+        edits[2] = edit(
+            ".partNonces",
+            pair(vm.toString(nonce), vm.toString(nonce + 2)),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "nonce")
+        );
+        assertEditsRefused(script, "second-part", written, edits, true);
+    }
+
+    /// `checkProposal` refuses a live queue that differs from the authored one only in a nonce, or that is shorter
+    /// or longer than it, naming the first entry that differs.
+    function testCheckProposalRefusesEveryQueueDifference() external {
+        ProposePendingBundlesHarness script = harness("queue-diff", three(), noSlots(3), type(uint256).max);
+        uint256 nonce = sSafe.nonce();
+        SafeTx[] memory queued = new SafeTx[](2);
+        queued[0] = SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call});
+        queued[1] = queued[0];
+        string memory queue = string.concat(dir("queue-diff"), "-queue.json");
+        writeQueue(queue, queued, nonce);
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        script.checkProposal(dir("queue-diff"));
+        string memory authored = vm.readFile(queue);
+
+        // The same hashes, the second at another nonce.
+        vm.writeJson(string.concat("[", vm.toString(nonce), ",", vm.toString(nonce + 5), "]"), queue, ".nonce");
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 1));
+        script.checkProposal(dir("queue-diff"));
+        vm.writeFile(queue, authored);
+
+        // One queued transaction deleted from the service.
+        SafeTx[] memory shorter = new SafeTx[](1);
+        shorter[0] = queued[0];
+        writeQueue(queue, shorter, nonce);
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 1));
+        script.checkProposal(dir("queue-diff"));
+
+        // One more queued after authoring.
+        SafeTx[] memory longer = new SafeTx[](3);
+        longer[0] = queued[0];
+        longer[1] = queued[1];
+        longer[2] = queued[0];
+        writeQueue(queue, longer, nonce);
+        vm.expectRevert(abi.encodeWithSelector(QueueChanged.selector, 2));
+        script.checkProposal(dir("queue-diff"));
+    }
+
     /// The default budget is the least of the EIP-7825 cap, the block gas limit and, on HyperEVM, its small blocks'
     /// limit, less the headroom.
     function testTheBudgetFollowsTheBlockGasLimit() external pure {
@@ -1127,6 +1371,48 @@ contract ProposePendingBundlesTest is Test {
             2_700_000,
             "a HyperEVM big block does not"
         );
+    }
+
+    /// The proposer's address comes from the public key of its KMS key version and must be the one configured; its
+    /// signature of a hash comes from the DER signature KMS returns, high `s` or low, as `r || s || v` with `s` low,
+    /// recovering the proposer from the hash itself, and one that recovers another signer is refused.
+    function testTheProposerSignsTheHashThroughKms() external {
+        Vm.Wallet memory wallet = vm.createWallet("proposer");
+        ProposePendingBundlesHarness script = new ProposePendingBundlesHarness("", "", 0);
+        bytes memory publicKey =
+            abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(wallet.publicKeyX), bytes32(wallet.publicKeyY));
+        assertEq(script.proposerAddress(publicKey, wallet.addr), wallet.addr, "the key's address");
+        address other = vm.createWallet("other").addr;
+        vm.expectRevert(abi.encodeWithSelector(UnexpectedProposer.selector, other, wallet.addr));
+        script.proposerAddress(publicKey, other);
+
+        bytes32 hash = keccak256("a proposal");
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(wallet, hash);
+        bytes memory expected = abi.encodePacked(r, s, v);
+        assertEq(script.proposerSignature(hash, der(r, s), wallet.addr), expected, "from a low s");
+        bytes32 high = bytes32(LibProposerSignature.N - uint256(s));
+        assertEq(script.proposerSignature(hash, der(r, high), wallet.addr), expected, "from a high s");
+        vm.expectRevert(abi.encodeWithSelector(ProposerNotRecovered.selector, other));
+        script.proposerSignature(hash, der(r, s), other);
+    }
+
+    /// `r` and `s` as the DER ECDSA signature KMS returns: two minimal INTEGERs in a SEQUENCE.
+    function der(bytes32 r, bytes32 s) internal pure returns (bytes memory) {
+        bytes memory body = abi.encodePacked(derInteger(r), derInteger(s));
+        return abi.encodePacked(bytes1(0x30), uint8(body.length), body);
+    }
+
+    function derInteger(bytes32 value) internal pure returns (bytes memory) {
+        uint256 skip = 0;
+        while (skip < 31 && value[skip] == 0) {
+            skip++;
+        }
+        bool pad = uint8(value[skip]) >= 0x80;
+        bytes memory body = new bytes(32 - skip + (pad ? 1 : 0));
+        for (uint256 i = skip; i < 32; i++) {
+            body[i - skip + (pad ? 1 : 0)] = value[i];
+        }
+        return abi.encodePacked(bytes1(0x02), uint8(body.length), body);
     }
 
     /// The build artifact under `out/` of the contract deployed at `instance`, which `BuildMigrations.discover`

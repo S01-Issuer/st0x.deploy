@@ -4,11 +4,15 @@
 
 # Prints, as markdown, what `script/ProposePendingBundles.sol` wrote to <dir>:
 # per Safe transaction its nonce, the `safeTxHash` signers compare on their
-# device, the gas estimate and the migrations inside, the commit the run was
+# device, the gas estimate and the migrations inside, each with the positions
+# of its calls in the transaction as its name gives them, the commit the run was
 # on (`commit`) and the rainix revision that read the queue (`rainix`), when the
 # workflow recorded them, with the commands that check the transactions before
-# signing, plus where authoring stopped, with the script's decoded error, and
-# the Safe's queue in the Safe web app.
+# signing, plus where authoring stopped, with the script's decoded error, the
+# Safe's queue in the Safe web app, and, once `script/propose-pending-bundles.sh`
+# has run on <dir>, the state of each transaction it proposed (`proposals.json`),
+# one still `posting`, as a run stopped during its POST leaves it, shown as of
+# unknown state, with the proposer and its signature.
 #
 # Usage: script/pending-bundles-summary.sh <network> <dir> <verb>
 #        script/pending-bundles-summary.sh --stop-line <dir>
@@ -22,6 +26,10 @@
 # SAFE_CONFIG_URL (default https://safe-config.safe.global).
 
 set -euo pipefail
+# It needs no Google credentials, and the proposing job runs it after signing
+# in: no process it starts gets them.
+unset GOOGLE_APPLICATION_CREDENTIALS CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE GOOGLE_GHA_CREDS_PATH \
+  ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
 
 curl_cmd=${CURL:-curl}
 cast_cmd=${CAST:-cast}
@@ -92,6 +100,7 @@ safe=$(jq -r .safe "${summary}")
 short_name=$("${curl_cmd}" -sS --proto "=https" --max-time 30 -A st0x.deploy \
   "${config_api}/api/v1/chains/${chain_id}/" | jq -r '.shortName // empty' || true)
 stop=$(stop_line "${summary}")
+unsignable=""
 
 echo "### ${network} (chain ${chain_id}): ${verb}"
 echo
@@ -116,28 +125,29 @@ if [[ "${parts}" == "0" ]]; then
       "${summary}"
   fi
 else
-  jq -r '
-    "| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |",
-    "| --- | --- | --- | --- |",
-    (. as $s | range(0; .partNonces | length) as $k
-      | "| \($s.partNonces[$k]) | `\($s.partSafeTxHashes[$k])` | \($s.partGas[$k]) | "
-        + ([range(0; $s.migrations | length) | select($s.migrationParts[.] == $k) | $s.migrations[.]
-            | sub("^script/"; "") | sub("\\.s\\.sol$"; "")] | join("<br>"))
-        + " |")
-  ' "${summary}"
+  jq -r '"| Nonce | SafeTxHash | Gas estimate (budget \(.txGasBudget)) | Migrations |", "| --- | --- | --- | --- |"' \
+    "${summary}"
+  for ((k = 0; k < parts; k++)); do
+    # The list in the transaction's name, which `verify` checks and the title and the note show.
+    migrations=$(jq -er '.meta.name | strings | sub("^[^:]*: "; "") | split("; ") | join("<br>")' \
+      "${dir}/part-${k}.json")
+    jq -r --argjson k "${k}" --arg migrations "${migrations}" \
+      '"| \(.partNonces[$k]) | `\(.partSafeTxHashes[$k])` | \(.partGas[$k]) | \($migrations) |"' "${summary}"
+  done
   if [[ -n "${stop}" ]]; then
     echo
     echo "${stop}"
     echo
-    echo "The scripts from there on are not included: rerun once its condition clears."
+    echo "The scripts from there on are not included: rerun once its condition clears. A fault in a script can stop" \
+      "authoring as a refusal does, so these transactions are proposed only with \`allow_partial_at\` set to" \
+      "\`${network}:$(jq -r .stoppedAt "${summary}")\`."
   fi
   if [[ -n "${commit}" && -z "${rainix}" ]]; then
     echo
     echo "This summary does not record the rainix revision that read the queue: do not sign these transactions" \
       "from it."
-    exit 1
-  fi
-  if [[ -n "${commit}" ]]; then
+    unsignable=1
+  elif [[ -n "${commit}" ]]; then
     out="out/pending-bundles/${chain_id}"
     echo
     echo "Before the first of these executes, check every one of them, from a clone of this repo:"
@@ -159,4 +169,26 @@ else
       "chain while these are queued: it reads the queue from another Safe service and can author a migration again."
   fi
 fi
+if [[ -f "${dir}/proposals.json" ]]; then
+  echo
+  # What a watcher checks offline: each signature recovers the proposer from
+  # its SafeTxHash.
+  jq -r 'if length > 0 then (first | "Proposed to Safe `\(.safe)` on chain \(.chainId) by `\(.proposer)`"
+    + " from commit `\(.commit // "not recorded")` in \(.runUrl // "a run by hand"); each signature is the"
+    + " proposer'"'"'s over its SafeTxHash.", "") else empty end' "${dir}/proposals.json"
+  jq -r '"| Nonce | SafeTxHash | Proposal | Signature |", "| --- | --- | --- | --- |",
+    (.[] | "| \(.nonce) | `\(.safeTxHash)` | \(if .state == "posting" then "state unknown" else .state end)"
+      + " | `\(.signature)` |")' \
+    "${dir}/proposals.json"
+  # A refused proposal's note is not stored; one of another state may be.
+  jq -r '.[] | select(.notesShortened == true and .state != "refused") | "", "The note of nonce \(.nonce) gives the"
+    + " migration count, with the link to the run when it fits, instead of their list, which is longer than the 200"
+    + " characters the Safe service takes; the Migrations column above lists them."' \
+    "${dir}/proposals.json"
+fi
 echo
+# The proposals record above still prints for a summary that cannot be signed
+# from: those transactions are already in the Safe's queue.
+if [[ -n "${unsignable}" ]]; then
+  exit 1
+fi

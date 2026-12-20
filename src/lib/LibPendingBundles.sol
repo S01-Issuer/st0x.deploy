@@ -2,12 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {MultiSendCallOnly} from "safe-global-safe-smart-account-1.4.1-3/contracts/libraries/MultiSendCallOnly.sol";
-import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.61/src/interface/IMigrationRegistryV5.sol";
-import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
-import {SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
+import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.62/src/interface/IMigrationRegistryV5.sol";
+import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 
 import {ScriptDeclaration} from "../interface/IStoxScript.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
@@ -20,18 +16,6 @@ error HeadNotDeclared(bytes32 head);
 /// @notice A migration still to be recorded is history-only: its `run()` refuses, so no bundle can be authored for it.
 /// @param id The migration.
 error PendingHistoryMigration(bytes32 id);
-
-/// @notice The executed Safe transaction is neither a CALL nor a DELEGATECALL to `MultiSendCallOnly` v1.4.1.
-/// @param to The transaction's destination.
-/// @param operation The transaction's operation.
-error NotABundle(address to, Enum.Operation operation);
-
-/// @notice A `multiSend` payload entry runs past the end of the payload, or is not a CALL.
-/// @param offset Where the entry starts in the payload.
-error MalformedMultiSend(uint256 offset);
-
-/// @notice The calldata is not an `execTransaction` call.
-error NotExecTransaction();
 
 /// @notice What a Safe transaction's execution on the fork touched, for its gas estimate.
 /// @param accounts The distinct accounts it touched.
@@ -104,9 +88,6 @@ library LibPendingBundles {
     /// @notice The calldata floor of a non-zero byte (EIP-7623).
     uint256 internal constant CALLDATA_FLOOR_BYTE_GAS = 40;
 
-    /// @notice The bytes one `multiSend` entry spends before its data: operation, to, value and data length.
-    uint256 internal constant MULTI_SEND_ENTRY_HEADER = 85;
-
     /// @notice The selector of `Error(string)`, a `require` or `revert` with a reason string.
     bytes4 internal constant ERROR_STRING_SELECTOR = 0x08c379a0;
 
@@ -138,68 +119,6 @@ library LibPendingBundles {
             mstore(pending, count)
         }
         return pending;
-    }
-
-    /// @notice The bundle a Safe transaction executes: its inner CALLs when it is a DELEGATECALL to
-    /// `MultiSendCallOnly` v1.4.1, or the transaction itself when it is a CALL.
-    /// @param executed The Safe transaction.
-    /// @return The bundle, every entry a CALL.
-    function unpack(SafeTx memory executed) internal pure returns (SafeTx[] memory) {
-        if (executed.operation == Enum.Operation.Call) {
-            SafeTx[] memory single = new SafeTx[](1);
-            single[0] = executed;
-            return single;
-        }
-        if (executed.to != LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY || executed.data.length < 4) {
-            revert NotABundle(executed.to, executed.operation);
-        }
-        if (selector(executed.data) != MultiSendCallOnly.multiSend.selector) {
-            revert NotABundle(executed.to, executed.operation);
-        }
-        bytes memory payload = abi.decode(tail(executed.data, 4), (bytes));
-        return unpackPayload(payload);
-    }
-
-    /// @notice The CALLs of a `multiSend` payload, in order.
-    /// @param payload The packed entries: `operation (1) || to (20) || value (32) || dataLength (32) || data`.
-    /// @return The entries.
-    function unpackPayload(bytes memory payload) internal pure returns (SafeTx[] memory) {
-        uint256 count = 0;
-        uint256 offset = 0;
-        while (offset < payload.length) {
-            offset = entryEnd(payload, offset);
-            count++;
-        }
-        SafeTx[] memory txs = new SafeTx[](count);
-        offset = 0;
-        for (uint256 i = 0; i < count; i++) {
-            uint256 end = entryEnd(payload, offset);
-            address to;
-            uint256 value;
-            assembly ("memory-safe") {
-                let entry := add(add(payload, 0x20), offset)
-                to := shr(96, mload(add(entry, 1)))
-                value := mload(add(entry, 21))
-            }
-            txs[i] = SafeTx({
-                to: to,
-                value: value,
-                data: slice(payload, offset + MULTI_SEND_ENTRY_HEADER, end),
-                operation: Enum.Operation.Call
-            });
-            offset = end;
-        }
-        return txs;
-    }
-
-    /// @notice The Safe transaction an `execTransaction` call executes.
-    /// @param data The call's calldata.
-    /// @return The transaction.
-    function decodeExecTransaction(bytes memory data) internal pure returns (SafeTx memory) {
-        if (data.length < 4 || selector(data) != Safe.execTransaction.selector) revert NotExecTransaction();
-        (address to, uint256 value, bytes memory txData, Enum.Operation operation) =
-            abi.decode(tail(data, 4), (address, uint256, bytes, Enum.Operation));
-        return SafeTx({to: to, value: value, data: txData, operation: operation});
     }
 
     /// @notice `bundles[from..to)` as one bundle, in order.
@@ -262,21 +181,6 @@ library LibPendingBundles {
         return limit * TX_GAS_BUDGET_PERCENT / 100;
     }
 
-    /// @dev The end of the `multiSend` entry at `offset`; reverts unless it is a whole CALL entry.
-    function entryEnd(bytes memory payload, uint256 offset) private pure returns (uint256) {
-        if (payload.length < offset + MULTI_SEND_ENTRY_HEADER) revert MalformedMultiSend(offset);
-        uint8 operation;
-        uint256 dataLength;
-        assembly ("memory-safe") {
-            let entry := add(add(payload, 0x20), offset)
-            operation := byte(0, mload(entry))
-            dataLength := mload(add(entry, 53))
-        }
-        if (operation != uint8(Enum.Operation.Call)) revert MalformedMultiSend(offset);
-        if (dataLength > payload.length - offset - MULTI_SEND_ENTRY_HEADER) revert MalformedMultiSend(offset);
-        return offset + MULTI_SEND_ENTRY_HEADER + dataLength;
-    }
-
     /// @notice Whether `reason` is a custom error: at least a selector, and not `Error(string)`, `Panic(uint256)` or
     /// forge's `CheatcodeError(string)`. A migration script's pre-flight refuses with a custom error, so empty revert
     /// data, a reason string or a Panic is a failure, not a refusal.
@@ -296,20 +200,6 @@ library LibPendingBundles {
         assembly ("memory-safe") {
             result := mload(add(data, 0x20))
         }
-    }
-
-    /// @dev `data[from..]`.
-    function tail(bytes memory data, uint256 from) private pure returns (bytes memory) {
-        return slice(data, from, data.length);
-    }
-
-    /// @dev `data[from..to)`.
-    function slice(bytes memory data, uint256 from, uint256 to) private pure returns (bytes memory) {
-        bytes memory out = new bytes(to - from);
-        for (uint256 i = 0; i < out.length; i++) {
-            out[i] = data[from + i];
-        }
-        return out;
     }
 
     /// @dev The declared migration whose id is `id`, or `type(uint256).max`.

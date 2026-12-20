@@ -6,34 +6,30 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.61/src/abstract/SafeBundleScript.sol";
-import {LibSafeFork} from "rain-deploy-0.1.61/src/lib/LibSafeFork.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.62/src/abstract/SafeBundleScript.sol";
+import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJson.sol";
 
 import {ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibPendingBundles, Touched} from "../src/lib/LibPendingBundles.sol";
+import {LibProposerSignature} from "../src/lib/LibProposerSignature.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibSafeQueue, SafeQueue} from "../src/lib/LibSafeQueue.sol";
 import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../src/lib/LibStoxMigrations.sol";
 import {BuildMigrations} from "./BuildMigrations.sol";
 
-/// @notice A pending script's `run()` failed in a way that is not a refusal from its pre-flight: it reverted after its
-/// Safe transaction executed (its post-state does not hold), with a Panic, a reason string or no revert data, or the
-/// script has no `run()`. A migration that fails like this is broken, so nothing is proposed for the chain.
+/// @notice A pending script failed in a way that is not a refusal from its pre-flight: its `bundle()` reverted with a
+/// Panic, a reason string or no revert data, or it has no `bundle()`, or its `run()` reverted. A migration that fails
+/// like this is broken, so nothing is proposed for the chain.
 /// @param script The script's path.
 /// @param reason The revert data.
 error ScriptFailed(string script, bytes reason);
 
-/// @notice A script's `run()` returned without the Safe executing a transaction.
+/// @notice A script's `bundle()` returned no transactions.
 /// @param script The script's path.
-error NoBundleExecuted(string script);
-
-/// @notice The hash a script's `run()` returned is not the hash of the transaction the Safe executed.
-/// @param script The script's path.
-/// @param returned The returned hash.
-/// @param executed The executed transaction's hash.
-error RunHashMismatch(string script, bytes32 returned, bytes32 executed);
+error EmptyBundle(string script);
 
 /// @notice One script's bundle alone does not fit the gas budget, so no split can carry it.
 /// @param script The script's path.
@@ -62,6 +58,20 @@ error SummaryChainMismatch(uint256 expected, uint256 actual);
 /// @param expected The chain's token-owner Safe.
 /// @param actual The summary's Safe.
 error SummarySafeMismatch(address expected, address actual);
+
+/// @notice The Safe's nonce moved since the summary was authored.
+/// @param expected The nonce at authoring.
+/// @param actual The live nonce.
+error LiveNonceMoved(uint256 expected, uint256 actual);
+
+/// @notice The root line's head moved since the summary was authored.
+/// @param expected The head at authoring.
+/// @param actual The live head.
+error LiveHeadMoved(bytes32 expected, bytes32 actual);
+
+/// @notice The Safe's queue differs from the one the summary was authored on.
+/// @param index The first differing entry, or the shorter length.
+error QueueChanged(uint256 index);
 
 /// @notice A proposal in the summary does not match what it is derived from.
 /// @param part The proposal's index.
@@ -117,19 +127,20 @@ struct Part {
 ///
 /// `run()` reads the Safe's queue from the file at `SAFE_QUEUE` (the format of `rainix-static safe-queue`), executes it
 /// on the fork and only then checks the Safe on its pinned policy, so a migration that is recorded or queued is never
-/// authored again and a queued owner change is judged by the state it leaves. It then runs each pending script's own
-/// `run()` in line order, keeps the Safe transaction it executed and executes only that on the state before it, so
-/// each script authors on what the bundles before it leave and nothing else. It stops at the first script whose
-/// pre-flight refuses with a custom error before its Safe transaction executes; any other failure reverts
-/// `ScriptFailed`, so nothing is proposed for the chain. From the same state it executes the captured bundles again,
-/// concatenated into consecutive `MultiSendCallOnly` transactions from the Safe's next free nonce, starting a new
-/// transaction only where the next bundle would take one past `txGasBudget()` or `txDataLimit()`, and requires the
-/// line to end at the last migration, each recorded, the nonce past the last transaction and the Safe on its pinned
-/// policy. It writes, under `outDir()`, one Safe Transaction Builder JSON per transaction (`part-<k>.json`) and
+/// authored again and a queued owner change is judged by the state it leaves. It then reads each pending script's
+/// `bundle()` in line order, runs its `run()` and executes only that bundle on the state before it, so each script
+/// authors on what the bundles before it leave and nothing else. It stops at the first script whose pre-flight
+/// refuses with a custom error; any other failure reverts `ScriptFailed`, so nothing is proposed for the chain. From
+/// the same state it executes the authored bundles again, concatenated into consecutive `MultiSendCallOnly`
+/// transactions from the Safe's next free nonce, starting a new transaction only where the next bundle would take one
+/// past `txGasBudget()` or `txDataLimit()`, and requires the line to end at the last migration, each recorded, the
+/// nonce past the last transaction and the Safe on its pinned policy. It writes, under `outDir()`, one Safe
+/// Transaction Builder JSON per transaction (`part-<k>.json`), named with the migrations it holds (`partName`), and
 /// `summary.json`.
 ///
 /// `verify(dir)` re-derives the same transactions from the scripts at this commit, the live chain and the queue
-/// below the first proposal, and refuses any difference.
+/// below the first proposal, and refuses any difference. `checkProposal(dir)` refuses a summary whose chain, Safe,
+/// nonce, line head or queue moved since it was authored; it is the last check before proposing, after `verify`.
 ///
 /// Do not run `run-script` on a chain while these transactions are queued there: it reads the queue from another Safe
 /// service and can author the same migration again.
@@ -172,7 +183,7 @@ contract ProposePendingBundles is Script {
 
         vm.stopAndReturnStateDiff();
 
-        writeParts(dir, chainSafe, parts);
+        writeParts(dir, chainSafe, authored, parts);
         writeSummary(dir, chainSafe, liveNonce, liveHead, queue, authored, parts);
         logParts(chainSafe, authored, parts);
     }
@@ -201,13 +212,68 @@ contract ProposePendingBundles is Script {
         for (uint256 k = 0; k < parts.length; k++) {
             if (parts[k].nonce != partNonces[k]) revert ProposalMismatch(k, "nonce");
             if (parts[k].safeTxHash != partHashes[k]) revert ProposalMismatch(k, "safeTxHash");
-            LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(partPath(dir, k)), address(chainSafe), parts[k].inner);
+            string memory json = vm.readFile(partPath(dir, k));
+            LibSafeTxBuilderJson.requireMatches(vm, json, address(chainSafe), parts[k].inner);
+            if (
+                keccak256(bytes(vm.parseJsonString(json, ".meta.name")))
+                    != keccak256(bytes(partName(authored, parts, k)))
+            ) {
+                revert ProposalMismatch(k, "name");
+            }
         }
         if (partNonces.length != parts.length) revert ProposalMismatch(parts.length, "count");
         assertCombined(chainSafe, authored, parts);
         vm.stopAndReturnStateDiff();
         console2.log("Transactions verified against the scripts, the live chain and the Safe's queue.");
         logParts(chainSafe, authored, parts);
+    }
+
+    /// @notice Reverts unless the summary in `dir` still holds on the live chain: the chain and its Safe, the Safe's
+    /// nonce and the root line's head as they were at authoring, the queue at `SAFE_QUEUE` the one the summary was
+    /// authored on, and each proposal at the next nonce after the queue, hashed by the Safe as the summary says,
+    /// carrying its Transaction Builder JSON's transactions. Run right before proposing, after `verify`, which
+    /// re-executes the proposals and checks the Safe's policy.
+    /// @param dir The directory `run()` wrote.
+    function checkProposal(string calldata dir) external view {
+        string memory summary = vm.readFile(string.concat(dir, "/summary.json"));
+        Safe chainSafe = summarySafe(summary);
+        uint256 liveNonce = vm.parseJsonUint(summary, ".liveNonce");
+        if (chainSafe.nonce() != liveNonce) revert LiveNonceMoved(liveNonce, chainSafe.nonce());
+        bytes32 liveHead = vm.parseJsonBytes32(summary, ".liveHead");
+        if (LibStoxMigrations.head() != liveHead) revert LiveHeadMoved(liveHead, LibStoxMigrations.head());
+        assertSameQueue(summary, LibSafeQueue.read(vm, queueFile()));
+
+        uint256[] memory partNonces = vm.parseJsonUintArray(summary, ".partNonces");
+        bytes32[] memory partHashes = vm.parseJsonBytes32Array(summary, ".partSafeTxHashes");
+        uint256 queueLength = vm.parseJsonUintArray(summary, ".queueNonces").length;
+        for (uint256 k = 0; k < partNonces.length; k++) {
+            if (partNonces[k] != liveNonce + queueLength + k) revert ProposalMismatch(k, "nonce");
+            checkPart(chainSafe, summary, dir, k, partNonces[k], partHashes[k]);
+        }
+        console2.log("Proposals still hold on the live chain:", partNonces.length);
+    }
+
+    /// @notice Reverts unless the summary's proposal `k` hashes to `safeTxHash` at `nonce` on the Safe and carries
+    /// its Transaction Builder JSON's transactions, and that JSON is for this chain and this Safe.
+    function checkPart(
+        Safe chainSafe,
+        string memory summary,
+        string memory dir,
+        uint256 k,
+        uint256 nonce,
+        bytes32 safeTxHash
+    ) internal view {
+        SafeTx memory outer = summaryOuter(summary, k);
+        if (LibSafeTx.safeTxHash(chainSafe, outer, nonce) != safeTxHash) revert ProposalMismatch(k, "safeTxHash");
+        (uint256 chainId, address partSafe, SafeTx[] memory inner) =
+            LibSafeTxBuilderJson.fromJson(vm, vm.readFile(partPath(dir, k)));
+        if (chainId != block.chainid) revert ProposalMismatch(k, "chainId");
+        if (partSafe != address(chainSafe)) revert ProposalMismatch(k, "safe");
+        SafeTx memory bundled = LibSafeTx.bundleTx(inner);
+        if (bundled.to != outer.to || bundled.value != outer.value || bundled.operation != outer.operation) {
+            revert ProposalMismatch(k, "outer");
+        }
+        if (keccak256(bundled.data) != keccak256(outer.data)) revert ProposalMismatch(k, "data");
     }
 
     /// @notice Executes `outer` through `chainSafe` with `signatures` and measures it. This contract calls it on
@@ -227,6 +293,30 @@ contract ProposePendingBundles is Script {
         bool ok = LibSafeFork.exec(chainSafe, txn, sigs);
         used = before - gasleft();
         if (!ok) revert LibSafeFork.ExecFailed(address(chainSafe));
+    }
+
+    /// @notice The proposer's address, from the public key of its KMS key version, reverting unless it is `expected`,
+    /// so that no grant is asked for and nothing is signed with another key.
+    /// @param publicKey The DER SubjectPublicKeyInfo in the PEM KMS returns for the key version.
+    /// @param expected The proposer the run is configured with.
+    /// @return The proposer.
+    function proposerAddress(bytes calldata publicKey, address expected) external pure returns (address) {
+        return LibProposerSignature.checkProposer(publicKey, expected);
+    }
+
+    /// @notice The proposer's signature of `safeTxHash` as the Safe Queue Service takes a delegate's, `r || s || v`,
+    /// from the DER signature KMS made over the hash itself: `s` low and `v` the one that recovers `proposer`. The
+    /// signature, with the hash and the proposer, is what `proposals.json` records for a watcher to verify offline.
+    /// @param safeTxHash The proposal's hash.
+    /// @param der The DER signature.
+    /// @param proposer The proposer.
+    /// @return The signature.
+    function proposerSignature(bytes32 safeTxHash, bytes calldata der, address proposer)
+        external
+        pure
+        returns (bytes memory)
+    {
+        return LibProposerSignature.toSafeSignature(safeTxHash, der, proposer);
     }
 
     /// @notice Every script under `script/` with its declaration on `chainId` and its declaring contract, deployed.
@@ -262,7 +352,7 @@ contract ProposePendingBundles is Script {
         return vm.envString("SAFE_QUEUE");
     }
 
-    /// @notice The pending migrations' bundles, each authored by its script's `run()` on top of the bundles before it
+    /// @notice The pending migrations' bundles, each its script's `bundle()` on top of the bundles before it
     /// (`authorOne`), up to the first script that refuses. The fork is left as it was.
     /// @param chainSafe The Safe.
     /// @return authored The bundles.
@@ -308,68 +398,39 @@ contract ProposePendingBundles is Script {
         }
     }
 
-    /// @notice Runs `instance`'s `run()`, captures the Safe transaction it executed, returns the fork to the state
-    /// before `run()` and executes that transaction alone through the Safe, so the next script sees exactly what the
-    /// chain will after it. Reverts `ScriptFailed` unless
-    /// a failing `run()` is a refusal from the script's pre-flight (`LibPendingBundles.isCustomError` of its revert
-    /// data, with no Safe transaction executed before it).
-    /// @return bundle The bundle, empty when the script refused.
-    /// @return reason The revert data of a script that refused.
+    /// @notice Reads `instance`'s `bundle()`, runs its `run()` for the script's own post-state checks, returns the fork
+    /// to the state before `run()` and executes that bundle alone through the Safe, so the next script sees exactly
+    /// what the chain will after it. Reverts `ScriptFailed` unless a failing `bundle()` is a refusal from the script's
+    /// pre-flight (`LibPendingBundles.isCustomError` of its revert data).
+    /// @return The bundle, empty when the script refused.
+    /// @return The revert data of a script that refused.
     function authorOne(Safe chainSafe, string memory path, address instance, bytes32 id)
         internal
-        returns (SafeTx[] memory bundle, bytes memory reason)
+        returns (SafeTx[] memory, bytes memory)
     {
-        uint256 nonce = chainSafe.nonce();
-        checkpoint();
-        uint256 beforeRun = vm.snapshotState();
-        try SafeBundleScript(instance).run() returns (bytes32 returned) {
-            SafeTx memory executed = executedBy(checkpoint(), chainSafe, path);
-            bytes32 executedHash = LibSafeTx.safeTxHash(chainSafe, executed, nonce);
-            if (returned != executedHash) revert RunHashMismatch(path, returned, executedHash);
-            // The next script authors on what this bundle leaves on chain, not on whatever else `run()` left.
-            checkpoint();
-            if (!vm.revertToStateAndDelete(beforeRun)) revert SnapshotNotReverted(beforeRun);
-            LibSafeFork.execute(vm, chainSafe, executed);
-            bytes32 lineHead = LibStoxMigrations.head();
-            if (lineHead != id) revert LineHeadMismatch(lineHead);
-            bundle = LibPendingBundles.unpack(executed);
-            if (bundle.length == 0) revert NoBundleExecuted(path);
+        SafeTx[] memory bundle;
+        try SafeBundleScript(instance).bundle() returns (SafeTx[] memory txs) {
+            bundle = txs;
         } catch (bytes memory failure) {
-            bool executed = safeExecuted(checkpoint(), chainSafe);
-            vm.deleteStateSnapshot(beforeRun);
-            if (executed || !LibPendingBundles.isCustomError(failure)) revert ScriptFailed(path, failure);
+            if (!LibPendingBundles.isCustomError(failure)) revert ScriptFailed(path, failure);
             console2.log("Stopped at", path);
             console2.logBytes(failure);
-            reason = failure;
+            return (bundle, failure);
         }
-    }
-
-    /// @notice Whether `chainSafe` was called to execute a transaction among `accesses`, reverted or not.
-    function safeExecuted(VmSafe.AccountAccess[] memory accesses, Safe chainSafe) internal pure returns (bool) {
-        for (uint256 i = 0; i < accesses.length; i++) {
-            if (isExecTransaction(accesses[i], chainSafe)) return true;
+        if (bundle.length == 0) revert EmptyBundle(path);
+        checkpoint();
+        uint256 beforeRun = vm.snapshotState();
+        try SafeBundleScript(instance).run() {}
+        catch (bytes memory failure) {
+            revert ScriptFailed(path, failure);
         }
-        return false;
-    }
-
-    /// @notice Whether `access` is a call to `chainSafe`'s `execTransaction`.
-    function isExecTransaction(VmSafe.AccountAccess memory access, Safe chainSafe) internal pure returns (bool) {
-        return access.account == address(chainSafe) && access.kind == VmSafe.AccountAccessKind.Call
-            && access.data.length >= 4 && LibPendingBundles.selector(access.data) == Safe.execTransaction.selector;
-    }
-
-    /// @notice The first Safe transaction `chainSafe` executed among `accesses`.
-    function executedBy(VmSafe.AccountAccess[] memory accesses, Safe chainSafe, string memory path)
-        internal
-        pure
-        returns (SafeTx memory)
-    {
-        for (uint256 i = 0; i < accesses.length; i++) {
-            if (!accesses[i].reverted && isExecTransaction(accesses[i], chainSafe)) {
-                return LibPendingBundles.decodeExecTransaction(accesses[i].data);
-            }
-        }
-        revert NoBundleExecuted(path);
+        // The next script authors on what this bundle leaves on chain, not on whatever else `run()` left.
+        checkpoint();
+        if (!vm.revertToStateAndDelete(beforeRun)) revert SnapshotNotReverted(beforeRun);
+        LibSafeFork.executeBundle(vm, chainSafe, bundle);
+        bytes32 lineHead = LibStoxMigrations.head();
+        if (lineHead != id) revert LineHeadMismatch(lineHead);
+        return (bundle, "");
     }
 
     /// @notice Executes `authored`'s bundles through the Safe from its nonce, in the fewest consecutive transactions
@@ -585,6 +646,17 @@ contract ProposePendingBundles is Script {
         }
     }
 
+    /// @notice Reverts unless `queue` holds the nonces and hashes the summary was authored on.
+    function assertSameQueue(string memory summary, SafeQueue memory queue) internal pure {
+        uint256[] memory nonces = vm.parseJsonUintArray(summary, ".queueNonces");
+        bytes32[] memory hashes = vm.parseJsonBytes32Array(summary, ".queueSafeTxHashes");
+        uint256 shorter = nonces.length < queue.nonces.length ? nonces.length : queue.nonces.length;
+        for (uint256 i = 0; i < shorter; i++) {
+            if (nonces[i] != queue.nonces[i] || hashes[i] != queue.safeTxHashes[i]) revert QueueChanged(i);
+        }
+        if (nonces.length != queue.nonces.length) revert QueueChanged(shorter);
+    }
+
     /// @notice `authored` cut to the summary's migrations, after checking that they lead it in order. Where the
     /// summary stopped at a script that refused, the line may since have moved past it, so `authored` may go further;
     /// otherwise it must hold exactly the summary's migrations. Authoring that ends where the summary's does must stop
@@ -636,19 +708,57 @@ contract ProposePendingBundles is Script {
         return Safe(payable(safe));
     }
 
+    /// @notice The summary's proposal `k`, after checking that its operation is a CALL or a DELEGATECALL.
+    function summaryOuter(string memory summary, uint256 k) internal pure returns (SafeTx memory) {
+        uint256 operation = vm.parseJsonUintArray(summary, ".partOperation")[k];
+        if (operation > uint256(Enum.Operation.DelegateCall)) revert ProposalMismatch(k, "operation");
+        return SafeTx({
+            to: vm.parseJsonAddressArray(summary, ".partTo")[k],
+            value: vm.parseJsonUintArray(summary, ".partValue")[k],
+            data: vm.parseJsonBytesArray(summary, ".partData")[k],
+            operation: Enum.Operation(operation)
+        });
+    }
+
     function partPath(string memory dir, uint256 k) internal pure returns (string memory) {
         return string.concat(dir, "/part-", vm.toString(k), ".json");
     }
 
-    /// @notice Writes each transaction's Safe Transaction Builder JSON.
-    function writeParts(string memory dir, Safe chainSafe, Part[] memory parts) internal {
+    /// @notice Writes each transaction's Safe Transaction Builder JSON, named by `partName`.
+    function writeParts(string memory dir, Safe chainSafe, Authored memory authored, Part[] memory parts) internal {
         for (uint256 k = 0; k < parts.length; k++) {
-            string memory name =
-                string.concat("ST0x pending migrations ", vm.toString(k + 1), " of ", vm.toString(parts.length));
             vm.writeFile(
                 partPath(dir, k),
-                LibSafeTxBuilderJson.toJson(vm, address(chainSafe), block.chainid, name, parts[k].inner)
+                LibSafeTxBuilderJson.toJson(
+                    vm, address(chainSafe), block.chainid, partName(authored, parts, k), parts[k].inner
+                )
             );
+        }
+    }
+
+    /// @notice The name of transaction `k`, which the Transaction Builder shows as the batch's title and the proposal
+    /// carries as its note when it fits the Safe service's 200 characters (`script/propose-pending-bundles.sh`
+    /// shortens it otherwise): `ST0x pending migrations <k + 1> of <n>: ` then its migrations in order, each as the
+    /// positions of its calls among the transaction's calls, from 1 as the Safe app numbers them, and its script
+    /// without `script/` and `.s.sol`, as in `1-3 20261111-qsep-set-fleet-authoriser; 4 20261123-...`.
+    function partName(Authored memory authored, Part[] memory parts, uint256 k)
+        internal
+        pure
+        returns (string memory name)
+    {
+        name = string.concat("ST0x pending migrations ", vm.toString(k + 1), " of ", vm.toString(parts.length), ": ");
+        uint256 first = 1;
+        for (uint256 i = parts[k].from; i < parts[k].to; i++) {
+            uint256 last = first + authored.bundles[i].length - 1;
+            name = string.concat(
+                name,
+                i == parts[k].from ? "" : "; ",
+                vm.toString(first),
+                last == first ? "" : string.concat("-", vm.toString(last)),
+                " ",
+                vm.replace(vm.replace(authored.paths[i], "script/", ""), ".s.sol", "")
+            );
+            first = last + 1;
         }
     }
 

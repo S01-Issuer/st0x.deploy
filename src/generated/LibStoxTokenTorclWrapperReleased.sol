@@ -13,8 +13,8 @@ import {
     LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxTokenTorclWrapper_0_1_34_DEPLOYED_ADDRESS,
