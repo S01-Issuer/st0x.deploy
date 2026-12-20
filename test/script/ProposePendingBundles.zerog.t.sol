@@ -173,7 +173,7 @@ contract ProposePendingBundlesZerogTest is Test {
         LibTestSafeOwnerAddition.addPinnedOwner(vm);
         assertEq(zerogSafe().nonce(), 6, "before it executed");
         SafeTx[] memory bundle = SafeBundleScript(
-                vm.deployCode("script/20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
+                vm.deployCode("20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
             ).bundle();
         assertEq(LibSafeTx.bundleSafeTxHash(zerogSafe(), bundle, 6), EXECUTED_SAFE_TX_HASH, "the executed transaction");
 
