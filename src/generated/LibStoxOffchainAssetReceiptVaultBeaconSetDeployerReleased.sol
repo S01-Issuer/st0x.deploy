@@ -13,8 +13,8 @@ import {
     LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultBeaconSetDeployer_0_1_1_DEPLOYED_ADDRESS,
