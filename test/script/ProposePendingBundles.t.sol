@@ -20,7 +20,7 @@ import {
     CompetingProposal,
     LiveHeadMoved,
     LiveNonceMoved,
-    NoBundleExecuted,
+    EmptyBundle,
     ProposalMismatch,
     QueueBelowProposalsMissing,
     ProposePendingBundles,
@@ -883,7 +883,7 @@ contract ProposePendingBundlesTest is Test {
         vm.revertToState(clean);
 
         script = harnessWith("empty", three(), noSlots(3), 0, MockMode.EmptyBundle);
-        vm.expectRevert(abi.encodeWithSelector(NoBundleExecuted.selector, "script/20990101-a.s.sol"));
+        vm.expectRevert(abi.encodeWithSelector(EmptyBundle.selector, "script/20990101-a.s.sol"));
         script.run();
     }
 

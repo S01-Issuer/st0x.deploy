@@ -29,7 +29,7 @@ error ScriptFailed(string script, bytes reason);
 
 /// @notice A script's `bundle()` returned no transactions.
 /// @param script The script's path.
-error NoBundleExecuted(string script);
+error EmptyBundle(string script);
 
 /// @notice One script's bundle alone does not fit the gas budget, so no split can carry it.
 /// @param script The script's path.
@@ -417,7 +417,7 @@ contract ProposePendingBundles is Script {
             console2.logBytes(failure);
             return (bundle, failure);
         }
-        if (bundle.length == 0) revert NoBundleExecuted(path);
+        if (bundle.length == 0) revert EmptyBundle(path);
         checkpoint();
         uint256 beforeRun = vm.snapshotState();
         try SafeBundleScript(instance).run() {}
