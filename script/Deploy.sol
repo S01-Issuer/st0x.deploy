@@ -224,9 +224,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     /// @dev `AccessControl` cannot list a role's members, so this proves the Safe holds its roles, not that no other
     /// account holds them.
     function checkGovernanceTimelock() internal view {
-        LibTimelockInvariants.assertTimelockState(
-            governanceTimelock(), LibSafeInvariants.safeForChainId(block.chainid)
-        );
+        LibTimelockInvariants.assertTimelockState(governanceTimelock(), LibSafeInvariants.safeForChainId(block.chainid));
     }
 
     function boundAddress(bytes32 name) internal view returns (address) {
