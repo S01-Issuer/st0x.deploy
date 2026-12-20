@@ -143,16 +143,8 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
 
     function bindPinned(uint256 chainId) internal {
         bindPinnedBeacons();
-        bindRbac(
-            LibStoxConfig.RBAC_US_NAME,
-            chainTimelock(),
-            LibAuthoriserInvariants.authoriserForChainId(chainId)
-        );
-        bindRbac(
-            LibStoxConfig.RBAC_EU_NAME,
-            chainTimelock(),
-            LibAuthoriserInvariants.euAuthoriserForChainId(chainId)
-        );
+        bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), LibAuthoriserInvariants.authoriserForChainId(chainId));
+        bindRbac(LibStoxConfig.RBAC_EU_NAME, chainTimelock(), LibAuthoriserInvariants.euAuthoriserForChainId(chainId));
     }
 
     function rbacName(Region region) internal pure returns (bytes32) {
@@ -435,10 +427,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
-                        RbacOwnerMismatch.selector,
-                        rbacName(configs[j].region),
-                        owner,
-                        chainTimelock()
+                        RbacOwnerMismatch.selector, rbacName(configs[j].region), owner, chainTimelock()
                     )
                 );
                 harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
@@ -519,16 +508,8 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 chainId = networks[i].chainId;
             onNetwork(chainId);
             bindPinnedBeacons();
-            bindRbac(
-                LibStoxConfig.RBAC_US_NAME,
-                chainTimelock(),
-                pinnedAuthorizer(Region.EU, chainId)
-            );
-            bindRbac(
-                LibStoxConfig.RBAC_EU_NAME,
-                chainTimelock(),
-                pinnedAuthorizer(Region.US, chainId)
-            );
+            bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), pinnedAuthorizer(Region.EU, chainId));
+            bindRbac(LibStoxConfig.RBAC_EU_NAME, chainTimelock(), pinnedAuthorizer(Region.US, chainId));
             for (uint256 j = 0; j < tokens.length; j++) {
                 Region region = configs[j].region;
                 Region other = region == Region.US ? Region.EU : Region.US;
