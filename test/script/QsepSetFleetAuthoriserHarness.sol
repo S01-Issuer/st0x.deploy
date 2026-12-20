@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
+import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 
 import {QsepSetFleetAuthoriser} from "../../script/20261111-qsep-set-fleet-authoriser.s.sol";
 
@@ -40,12 +40,12 @@ contract QsepSetFleetAuthoriserHarness is QsepSetFleetAuthoriser {
         return swapPending();
     }
 
-    /// @dev The record-only post-state, as `run()` checks it when no swap is pending.
+    /// @dev The record-only post-state, as `run()` checks it where the vault has no code.
     function callAssertPostState() external view {
         assertPostState(false);
     }
 
-    /// @dev The post-state as `run()` checks it after a bundle carrying the swap.
+    /// @dev The post-state as `run()` checks it wherever the vault exists.
     function callAssertPostStateAfterTheSwap() external view {
         assertPostState(true);
     }

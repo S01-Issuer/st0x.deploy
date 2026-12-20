@@ -7,10 +7,10 @@ import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {SafeBundleScript} from "rain-deploy-0.1.61/src/abstract/SafeBundleScript.sol";
-import {LibSafeFork} from "rain-deploy-0.1.61/src/lib/LibSafeFork.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.61/src/lib/LibSafeTxBuilderJson.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.62/src/abstract/SafeBundleScript.sol";
+import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
+import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJson.sol";
 
 import {ScriptDeclaration} from "../src/interface/IStoxScript.sol";
 import {LibPendingBundles, Touched} from "../src/lib/LibPendingBundles.sol";
@@ -20,22 +20,16 @@ import {LibSafeQueue, SafeQueue} from "../src/lib/LibSafeQueue.sol";
 import {LibStoxMigrations, LineHeadMismatch, RecordMismatch} from "../src/lib/LibStoxMigrations.sol";
 import {BuildMigrations} from "./BuildMigrations.sol";
 
-/// @notice A pending script's `run()` failed in a way that is not a refusal from its pre-flight: it reverted after its
-/// Safe transaction executed (its post-state does not hold), with a Panic, a reason string or no revert data, or the
-/// script has no `run()`. A migration that fails like this is broken, so nothing is proposed for the chain.
+/// @notice A pending script failed in a way that is not a refusal from its pre-flight: its `bundle()` reverted with a
+/// Panic, a reason string or no revert data, or it has no `bundle()`, or its `run()` reverted. A migration that fails
+/// like this is broken, so nothing is proposed for the chain.
 /// @param script The script's path.
 /// @param reason The revert data.
 error ScriptFailed(string script, bytes reason);
 
-/// @notice A script's `run()` returned without the Safe executing a transaction.
+/// @notice A script's `bundle()` returned no transactions.
 /// @param script The script's path.
-error NoBundleExecuted(string script);
-
-/// @notice The hash a script's `run()` returned is not the hash of the transaction the Safe executed.
-/// @param script The script's path.
-/// @param returned The returned hash.
-/// @param executed The executed transaction's hash.
-error RunHashMismatch(string script, bytes32 returned, bytes32 executed);
+error EmptyBundle(string script);
 
 /// @notice One script's bundle alone does not fit the gas budget, so no split can carry it.
 /// @param script The script's path.
@@ -133,16 +127,16 @@ struct Part {
 ///
 /// `run()` reads the Safe's queue from the file at `SAFE_QUEUE` (the format of `rainix-static safe-queue`), executes it
 /// on the fork and only then checks the Safe on its pinned policy, so a migration that is recorded or queued is never
-/// authored again and a queued owner change is judged by the state it leaves. It then runs each pending script's own
-/// `run()` in line order, keeps the Safe transaction it executed and executes only that on the state before it, so
-/// each script authors on what the bundles before it leave and nothing else. It stops at the first script whose
-/// pre-flight refuses with a custom error before its Safe transaction executes; any other failure reverts
-/// `ScriptFailed`, so nothing is proposed for the chain. From the same state it executes the captured bundles again,
-/// concatenated into consecutive `MultiSendCallOnly` transactions from the Safe's next free nonce, starting a new
-/// transaction only where the next bundle would take one past `txGasBudget()` or `txDataLimit()`, and requires the
-/// line to end at the last migration, each recorded, the nonce past the last transaction and the Safe on its pinned
-/// policy. It writes, under `outDir()`, one Safe Transaction Builder JSON per transaction (`part-<k>.json`), named
-/// with the migrations it holds (`partName`), and `summary.json`.
+/// authored again and a queued owner change is judged by the state it leaves. It then reads each pending script's
+/// `bundle()` in line order, runs its `run()` and executes only that bundle on the state before it, so each script
+/// authors on what the bundles before it leave and nothing else. It stops at the first script whose pre-flight
+/// refuses with a custom error; any other failure reverts `ScriptFailed`, so nothing is proposed for the chain. From
+/// the same state it executes the authored bundles again, concatenated into consecutive `MultiSendCallOnly`
+/// transactions from the Safe's next free nonce, starting a new transaction only where the next bundle would take one
+/// past `txGasBudget()` or `txDataLimit()`, and requires the line to end at the last migration, each recorded, the
+/// nonce past the last transaction and the Safe on its pinned policy. It writes, under `outDir()`, one Safe
+/// Transaction Builder JSON per transaction (`part-<k>.json`), named with the migrations it holds (`partName`), and
+/// `summary.json`.
 ///
 /// `verify(dir)` re-derives the same transactions from the scripts at this commit, the live chain and the queue
 /// below the first proposal, and refuses any difference. `checkProposal(dir)` refuses a summary whose chain, Safe,
@@ -358,7 +352,7 @@ contract ProposePendingBundles is Script {
         return vm.envString("SAFE_QUEUE");
     }
 
-    /// @notice The pending migrations' bundles, each authored by its script's `run()` on top of the bundles before it
+    /// @notice The pending migrations' bundles, each its script's `bundle()` on top of the bundles before it
     /// (`authorOne`), up to the first script that refuses. The fork is left as it was.
     /// @param chainSafe The Safe.
     /// @return authored The bundles.
@@ -404,68 +398,39 @@ contract ProposePendingBundles is Script {
         }
     }
 
-    /// @notice Runs `instance`'s `run()`, captures the Safe transaction it executed, returns the fork to the state
-    /// before `run()` and executes that transaction alone through the Safe, so the next script sees exactly what the
-    /// chain will after it. Reverts `ScriptFailed` unless
-    /// a failing `run()` is a refusal from the script's pre-flight (`LibPendingBundles.isCustomError` of its revert
-    /// data, with no Safe transaction executed before it).
-    /// @return bundle The bundle, empty when the script refused.
-    /// @return reason The revert data of a script that refused.
+    /// @notice Reads `instance`'s `bundle()`, runs its `run()` for the script's own post-state checks, returns the fork
+    /// to the state before `run()` and executes that bundle alone through the Safe, so the next script sees exactly
+    /// what the chain will after it. Reverts `ScriptFailed` unless a failing `bundle()` is a refusal from the script's
+    /// pre-flight (`LibPendingBundles.isCustomError` of its revert data).
+    /// @return The bundle, empty when the script refused.
+    /// @return The revert data of a script that refused.
     function authorOne(Safe chainSafe, string memory path, address instance, bytes32 id)
         internal
-        returns (SafeTx[] memory bundle, bytes memory reason)
+        returns (SafeTx[] memory, bytes memory)
     {
-        uint256 nonce = chainSafe.nonce();
-        checkpoint();
-        uint256 beforeRun = vm.snapshotState();
-        try SafeBundleScript(instance).run() returns (bytes32 returned) {
-            SafeTx memory executed = executedBy(checkpoint(), chainSafe, path);
-            bytes32 executedHash = LibSafeTx.safeTxHash(chainSafe, executed, nonce);
-            if (returned != executedHash) revert RunHashMismatch(path, returned, executedHash);
-            // The next script authors on what this bundle leaves on chain, not on whatever else `run()` left.
-            checkpoint();
-            if (!vm.revertToStateAndDelete(beforeRun)) revert SnapshotNotReverted(beforeRun);
-            LibSafeFork.execute(vm, chainSafe, executed);
-            bytes32 lineHead = LibStoxMigrations.head();
-            if (lineHead != id) revert LineHeadMismatch(lineHead);
-            bundle = LibPendingBundles.unpack(executed);
-            if (bundle.length == 0) revert NoBundleExecuted(path);
+        SafeTx[] memory bundle;
+        try SafeBundleScript(instance).bundle() returns (SafeTx[] memory txs) {
+            bundle = txs;
         } catch (bytes memory failure) {
-            bool executed = safeExecuted(checkpoint(), chainSafe);
-            vm.deleteStateSnapshot(beforeRun);
-            if (executed || !LibPendingBundles.isCustomError(failure)) revert ScriptFailed(path, failure);
+            if (!LibPendingBundles.isCustomError(failure)) revert ScriptFailed(path, failure);
             console2.log("Stopped at", path);
             console2.logBytes(failure);
-            reason = failure;
+            return (bundle, failure);
         }
-    }
-
-    /// @notice Whether `chainSafe` was called to execute a transaction among `accesses`, reverted or not.
-    function safeExecuted(VmSafe.AccountAccess[] memory accesses, Safe chainSafe) internal pure returns (bool) {
-        for (uint256 i = 0; i < accesses.length; i++) {
-            if (isExecTransaction(accesses[i], chainSafe)) return true;
+        if (bundle.length == 0) revert EmptyBundle(path);
+        checkpoint();
+        uint256 beforeRun = vm.snapshotState();
+        try SafeBundleScript(instance).run() {}
+        catch (bytes memory failure) {
+            revert ScriptFailed(path, failure);
         }
-        return false;
-    }
-
-    /// @notice Whether `access` is a call to `chainSafe`'s `execTransaction`.
-    function isExecTransaction(VmSafe.AccountAccess memory access, Safe chainSafe) internal pure returns (bool) {
-        return access.account == address(chainSafe) && access.kind == VmSafe.AccountAccessKind.Call
-            && access.data.length >= 4 && LibPendingBundles.selector(access.data) == Safe.execTransaction.selector;
-    }
-
-    /// @notice The first Safe transaction `chainSafe` executed among `accesses`.
-    function executedBy(VmSafe.AccountAccess[] memory accesses, Safe chainSafe, string memory path)
-        internal
-        pure
-        returns (SafeTx memory)
-    {
-        for (uint256 i = 0; i < accesses.length; i++) {
-            if (!accesses[i].reverted && isExecTransaction(accesses[i], chainSafe)) {
-                return LibPendingBundles.decodeExecTransaction(accesses[i].data);
-            }
-        }
-        revert NoBundleExecuted(path);
+        // The next script authors on what this bundle leaves on chain, not on whatever else `run()` left.
+        checkpoint();
+        if (!vm.revertToStateAndDelete(beforeRun)) revert SnapshotNotReverted(beforeRun);
+        LibSafeFork.executeBundle(vm, chainSafe, bundle);
+        bytes32 lineHead = LibStoxMigrations.head();
+        if (lineHead != id) revert LineHeadMismatch(lineHead);
+        return (bundle, "");
     }
 
     /// @notice Executes `authored`'s bundles through the Safe from its nonce, in the fewest consecutive transactions

@@ -5,8 +5,8 @@ pragma solidity =0.8.25;
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibSafeFork} from "rain-deploy-0.1.61/src/lib/LibSafeFork.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.61/src/lib/LibSafeTx.sol";
+import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
+import {LibSafeTx, SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 
 import {IStoxScript, ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
@@ -25,7 +25,7 @@ error MockLeakSeen();
 /// @dev The Safe storage slot a leaking mock script writes outside its Safe transaction.
 bytes32 constant MOCK_LEAK_SLOT = keccak256("mock-migration-script.leak");
 
-/// @notice How a mock script's `run()` behaves.
+/// @notice How a mock script's `bundle()` and `run()` behave.
 enum MockMode {
     /// Authors its bundle and returns its hash.
     Author,
@@ -37,24 +37,19 @@ enum MockMode {
     EmptyRevert,
     /// Reverts in its pre-flight with a reason string.
     StringRevert,
-    /// Executes its bundle, then reverts with a custom error.
+    /// Executes its bundle in `run()`, then reverts with a custom error.
     FailPostState,
-    /// Authors its bundle and returns another hash.
-    WrongHash,
     /// Authors its bundle, then writes `MOCK_LEAK_SLOT` on the Safe outside its Safe transaction.
     Leak,
     /// Executes its bundle without its record, the burn alone, and returns its hash.
     OmitRecord,
-    /// Returns its bundle's hash without executing it.
-    NoExecution,
-    /// Tries a Safe transaction with no signatures, which reverts, then authors its bundle and returns its hash.
-    TryUnsigned,
-    /// Calls `execTransaction` with a static call, which reverts, then refuses in its pre-flight with a custom error.
-    StaticExecThenRefuse
+    /// `bundle()` returns no transactions.
+    EmptyBundle
 }
 
 /// @notice A migration script whose bundle is a Safe `changeThreshold`, if one is set, then `burn(slots)` on a
-/// `GasBurner`, if `slots` is non-zero or padding is set, then its record; its `run()` behaves as its `MockMode` says.
+/// `GasBurner`, if `slots` is non-zero or padding is set, then its record; its `bundle()` and `run()` behave as its
+/// `MockMode` says.
 contract MockMigrationScript is Script, IStoxScript {
     bytes32 internal immutable I_ID;
     bytes32 internal immutable I_ONTO;
@@ -75,7 +70,7 @@ contract MockMigrationScript is Script, IStoxScript {
         sMode = mode;
     }
 
-    /// @param mode How `run()` behaves from now on.
+    /// @param mode How `bundle()` and `run()` behave from now on.
     function setMode(MockMode mode) external {
         sMode = mode;
     }
@@ -114,8 +109,14 @@ contract MockMigrationScript is Script, IStoxScript {
         revert("not read");
     }
 
-    /// @return txs The bundle.
-    function bundle() public view returns (SafeTx[] memory txs) {
+    /// @return The bundle, after the pre-flight.
+    function bundle() public view returns (SafeTx[] memory) {
+        preflight();
+        return authorBundle();
+    }
+
+    function authorBundle() internal view returns (SafeTx[] memory txs) {
+        if (sMode == MockMode.EmptyBundle) return txs;
         bool record = sMode != MockMode.OmitRecord;
         bool burns = I_SLOTS > 0 || sPadding > 0;
         txs = new SafeTx[]((sThreshold > 0 ? 1 : 0) + (burns ? 1 : 0) + (record ? 1 : 0));
@@ -145,23 +146,15 @@ contract MockMigrationScript is Script, IStoxScript {
 
     /// @return The bundle's hash at the Safe's nonce.
     function run() external returns (bytes32) {
-        preflight();
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
         LibStoxMigrations.assertNext(declared(), address(safe));
         SafeTx[] memory txs = bundle();
         bytes32 hash = LibSafeTx.bundleSafeTxHash(safe, txs, safe.nonce());
-        if (sMode == MockMode.NoExecution) return hash;
-        if (sMode == MockMode.TryUnsigned) {
-            try safe.execTransaction(
-                address(safe), 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), ""
-            ) {}
-                catch {}
-        }
         LibSafeFork.executeBundle(vm, safe, txs);
         if (sMode == MockMode.FailPostState) revert MockPostStateFailed();
         if (sMode != MockMode.OmitRecord) LibStoxMigrations.assertRecorded(declared());
         if (sMode == MockMode.Leak) vm.store(address(safe), MOCK_LEAK_SLOT, bytes32(uint256(1)));
-        return sMode == MockMode.WrongHash ? bytes32(uint256(hash) ^ 1) : hash;
+        return hash;
     }
 
     /// @dev Refuses, panics or reverts as the mode says, and refuses state a leaking mock left behind.
@@ -173,14 +166,5 @@ contract MockMigrationScript is Script, IStoxScript {
         if (mode == MockMode.Panic) assert(false);
         if (mode == MockMode.EmptyRevert) revert();
         if (mode == MockMode.StringRevert) revert("mock refused");
-        if (mode == MockMode.StaticExecThenRefuse) {
-            (bool executed,) = safe.staticcall(
-                abi.encodeCall(
-                    Safe.execTransaction,
-                    (safe, 0, "", Enum.Operation.Call, 0, 0, 0, address(0), payable(address(0)), "")
-                )
-            );
-            if (!executed) revert MockRefused();
-        }
     }
 }
