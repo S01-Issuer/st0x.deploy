@@ -208,17 +208,27 @@ library LibBeaconUpgrade {
     }
 
     /// @notice Every vault and wrapper behind the chain's in-use beacons:
-    /// the chain's token table, then tQSEP on Base.
+    /// the chain's token table, then tQSEP on Base, or the pending tokens on 0G.
     /// @param chainId The chain id.
     /// @return The tokens.
     function beaconTokens(uint256 chainId) internal pure returns (TokenInstance[] memory) {
         TokenInstance[] memory table = LibTokenInvariants.productionTokensForChainId(chainId);
-        if (chainId != LibSafeInvariants.BASE_CHAIN_ID) return table;
-        TokenInstance[] memory chainTokens = new TokenInstance[](table.length + 1);
+        TokenInstance[] memory extra;
+        if (chainId == LibSafeInvariants.BASE_CHAIN_ID) {
+            extra = new TokenInstance[](1);
+            extra[0] = LibTokenInvariants.qsepToken();
+        } else if (chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+            extra = LibTokenInvariants.productionTokensZerogPending();
+        } else {
+            return table;
+        }
+        TokenInstance[] memory chainTokens = new TokenInstance[](table.length + extra.length);
         for (uint256 tokenIndex = 0; tokenIndex < table.length; tokenIndex++) {
             chainTokens[tokenIndex] = table[tokenIndex];
         }
-        chainTokens[table.length] = LibTokenInvariants.qsepToken();
+        for (uint256 extraIndex = 0; extraIndex < extra.length; extraIndex++) {
+            chainTokens[table.length + extraIndex] = extra[extraIndex];
+        }
         return chainTokens;
     }
 
