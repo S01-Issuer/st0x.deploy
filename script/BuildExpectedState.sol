@@ -53,7 +53,9 @@ import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
 /// (`wrappedTokenVault.asset()`), the
 /// per-leg beacons `receiptVaultBeacon`, `receiptBeacon`, `wrappedTokenVaultBeacon`, the per-leg proxy codehashes
 /// `receiptVaultCodehash`, `receiptCodehash`,
-/// `wrappedTokenVaultCodehash`, `owner` and `authoriser`; on Base, `qsep` (tQSEP's legs, `owner`, `authoriser`).
+/// `wrappedTokenVaultCodehash`, `owner` and `authoriser`; on Base, `qsep` (tQSEP's legs, `owner`, `authoriser`); on
+/// 0G, `pendingTokens` (the rows of `LibTokenInvariants.productionTokensZerogPending()` with the same fields as
+/// `tokens`, each vault its own `authoriser`).
 /// Under `v2`, per network V2 was checked on: `network`, `deployments` (each `LibProdDeployV2` key, address,
 /// codehash), `beaconSetDeployer`, and `receiptBeacon`, `receiptVaultBeacon`, `wrappedTokenVaultBeacon` (beacon,
 /// implementation, owner).
@@ -226,6 +228,24 @@ contract BuildExpectedState is Script {
         return vm.serializeAddress(row, "authoriser", LibAuthoriserInvariants.authoriserForChainId(chainId));
     }
 
+    /// The 0G tokens that nobody can mint yet, outside `productionTokensForChainId`: owned by the timelock and each
+    /// vault its own authoriser.
+    function pendingTokensJson(uint256 chainId, string memory key) internal returns (string[] memory) {
+        TokenInstance[] memory tokens = LibTokenInvariants.productionTokensZerogPending();
+        TokenConfig[] memory configs = LibProdTokenConfig.zerogPendingTokenConfigs();
+        address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
+        bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(chainId);
+        string[] memory rows = new string[](tokens.length);
+        for (uint256 i = 0; i < tokens.length; i++) {
+            string memory row = string.concat(key, ".pendingToken.", vm.toString(i));
+            tokenMetadataJson(row, tokens[i], LibProdTokenConfig.configOf(tokens[i].underlying, configs));
+            tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
+            vm.serializeAddress(row, "owner", LibTimelockInvariants.timelockForChainId(chainId));
+            rows[i] = vm.serializeAddress(row, "authoriser", tokens[i].receiptVault);
+        }
+        return rows;
+    }
+
     /// Every mechanism a released suite deploys through, so `addReleased` claims each.
     function releasedSuites() internal view returns (DeploySuite[] memory) {
         DeployDeclaration memory declared;
@@ -390,6 +410,9 @@ contract BuildExpectedState is Script {
         vm.serializeString(key, "beaconBindings", beaconBindingsJson(chainId, key));
         if (chainId == LibSafeInvariants.BASE_CHAIN_ID) {
             vm.serializeString(key, "qsep", qsepJson(chainId, key));
+        }
+        if (chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+            vm.serializeString(key, "pendingTokens", pendingTokensJson(chainId, key));
         }
         return vm.serializeString(key, "tokens", tokensJson(chainId, key, configs));
     }

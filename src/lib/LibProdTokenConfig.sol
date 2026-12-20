@@ -966,6 +966,39 @@ library LibProdTokenConfig {
         ];
     }
 
+    /// @notice The rows of `LibTokenInvariants.productionTokensZerogPending()`: tokens created on 0G that nobody can
+    /// mint yet, with the names and symbols they were created with. Not canonical, so no chain table carries them, and
+    /// they stay out until 0G has a config list separate from the canonical one, or the other off-Base chains create
+    /// these tokens and they join it.
+    /// @return configs tANT, then tZSTK.
+    function zerogPendingTokenConfigs() internal pure returns (TokenConfig[] memory configs) {
+        configs = new TokenConfig[](2);
+        configs[0] = TokenConfig({
+            underlying: "ANT",
+            ticker: "ANT",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US03703U1079"}),
+            listingTicker: "ANT",
+            listingName: "Anthropic, PBC",
+            name: "Anthropic, PBC ST0x",
+            symbol: "tANT",
+            region: Region.US,
+            underlyingName: "Anthropic, PBC",
+            isin: "US03703U1079"
+        });
+        configs[1] = TokenConfig({
+            underlying: "ZSTK",
+            ticker: "ZSTK",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US98957E1064"}),
+            listingTicker: "ZSTK",
+            listingName: "ZeroStack Corp.",
+            name: "ZeroStack Corp. ST0x",
+            symbol: "tZSTK",
+            region: Region.US,
+            underlyingName: "ZeroStack Corp.",
+            isin: "US98957E1064"
+        });
+    }
+
     /// @notice The canonical token rows, in `canonicalTokenOrder`.
     /// @return configs The rows.
     function canonicalTokenConfigs() internal pure returns (TokenConfig[] memory configs) {
