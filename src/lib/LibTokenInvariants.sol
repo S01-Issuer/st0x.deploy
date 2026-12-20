@@ -2913,6 +2913,32 @@ library LibTokenInvariants {
         });
     }
 
+    /// @notice The tokens on 0G (chain id 16661) that `CREATE_ZEROG_ANT_ZEROSTACK` created, in creation order. Each
+    /// vault is its own authoriser, which refuses every mint, so they fail the fleet-authoriser invariants of
+    /// `productionTokensZerog()`. That table also pairs one to one with `canonicalTokenConfigs()`, which is what the
+    /// recorded 0G token creation claims, so enabling mint is not enough to move these rows there. They move only once
+    /// 0G has a config list of its own, separate from the canonical one, or once the other off-Base chains create these
+    /// tokens and they join the canonical list.
+    /// @dev The same addresses are other tokens on BSC: look these rows up by chain id and address together.
+    /// `expected-state.json` lists them under 0G's `pendingTokens`, owned by the timelock and each vault its own
+    /// authoriser. The dashboard checks them only once it reads that key.
+    /// @return tokens tANT, then tZSTK, each paired by `underlying` with `LibProdTokenConfig.zerogPendingTokenConfigs()`.
+    function productionTokensZerogPending() internal pure returns (TokenInstance[] memory tokens) {
+        tokens = new TokenInstance[](2);
+        tokens[0] = TokenInstance({
+            underlying: "ANT",
+            receipt: address(0xe8A142fbDCFa6Ca663b507d4f23Df20d71cb4EFB),
+            receiptVault: address(0x012ec0436407b8ade9A00614e01Abf1FaAB69755),
+            wrappedTokenVault: address(0x8135482f5590e25eD8CCaFa3aD4165A3c57C84DF)
+        });
+        tokens[1] = TokenInstance({
+            underlying: "ZSTK",
+            receipt: address(0xd06c1c388769FFeB47BDE408B0C5BBb071797aE1),
+            receiptVault: address(0xe319e212860ef85c4082B3B73641bD25721c88B2),
+            wrappedTokenVault: address(0x5A61EF0b15e4B2805aE066848f63ECA646988129)
+        });
+    }
+
     /// @notice Returns the production receipt vault addresses on Base, in
     /// the order they were deployed. Provided so consumers (e.g. invariant
     /// assertions, migration scripts) can iterate without hardcoding the
