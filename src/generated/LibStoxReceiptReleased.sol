@@ -13,8 +13,8 @@ import {
     LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxReceipt_0_1_1_DEPLOYED_ADDRESS,
@@ -56,6 +56,22 @@ import {
     DEPENDENCY_HASHES as StoxReceipt_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/StoxReceipt.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceipt_0_1_35_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceipt_0_1_35_BYTECODE_HASH,
+    CREATION_CODE as StoxReceipt_0_1_35_CREATION_CODE,
+    RUNTIME_CODE as StoxReceipt_0_1_35_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxReceipt_0_1_35_DEPENDENCY_HASHES
+} from "./0_1_35/StoxReceipt.sol";
+
+import {
+    DEPLOYED_ADDRESS as StoxReceipt_0_1_36_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceipt_0_1_36_BYTECODE_HASH,
+    CREATION_CODE as StoxReceipt_0_1_36_CREATION_CODE,
+    RUNTIME_CODE as StoxReceipt_0_1_36_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxReceipt_0_1_36_DEPENDENCY_HASHES
+} from "./0_1_36/StoxReceipt.sol";
+
 /// @title LibStoxReceiptReleased
 /// @notice Every frozen release of `StoxReceipt`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -77,7 +93,7 @@ library LibStoxReceiptReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](5);
+        DeploySuite[] memory suites = new DeploySuite[](7);
         suites[0] = DeploySuite({
             suite: "stox-receipt@0_1_1",
             creationCode: LazyBytes(creationCode, 0),
@@ -138,6 +154,30 @@ library LibStoxReceiptReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[5] = DeploySuite({
+            suite: "stox-receipt@0_1_35",
+            creationCode: LazyBytes(creationCode, 5),
+            storedDeployedAddress: StoxReceipt_0_1_35_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceipt_0_1_35_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 5),
+            artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
+            dependencies: LazyDependencies(dependencies, 5),
+            mechanismData: LazyBytes(mechanismData, 5),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[6] = DeploySuite({
+            suite: "stox-receipt@0_1_36",
+            creationCode: LazyBytes(creationCode, 6),
+            storedDeployedAddress: StoxReceipt_0_1_36_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceipt_0_1_36_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 6),
+            artifactPath: "src/concrete/StoxReceipt.sol:StoxReceipt",
+            dependencies: LazyDependencies(dependencies, 6),
+            mechanismData: LazyBytes(mechanismData, 6),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -147,6 +187,8 @@ library LibStoxReceiptReleased {
         if (i == 2) return StoxReceipt_0_1_31_CREATION_CODE;
         if (i == 3) return StoxReceipt_0_1_32_CREATION_CODE;
         if (i == 4) return StoxReceipt_0_1_34_CREATION_CODE;
+        if (i == 5) return StoxReceipt_0_1_35_CREATION_CODE;
+        if (i == 6) return StoxReceipt_0_1_36_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -156,6 +198,8 @@ library LibStoxReceiptReleased {
         if (i == 2) return StoxReceipt_0_1_31_RUNTIME_CODE;
         if (i == 3) return StoxReceipt_0_1_32_RUNTIME_CODE;
         if (i == 4) return StoxReceipt_0_1_34_RUNTIME_CODE;
+        if (i == 5) return StoxReceipt_0_1_35_RUNTIME_CODE;
+        if (i == 6) return StoxReceipt_0_1_36_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -165,6 +209,8 @@ library LibStoxReceiptReleased {
         if (i == 2) return LibRainDeploy.decodedDependencies(StoxReceipt_0_1_31_DEPENDENCIES);
         if (i == 3) return LibRainDeploy.decodedDependencies(StoxReceipt_0_1_32_DEPENDENCIES);
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_34_DEPENDENCY_HASHES);
+        if (i == 5) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_35_DEPENDENCY_HASHES);
+        if (i == 6) return LibRainDeploy.decodedDependencyHashes(StoxReceipt_0_1_36_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -174,6 +220,8 @@ library LibStoxReceiptReleased {
         if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

@@ -81,3 +81,23 @@ stays because it is what makes the 38-byte header read safe.
 Mutant: `if (digit > 9) digit -= 9;` becomes `digit >= 9`. It is equivalent: the
 check runs only on a doubled digit, and a doubled single digit is always even (0
 to 18), so it is never 9 and the two conditions agree on every input.
+
+## `script/ProposePendingBundles.sol`: a failed execution and the estimate's bookkeeping
+
+- `measureExecution` drops `if (!ok) revert LibSafeFork.ExecFailed(...)`: it is
+  equivalent. The combiner executes with `safeTxGas` and `gasPrice` at zero, and
+  Safe v1.4.1 then reverts `GS013` when the transaction fails, so
+  `execTransaction` never returns false and the revert leaves `measureExecution`
+  either way. The check stays in case a Safe returns false.
+- `checkpoint()` drops `!access.isWrite`: it is equivalent. Forge records a read
+  with its new value equal to its previous one, so the same-value term after it
+  already skips every read.
+- `measured` drops the `vm.startStateDiffRecording()` after
+  `vm.stopAndReturnStateDiff()`: it is equivalent on the forge the dev shell
+  pins, which goes on recording after `stopAndReturnStateDiff`. The restart
+  stays for a forge that stops there.
+- `txGasBudget()` passes the largest `uint256` for `block.gaslimit`: no test can
+  tell. A test's `block.gaslimit` is the profile's `gas_limit`, the largest
+  `uint64` that `script/Build.sol` needs, and no cheatcode or inline
+  `forge-config` lowers it. `testTheBudgetFollowsTheBlockGasLimit` pins how
+  `LibPendingBundles.txGasBudget` uses the block gas limit.

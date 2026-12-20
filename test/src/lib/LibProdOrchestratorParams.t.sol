@@ -3,21 +3,21 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE
-} from "rain-deploy-0.1.61/src/generated/0_1_29/ConfigRegistry.sol";
+} from "rain-deploy-0.1.62/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.28/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.29/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
@@ -50,7 +50,7 @@ contract LibProdOrchestratorParamsTest is Test {
             assertEq(entries[i].codeHash, LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[slot], "codehash");
             assertEq(entries[i].proxyRuntimeCode, proxy, "proxy runtime code");
             assertEq(entries[i].proxyCodeHash, keccak256(proxy), "proxy codehash");
-            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_34, "implementation");
+            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_36, "implementation");
         }
     }
 
@@ -92,10 +92,10 @@ contract LibProdOrchestratorParamsTest is Test {
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
         assertEq(deps[2].networks, networks, "orchestrator networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_34, "orchestrator address");
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_36, "orchestrator address");
         assertEq(
             deps[2].dependency.codeHash,
-            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_34),
+            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_36),
             "orchestrator code"
         );
         LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);

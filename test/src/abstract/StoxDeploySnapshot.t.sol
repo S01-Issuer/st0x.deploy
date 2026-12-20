@@ -2,23 +2,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployVerifySnapshot} from "rain-deploy-0.1.61/src/abstract/RainDeployVerifySnapshot.sol";
-import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.61/src/generated/0_1_29/ConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.61/src/lib/LibRegistryAuthority.sol";
+import {RainDeployVerifySnapshot} from "rain-deploy-0.1.62/src/abstract/RainDeployVerifySnapshot.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.62/src/generated/0_1_29/ConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.61/src/lib/LibRainDeployDeclaration.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.39/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.39/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.39/src/interface/ICloneableV2.sol";
+} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.40/src/interface/ICloneableV2.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";

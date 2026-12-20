@@ -13,8 +13,8 @@ import {
     LibLazyBytes,
     LibRainDeploy,
     NetworkDependency
-} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.61/src/lib/LibRainDeployZoltuMechanism.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxWrappedTokenVault_0_1_1_DEPLOYED_ADDRESS,
@@ -48,6 +48,22 @@ import {
     DEPENDENCY_HASHES as StoxWrappedTokenVault_0_1_34_DEPENDENCY_HASHES
 } from "./0_1_34/StoxWrappedTokenVault.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxWrappedTokenVault_0_1_35_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxWrappedTokenVault_0_1_35_BYTECODE_HASH,
+    CREATION_CODE as StoxWrappedTokenVault_0_1_35_CREATION_CODE,
+    RUNTIME_CODE as StoxWrappedTokenVault_0_1_35_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxWrappedTokenVault_0_1_35_DEPENDENCY_HASHES
+} from "./0_1_35/StoxWrappedTokenVault.sol";
+
+import {
+    DEPLOYED_ADDRESS as StoxWrappedTokenVault_0_1_36_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxWrappedTokenVault_0_1_36_BYTECODE_HASH,
+    CREATION_CODE as StoxWrappedTokenVault_0_1_36_CREATION_CODE,
+    RUNTIME_CODE as StoxWrappedTokenVault_0_1_36_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxWrappedTokenVault_0_1_36_DEPENDENCY_HASHES
+} from "./0_1_36/StoxWrappedTokenVault.sol";
+
 /// @title LibStoxWrappedTokenVaultReleased
 /// @notice Every frozen release of `StoxWrappedTokenVault`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -69,7 +85,7 @@ library LibStoxWrappedTokenVaultReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](6);
         suites[0] = DeploySuite({
             suite: "stox-wrapped-token-vault@0_1_1",
             creationCode: LazyBytes(creationCode, 0),
@@ -118,6 +134,30 @@ library LibStoxWrappedTokenVaultReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[4] = DeploySuite({
+            suite: "stox-wrapped-token-vault@0_1_35",
+            creationCode: LazyBytes(creationCode, 4),
+            storedDeployedAddress: StoxWrappedTokenVault_0_1_35_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxWrappedTokenVault_0_1_35_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 4),
+            artifactPath: "src/concrete/StoxWrappedTokenVault.sol:StoxWrappedTokenVault",
+            dependencies: LazyDependencies(dependencies, 4),
+            mechanismData: LazyBytes(mechanismData, 4),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[5] = DeploySuite({
+            suite: "stox-wrapped-token-vault@0_1_36",
+            creationCode: LazyBytes(creationCode, 5),
+            storedDeployedAddress: StoxWrappedTokenVault_0_1_36_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxWrappedTokenVault_0_1_36_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 5),
+            artifactPath: "src/concrete/StoxWrappedTokenVault.sol:StoxWrappedTokenVault",
+            dependencies: LazyDependencies(dependencies, 5),
+            mechanismData: LazyBytes(mechanismData, 5),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -126,6 +166,8 @@ library LibStoxWrappedTokenVaultReleased {
         if (i == 1) return StoxWrappedTokenVault_0_1_31_CREATION_CODE;
         if (i == 2) return StoxWrappedTokenVault_0_1_32_CREATION_CODE;
         if (i == 3) return StoxWrappedTokenVault_0_1_34_CREATION_CODE;
+        if (i == 4) return StoxWrappedTokenVault_0_1_35_CREATION_CODE;
+        if (i == 5) return StoxWrappedTokenVault_0_1_36_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -134,6 +176,8 @@ library LibStoxWrappedTokenVaultReleased {
         if (i == 1) return StoxWrappedTokenVault_0_1_31_RUNTIME_CODE;
         if (i == 2) return StoxWrappedTokenVault_0_1_32_RUNTIME_CODE;
         if (i == 3) return StoxWrappedTokenVault_0_1_34_RUNTIME_CODE;
+        if (i == 4) return StoxWrappedTokenVault_0_1_35_RUNTIME_CODE;
+        if (i == 5) return StoxWrappedTokenVault_0_1_36_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -142,6 +186,8 @@ library LibStoxWrappedTokenVaultReleased {
         if (i == 1) return LibRainDeploy.decodedDependencies(StoxWrappedTokenVault_0_1_31_DEPENDENCIES);
         if (i == 2) return LibRainDeploy.decodedDependencies(StoxWrappedTokenVault_0_1_32_DEPENDENCIES);
         if (i == 3) return LibRainDeploy.decodedDependencyHashes(StoxWrappedTokenVault_0_1_34_DEPENDENCY_HASHES);
+        if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxWrappedTokenVault_0_1_35_DEPENDENCY_HASHES);
+        if (i == 5) return LibRainDeploy.decodedDependencyHashes(StoxWrappedTokenVault_0_1_36_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -150,6 +196,8 @@ library LibStoxWrappedTokenVaultReleased {
         if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

@@ -6,8 +6,8 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.61/src/lib/LibSafe.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
 
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
@@ -149,10 +149,10 @@ library LibLocalProdState {
         LibRainDeploy.etchZoltuFactory(vm);
         address[4] memory impls = LibLiveBeaconUpgrade.implementations();
         bytes[4] memory creationCodes = [
-            LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_0_1_34,
-            LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_0_1_34,
-            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_0_1_34,
-            LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_0_1_34
+            LibProdDeployV4.STOX_RECEIPT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.STOX_RECEIPT_VAULT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_CREATION_CODE_0_1_36,
+            LibProdDeployV4.ST0X_ORCHESTRATOR_CREATION_CODE_0_1_36
         ];
         address[4] memory live = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
         for (uint256 i = 0; i < live.length; i++) {

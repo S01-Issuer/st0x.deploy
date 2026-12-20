@@ -3,8 +3,8 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.61/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {
     DEPLOYED_ADDRESS as TOFU_DECIMALS_ADDRESS,
     BYTECODE_HASH as TOFU_DECIMALS_CODEHASH
@@ -32,7 +32,7 @@ contract StoxDeploySuitesTest is Test, BuildSuitesHarness {
 
     /// @notice The US authoriser clone deploys to 0G's pinned US authoriser:
     /// the open-salt clone `LibUsAuthoriserClone` derives over the 0G Safe.
-    function testUsAuthoriserCloneDeploysToTheZerogPin() external {
+    function testUsAuthoriserCloneDeploysToTheZerogPin() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory clone = candidateSuite(US_AUTHORISER);
         assertEq(
@@ -41,7 +41,7 @@ contract StoxDeploySuitesTest is Test, BuildSuitesHarness {
         );
     }
 
-    function testEuAuthoriserCloneDeploysToThePinnedCloneOnEveryNetwork() external {
+    function testEuAuthoriserCloneDeploysToThePinnedCloneOnEveryNetwork() external view {
         DeployDeclaration memory declared = declaration();
         DeploySuite memory clone = candidateSuite(EU_AUTHORISER);
         SupportedNetwork[] memory networks =
