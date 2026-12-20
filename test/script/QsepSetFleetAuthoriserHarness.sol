@@ -40,12 +40,12 @@ contract QsepSetFleetAuthoriserHarness is QsepSetFleetAuthoriser {
         return swapPending();
     }
 
-    /// @dev The record-only post-state, as `run()` checks it when no swap is pending.
+    /// @dev The record-only post-state, as `run()` checks it where the vault has no code.
     function callAssertPostState() external view {
         assertPostState(false);
     }
 
-    /// @dev The post-state as `run()` checks it after a bundle carrying the swap.
+    /// @dev The post-state as `run()` checks it wherever the vault exists.
     function callAssertPostStateAfterTheSwap() external view {
         assertPostState(true);
     }
