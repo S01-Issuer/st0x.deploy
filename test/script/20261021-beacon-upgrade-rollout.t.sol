@@ -13,6 +13,8 @@ import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/bas
 import {LibRainDeploy} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibMigrationRegistryDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
+import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibTimelockController} from "rain-deploy-0.1.62/src/lib/LibTimelockController.sol";
 
 import {
@@ -41,6 +43,8 @@ import {
 } from "../../script/20261021-schedule-beacon-upgrade.s.sol";
 import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
 import {ExecuteBeaconUpgradeHarness} from "./ExecuteBeaconUpgradeHarness.sol";
+import {CreateZerogAntZerostackHarness} from "./CreateZerogAntZerostackHarness.sol";
+import {FillZerogTokenSlotsHarness} from "./FillZerogTokenSlotsHarness.sol";
 import {BeaconUpgradeFixture} from "./BeaconUpgradeFixture.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
@@ -268,13 +272,15 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
     /// @notice Live 0G at the token creation's last bundle, with the token-owner
     /// Safe's pinned owner added, the root line written up to the schedule's
     /// onto as the 0G Safe and the timelock approved as a root delegate. The
-    /// records are written without their effects, none of which moves a beacon.
+    /// records before the token slot fill are written without their effects,
+    /// none of which moves a beacon; the fill and tANT and tZSTK land through
+    /// the Safe, so their vaults and wrappers stand behind the beacons.
     function forkZerogAtTheBeaconOnto() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK);
         LibTestSafeOwnerAddition.addPinnedOwner(vm);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "0G line at the token creation");
         address safe = LibSafeInvariants.safeForChainId(block.chainid);
-        bytes32[10] memory line = [
+        bytes32[8] memory line = [
             LibStoxMigrations.SCHEDULE_ZEROG_ORCHESTRATOR_ROLES,
             LibStoxMigrations.QSEP_SET_FLEET_AUTHORISER,
             LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES,
@@ -282,24 +288,47 @@ contract BeaconUpgradeRolloutTest is BeaconUpgradeFixture {
             LibStoxMigrations.ORCHESTRATOR_ADMIN_TO_TIMELOCK,
             LibStoxMigrations.HAND_SAFE_OWNED_BASE_VAULTS_TO_TIMELOCK,
             LibStoxMigrations.BIND_ORCHESTRATOR_CONFIG,
-            LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN,
-            LibStoxMigrations.FILL_ZEROG_TOKEN_SLOTS,
-            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
+            LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN
         ];
         bytes32 lineHead = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             LibTestRootLine.write(vm, safe, line[i], lineHead);
             lineHead = line[i];
         }
+        FillZerogTokenSlotsHarness fill = new FillZerogTokenSlotsHarness("rollout-zerog");
+        fill.callPreflight();
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), fill.callAuthorBundle());
+        fill.callAssertPostState();
+        CreateZerogAntZerostackHarness creation = new CreateZerogAntZerostackHarness("rollout-zerog");
+        creation.callPreflight();
+        LibSafeFork.executeBundle(vm, Safe(payable(safe)), creation.callAuthorBundle());
+        creation.callAssertPostState();
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "0G line at tANT and tZSTK");
         LibTestRootLine.approve(vm, LibTimelockInvariants.timelockForChainId(block.chainid));
     }
 
     /// @notice 0G's beacons serve the same from-implementations as every other
-    /// chain's, so the same batch schedules, executes and records there.
+    /// chain's, so the same batch schedules, executes and records there, and
+    /// tANT's and tZSTK's vault and wrapper names and symbols stay as created.
     function testRolloutOnZerog() external {
         forkZerogAtTheBeaconOnto();
         assertEq(block.chainid, LibSafeInvariants.ZEROG_CHAIN_ID, "0G");
+        TokenInstance[] memory pending = LibTokenInvariants.productionTokensZerogPending();
+        string[] memory before = LibBeaconUpgrade.metadata(pending);
+        assertEq(before[0], "Anthropic, PBC ST0x", "tANT vault name");
+        assertEq(before[1], "tANT", "tANT vault symbol");
+        assertEq(before[2], "Wrapped Anthropic, PBC ST0x", "tANT wrapper name");
+        assertEq(before[3], "wtANT", "tANT wrapper symbol");
+        assertEq(before[4], "ZeroStack Corp. ST0x", "tZSTK vault name");
+        assertEq(before[5], "tZSTK", "tZSTK vault symbol");
+        assertEq(before[6], "Wrapped ZeroStack Corp. ST0x", "tZSTK wrapper name");
+        assertEq(before[7], "wtZSTK", "tZSTK wrapper symbol");
         assertRollout(LibStoxDeployNetworks.ZEROG);
+        string[] memory afterBatch = LibBeaconUpgrade.metadata(pending);
+        assertEq(afterBatch.length, before.length, "tANT and tZSTK metadata");
+        for (uint256 i = 0; i < before.length; i++) {
+            assertEq(afterBatch[i], before[i], string.concat(pending[i / 4].underlying, " across the batch"));
+        }
     }
 
     /// @notice Base with the beacon batch registered and past its delay.
