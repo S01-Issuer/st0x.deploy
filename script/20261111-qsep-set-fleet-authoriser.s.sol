@@ -2,17 +2,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibSafeTx, SafeTx} from "rain-deploy-0.1.57/src/lib/LibSafeTx.sol";
-import {LibSafeFork} from "rain-deploy-0.1.57/src/lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "rain-deploy-0.1.57/src/lib/LibSafeTxBuilderJson.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
+import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
+import {SafeBundleScript} from "rain-deploy-0.1.62/src/abstract/SafeBundleScript.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
 
+import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../src/interface/IAuthorisable.sol";
 import {IOwnable} from "../src/interface/IOwnable.sol";
@@ -98,32 +96,24 @@ function qsepSetFleetAuthoriserDeclaration() pure returns (ScriptDeclaration mem
 /// `script = 20261111-qsep-set-fleet-authoriser` per chain; off Base the
 /// bundle is the record alone. A signer checks the downloaded artifact with
 /// `forge script script/20261111-qsep-set-fleet-authoriser.s.sol --sig 'verify(string)' <path> --rpc-url <network>`.
-contract QsepSetFleetAuthoriser is Script, IStoxScript {
+contract QsepSetFleetAuthoriser is StoxSafeBundleScript, IStoxScript {
     /// @inheritdoc IStoxScript
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
         return qsepSetFleetAuthoriserDeclaration();
     }
 
-    /// @notice The Safe Transaction Builder `meta.name`.
-    /// @return The name.
-    function bundleName() internal view returns (string memory) {
-        bool swap = swapPending();
-        bool revokes = authorBundle().length > (swap ? 2 : 1);
-        if (swap && revokes) return "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles";
-        if (swap) return "ST0x tQSEP: setAuthorizer to the fleet authoriser";
-        if (revokes) return "ST0x tQSEP: revoke 0x1c66 V3 roles";
-        return "ST0x migration record: qsep-set-fleet-authoriser";
+    /// @inheritdoc SafeBundleScript
+    function bundleName() internal pure override returns (string memory) {
+        return "ST0x tQSEP: setAuthorizer to the fleet authoriser and revoke 0x1c66 V3 roles where pending";
     }
 
-    /// @notice Where `run()` writes the Safe Transaction Builder JSON.
-    /// @return The path.
-    function artifactPath() internal view virtual returns (string memory) {
+    /// @inheritdoc SafeBundleScript
+    function artifactPath() internal view virtual override returns (string memory) {
         return string.concat("out/20261111-qsep-set-fleet-authoriser-", vm.toString(block.chainid), ".json");
     }
 
-    /// @notice The chain's token-owner Safe.
-    /// @return The Safe.
-    function safe() internal view returns (Safe) {
+    /// @inheritdoc SafeBundleScript
+    function safe() internal view override returns (Safe) {
         return Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
     }
 
@@ -178,8 +168,8 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
         );
     }
 
-    /// @notice Reverts unless the bundle can be authored on this chain.
-    function preflight() internal view {
+    /// @inheritdoc SafeBundleScript
+    function preflight() internal view override {
         address chainSafe = LibSafeInvariants.assertActiveChainTokenOwnerSafe(block.chainid);
         if (swapPending()) {
             address owner = IOwnable(LibTokenInvariants.QSEP_RECEIPT_VAULT).owner();
@@ -213,7 +203,7 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
     /// swap is pending, a `revokeRole` for each role the retired signer still
     /// holds on the V3 clone, then the record.
     /// @return The transactions.
-    function authorBundle() internal view returns (SafeTx[] memory) {
+    function authorBundle() internal view override returns (SafeTx[] memory) {
         bool swap = swapPending();
         bytes32[] memory roles = retiredSignerV3Roles();
         SafeTx[] memory txs = new SafeTx[](1 + roles.length + 1);
@@ -244,32 +234,6 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
         return txs;
     }
 
-    /// @notice The transaction the Safe executes `txs` as, the way the Safe
-    /// Transaction Builder submits it: the one transaction itself, or a
-    /// DELEGATECALL to `MultiSendCallOnly` for two or more.
-    /// @param txs The bundle.
-    /// @return The executed transaction.
-    function executedTx(SafeTx[] memory txs) internal view returns (SafeTx memory) {
-        if (txs.length == 1) return txs[0];
-        return LibSafeTx.multiSendTx(txs);
-    }
-
-    /// @notice Logs the hash signers' devices show for `executed` at the
-    /// live nonce and at the three nonces after it, for a queue ahead of it.
-    /// @param bundleSafe The Safe.
-    /// @param executed The executed transaction, from `executedTx`.
-    /// @param nonce The live nonce.
-    function logHashes(Safe bundleSafe, SafeTx memory executed, uint256 nonce) internal view {
-        console2.log("Executed as:", executed.operation == Enum.Operation.Call ? "direct CALL" : "DELEGATECALL");
-        console2.log("Executed to:", executed.to);
-        for (uint256 i = 0; i < 4; i++) {
-            console2.log(
-                string.concat("SafeTxHash at nonce ", vm.toString(nonce + i), i == 0 ? " (live):" : ":"),
-                vm.toString(LibSafeTx.safeTxHash(bundleSafe, executed, nonce + i))
-            );
-        }
-    }
-
     /// @notice Reverts unless the executed bundle produced its state.
     /// @param swap Whether the bundle was the `setAuthorizer` call.
     function assertPostState(bool swap) internal view {
@@ -288,54 +252,10 @@ contract QsepSetFleetAuthoriser is Script, IStoxScript {
         LibStoxMigrations.assertRecorded(qsepSetFleetAuthoriserDeclaration());
     }
 
-    /// @notice Authors the bundle on the selected fork, executes it through the
-    /// Safe at its live nonce and threshold, requires its post-state, writes
-    /// the artifact and logs the hash the signers' devices show. Any artifact
-    /// already at `artifactPath()` is removed first, so a refused run leaves
-    /// nothing to sign.
-    /// @return The executed transaction's `safeTxHash` at the nonce before
-    /// execution.
-    function run() external returns (bytes32) {
-        string memory path = artifactPath();
-        if (vm.exists(path)) vm.removeFile(path);
-        preflight();
-        bool swap = swapPending();
-        string memory name = bundleName();
-        SafeTx[] memory txs = authorBundle();
-        Safe bundleSafe = safe();
-        uint256 nonce = bundleSafe.nonce();
-        SafeTx memory executed = executedTx(txs);
-        bytes32 txHash = LibSafeTx.safeTxHash(bundleSafe, executed, nonce);
-        LibSafeFork.execute(vm, bundleSafe, executed);
-        assertPostState(swap);
-        string memory json = LibSafeTxBuilderJson.toJson(vm, address(bundleSafe), block.chainid, name, txs);
-        vm.writeFile(path, json);
-        console2.log("==== TX BUILDER JSON BEGIN ====");
-        console2.log(json);
-        console2.log("==== TX BUILDER JSON END ====");
-        console2.log("Safe:", address(bundleSafe));
-        console2.log("Chain:", block.chainid);
-        console2.log("Nonce:", nonce);
-        console2.log("Transactions:", txs.length);
-        logHashes(bundleSafe, executed, nonce);
-        console2.log("Artifact:", path);
-        return txHash;
-    }
-
-    /// @notice Re-derives the bundle from live state and refuses an artifact
-    /// whose chain, Safe or transaction differ from it, then logs and returns
-    /// the hash at the live nonce.
-    /// @param jsonPath The artifact to check.
-    /// @return The executed transaction's `safeTxHash` at the live nonce.
-    function verify(string calldata jsonPath) external view returns (bytes32) {
-        preflight();
-        SafeTx[] memory expected = authorBundle();
-        Safe bundleSafe = safe();
-        LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(jsonPath), address(bundleSafe), expected);
-        SafeTx memory executed = executedTx(expected);
-        uint256 nonce = bundleSafe.nonce();
-        console2.log("Artifact verified against live state.");
-        logHashes(bundleSafe, executed, nonce);
-        return LibSafeTx.safeTxHash(bundleSafe, executed, nonce);
+    /// @inheritdoc SafeBundleScript
+    /// @dev The hook cannot see the pre-state, so the vault's owner is checked
+    /// wherever the vault exists, which covers every bundle carrying the swap.
+    function assertPostState() internal view override {
+        assertPostState(LibTokenInvariants.QSEP_RECEIPT_VAULT.code.length != 0);
     }
 }

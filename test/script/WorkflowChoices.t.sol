@@ -9,10 +9,12 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 
 /// @title WorkflowChoicesTest
 /// @notice The `run-script` and `manual-broadcast` dispatch choices name existing scripts and the deploy networks, and
-/// every script is offered by one of them unless it is history-only.
+/// every script is offered by one of them unless it is history-only; `manual-propose-pending-bundles` offers every
+/// deploy network and all of them.
 contract WorkflowChoicesTest is Test {
     string internal constant RUN_SCRIPT = ".github/workflows/run-script.yaml";
     string internal constant MANUAL_BROADCAST = ".github/workflows/manual-broadcast.yaml";
+    string internal constant PROPOSE_PENDING = ".github/workflows/manual-propose-pending-bundles.yaml";
 
     /// The scripts whose `run()` refuses because the V5 backfill writes their root-line record.
     function historyOnly() internal pure returns (string[] memory) {
@@ -199,6 +201,328 @@ contract WorkflowChoicesTest is Test {
     function testNetworkChoicesAreTheDeployNetworks() external view {
         assertNetworkChoices(RUN_SCRIPT);
         assertNetworkChoices(MANUAL_BROADCAST);
+    }
+
+    /// The pending-bundles workflow offers `all`, then exactly the deploy networks, and `all` runs exactly the deploy
+    /// networks.
+    function testProposePendingNetworksAreTheDeployNetworks() external view {
+        string[] memory offered = choices(PROPOSE_PENDING, "network");
+        assertEq(offered[0], "all", "all first");
+        string[] memory networks = new string[](offered.length - 1);
+        for (uint256 i = 0; i < networks.length; i++) {
+            networks[i] = offered[i + 1];
+        }
+        assertNetworks(PROPOSE_PENDING, networks);
+        assertNetworks(PROPOSE_PENDING, allNetworks(vm.readFile(PROPOSE_PENDING)));
+    }
+
+    /// The JSON list of the workflow's one active `ALL_NETWORKS` key; comments and other keys are not read, and a
+    /// second active `ALL_NETWORKS` is refused.
+    function allNetworks(string memory text) internal pure returns (string[] memory networks) {
+        string[] memory lines = vm.split(text, "\n");
+        bool found = false;
+        for (uint256 i = 0; i < lines.length; i++) {
+            if (isInert(lines[i])) continue;
+            string memory line = vm.trim(lines[i]);
+            if (keccak256(bytes(vm.split(line, ":")[0])) != keccak256("ALL_NETWORKS")) continue;
+            if (found) revert("duplicate ALL_NETWORKS");
+            found = true;
+            networks = vm.parseJsonStringArray(unquote(vm.replace(line, "ALL_NETWORKS:", "")), ".");
+        }
+        if (!found) revert("no ALL_NETWORKS");
+    }
+
+    /// The pending-bundles verify job declares a digest and a run attempt output for each network `all` runs, read
+    /// from its digest step, which runs only once verification succeeded: matrix legs share one set of job outputs,
+    /// and a network without its own would never be proposed.
+    function testProposePendingVerifyDeclaresADigestPerNetwork() external view {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        string[] memory networks = allNetworks(text);
+        string[2] memory names = ["digest-", "attempt-"];
+        for (uint256 i = 0; i < networks.length; i++) {
+            for (uint256 j = 0; j < names.length; j++) {
+                string memory output =
+                    string.concat(names[j], networks[i], ": ${{ steps.digest.outputs.", names[j], networks[i], " }}");
+                assertTrue(vm.contains(text, output), string.concat("no ", names[j], "output for ", networks[i]));
+            }
+        }
+        assertFalse(vm.contains(text, "steps.verify.outputs"), "no output from the step that runs the scripts");
+    }
+
+    /// The verify job's digest step takes the digest from `script/propose-pending-bundles.sh --digest`, the formula
+    /// `--verify-only` and `--verified` use, and requires verification to have printed it; the workflow hashes
+    /// nothing itself, so the two cannot drift apart.
+    function testProposePendingDigestIsTheScripts() external view {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        string memory step = vm.split(vm.split(text, "\n      - name: Digest\n")[1], "\n  verified:\n")[0];
+        assertTrue(
+            vm.contains(step, "DIGEST=$(nix develop --command script/propose-pending-bundles.sh --digest \"${DIR}\")"),
+            "the script's digest"
+        );
+        assertTrue(
+            vm.contains(step, "if [[ \"$(tail -n 1 \"${RUNNER_TEMP}/verify.log\")\" != \"Digest: ${DIGEST}\" ]]; then"),
+            "the digest verification printed"
+        );
+        assertFalse(vm.contains(text, "sha256sum"), "no hashing in the workflow");
+    }
+
+    /// The pending-bundles workflow's job `name`: the text after its header up to the next job.
+    function job(string memory name) internal view returns (string memory) {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        string[] memory after_ = vm.split(text, string.concat("\n  ", name, ":\n"));
+        assertEq(after_.length, 2, string.concat("one job ", name));
+        string memory body = after_[1];
+        // The job ends where the next line indented by two spaces starts a key.
+        string[] memory lines = vm.split(body, "\n");
+        string memory out = "";
+        for (uint256 i = 0; i < lines.length; i++) {
+            bytes memory line = bytes(lines[i]);
+            if (line.length > 2 && line[0] == " " && line[1] == " " && line[2] != " ") break;
+            out = string.concat(out, lines[i], "\n");
+        }
+        return out;
+    }
+
+    /// The proposing job's steps, each the text after its `- ` up to the next step.
+    function proposeSteps() internal view returns (string[] memory steps) {
+        string[] memory parts = vm.split(vm.split(job("propose"), "\n    steps:\n")[1], "\n      - ");
+        steps = new string[](parts.length);
+        for (uint256 i = 0; i < parts.length; i++) {
+            steps[i] = parts[i];
+        }
+    }
+
+    /// The proposing job's first step, before anything reaches Google, refuses a verification from another attempt of
+    /// the run: it reads every network's attempt from `verify` through `env` and fails unless each is this attempt.
+    function testProposeRefusesAVerificationFromAnotherAttempt() external view {
+        string memory text = job("propose");
+        string memory first = vm.split(string.concat("\n", vm.split(text, "\n    steps:\n")[1]), "\n      - ")[1];
+        assertTrue(vm.contains(first, "name: Refuse a verification from another attempt\n"), "first step");
+        assertTrue(vm.contains(text, "VERIFY_OUTPUTS: ${{ toJSON(needs.verify.outputs) }}\n"), "reads the attempts");
+        assertTrue(
+            vm.contains(first, "--arg key \"attempt-${NETWORK}\" '.[$key] // \"\"' <<<\"${VERIFY_OUTPUTS}\")"),
+            "each network's attempt"
+        );
+        assertTrue(
+            vm.contains(first, "if [[ \"${VERIFIED_ATTEMPT}\" != \"${GITHUB_RUN_ATTEMPT}\" ]]; then"), "compares it"
+        );
+        assertTrue(vm.contains(first, "exit 1\n"), "fails");
+    }
+
+    /// Only the proposing job can sign in to Google Cloud: it alone holds `id-token: write`, runs in the
+    /// `safe-proposer` environment the workload identity pool requires, and is a job of this file, whose name the
+    /// pool names; the sign-in comes after every chain is checked and before the one grant is requested.
+    function testOnlyTheProposingJobSignsIn() external view {
+        string memory text = vm.readFile(PROPOSE_PENDING);
+        assertEq(PROPOSE_PENDING, ".github/workflows/manual-propose-pending-bundles.yaml", "the file the pool names");
+        assertEq(vm.split(text, "id-token: write").length, 2, "one id-token: write");
+        assertEq(vm.split(text, "google-github-actions/auth@").length, 2, "one sign-in");
+        assertEq(vm.split(text, "\n    environment:").length, 2, "one job with an environment");
+        string memory propose = job("propose");
+        assertTrue(vm.contains(propose, "\n      id-token: write\n"), "in propose");
+        assertTrue(vm.contains(propose, "\n    environment: safe-proposer\n"), "in the pool's environment");
+        assertTrue(
+            vm.contains(propose, "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0"),
+            "the pinned sign-in"
+        );
+        assertFalse(vm.contains(propose, "\n    uses:"), "not a reusable workflow");
+        assertTrue(vm.contains(propose, "group: manual-propose-pending-bundles-propose\n"), "one run at a time");
+        assertTrue(
+            vm.contains(propose, "\n      cancel-in-progress: false\n"), "a waiting run never cancels one proposing"
+        );
+        string memory condition = vm.split(vm.split(propose, "\n    if: ${{ ")[1], " }}\n")[0];
+        assertTrue(
+            vm.contains(condition, "&& github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"),
+            "only from the default branch"
+        );
+        assertFalse(vm.contains(propose, "matrix"), "one job for every chain, so one grant");
+
+        string[] memory steps = proposeSteps();
+        uint256 checked = type(uint256).max;
+        uint256 signIn = type(uint256).max;
+        uint256 grant = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "name: Check each chain\n")) checked = i;
+            if (vm.contains(steps[i], "google-github-actions/auth@")) signIn = i;
+            if (vm.contains(steps[i], "name: Request the grant\n")) grant = i;
+        }
+        assertLt(checked, signIn, "every chain checked before the sign-in");
+        // Builds run before the sign-in writes its credentials file and variables. GitHub's
+        // ACTIONS_ID_TOKEN_REQUEST_* are in every step of the job, these included.
+        string[3] memory builds = [
+            "nix develop --command forge soldeer install\n",
+            "nix develop --command forge build script\n",
+            "nix build \"github:rainlanguage/rainix/${RAINIX_SHA}#rainix-static\""
+        ];
+        for (uint256 b = 0; b < builds.length; b++) {
+            bool built = false;
+            for (uint256 i = 0; i < steps.length; i++) {
+                if (vm.contains(steps[i], builds[b])) {
+                    assertLt(i, signIn, builds[b]);
+                    built = true;
+                }
+            }
+            assertTrue(built, builds[b]);
+        }
+        assertLt(signIn, grant, "the sign-in before the grant");
+        assertTrue(vm.contains(steps[checked], "--check-only"), "checked without Google");
+        assertLt(grant, steps.length, "a grant");
+    }
+
+    /// The proposing job installs the gcloud its script runs, an exact Cloud SDK version through a pinned installer,
+    /// with the `beta` component its withdrawal uses, before the sign-in, so that it configures no credentials: the
+    /// script hands them to gcloud itself.
+    function testProposeInstallsGcloudBeforeTheSignIn() external view {
+        string[] memory steps = proposeSteps();
+        uint256 install = type(uint256).max;
+        uint256 signIn = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "google-github-actions/setup-gcloud@")) install = i;
+            if (vm.contains(steps[i], "google-github-actions/auth@")) signIn = i;
+        }
+        assertLt(install, signIn, "installed before the sign-in");
+        assertTrue(
+            vm.contains(
+                steps[install], "google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1"
+            ),
+            "the pinned installer"
+        );
+        assertTrue(vm.contains(steps[install], "\n          version: '596.0.1'\n"), "an exact Cloud SDK version");
+        assertTrue(vm.contains(steps[install], "\n          install_components: beta\n"), "with beta");
+    }
+
+    /// Right after proposing, the first of the steps that run whatever came before, also on a cancel, which GitHub
+    /// ends a few minutes later, withdraws the grant the run requested, read from the file the script writes its name
+    /// to as soon as it has one, and no other; only steps that also always run come after it.
+    function testProposeWithdrawsItsOwnGrantFirstOfTheAlwaysSteps() external view {
+        string memory propose = job("propose");
+        assertTrue(vm.contains(propose, "PAM_GRANT_FILE: ${{ runner.temp }}/grant\n"), "the run's grant file");
+        string[] memory steps = proposeSteps();
+        uint256 at = type(uint256).max;
+        for (uint256 i = 0; i < steps.length; i++) {
+            if (vm.contains(steps[i], "name: Withdraw the grant\n")) at = i;
+        }
+        assertLt(at, steps.length, "a withdrawing step");
+        assertTrue(vm.contains(steps[at - 1], "name: Propose chain by chain\n"), "right after proposing");
+        for (uint256 i = 0; i < at; i++) {
+            assertFalse(vm.contains(steps[i], "always()"), steps[i]);
+        }
+        for (uint256 i = at; i < steps.length; i++) {
+            assertTrue(vm.contains(steps[i], "if: ${{ always()"), steps[i]);
+        }
+        string memory withdraw = steps[at];
+        assertTrue(vm.contains(withdraw, "if: ${{ always() }}\n"), "whatever came before");
+        assertTrue(vm.contains(withdraw, "if [[ -s \"${PAM_GRANT_FILE}\" ]]; then"), "only once a grant was requested");
+        assertTrue(
+            vm.contains(
+                withdraw, "script/propose-pending-bundles.sh --withdraw-grant \"$(cat \"${PAM_GRANT_FILE}\")\""
+            ),
+            "the run's own grant"
+        );
+        assertEq(vm.split(propose, "--withdraw-grant").length, 2, "nowhere else");
+    }
+
+    /// The proposing job and `verify` hold no secret but the RPC URLs and the optional read-only Safe API key, which
+    /// the proposing job gives only to the steps that read the queue before the Safe API key in Secret Manager: the
+    /// proposer's settings are repository variables, read through `env`, and no `run:` interpolates an expression.
+    function testProposeAndVerifyHoldNoSecretButTheRpc() external view {
+        string[2] memory names = ["propose", "verify"];
+        for (uint256 n = 0; n < names.length; n++) {
+            string[] memory uses = vm.split(job(names[n]), "secrets.");
+            for (uint256 i = 1; i < uses.length; i++) {
+                bool rpc = vm.contains(vm.split(uses[i], " ")[0], "RPC_URL_");
+                bool readKey = vm.contains(vm.split(uses[i], " ")[0], "SAFE_API_READ_KEY");
+                assertTrue(rpc || readKey, string.concat(names[n], ": secrets.", vm.split(uses[i], "\n")[0]));
+            }
+        }
+        string memory propose = job("propose");
+        string[6] memory settings = [
+            "SAFE_PROPOSER_WIF_PROVIDER",
+            "SAFE_PROPOSER_SERVICE_ACCOUNT",
+            "SAFE_PROPOSER_KMS_KEY",
+            "SAFE_PROPOSER_PAM_ENTITLEMENT",
+            "SAFE_PROPOSER_ADDRESS",
+            "SAFE_API_KEY_SECRET"
+        ];
+        for (uint256 i = 0; i < settings.length; i++) {
+            assertTrue(
+                vm.contains(propose, string.concat(settings[i], ": ${{ vars.", settings[i], " }}\n")), settings[i]
+            );
+        }
+        string[] memory steps = proposeSteps();
+        for (uint256 i = 0; i < steps.length; i++) {
+            string[] memory run = vm.split(steps[i], "run: ");
+            if (run.length > 1) assertFalse(vm.contains(run[1], "${{"), steps[i]);
+        }
+        assertTrue(vm.contains(steps[2], "name: Refuse a missing setting\n"), "settings checked second");
+        assertFalse(vm.contains(steps[1], "\n        if:"), "the attempt check always runs");
+        assertFalse(vm.contains(steps[2], "\n        if:"), "the settings check always runs");
+        for (uint256 i = 0; i < 6; i++) {
+            assertTrue(vm.contains(steps[2], settings[i]), settings[i]);
+        }
+    }
+
+    /// The proposing job's steps that read the queue before the script reads the Safe API key from Secret Manager,
+    /// checking each chain and the start of proposing each, pass the optional read-only key to the script as
+    /// `SAFE_API_KEY`, as `verify` does; no other step of the job has it.
+    function testProposeReadsTheQueueWithTheReadOnlyKey() external view {
+        string[] memory steps = proposeSteps();
+        uint256 found = 0;
+        for (uint256 i = 0; i < steps.length; i++) {
+            bool reads = vm.contains(steps[i], "name: Check each chain\n")
+                || vm.contains(steps[i], "name: Propose chain by chain\n");
+            if (reads) {
+                found++;
+                assertTrue(
+                    vm.contains(steps[i], "\n          SAFE_API_READ_KEY: ${{ secrets.SAFE_API_READ_KEY }}\n"), steps[i]
+                );
+                assertTrue(
+                    vm.contains(
+                        steps[i],
+                        "SAFE_API_KEY=\"${SAFE_API_READ_KEY}\" nix develop --command script/propose-pending-bundles.sh"
+                    ),
+                    steps[i]
+                );
+            } else {
+                assertFalse(vm.contains(steps[i], "SAFE_API_READ_KEY"), steps[i]);
+                assertFalse(vm.contains(steps[i], "SAFE_API_KEY="), steps[i]);
+            }
+        }
+        assertEq(found, 2, "both steps");
+        assertFalse(vm.contains(vm.split(job("propose"), "\n    steps:\n")[0], "SAFE_API_READ_KEY"), "not job-wide");
+    }
+
+    function externalAllNetworks(string memory text) external pure returns (string[] memory) {
+        return allNetworks(text);
+    }
+
+    /// The `ALL_NETWORKS` list is read from its line, and a workflow without one is refused.
+    function testAllNetworksReadsItsLine() external {
+        string[] memory found =
+            this.externalAllNetworks("env:\n  NETWORK: x\n  ALL_NETWORKS: '[\"base\",\"bsc\"]'\nrun: |\n");
+        assertEq(found.length, 2, "two networks");
+        assertEq(found[1], "bsc", "in order");
+        vm.expectRevert(bytes("no ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  NETWORK: x\n");
+    }
+
+    /// Only the active `ALL_NETWORKS` key is read: not a commented list before it, nor another key holding its name,
+    /// and a second active one is refused.
+    function testAllNetworksReadsOnlyTheActiveKey() external {
+        string[] memory found = this.externalAllNetworks(
+            string.concat(
+                "env:\n",
+                "  # ALL_NETWORKS: '[\"base\",\"ethereum\"]'\n",
+                "  NOT_ALL_NETWORKS: '[\"base\",\"hyperevm\"]'\n",
+                "  ALL_NETWORKS: '[\"bsc\"]'\n"
+            )
+        );
+        assertEq(found.length, 1, "the active list");
+        assertEq(found[0], "bsc", "its network");
+        vm.expectRevert(bytes("no ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  # ALL_NETWORKS: '[\"base\"]'\n  NOT_ALL_NETWORKS: '[\"base\"]'\n");
+        vm.expectRevert(bytes("duplicate ALL_NETWORKS"));
+        this.externalAllNetworks("env:\n  ALL_NETWORKS: '[\"base\"]'\n  ALL_NETWORKS: '[\"bsc\"]'\n");
     }
 
     /// Every script under `script/` is offered by a workflow, or is history-only and exists.

@@ -2,21 +2,21 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {RainDeployBroadcast} from "rain-deploy-0.1.57/src/abstract/RainDeployBroadcast.sol";
+import {RainDeployBroadcast} from "rain-deploy-0.1.62/src/abstract/RainDeployBroadcast.sol";
 import {
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
-} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
-import {SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibConfigRegistry} from "rain-deploy-0.1.57/src/lib/LibConfigRegistry.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
+import {SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.62/src/lib/LibConfigRegistry.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {
     LibOffchainAssetReceiptVaultRbac,
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE_HASH
-} from "rain-vats-0.2.37/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.42/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibAuthoriserInvariants, AuthoriserNotReady} from "../src/lib/LibAuthoriserInvariants.sol";
@@ -27,6 +27,7 @@ import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
+import {LibLiveBeaconUpgrade} from "../src/lib/LibLiveBeaconUpgrade.sol";
 
 error TimelockInitialProposerMismatch(address bound, address expected);
 error BeaconInitialOwnerMismatch(address bound, address expected);
@@ -48,6 +49,15 @@ error AuthoriserInitialAdminMismatch(address bound, address expected);
 /// receipt or wrapper beacon is owned by the governance timelock and serves its
 /// pinned implementation and code.
 contract Deploy is StoxDeploySuites, RainDeployBroadcast {
+    function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        override(StoxDeploySuites, RainDeploySuitesBase)
+        returns (bytes32)
+    {
+        return super.expectedBytecodeHash(d, suite, chainId);
+    }
+
     /// @notice `StoxDeploySuites.declaration`, with the run's networks narrowed
     /// to those the suite `requestedSuite` names is declared on. A run
     /// broadcasts to every network it deploys to, so without this a suite kept
@@ -146,9 +156,11 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the wrapper beacon upgrades every wrapper behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             wrapperBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
+            LibTimelockInvariants.timelockForChainId(block.chainid),
+            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
         );
         checkGovernanceTimelock();
     }
@@ -161,9 +173,11 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the vault beacon upgrades every vault behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             vaultBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
+            LibTimelockInvariants.timelockForChainId(block.chainid),
+            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
         );
         address receiptBeacon = boundAddress(LibStoxConfig.RECEIPT_BEACON_NAME);
         address expectedReceiptBeacon =
@@ -174,8 +188,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         // Whoever owns the receipt beacon upgrades every receipt behind it.
         LibBeaconInvariants.assertBeaconInvariants(
             receiptBeacon,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
+            LibTimelockInvariants.timelockForChainId(block.chainid),
+            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.RECEIPT_BEACON_INDEX],
             LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
         );
         bytes32 rbacName = region == Region.US ? LibStoxConfig.RBAC_US_NAME : LibStoxConfig.RBAC_EU_NAME;

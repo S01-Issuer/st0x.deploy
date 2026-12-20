@@ -3,17 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
-import {DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibConfigRegistryDeploy.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
+import {DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistry} from "rain-deploy-0.1.62/src/lib/LibConfigRegistry.sol";
+import {DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS} from "rain-deploy-0.1.62/src/generated/0_1_29/ConfigRegistry.sol";
 import {
     BYTECODE_HASH as TIMELOCK_BYTECODE_HASH,
     RUNTIME_CODE as TIMELOCK_RUNTIME_CODE
-} from "rain-deploy-0.1.57/src/generated/0_1_18/TimelockController.sol";
+} from "rain-deploy-0.1.62/src/generated/0_1_18/TimelockController.sol";
 import {
     LibExtrospectRegistryBeaconProxy,
     REGISTRY_BEACON_PROXY_PREFIX,
@@ -21,7 +23,7 @@ import {
 } from "rain-extrospection-0.1.33/src/lib/LibExtrospectRegistryBeaconProxy.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
-} from "rain-vats-0.2.37/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
+} from "rain-vats-0.2.42/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
 import {BuildExpectedState} from "../../script/BuildExpectedState.sol";
 import {BuildExpectedStateHarness} from "./BuildExpectedStateHarness.sol";
 import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
@@ -46,6 +48,8 @@ import {LibTokenInvariants, TokenInstance} from "../../src/lib/LibTokenInvariant
 import {LibTokenMetadata, TokenMetadataState} from "../../src/lib/LibTokenMetadata.sol";
 import {LibProdTokenParams} from "../../src/lib/LibProdTokenParams.sol";
 import {LibTestTokenMetadata} from "../lib/LibTestTokenMetadata.sol";
+import {LibTestTokenEnvironment} from "../lib/LibTestTokenEnvironment.sol";
+import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 
 /// @notice No `zoltu` row carries the key.
 error ZoltuRowMissing(string key);
@@ -75,6 +79,8 @@ string constant ORCHESTRATOR_JSON = "OrchestratorJson(address beacon,bytes32 bea
 string constant AUTHORISER_JSON = "AuthoriserJson(address address,bytes32 codehash)";
 string constant REGISTRY_DELEGATE_JSON =
     "RegistryDelegateJson(address account,address delegate,address registry,bool unscoped)";
+string constant BEACON_BINDING_JSON =
+    "BeaconBindingJson(address authority,string label,bytes32 name,address registry,address value)";
 string constant V2_BEACON_JSON = "V2BeaconJson(address beacon,address implementation,address owner)";
 
 struct ExpectedToken {
@@ -183,6 +189,14 @@ struct ExpectedRegistryDelegate {
     bool unscoped;
 }
 
+struct ExpectedBeaconBinding {
+    address authority;
+    string label;
+    bytes32 name;
+    address registry;
+    address value;
+}
+
 struct ExpectedV2Beacon {
     address beacon;
     address implementation;
@@ -223,6 +237,14 @@ contract BuildExpectedStateTest is Test {
             if (nets[c].chainId == LibSafeInvariants.BASE_CHAIN_ID) {
                 assertKeys(json, string.concat(at, ".qsep"), qsepFields());
             }
+            if (nets[c].chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+                assertRowKeys(
+                    json,
+                    string.concat(at, ".pendingTokens"),
+                    LibTokenInvariants.productionTokensZerogPending().length,
+                    tokenFields()
+                );
+            }
             assertRowKeys(json, string.concat(at, ".beacons"), 4, beaconFields());
             assertKeys(json, string.concat(at, ".safe"), safeFields());
             assertKeys(json, string.concat(at, ".timelock"), timelockFields());
@@ -241,6 +263,7 @@ contract BuildExpectedStateTest is Test {
             assertKeys(json, index(delegates, 0), registryDelegateFields(false));
             assertKeys(json, index(delegates, 1), registryDelegateFields(true));
             assertKeys(json, index(delegates, 2), registryDelegateFields(false));
+            assertRowKeys(json, string.concat(at, ".beaconBindings"), 3, beaconBindingFields());
         }
         SupportedNetwork[] memory v2 = v2Networks();
         for (uint256 c = 0; c < v2.length; c++) {
@@ -656,6 +679,70 @@ contract BuildExpectedStateTest is Test {
         assertEq(qsep.authoriser, vm.parseJsonAddress(json, ".chains.8453.authoriser.address"));
     }
 
+    /// tANT and tZSTK, outside the 0G table, are on 0G only: each row's legs and names as created, on 0G's beacon
+    /// rows and proxy pins, owned by 0G's timelock and with the vault as its own authoriser.
+    function testPendingTokensAreZerogOnlyEachItsOwnAuthoriser() external {
+        string memory json = build.render();
+        SupportedNetwork[] memory nets = networks();
+        bool sawZerog;
+        for (uint256 c = 0; c < nets.length; c++) {
+            bool isZerog = nets[c].chainId == LibSafeInvariants.ZEROG_CHAIN_ID;
+            sawZerog = sawZerog || isZerog;
+            assertEq(vm.keyExistsJson(json, string.concat(chain(nets[c]), ".pendingTokens")), isZerog, nets[c].name);
+        }
+        assertTrue(sawZerog);
+        uint256 id = LibSafeInvariants.ZEROG_CHAIN_ID;
+        ExpectedToken[] memory rows =
+            abi.decode(vm.parseJsonTypeArray(json, ".chains.16661.pendingTokens", TOKEN_JSON), (ExpectedToken[]));
+        TokenInstance[] memory tokens = LibTokenInvariants.productionTokensZerogPending();
+        TokenConfig[] memory configs = LibProdTokenConfig.zerogPendingTokenConfigs();
+        address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(id);
+        bytes32[4] memory codehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(id);
+        assertEq(rows.length, tokens.length, "one row per pending token");
+        for (uint256 i = 0; i < rows.length; i++) {
+            ExpectedToken memory row = rows[i];
+            assertEq(row.underlying, tokens[i].underlying, "underlying");
+            assertEq(row.assetId, configs[i].assetId.id, "assetId");
+            assertEq(row.name, configs[i].name, "name");
+            assertEq(row.symbol, configs[i].symbol, "symbol");
+            assertEq(row.wrappedTokenVaultName, string.concat("Wrapped ", configs[i].name), "wrapper name");
+            assertEq(row.wrappedTokenVaultSymbol, string.concat("w", configs[i].symbol), "wrapper symbol");
+            assertEq(row.receiptVault, tokens[i].receiptVault, "vault");
+            assertEq(row.receipt, tokens[i].receipt, "receipt");
+            assertEq(row.wrappedTokenVault, tokens[i].wrappedTokenVault, "wrapper");
+            assertEq(row.receiptVaultBeacon, beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX], "vault beacon");
+            assertEq(row.receiptBeacon, beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX], "receipt beacon");
+            assertEq(
+                row.wrappedTokenVaultBeacon,
+                beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+                "wrapper beacon"
+            );
+            assertEq(
+                row.receiptVaultCodehash, codehashes[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX], "vault codehash"
+            );
+            assertEq(row.receiptCodehash, codehashes[LibBeaconInvariants.RECEIPT_BEACON_INDEX], "receipt codehash");
+            assertEq(
+                row.wrappedTokenVaultCodehash,
+                codehashes[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX],
+                "wrapper codehash"
+            );
+            assertTrue(row.receiptCodehash != row.wrappedTokenVaultCodehash, "legs have distinct codehashes");
+            assertEq(row.receiptVaultReceipt, tokens[i].receipt, "vault's receipt");
+            assertEq(row.receiptManager, tokens[i].receiptVault, "receipt manager");
+            assertEq(row.wrappedTokenVaultAsset, tokens[i].receiptVault, "wrapper asset");
+            assertEq(row.decimals, 18, "decimals");
+            assertEq(row.wrappedTokenVaultDecimals, 18, "wrapper decimals");
+            assertEq(row.region, "US", "region");
+            assertEq(row.listingTicker, configs[i].listingTicker, "listing ticker");
+            assertEq(row.listingName, configs[i].listingName, "listing name");
+            assertEq(row.owner, LibTimelockInvariants.timelockForChainId(id), "owner");
+            assertEq(
+                row.owner, vm.parseJsonAddress(json, ".chains.16661.timelock.address"), "owner is the timelock row"
+            );
+            assertEq(row.authoriser, tokens[i].receiptVault, "own authoriser");
+        }
+    }
+
     /// Each tQSEP leg's beacon is Base's beacon row for that leg, as Base's set deployer getters resolve it.
     function assertQsepBeacons(string memory json, ExpectedQsep memory qsep) internal {
         address[4] memory resolved = resolvedBeacons(LibSafeInvariants.BASE_CHAIN_ID);
@@ -843,7 +930,7 @@ contract BuildExpectedStateTest is Test {
                 assertEq(rows[i].key, suites[i].suite);
                 assertEq(rows[i].addr, suites[i].storedDeployedAddress);
                 assertEq(rows[i].codehash, suites[i].storedBytecodeHash);
-                assertEq(rows[i].codehash, keccak256(suites[i].storedRuntimeCode));
+                assertEq(rows[i].codehash, suites[i].storedRuntimeCode.hash());
             }
         }
     }
@@ -867,6 +954,37 @@ contract BuildExpectedStateTest is Test {
             );
             assertEq(vm.parseJsonBytes32(json, string.concat(index(list, 1), ".scope")), LibStoxMigrations.NAMESPACE);
             assertRegistryDelegate(rows[2], LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, safe, true);
+        }
+    }
+
+    /// The rows are the receipt, vault and wrapper beacon names the root binds in the ConfigRegistry, each at the
+    /// beacon a local token environment binds it to on that chain.
+    function testBeaconBindingsAreTheRootsLiveBeaconBindings() external {
+        string memory json = build.render();
+        SupportedNetwork[] memory nets = networks();
+        bytes32[3] memory beaconNames =
+            [LibStoxConfig.RECEIPT_BEACON_NAME, LibStoxConfig.VAULT_BEACON_NAME, LibStoxConfig.WRAPPER_BEACON_NAME];
+        string[3] memory beaconLabels =
+            [LibStoxConfig.RECEIPT_BEACON_LABEL, LibStoxConfig.VAULT_BEACON_LABEL, LibStoxConfig.WRAPPER_BEACON_LABEL];
+        for (uint256 c = 0; c < nets.length; c++) {
+            ExpectedBeaconBinding[] memory rows = abi.decode(
+                vm.parseJsonTypeArray(json, string.concat(chain(nets[c]), ".beaconBindings"), BEACON_BINDING_JSON),
+                (ExpectedBeaconBinding[])
+            );
+            assertEq(rows.length, 3);
+            uint256 snapshot = vm.snapshotState();
+            vm.chainId(nets[c].chainId);
+            LibTestTokenEnvironment.deployBeacons(vm);
+            for (uint256 i = 0; i < 3; i++) {
+                assertEq(rows[i].registry, CONFIG_REGISTRY_ADDRESS);
+                assertEq(rows[i].authority, LibRegistryAuthority.ROOT_AUTHORITY);
+                assertEq(rows[i].name, beaconNames[i]);
+                assertEq(rows[i].label, beaconLabels[i]);
+                (bytes memory bound,) =
+                    LibConfigRegistry.resolve(LibRegistryAuthority.ROOT_AUTHORITY, beaconNames[i], keccak256("address"));
+                assertEq(rows[i].value, abi.decode(bound, (address)));
+            }
+            vm.revertToState(snapshot);
         }
     }
 
@@ -900,13 +1018,13 @@ contract BuildExpectedStateTest is Test {
         assertEq(keccak256(vm.parseJson(vm.readFile("expected-state.json"))), rendered);
     }
 
-    function expectedZoltu(SupportedNetwork memory network) internal pure returns (DeploySuite[] memory) {
+    function expectedZoltu(SupportedNetwork memory network) internal view returns (DeploySuite[] memory) {
         DeploySuite[] memory released = LibReleasedSuites.releasedSuites(LibStoxDeployNetworks.deploymentNetworks());
         bool[] memory on = new bool[](released.length);
         uint256 count = 0;
         bytes32 zoltu = keccak256(LibRainDeployZoltuMechanism.mechanismData());
         for (uint256 i = 0; i < released.length; i++) {
-            on[i] = keccak256(released[i].mechanismData) == zoltu && names(released[i].networks, network.name);
+            on[i] = released[i].mechanismData.hash() == zoltu && names(released[i].networks, network.name);
             if (on[i]) {
                 count++;
             }
@@ -1042,7 +1160,8 @@ contract BuildExpectedStateTest is Test {
 
     function chainFields(uint256 chainId) internal pure returns (string[] memory) {
         bool isBase = chainId == LibSafeInvariants.BASE_CHAIN_ID;
-        string[] memory fields = new string[](isBase ? 12 : 11);
+        bool isZerog = chainId == LibSafeInvariants.ZEROG_CHAIN_ID;
+        string[] memory fields = new string[](isBase || isZerog ? 13 : 12);
         fields[0] = "network";
         fields[1] = "beaconSetDeployer";
         fields[2] = "beacons";
@@ -1054,9 +1173,23 @@ contract BuildExpectedStateTest is Test {
         fields[8] = "zoltu";
         fields[9] = "registryDelegates";
         fields[10] = "tokens";
+        fields[11] = "beaconBindings";
         if (isBase) {
-            fields[11] = "qsep";
+            fields[12] = "qsep";
         }
+        if (isZerog) {
+            fields[12] = "pendingTokens";
+        }
+        return fields;
+    }
+
+    function beaconBindingFields() internal pure returns (string[] memory) {
+        string[] memory fields = new string[](5);
+        fields[0] = "registry";
+        fields[1] = "authority";
+        fields[2] = "name";
+        fields[3] = "label";
+        fields[4] = "value";
         return fields;
     }
 

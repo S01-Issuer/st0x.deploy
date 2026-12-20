@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
 import {Deploy} from "../../script/Deploy.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
@@ -28,15 +28,15 @@ contract DeployPreDeployCheckHarness is Deploy {
         return sRequestedSuiteFromEnv ? super.requestedSuite() : sRequestedSuite;
     }
 
-    /// Every released suite whose key names `name`, whatever its tag.
-    function taggedSuites(string memory name) public view returns (DeploySuite[] memory) {
+    /// The key of every released suite whose key names `name`, whatever its tag.
+    function taggedSuiteKeys(string memory name) public view returns (string[] memory) {
         DeploySuite[] memory released = declaration().released;
         bytes32 hashed = keccak256(bytes(name));
-        DeploySuite[] memory tagged = new DeploySuite[](released.length);
+        string[] memory tagged = new string[](released.length);
         uint256 count = 0;
         for (uint256 i = 0; i < released.length; i++) {
             if (keccak256(bytes(LibRainDeployDeclaration.suiteKeyName(released[i].suite))) == hashed) {
-                tagged[count++] = released[i];
+                tagged[count++] = released[i].suite;
             }
         }
         assembly ("memory-safe") {
@@ -45,34 +45,27 @@ contract DeployPreDeployCheckHarness is Deploy {
         return tagged;
     }
 
-    function governanceTimelockSuites() external view returns (DeploySuite[] memory) {
-        return taggedSuites(GOVERNANCE_TIMELOCK);
+    function governanceTimelockSuiteKeys() external view returns (string[] memory) {
+        return taggedSuiteKeys(GOVERNANCE_TIMELOCK);
     }
 
-    /// Every release of every beacon suite.
-    function beaconSuites() external view returns (DeploySuite[] memory) {
+    /// The key of every release of every beacon suite.
+    function beaconSuiteKeys() external view returns (string[] memory) {
         string[] memory names = beaconOwnerSuites();
-        DeploySuite[][] memory perName = new DeploySuite[][](names.length);
+        string[][] memory perName = new string[][](names.length);
         uint256 length = 0;
         for (uint256 i = 0; i < names.length; i++) {
-            perName[i] = taggedSuites(names[i]);
+            perName[i] = taggedSuiteKeys(names[i]);
             length += perName[i].length;
         }
-        DeploySuite[] memory suites = new DeploySuite[](length);
+        string[] memory keys = new string[](length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < names.length; i++) {
             for (uint256 j = 0; j < perName[i].length; j++) {
-                suites[cursor++] = perName[i][j];
+                keys[cursor++] = perName[i][j];
             }
         }
-        return suites;
-    }
-
-    function deployAuthoriserCloneOnChain(string memory network, DeploySuite memory suite) external {
-        deployLocallyOnChain(
-            LocalDeployContext({d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network}),
-            suite
-        );
+        return keys;
     }
 
     function checkedSuiteNames(TokenConfig[] memory configs) external pure returns (string[] memory) {
@@ -106,8 +99,11 @@ contract DeployPreDeployCheckHarness is Deploy {
         return LibRainDeploy.declaredNetworkConfigs(declared.deployNetworks);
     }
 
-    function exposedPreDeployCheck(DeploySuite memory suite, SupportedNetwork memory network) external view {
+    /// @dev `Deploy.preDeployCheck` reads only the suite's key.
+    function exposedPreDeployCheck(string memory key, SupportedNetwork memory network) external view {
         DeployDeclaration memory unread;
+        DeploySuite memory suite;
+        suite.suite = key;
         preDeployCheck(unread, suite, network);
     }
 }

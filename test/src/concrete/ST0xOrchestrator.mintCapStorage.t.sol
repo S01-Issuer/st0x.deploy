@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
-import {LibLeakyBucket, LeakyBucket} from "rain-lib-leakybucket-0.5.5/src/lib/LibLeakyBucket.sol";
-import {SignedContextV2} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
+import {Float, LibDecimalFloat} from "rain-math-float-0.3.14/src/lib/LibDecimalFloat.sol";
+import {LibLeakyBucket, LeakyBucket} from "rain-lib-leakybucket-0.5.6/src/lib/LibLeakyBucket.sol";
+import {SignedContextV2} from "rainlang-0.2.43/src/interface/IInterpreterCallerV5.sol";
 
 import {MintAuthV1, MintLimitV1, MintCapKind} from "src/interface/IST0xOrchestratorV2.sol";
 import {ST0xOrchestratorMintWeightingFixture} from "test/src/concrete/ST0xOrchestratorMintWeightingFixture.sol";
@@ -19,11 +19,11 @@ import {ST0xOrchestratorMintWeightingFixture} from "test/src/concrete/ST0xOrches
 contract ST0xOrchestratorMintCapStorageTest is ST0xOrchestratorMintWeightingFixture {
     using LibDecimalFloat for Float;
 
-    string internal constant TOKEN_SYMBOL = "tAAPL";
+    string internal constant TICKER = "AAPL";
 
     /// @inheritdoc ST0xOrchestratorMintWeightingFixture
-    function tokenSymbol() internal pure override returns (string memory) {
-        return TOKEN_SYMBOL;
+    function tokenTicker() internal pure override returns (string memory) {
+        return TICKER;
     }
 
     function _kind(uint256 kindSeed) internal pure returns (MintCapKind) {

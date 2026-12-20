@@ -3,10 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.62/src/interface/IConfigRegistryV5.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";
@@ -15,7 +19,7 @@ import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
 /// @title StoxDeploySuitesBeaconOwnerSuitesTest
 /// @notice `beaconOwnerSuites()` is exactly the candidates whose constructors read the beacon initial owner binding.
-contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
+contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, BuildSuitesHarness {
     /// With every other address name bound and each candidate's dependencies on a network in place, a candidate is in the
     /// list exactly when its creation code reverts on the unbound beacon initial owner, and every other candidate deploys,
     /// on every declared network.
@@ -38,15 +42,13 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME
         );
         DeployDeclaration memory declared = declaration();
-        DeploySuite[] memory candidates = new BuildSuitesHarness().candidateZoltuSuites();
+        DeploySuite[] memory candidates = candidateZoltuSuites();
         assertTrue(declared.networks.length > 0, "networks");
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 n = 0; n < declared.networks.length; n++) {
             uint256 preEtch = vm.snapshotState();
             assertReadersOnNetwork(
-                LocalDeployContext({
-                    d: declared, index: index, vm: vm, network: declared.networks[n]
-                }),
+                LocalDeployContext({d: declared, index: index, vm: vm, network: declared.networks[n]}),
                 candidates,
                 unbound
             );
@@ -54,15 +56,17 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
         }
     }
 
-    function assertReadersOnNetwork(LocalDeployContext memory ctx, DeploySuite[] memory candidates, bytes memory unbound)
-        internal
-    {
+    function assertReadersOnNetwork(
+        LocalDeployContext memory ctx,
+        DeploySuite[] memory candidates,
+        bytes memory unbound
+    ) internal {
         uint256 reading = 0;
         for (uint256 i = 0; i < candidates.length; i++) {
             address[] memory own = new address[](1);
             own[0] = deployedAddress(ctx.d, candidates[i], 0);
             LibRainDeployDeclaration.etchDependencyClosure(ctx, candidates[i], own);
-            bytes memory creationCode = candidates[i].creationCode;
+            bytes memory creationCode = candidates[i].creationCode.get();
             bytes memory reverted;
             bool deployed;
             assembly ("memory-safe") {
@@ -81,7 +85,11 @@ contract StoxDeploySuitesBeaconOwnerSuitesTest is Test, StoxDeploySuites {
                 reading++;
             }
         }
-        assertEq(reading, beaconOwnerSuites().length, string.concat("every listed suite is a candidate that reads the binding on ", ctx.network));
+        assertEq(
+            reading,
+            beaconOwnerSuites().length,
+            string.concat("every listed suite is a candidate that reads the binding on ", ctx.network)
+        );
     }
 
     /// The membership check matches each listed key and nothing else.
