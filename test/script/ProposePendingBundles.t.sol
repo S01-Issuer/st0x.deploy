@@ -1119,9 +1119,7 @@ contract ProposePendingBundlesTest is Test {
     /// A script whose `run()` reverts after its `bundle()` succeeded stops the whole chain, a custom error included.
     function testARunThatRevertsAfterItsBundleStopsTheChain() external {
         ProposePendingBundlesHarness script = harnessWith("fatal-run", three(), noSlots(3), 1, MockMode.FailPostState);
-        vm.expectRevert(
-            scriptFailed("script/20990102-b.s.sol", abi.encodeWithSelector(MockPostStateFailed.selector))
-        );
+        vm.expectRevert(scriptFailed("script/20990102-b.s.sol", abi.encodeWithSelector(MockPostStateFailed.selector)));
         script.run();
     }
 

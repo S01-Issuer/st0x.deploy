@@ -8,7 +8,12 @@ import {MIGRATION_HEAD_GENESIS} from "rain-deploy-0.1.62/src/interface/IMigratio
 import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 
 import {ScriptDeclaration} from "../../../src/interface/IStoxScript.sol";
-import {HeadNotDeclared, LibPendingBundles, PendingHistoryMigration, Touched} from "../../../src/lib/LibPendingBundles.sol";
+import {
+    HeadNotDeclared,
+    LibPendingBundles,
+    PendingHistoryMigration,
+    Touched
+} from "../../../src/lib/LibPendingBundles.sol";
 
 /// @title LibPendingBundlesTest
 /// @notice The pending migrations follow the line from its head, the bundles concatenate in order, and the gas

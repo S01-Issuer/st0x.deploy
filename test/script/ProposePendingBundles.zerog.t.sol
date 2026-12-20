@@ -172,8 +172,8 @@ contract ProposePendingBundlesZerogTest is Test {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, EXECUTED_BLOCK - 1);
         assertEq(zerogSafe().nonce(), 6, "before it executed");
         SafeTx[] memory bundle = SafeBundleScript(
-            vm.deployCode("script/20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
-        ).bundle();
+                vm.deployCode("script/20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
+            ).bundle();
         assertEq(LibSafeTx.bundleSafeTxHash(zerogSafe(), bundle, 6), EXECUTED_SAFE_TX_HASH, "the executed transaction");
 
         ProposePendingBundlesHarness script = new ProposePendingBundlesHarness("", "", 0);
