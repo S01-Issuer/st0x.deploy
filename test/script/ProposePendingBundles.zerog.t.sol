@@ -170,6 +170,7 @@ contract ProposePendingBundlesZerogTest is Test {
     /// roles schedule's `bundle()` on the state the block before left is the MultiSend executed at nonce 6.
     function testTheEstimateCoversAnExecutedTransaction() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, EXECUTED_BLOCK - 1);
+        LibTestSafeOwnerAddition.addPinnedOwner(vm);
         assertEq(zerogSafe().nonce(), 6, "before it executed");
         SafeTx[] memory bundle = SafeBundleScript(
                 vm.deployCode("script/20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
