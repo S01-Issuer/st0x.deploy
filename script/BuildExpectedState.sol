@@ -3,23 +3,25 @@
 pragma solidity =0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.34/src/lib/LibRainDeployCloneMechanism.sol";
-import {LibRainDeployDeclaration} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
 import {
     LibRainDeployZoltuMechanism,
     ZOLTU_MECHANISM_ID
-} from "rain-deploy-0.1.57/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibMigrationRegistryDeploy.sol";
-import {LibConfigRegistryDeploy} from "rain-deploy-0.1.57/src/generated/LibConfigRegistryDeploy.sol";
+} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
+import {LibRainDeployMemory} from "rain-deploy-0.1.62/src/lib/LibRainDeployMemory.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibConfigRegistryDeploy.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../src/lib/LibBeaconInvariants.sol";
 import {LibEuAuthoriserClone} from "../src/lib/LibEuAuthoriserClone.sol";
 import {LibOrchestratorInvariants} from "../src/lib/LibOrchestratorInvariants.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
+import {LibStoxConfig} from "../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../src/lib/LibStoxMigrations.sol";
 import {LibStoxDeployNetworks} from "../src/lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
@@ -42,14 +44,18 @@ import {LibProdDeployV1} from "../src/lib/LibProdDeployV1.sol";
 /// under `zoltu` (key, address, codehash),
 /// `registryDelegates` (each delegation the root is expected to have approved in a
 /// registry it writes through: `registry`, `account`, `delegate`, `unscoped`; an unscoped one carries no `scope`, a
-/// scoped one its non-zero `scope`), and per production token under `tokens`: `underlying`, `assetId`, `listingTicker`,
+/// scoped one its non-zero `scope`), `beaconBindings` (the ConfigRegistry bindings a new token reads for the receipt,
+/// vault and wrapper beacon names: `registry`, `authority`, `name`, `label` (its preimage), `value`), and per production token under
+/// `tokens`: `underlying`, `assetId`, `listingTicker`,
 /// `listingName`, `region` (`US` or `EU`), `name`, `symbol`, `decimals`, `wrappedTokenVaultName`,
 /// `wrappedTokenVaultSymbol`, `wrappedTokenVaultDecimals`, `receiptVault`, `receipt`, `wrappedTokenVault`,
 /// `receiptVaultReceipt` (`receiptVault.receipt()`), `receiptManager` (`receipt.manager()`), `wrappedTokenVaultAsset`
 /// (`wrappedTokenVault.asset()`), the
 /// per-leg beacons `receiptVaultBeacon`, `receiptBeacon`, `wrappedTokenVaultBeacon`, the per-leg proxy codehashes
 /// `receiptVaultCodehash`, `receiptCodehash`,
-/// `wrappedTokenVaultCodehash`, `owner` and `authoriser`; on Base, `qsep` (tQSEP's legs, `owner`, `authoriser`).
+/// `wrappedTokenVaultCodehash`, `owner` and `authoriser`; on Base, `qsep` (tQSEP's legs, `owner`, `authoriser`); on
+/// 0G, `pendingTokens` (the rows of `LibTokenInvariants.productionTokensZerogPending()` with the same fields as
+/// `tokens`, each vault its own `authoriser`).
 /// Under `v2`, per network V2 was checked on: `network`, `deployments` (each `LibProdDeployV2` key, address,
 /// codehash), `beaconSetDeployer`, and `receiptBeacon`, `receiptVaultBeacon`, `wrappedTokenVaultBeacon` (beacon,
 /// implementation, owner).
@@ -195,11 +201,16 @@ contract BuildExpectedState is Script {
         bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(chainId);
         string[] memory rows = new string[](tokens.length);
         for (uint256 i = 0; i < tokens.length; i++) {
+            uint256 mark = LibRainDeployMemory.freeMemoryPointer();
             string memory row = string.concat(key, ".token.", vm.toString(i));
             TokenConfig memory config = LibProdTokenConfig.configOf(tokens[i].underlying, configs);
             tokenMetadataJson(row, tokens[i], config);
             tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
-            rows[i] = tokenAuthorityJson(chainId, row, config.region, usAuthoriser);
+            rows[i] = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark, bytes(tokenAuthorityJson(chainId, row, config.region, usAuthoriser))
+                )
+            );
         }
         return rows;
     }
@@ -217,6 +228,24 @@ contract BuildExpectedState is Script {
         return vm.serializeAddress(row, "authoriser", LibAuthoriserInvariants.authoriserForChainId(chainId));
     }
 
+    /// The 0G tokens that nobody can mint yet, outside `productionTokensForChainId`: owned by the timelock and each
+    /// vault its own authoriser.
+    function pendingTokensJson(uint256 chainId, string memory key) internal returns (string[] memory) {
+        TokenInstance[] memory tokens = LibTokenInvariants.productionTokensZerogPending();
+        TokenConfig[] memory configs = LibProdTokenConfig.zerogPendingTokenConfigs();
+        address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
+        bytes32[4] memory proxyCodehashes = LibBeaconInvariants.prodTokenProxyCodehashesForChainId(chainId);
+        string[] memory rows = new string[](tokens.length);
+        for (uint256 i = 0; i < tokens.length; i++) {
+            string memory row = string.concat(key, ".pendingToken.", vm.toString(i));
+            tokenMetadataJson(row, tokens[i], LibProdTokenConfig.configOf(tokens[i].underlying, configs));
+            tokenLegsJson(row, tokens[i], beacons, proxyCodehashes);
+            vm.serializeAddress(row, "owner", LibTimelockInvariants.timelockForChainId(chainId));
+            rows[i] = vm.serializeAddress(row, "authoriser", tokens[i].receiptVault);
+        }
+        return rows;
+    }
+
     /// Every mechanism a released suite deploys through, so `addReleased` claims each.
     function releasedSuites() internal view returns (DeploySuite[] memory) {
         DeployDeclaration memory declared;
@@ -229,7 +258,7 @@ contract BuildExpectedState is Script {
         return declared.released;
     }
 
-    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal pure returns (bool) {
+    function zoltuOn(DeploySuite memory suite, uint256 chainId) internal view returns (bool) {
         return LibRainDeployDeclaration.mechanismIdOf(suite) == ZOLTU_MECHANISM_ID
             && LibRainDeploy.hasChainId(LibRainDeploy.declaredNetworkConfigs(suite.networks), chainId);
     }
@@ -303,6 +332,42 @@ contract BuildExpectedState is Script {
         return rows;
     }
 
+    function beaconBindingJson(string memory row, string memory label, bytes32 name, address beacon)
+        internal
+        returns (string memory)
+    {
+        vm.serializeAddress(row, "registry", LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        vm.serializeAddress(row, "authority", LibRegistryAuthority.ROOT_AUTHORITY);
+        vm.serializeBytes32(row, "name", name);
+        vm.serializeString(row, "label", label);
+        return vm.serializeAddress(row, "value", beacon);
+    }
+
+    function beaconBindingsJson(uint256 chainId, string memory key) internal returns (string[] memory) {
+        string memory at = string.concat(key, ".beaconBinding.");
+        address[4] memory beacons = LibBeaconInvariants.prodDerivedBeaconsForChainId(chainId);
+        string[] memory rows = new string[](3);
+        rows[0] = beaconBindingJson(
+            string.concat(at, "0"),
+            LibStoxConfig.RECEIPT_BEACON_LABEL,
+            LibStoxConfig.RECEIPT_BEACON_NAME,
+            beacons[LibBeaconInvariants.RECEIPT_BEACON_INDEX]
+        );
+        rows[1] = beaconBindingJson(
+            string.concat(at, "1"),
+            LibStoxConfig.VAULT_BEACON_LABEL,
+            LibStoxConfig.VAULT_BEACON_NAME,
+            beacons[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX]
+        );
+        rows[2] = beaconBindingJson(
+            string.concat(at, "2"),
+            LibStoxConfig.WRAPPER_BEACON_LABEL,
+            LibStoxConfig.WRAPPER_BEACON_NAME,
+            beacons[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX]
+        );
+        return rows;
+    }
+
     /// Base's beacons are the V1 set deployer's; elsewhere the 0.1.1 set deployer's.
     function beaconSetDeployer(uint256 chainId) internal pure returns (address) {
         return LibBeaconInvariants.runsBaseBeaconSet(chainId)
@@ -342,8 +407,12 @@ contract BuildExpectedState is Script {
         );
         vm.serializeString(key, "zoltu", zoltuJson(chainId, key, released));
         vm.serializeString(key, "registryDelegates", registryDelegatesJson(chainId, key));
+        vm.serializeString(key, "beaconBindings", beaconBindingsJson(chainId, key));
         if (chainId == LibSafeInvariants.BASE_CHAIN_ID) {
             vm.serializeString(key, "qsep", qsepJson(chainId, key));
+        }
+        if (chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+            vm.serializeString(key, "pendingTokens", pendingTokensJson(chainId, key));
         }
         return vm.serializeString(key, "tokens", tokensJson(chainId, key, configs));
     }
@@ -473,15 +542,28 @@ contract BuildExpectedState is Script {
         TokenConfig[] memory configs = LibProdTokenConfig.canonicalTokenConfigs();
         DeploySuite[] memory released = releasedSuites();
         string memory chains;
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 i = 0; i < networks.length; i++) {
-            chains = vm.serializeString(
-                "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+            chains = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark,
+                    bytes(
+                        vm.serializeString(
+                            "chains", vm.toString(networks[i].chainId), chainJson(networks[i], configs, released)
+                        )
+                    )
+                )
             );
         }
         SupportedNetwork[] memory v2 = LibRainDeploy.declaredNetworkConfigs(LibProdDeployV2.deployedNetworks());
         string memory v2Chains;
+        mark = LibRainDeployMemory.freeMemoryPointer();
         for (uint256 i = 0; i < v2.length; i++) {
-            v2Chains = vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i]));
+            v2Chains = string(
+                LibRainDeployMemory.reclaimKeeping(
+                    mark, bytes(vm.serializeString("v2", vm.toString(v2[i].chainId), v2Json(v2[i])))
+                )
+            );
         }
         vm.serializeUint("root", "version", 1);
         vm.serializeString("root", "v2", v2Chains);

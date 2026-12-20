@@ -5,19 +5,19 @@ pragma solidity =0.8.25;
 import {IERC1155} from "@openzeppelin-contracts-5.7.0/token/ERC1155/IERC1155.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
-import {Float, LibDecimalFloat} from "rain-math-float-0.3.13/src/lib/LibDecimalFloat.sol";
-import {CloneFactory} from "rain-factory-deploy-0.2.23/src/concrete/CloneFactory.sol";
-import {LibRainDeploy} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {Float, LibDecimalFloat} from "rain-math-float-0.3.14/src/lib/LibDecimalFloat.sol";
+import {CloneFactory} from "rain-factory-deploy-0.2.29/src/concrete/CloneFactory.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {
     OffchainAssetReceiptVaultConfigV2,
     DEPOSIT,
     WITHDRAW,
     CERTIFY
-} from "rain-vats-0.2.37/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.37/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.37/src/interface/IAuthorizeV1.sol";
-import {EvaluableV4} from "rainlang-0.2.42/src/interface/IInterpreterCallerV5.sol";
+} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.42/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+import {EvaluableV4} from "rainlang-0.2.43/src/interface/IInterpreterCallerV5.sol";
 
 import {ST0xOrchestrator} from "../../../../src/concrete/ST0xOrchestrator.sol";
 import {LibTimelockInvariants} from "../../../../src/lib/LibTimelockInvariants.sol";

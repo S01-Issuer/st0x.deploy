@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.57/src/abstract/RainDeploySuitesBase.sol";
-import {IConfigRegistryV5} from "rain-deploy-0.1.57/src/interface/IConfigRegistryV5.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.57/src/lib/LibRainDeployDeclaration.sol";
-import {LibRegistryAuthority} from "rain-deploy-0.1.57/src/lib/LibRegistryAuthority.sol";
+import {DeployDeclaration, DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
+import {IConfigRegistryV5} from "rain-deploy-0.1.62/src/interface/IConfigRegistryV5.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
+import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {
@@ -19,16 +19,8 @@ import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 import {StoxAuthorizerInitTest} from "../../lib/StoxAuthorizerInitTest.sol";
 import {BuildSuitesHarness} from "../../script/BuildSuitesHarness.sol";
 
-contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySuites {
-    BuildSuitesHarness internal build;
-
-    function setUp() external {
-        build = new BuildSuitesHarness();
-    }
-
-    function authoriserSuite() internal view returns (DeploySuite memory) {
-        return build.candidateSuite(AUTHORISER);
-    }
+contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, BuildSuitesHarness {
+    function setUp() external {}
 
     function networks() internal view returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory nets = LibRainDeploy.declaredNetworkConfigs(declaration().networks);
@@ -48,9 +40,10 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     }
 
     function context(string memory network) internal view returns (LocalDeployContext memory) {
-        return LocalDeployContext({
-            d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
-        });
+        return
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network
+            });
     }
 
     function deployOnChain(string memory network) external {
@@ -94,7 +87,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
             uint256 preDeploy = vm.snapshotState();
             address deployed = deployLocally(context(nets[i].name), suite);
             assertEq(deployed, LibAuthoriserClone.cloneDeployedAddress(), nets[i].name);
-            assertEq(deployed.code, suite.storedRuntimeCode, nets[i].name);
+            assertEq(deployed.code, suite.storedRuntimeCode.get(), nets[i].name);
             assertEq(deployed.codehash, suite.storedBytecodeHash, nets[i].name);
             assertAdminSeated(LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK);
             vm.revertToState(preDeploy);
@@ -104,7 +97,7 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
     /// Base's timelock differs from the other chains', and the clone still lands at one address.
     function testAuthoriserSuiteSeatsEachChainsTimelockAtOneAddress() external {
         SupportedNetwork[] memory nets = networks();
-        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode;
+        bytes memory runtimeCode = authoriserSuite().storedRuntimeCode.get();
         for (uint256 i = 0; i < nets.length; i++) {
             uint256 preDeploy = vm.snapshotState();
             vm.chainId(nets[i].chainId);
@@ -138,9 +131,11 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
         this.deployOnChain(fuzzedNetwork(networkIndex));
     }
 
-    function testFuzzAuthoriserSuiteAddressIsTheSameWhateverTheChainAndAdmin(uint64 chainId, uint256 networkIndex, address admin)
-        external
-    {
+    function testFuzzAuthoriserSuiteAddressIsTheSameWhateverTheChainAndAdmin(
+        uint64 chainId,
+        uint256 networkIndex,
+        address admin
+    ) external {
         vm.assume(admin != address(0));
         vm.chainId(chainId);
         bindAuthoriserInitialAdmin(admin);
@@ -150,7 +145,9 @@ contract StoxDeploySuitesAuthoriserTest is StoxAuthorizerInitTest, StoxDeploySui
             "declared address"
         );
         this.deployOnChain(fuzzedNetwork(networkIndex));
-        assertEq(LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode, "runtime code");
+        assertEq(
+            LibAuthoriserClone.cloneDeployedAddress().code, authoriserSuite().storedRuntimeCode.get(), "runtime code"
+        );
         assertAdminSeated(admin);
     }
 }

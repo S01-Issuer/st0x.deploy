@@ -4,8 +4,8 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.57/src/lib/LibRainDeploy.sol";
-import {LibSafe} from "rain-deploy-0.1.57/src/lib/LibSafe.sol";
+import {LibRainDeploy, SupportedNetwork} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
+import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
@@ -56,7 +56,7 @@ contract LibSafeInvariantsTest is Test {
     }
 
     /// @notice The owner check is a set check: a Safe listing the owners as
-    /// Ethereum's does, the added owner ahead of the creation order, rather
+    /// Ethereum's does, the added owners ahead of the creation order, rather
     /// than in `expectedOwners()` order still passes.
     function testTokenOwnerSafePolicyAcceptsCreationOwnerOrder() external {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
@@ -64,7 +64,7 @@ contract LibSafeInvariantsTest is Test {
             uint256 snapshot = vm.snapshotState();
             Safe safe =
                 LibLocalProdState.safe(vm, chainIds[i], LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
-            assertNotEq(safe.getOwners()[1], LibSafeInvariants.expectedOwners()[1], "owner order differs");
+            assertNotEq(safe.getOwners()[2], LibSafeInvariants.expectedOwners()[2], "owner order differs");
             LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
             vm.revertToState(snapshot);
         }
@@ -78,22 +78,30 @@ contract LibSafeInvariantsTest is Test {
             uint256 snapshot = vm.snapshotState();
             Safe safe = LibLocalProdState.safe(vm, chainIds[i], LibSafeInvariants.tokenOwnerSafeCreationOwners());
             vm.expectRevert(
-                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(6))
+                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(6))
             );
             this.assertPolicy(safe);
             vm.revertToState(snapshot);
         }
     }
 
-    /// @notice A Safe holding the six creation owners and an unknown seventh
-    /// is refused on the unknown owner.
-    function testTokenOwnerSafePolicyRefusesAnUnknownSeventhOwner() external {
+    /// @notice A Safe holding the six creation owners, the seventh pinned
+    /// owner and an unknown eighth is refused on the unknown owner.
+    function testTokenOwnerSafePolicyRefusesAnUnknownEighthOwner() external {
         address unknown = makeAddr("unknown owner");
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
             uint256 snapshot = vm.snapshotState();
             Safe safe = LibLocalProdState.safe(
-                vm, chainIds[i], withOwner(LibSafeInvariants.tokenOwnerSafeCreationOwners(), unknown)
+                vm,
+                chainIds[i],
+                withOwner(
+                    withOwner(
+                        LibSafeInvariants.tokenOwnerSafeCreationOwners(),
+                        LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_7
+                    ),
+                    unknown
+                )
             );
             vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnexpectedOwner.selector, address(safe), unknown));
             this.assertPolicy(safe);
@@ -101,16 +109,16 @@ contract LibSafeInvariantsTest is Test {
         }
     }
 
-    /// @notice A Safe holding the seven pinned owners and an eighth is refused
+    /// @notice A Safe holding the eight pinned owners and a ninth is refused
     /// on the owner count.
-    function testTokenOwnerSafePolicyRefusesAnEighthOwner() external {
+    function testTokenOwnerSafePolicyRefusesANinthOwner() external {
         address unknown = makeAddr("unknown owner");
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
             uint256 snapshot = vm.snapshotState();
             Safe safe = LibLocalProdState.safe(vm, chainIds[i], withOwner(LibSafeInvariants.expectedOwners(), unknown));
             vm.expectRevert(
-                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(7), uint256(8))
+                abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(9))
             );
             this.assertPolicy(safe);
             vm.revertToState(snapshot);

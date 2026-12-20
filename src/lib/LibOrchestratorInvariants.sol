@@ -5,9 +5,11 @@ pragma solidity ^0.8.25;
 import {IBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/IBeacon.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
+import {LibProdDeployCurrent} from "../generated/LibProdDeployCurrent.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
+import {LibLiveBeaconUpgrade} from "./LibLiveBeaconUpgrade.sol";
 import {LibProdOrchestratorParams} from "./LibProdOrchestratorParams.sol";
-import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.34/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibRainDeployRegistryBeaconProxy} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibAuthoriserInvariants} from "./LibAuthoriserInvariants.sol";
 import {RoleGrant} from "./RoleGrant.sol";
@@ -158,7 +160,7 @@ library LibOrchestratorInvariants {
         }
     }
 
-    /// @return The mint-caps orchestrator beacon.
+    /// @return The mint-caps orchestrator beacon: the chain's live orchestrator beacon.
     function mintCapsBeacon() internal view returns (address) {
         return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX];
     }
@@ -174,14 +176,16 @@ library LibOrchestratorInvariants {
 
     /// @notice Assert the mint-caps orchestrator beacon on the active chain:
     /// it has the `ST0xOrchestratorBeacon` codehash, points at the
-    /// current-release orchestrator and is owned by the chain's prod
+    /// orchestrator the live beacons are upgraded to and is owned by the chain's prod
     /// governance timelock.
     function assertMintCapsBeaconSet() internal view {
         LibBeaconInvariants.assertBeaconInvariants(
             mintCapsBeacon(),
             LibTimelockInvariants.timelockForChainId(block.chainid),
-            LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
-            LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid)[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
+            LibLiveBeaconUpgrade.implementations()[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX],
+            LibBeaconInvariants.prodBeaconCodehashesForChainId(
+                block.chainid
+            )[LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX]
         );
     }
 
