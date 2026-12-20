@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity =0.8.25;
 
-import {LibRainDeploy} from "rain-deploy-0.1.61/src/lib/LibRainDeploy.sol";
+import {LibRainDeploy} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 
 import {ScheduleBeaconUpgradeHarness} from "./ScheduleBeaconUpgradeHarness.sol";
 import {BeaconUpgradeFixture} from "./BeaconUpgradeFixture.sol";

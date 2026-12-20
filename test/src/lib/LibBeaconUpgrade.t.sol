@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.61/src/generated/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "rain-deploy-0.1.62/src/generated/LibMigrationRegistryDeploy.sol";
 import {LibBeaconUpgrade} from "../../../src/lib/LibBeaconUpgrade.sol";
 import {
     BEACON_UPGRADE_FACET,
