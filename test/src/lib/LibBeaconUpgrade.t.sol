@@ -106,22 +106,37 @@ contract LibBeaconUpgradeTest is Test {
     }
 
     /// On every deployment network, 0G included, `beaconTokens` is the
-    /// chain's whole table, then tQSEP on Base and nothing more elsewhere.
-    function testBeaconTokensAreTheTableThenTqsepOnBase() external pure {
+    /// chain's whole table, then tQSEP on Base, then tANT and tZSTK on 0G, and
+    /// nothing more elsewhere.
+    function testBeaconTokensAreTheTableThenTheChainsExtras() external pure {
         uint256[] memory chainIds = LibLocalProdState.chainIds();
         assertEq(chainIds[chainIds.length - 1], LibSafeInvariants.ZEROG_CHAIN_ID, "0G is a deployment network");
+        bool sawBase = false;
         for (uint256 chainIndex = 0; chainIndex < chainIds.length; chainIndex++) {
             uint256 chainId = chainIds[chainIndex];
             TokenInstance[] memory table = LibTokenInvariants.productionTokensForChainId(chainId);
+            TokenInstance[] memory extra = new TokenInstance[](0);
+            if (chainId == LibSafeInvariants.BASE_CHAIN_ID) {
+                sawBase = true;
+                extra = new TokenInstance[](1);
+                extra[0] = LibTokenInvariants.qsepToken();
+            } else if (chainId == LibSafeInvariants.ZEROG_CHAIN_ID) {
+                extra = LibTokenInvariants.productionTokensZerogPending();
+                assertEq(extra.length, 2, "0G pending");
+                assertEq(extra[0].underlying, "ANT", "0G pending first");
+                assertEq(extra[1].underlying, "ZSTK", "0G pending second");
+            }
             TokenInstance[] memory beaconTokens = LibBeaconUpgrade.beaconTokens(chainId);
             assertGt(table.length, 0, "table");
-            bool onBase = chainId == LibSafeInvariants.BASE_CHAIN_ID;
-            assertEq(beaconTokens.length, table.length + (onBase ? 1 : 0), "length");
+            assertEq(beaconTokens.length, table.length + extra.length, "length");
             for (uint256 rowIndex = 0; rowIndex < table.length; rowIndex++) {
                 assertSameToken(beaconTokens[rowIndex], table[rowIndex]);
             }
-            if (onBase) assertSameToken(beaconTokens[table.length], LibTokenInvariants.qsepToken());
+            for (uint256 extraIndex = 0; extraIndex < extra.length; extraIndex++) {
+                assertSameToken(beaconTokens[table.length + extraIndex], extra[extraIndex]);
+            }
         }
+        assertTrue(sawBase, "Base is a deployment network");
     }
 
     /// `beaconTokens` refuses a chain with no table rather than returning
