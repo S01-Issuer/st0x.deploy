@@ -49,6 +49,9 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
     /// Same block as `QsepAuthoriserProdTest.PRE_SWAP_BLOCK`.
     uint256 internal constant PRE_SWAP_BLOCK = 55685398;
 
+    string internal constant BUNDLE_NAME =
+        "ST0x tQSEP: setAuthorizer to the fleet authoriser and revoke 0x1c66 V3 roles where pending";
+
     address internal constant VAULT = LibTokenInvariants.QSEP_RECEIPT_VAULT;
 
     address internal constant V3 = LibAuthoriserInvariants.STOX_PROD_AUTHORISER_V3_CLONE;
@@ -207,7 +210,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
             assertCall(txs[1 + i], V3, revokes[i], "revoke");
         }
         assertRecordCall(txs[4]);
-        assertEq(name, "ST0x tQSEP: setAuthorizer to the fleet authoriser, revoke 0x1c66 V3 roles");
+        assertEq(name, BUNDLE_NAME);
         assertNotEq(directHash(txs[0], nonce), multiSendHash(txs, nonce), "not the direct CALL hash");
 
         bytes32[3] memory roles = retiredRoles();
@@ -397,19 +400,19 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         assertRecordCall(txs[1]);
     }
 
-    /// The Safe Transaction Builder `meta.name` names only the calls the
+    /// The Safe Transaction Builder `meta.name` is the same whichever calls the
     /// bundle carries.
-    function testBundleNameNamesOnlyTheCallsTheBundleCarries() external {
-        forkPreSwap("testBundleNameNamesOnlyTheCallsTheBundleCarries");
+    function testBundleNameIsTheSameWhicheverCallsTheBundleCarries() external {
+        forkPreSwap("testBundleNameIsTheSameWhicheverCallsTheBundleCarries");
         uint256 preRun = vm.snapshotState();
         sendAsSafe();
         (, string memory name) = runMultiCall();
-        assertEq(name, "ST0x tQSEP: revoke 0x1c66 V3 roles", "revokes alone");
+        assertEq(name, BUNDLE_NAME, "revokes alone");
 
         vm.revertToState(preRun);
         revokeAsSafe();
         (, name) = runMultiCall();
-        assertEq(name, "ST0x tQSEP: setAuthorizer to the fleet authoriser", "swap alone");
+        assertEq(name, BUNDLE_NAME, "swap alone");
     }
 
     /// Once the swap and the revokes have executed, the bundle is the record
@@ -467,7 +470,7 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
         (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, json);
         assertEq(txs.length, 1, "record only");
         assertRecordCall(txs[0]);
-        assertEq(vm.parseJsonString(json, ".meta.name"), "ST0x migration record: qsep-set-fleet-authoriser");
+        assertEq(vm.parseJsonString(json, ".meta.name"), BUNDLE_NAME);
         SafeTx memory record = LibStoxMigrations.recordTx(qsepSetFleetAuthoriserDeclaration());
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(block.chainid)));
         assertEq(
