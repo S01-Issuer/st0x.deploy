@@ -30,7 +30,11 @@ import {scheduleZerogOrchestratorRolesDeclaration} from "../../script/20261123-s
 import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-execute-zerog-orchestrator-roles.s.sol";
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
-import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {
+    createZerogAntZerostackDeclaration,
+    zerogNewTokens,
+    ZerogNewToken
+} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
@@ -41,7 +45,7 @@ import {LibStoxConfig} from "../../src/lib/LibStoxConfig.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
-import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
+import {LibTokenInvariants, TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
 import {LibZerogOrchestratorRoles} from "../../src/lib/LibZerogOrchestratorRoles.sol";
 import {LibTestOrchestratorConfigBind} from "../lib/LibTestOrchestratorConfigBind.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
@@ -186,5 +190,54 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
             "the Safe is not the orchestrator's admin"
         );
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
+    }
+
+    /// @notice tANT's and tZSTK's vault and wrapper names and symbols, as created, survive the beacon upgrade's
+    /// executed batch, and the batch's own proof reads them.
+    function testZerogBeaconUpgradeKeepsTantAndTzstkNamesAndSymbols() external {
+        landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK);
+        TokenInstance[] memory pending = LibTokenInvariants.productionTokensZerogPending();
+        ZerogNewToken[] memory created = zerogNewTokens();
+        assertEq(pending.length, created.length, "one pending row per created token");
+        string[] memory expected = new string[](pending.length * 4);
+        for (uint256 i = 0; i < created.length; i++) {
+            expected[i * 4] = created[i].name;
+            expected[i * 4 + 1] = created[i].symbol;
+            expected[i * 4 + 2] = string.concat("Wrapped ", created[i].name);
+            expected[i * 4 + 3] = string.concat("w", created[i].symbol);
+        }
+        assertMetadata(pending, expected, "as created");
+
+        TokenInstance[] memory beaconTokens = LibBeaconUpgrade.beaconTokens(block.chainid);
+        TokenInstance[] memory table = LibTokenInvariants.productionTokensForChainId(block.chainid);
+        assertEq(beaconTokens.length, table.length + pending.length, "the batch's proof covers tANT and tZSTK");
+        for (uint256 i = 0; i < pending.length; i++) {
+            assertEq(beaconTokens[table.length + i].receiptVault, pending[i].receiptVault, "proof vault");
+            assertEq(beaconTokens[table.length + i].wrappedTokenVault, pending[i].wrappedTokenVault, "proof wrapper");
+        }
+
+        landZerogLineThrough(LibStoxMigrations.SCHEDULE_BEACON_UPGRADE);
+        assertEq(
+            IBeacon(LibBeaconUpgrade.receiptVaultBeacon(block.chainid)).implementation(),
+            BEACON_UPGRADE_RECEIPT_VAULT_IMPLEMENTATION,
+            "vault beacon upgraded"
+        );
+        assertEq(
+            IBeacon(LibBeaconUpgrade.wrappedTokenVaultBeacon(block.chainid)).implementation(),
+            BEACON_UPGRADE_WRAPPED_TOKEN_VAULT_IMPLEMENTATION,
+            "wrapper beacon upgraded"
+        );
+        assertMetadata(pending, expected, "after the batch");
+    }
+
+    function assertMetadata(TokenInstance[] memory tokens, string[] memory expected, string memory stage)
+        internal
+        view
+    {
+        string[] memory actual = LibBeaconUpgrade.metadata(tokens);
+        assertEq(actual.length, expected.length, stage);
+        for (uint256 i = 0; i < actual.length; i++) {
+            assertEq(actual[i], expected[i], string.concat(stage, ": ", tokens[i / 4].underlying));
+        }
     }
 }
