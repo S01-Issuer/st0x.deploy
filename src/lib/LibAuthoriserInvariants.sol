@@ -354,6 +354,29 @@ library LibAuthoriserInvariants {
         return grants;
     }
 
+    /// @notice `expectedEuGrants` without `CONFISCATE_SHARES` and `CONFISCATE_RECEIPT`: the ideal EU map, where no
+    /// one holds either and their `_ADMIN` roles stay on the admin holder to appoint a confiscator.
+    /// @param adminHolder The holder of the seven `_ADMIN` roles.
+    /// @param minter The region's wallet.
+    /// @param additionalCertifier A second `CERTIFY` holder alongside the region's wallet.
+    /// @return The `(role, grantee)` pairs.
+    function idealEuGrants(address adminHolder, address minter, address additionalCertifier)
+        internal
+        pure
+        returns (RoleGrant[] memory)
+    {
+        RoleGrant[] memory grants = expectedEuGrants(adminHolder, minter, additionalCertifier);
+        RoleGrant[] memory ideal = new RoleGrant[](grants.length - 2);
+        uint256 idealIndex = 0;
+        for (uint256 grantIndex = 0; grantIndex < grants.length; grantIndex++) {
+            bytes32 role = grants[grantIndex].role;
+            if (role == keccak256("CONFISCATE_SHARES") || role == keccak256("CONFISCATE_RECEIPT")) continue;
+            ideal[idealIndex] = grants[grantIndex];
+            idealIndex++;
+        }
+        return ideal;
+    }
+
     /// @notice Assert the Base map (`expectedGrants()`) on the supplied
     /// authoriser. See the three-argument overload.
     /// @param authoriser The authoriser to validate.
