@@ -253,8 +253,7 @@ contract LibAuthoriserInvariantsTest is Test {
     {
         RoleGrant[] memory ideal = LibAuthoriserInvariants.idealEuGrants(holder, minter, certifier);
         assertBeginsWithAdminGrants(ideal, holder);
-        bytes32[5] memory minterRoles =
-            [DEPOSIT, WITHDRAW, CERTIFY, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION];
+        bytes32[5] memory minterRoles = [DEPOSIT, WITHDRAW, CERTIFY, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION];
         assertEq(ideal.length, LibAuthoriserInvariants.ADMIN_ROLE_COUNT + minterRoles.length + 1, "length");
         for (uint256 i = 0; i < minterRoles.length; i++) {
             RoleGrant memory grant = ideal[LibAuthoriserInvariants.ADMIN_ROLE_COUNT + i];
@@ -346,12 +345,8 @@ contract LibAuthoriserInvariantsTest is Test {
     /// @notice The minter holds both confiscate roles on `clone`, as live EU clones do; the ideal state lacks them.
     function mockMinterConfiscates(address clone) internal {
         address minter = LibAuthoriserInvariants.GRANTEE_EU_MINTER;
-        vm.mockCall(
-            clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_SHARES, minter)), abi.encode(true)
-        );
-        vm.mockCall(
-            clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_RECEIPT, minter)), abi.encode(true)
-        );
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_SHARES, minter)), abi.encode(true));
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_RECEIPT, minter)), abi.encode(true));
     }
 
     function assertBaseEuGrants(LibAuthoriserInvariantsHarness harness) internal view {
