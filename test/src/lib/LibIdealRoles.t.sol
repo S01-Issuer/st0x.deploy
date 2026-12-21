@@ -50,7 +50,11 @@ contract LibIdealRolesTest is Test {
             assertEq(roles.target, LibAuthoriserInvariants.euAuthoriserForChainId(nets[c].chainId));
 
             pushEach(adminRoles(), timelock);
-            pushEach(operationalRoles(), minter);
+            push("DEPOSIT", minter);
+            push("WITHDRAW", minter);
+            push("CERTIFY", minter);
+            push("SCHEDULE_CORPORATE_ACTION", minter);
+            push("CANCEL_CORPORATE_ACTION", minter);
             push("CERTIFY", signer);
             assertWant(roles.expected);
         }
@@ -158,18 +162,6 @@ contract LibIdealRolesTest is Test {
             "CONFISCATE_RECEIPT_ADMIN",
             "SCHEDULE_CORPORATE_ACTION_ADMIN",
             "CANCEL_CORPORATE_ACTION_ADMIN"
-        ];
-    }
-
-    function operationalRoles() internal pure returns (string[7] memory) {
-        return [
-            "DEPOSIT",
-            "WITHDRAW",
-            "CERTIFY",
-            "CONFISCATE_SHARES",
-            "CONFISCATE_RECEIPT",
-            "SCHEDULE_CORPORATE_ACTION",
-            "CANCEL_CORPORATE_ACTION"
         ];
     }
 
