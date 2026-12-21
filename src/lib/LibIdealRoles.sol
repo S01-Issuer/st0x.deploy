@@ -35,7 +35,7 @@ library LibIdealRoles {
         );
         roles[1] = ContractRoles(
             LibAuthoriserInvariants.euAuthoriserForChainId(chainId),
-            LibAuthoriserInvariants.expectedEuGrants(
+            LibAuthoriserInvariants.idealEuGrants(
                 timelock, LibAuthoriserInvariants.GRANTEE_EU_MINTER, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C
             )
         );
