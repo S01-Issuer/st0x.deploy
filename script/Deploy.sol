@@ -108,8 +108,9 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
             }
         } else if (isBeaconOwnerSuite(name)) {
             address bound = LibStoxConfig.beaconInitialOwner();
-            if (bound != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
-                revert BeaconInitialOwnerMismatch(bound, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+            address expected = LibTimelockInvariants.timelockForChainId(block.chainid);
+            if (bound != expected) {
+                revert BeaconInitialOwnerMismatch(bound, expected);
             }
             checkGovernanceTimelock();
         } else if (name == keccak256(bytes(AUTHORISER))) {
@@ -220,7 +221,7 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
     /// account holds them.
     function checkGovernanceTimelock() internal view {
         LibTimelockInvariants.assertTimelockState(
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, LibSafeInvariants.safeForChainId(block.chainid)
+            LibTimelockInvariants.timelockForChainId(block.chainid), LibSafeInvariants.safeForChainId(block.chainid)
         );
     }
 
