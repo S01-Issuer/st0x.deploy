@@ -137,16 +137,8 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
 
     function bindPinned(uint256 chainId) internal {
         bindPinnedBeacons();
-        bindRbac(
-            LibStoxConfig.RBAC_US_NAME,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibAuthoriserInvariants.authoriserForChainId(chainId)
-        );
-        bindRbac(
-            LibStoxConfig.RBAC_EU_NAME,
-            LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-            LibAuthoriserInvariants.euAuthoriserForChainId(chainId)
-        );
+        bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), LibAuthoriserInvariants.authoriserForChainId(chainId));
+        bindRbac(LibStoxConfig.RBAC_EU_NAME, chainTimelock(), LibAuthoriserInvariants.euAuthoriserForChainId(chainId));
     }
 
     function rbacName(Region region) internal pure returns (bytes32) {
@@ -257,7 +249,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         DeploySuite[] memory tokens = candidateTokenSuites(us);
         onNetwork(LibSafeInvariants.ZEROG_CHAIN_ID);
         bindPinnedBeacons();
-        bindRbac(LibStoxConfig.RBAC_US_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, address(0));
+        bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), address(0));
         vm.expectRevert(
             abi.encodeWithSelector(
                 RbacAuthorizerMismatch.selector,
@@ -415,7 +407,7 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
     }
 
     function testTokensRefuseOtherRbacOwner(address owner, uint256 usSeed, uint256 euSeed) external {
-        vm.assume(owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        vm.assume(!isAnyChainTimelock(owner));
         TokenConfig[] memory configs = oneRowPerRegion(usSeed, euSeed);
         DeploySuite[] memory tokens = candidateTokenSuites(configs);
         SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
@@ -429,16 +421,46 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
-                        RbacOwnerMismatch.selector,
-                        rbacName(configs[j].region),
-                        owner,
-                        LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK
+                        RbacOwnerMismatch.selector, rbacName(configs[j].region), owner, chainTimelock()
                     )
                 );
                 harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
             }
             vm.revertToState(snapshot);
         }
+    }
+
+    /// Base's timelock differs from the other chains', so a constant expectation would pass one of them here.
+    function testTokensRefuseAnRbacOwnedByAnotherChainsTimelock() external {
+        TokenConfig[] memory configs = oneRowPerRegion(0, 0);
+        DeploySuite[] memory tokens = candidateTokenSuites(configs);
+        SupportedNetwork[] memory networks = harness.deployNetworkConfigs();
+        uint256 refused = 0;
+        for (uint256 i = 0; i < networks.length; i++) {
+            uint256 chainId = networks[i].chainId;
+            for (uint256 k = 0; k < networks.length; k++) {
+                address other = LibTimelockInvariants.timelockForChainId(networks[k].chainId);
+                if (other == LibTimelockInvariants.timelockForChainId(chainId)) {
+                    continue;
+                }
+                uint256 snapshot = vm.snapshotState();
+                onNetwork(chainId);
+                bindPinnedBeacons();
+                bindRbac(LibStoxConfig.RBAC_US_NAME, other, pinnedAuthorizer(Region.US, chainId));
+                bindRbac(LibStoxConfig.RBAC_EU_NAME, other, pinnedAuthorizer(Region.EU, chainId));
+                for (uint256 j = 0; j < tokens.length; j++) {
+                    vm.expectRevert(
+                        abi.encodeWithSelector(
+                            RbacOwnerMismatch.selector, rbacName(configs[j].region), other, chainTimelock()
+                        )
+                    );
+                    harness.exposedPreDeployCheck(tokens[j].suite, networks[i]);
+                    refused++;
+                }
+                vm.revertToState(snapshot);
+            }
+        }
+        assertTrue(refused > 0, "some chain's timelock differs from another's");
     }
 
     function testTokensRefuseOtherRbacAuthorizer(address authorizer, uint256 usSeed, uint256 euSeed) external {
@@ -454,8 +476,8 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 chainId = networks[i].chainId;
             onNetwork(chainId);
             bindPinnedBeacons();
-            bindRbac(LibStoxConfig.RBAC_US_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, authorizer);
-            bindRbac(LibStoxConfig.RBAC_EU_NAME, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, authorizer);
+            bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), authorizer);
+            bindRbac(LibStoxConfig.RBAC_EU_NAME, chainTimelock(), authorizer);
             for (uint256 j = 0; j < tokens.length; j++) {
                 vm.expectRevert(
                     abi.encodeWithSelector(
@@ -480,16 +502,8 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
             uint256 chainId = networks[i].chainId;
             onNetwork(chainId);
             bindPinnedBeacons();
-            bindRbac(
-                LibStoxConfig.RBAC_US_NAME,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-                pinnedAuthorizer(Region.EU, chainId)
-            );
-            bindRbac(
-                LibStoxConfig.RBAC_EU_NAME,
-                LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
-                pinnedAuthorizer(Region.US, chainId)
-            );
+            bindRbac(LibStoxConfig.RBAC_US_NAME, chainTimelock(), pinnedAuthorizer(Region.EU, chainId));
+            bindRbac(LibStoxConfig.RBAC_EU_NAME, chainTimelock(), pinnedAuthorizer(Region.US, chainId));
             for (uint256 j = 0; j < tokens.length; j++) {
                 Region region = configs[j].region;
                 Region other = region == Region.US ? Region.EU : Region.US;

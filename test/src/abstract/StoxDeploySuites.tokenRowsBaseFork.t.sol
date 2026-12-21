@@ -88,7 +88,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
             OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE,
             abi.encode(
                 OffchainAssetReceiptVaultRbacV1({
-                    owner: LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, authorizer: IAuthorizeV1(authorizer)
+                    owner: LibTimelockInvariants.timelockForChainId(base.chainId), authorizer: IAuthorizeV1(authorizer)
                 })
             )
         );
@@ -201,7 +201,7 @@ contract StoxDeploySuitesTokenRowsBaseForkTest is Test, BuildSuitesHarness {
             renamed ? config.underlyingName : config.listingName,
             config.underlying
         );
-        assertEq(vault.owner(), LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, config.underlying);
+        assertEq(vault.owner(), LibTimelockInvariants.timelockForChainId(base.chainId), config.underlying);
         assertEq(
             address(vault.authorizer()),
             config.region == Region.US

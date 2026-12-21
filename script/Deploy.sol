@@ -206,8 +206,8 @@ contract Deploy is StoxDeploySuites, RainDeployBroadcast {
         );
         OffchainAssetReceiptVaultRbacV1 memory rbac =
             LibOffchainAssetReceiptVaultRbac.decodeCanonical(LibRegistryAuthority.ROOT_AUTHORITY, rbacName, value);
-        if (rbac.owner != LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK) {
-            revert RbacOwnerMismatch(rbacName, rbac.owner, LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK);
+        if (rbac.owner != LibTimelockInvariants.timelockForChainId(block.chainid)) {
+            revert RbacOwnerMismatch(rbacName, rbac.owner, LibTimelockInvariants.timelockForChainId(block.chainid));
         }
         if (address(rbac.authorizer) != expectedAuthorizer) {
             revert RbacAuthorizerMismatch(rbacName, address(rbac.authorizer), expectedAuthorizer);
