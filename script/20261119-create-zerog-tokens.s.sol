@@ -216,8 +216,8 @@ contract CreateZerogTokens is StoxSafeBundleScript, IStoxScript {
         }
     }
 
-    /// @notice Reverts unless both pinned authoriser clones are deployed with the clone code hash, hold the role maps
-    /// `LibIdealRoles` expects of them on 0G with the timelock as admin, less the US clone's orchestrator pairs, grant
+    /// @notice Reverts unless both pinned authoriser clones are deployed with the clone code hash, hold
+    /// `expectedGrantsWithoutOrchestrator` and `expectedEuGrants` with the timelock as admin, grant
     /// the orchestrator no role, and leave the Safe that initialised them no admin role. The orchestrator's pairs come
     /// after the tokens, in the 0G orchestrator roles batch.
     /// @dev Both pins are CloneFactory 0.1.15 open-salt addresses over the 0G Safe as initial admin, so the code hash
