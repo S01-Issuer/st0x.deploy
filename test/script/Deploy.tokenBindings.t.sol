@@ -116,15 +116,6 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         return false;
     }
 
-    /// Deploys, at the chain's timelock address, the timelock with `proposer` as its proposer.
-    function deployChainTimelockWithProposer(address proposer) internal {
-        address where = chainTimelock();
-        vm.etch(where, LibTimelockInvariants.timelockInitCode(proposer));
-        (bool success, bytes memory runtime) = where.call("");
-        assertTrue(success, "constructor");
-        vm.etch(where, runtime);
-    }
-
     function bindAddress(bytes32 name, address value) internal {
         LibTestDeploy.bind(vm, LibRegistryAuthority.ROOT_AUTHORITY, name, "address", abi.encode(value));
     }
@@ -598,7 +589,11 @@ contract DeployTokenBindingsTest is Test, BuildSuitesHarness {
         DeploySuite[] memory tokens = candidateTokenSuites(LibProdTokenConfig.testTokenConfigs());
         onNetwork(networks[0].chainId);
         bindPinned(networks[0].chainId);
-        deployChainTimelockWithProposer(proposer);
+        address where = chainTimelock();
+        vm.etch(where, LibTimelockInvariants.timelockInitCode(proposer));
+        (bool success, bytes memory runtime) = where.call("");
+        assertTrue(success, "constructor");
+        vm.etch(where, runtime);
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibTimelockController.TimelockMissingRole.selector,

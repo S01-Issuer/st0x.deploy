@@ -33,14 +33,6 @@ contract DeployBeaconInitialOwnerTest is Test {
         return timelock;
     }
 
-    /// Runs `initCode` at `where`, leaving its runtime code and constructor storage there.
-    function deployCodeAt(address where, bytes memory initCode) internal {
-        vm.etch(where, initCode);
-        (bool success, bytes memory runtime) = where.call("");
-        assertTrue(success, "constructor");
-        vm.etch(where, runtime);
-    }
-
     function bindBeaconInitialOwner(address owner) internal {
         LibTestDeploy.bind(
             vm,
@@ -48,14 +40,6 @@ contract DeployBeaconInitialOwnerTest is Test {
             LibStoxConfig.BEACON_INITIAL_OWNER_NAME,
             "address",
             abi.encode(owner)
-        );
-    }
-
-    function expectMismatch(address bound, uint256 chainId) internal {
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                BeaconInitialOwnerMismatch.selector, bound, LibTimelockInvariants.timelockForChainId(chainId)
-            )
         );
     }
 
@@ -88,7 +72,13 @@ contract DeployBeaconInitialOwnerTest is Test {
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             for (uint256 j = 0; j < beacons.length; j++) {
-                expectMismatch(bound, networks[i].chainId);
+                vm.expectRevert(
+                    abi.encodeWithSelector(
+                        BeaconInitialOwnerMismatch.selector,
+                        bound,
+                        LibTimelockInvariants.timelockForChainId(networks[i].chainId)
+                    )
+                );
                 harness.exposedPreDeployCheck(beacons[j], networks[i]);
             }
         }
@@ -102,7 +92,13 @@ contract DeployBeaconInitialOwnerTest is Test {
         for (uint256 i = 0; i < networks.length; i++) {
             vm.chainId(networks[i].chainId);
             for (uint256 j = 0; j < beacons.length; j++) {
-                expectMismatch(LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK, networks[i].chainId);
+                vm.expectRevert(
+                    abi.encodeWithSelector(
+                        BeaconInitialOwnerMismatch.selector,
+                        LibProdDeployCurrent.STOX_GOVERNANCE_TIMELOCK,
+                        LibTimelockInvariants.timelockForChainId(networks[i].chainId)
+                    )
+                );
                 harness.exposedPreDeployCheck(beacons[j], networks[i]);
             }
         }
@@ -123,7 +119,13 @@ contract DeployBeaconInitialOwnerTest is Test {
                 deployChainTimelock(networks[k].chainId);
                 bindBeaconInitialOwner(other);
                 for (uint256 j = 0; j < beacons.length; j++) {
-                    expectMismatch(other, networks[i].chainId);
+                    vm.expectRevert(
+                        abi.encodeWithSelector(
+                            BeaconInitialOwnerMismatch.selector,
+                            other,
+                            LibTimelockInvariants.timelockForChainId(networks[i].chainId)
+                        )
+                    );
                     harness.exposedPreDeployCheck(beacons[j], networks[i]);
                 }
                 refused++;
@@ -204,7 +206,10 @@ contract DeployBeaconInitialOwnerTest is Test {
             vm.chainId(networks[i].chainId);
             address timelock = LibTimelockInvariants.timelockForChainId(networks[i].chainId);
             bindBeaconInitialOwner(timelock);
-            deployCodeAt(timelock, LibTimelockInvariants.timelockInitCode(proposer));
+            vm.etch(timelock, LibTimelockInvariants.timelockInitCode(proposer));
+            (bool success, bytes memory runtime) = timelock.call("");
+            assertTrue(success, "constructor");
+            vm.etch(timelock, runtime);
             vm.expectRevert(
                 abi.encodeWithSelector(
                     LibTimelockController.TimelockMissingRole.selector,
