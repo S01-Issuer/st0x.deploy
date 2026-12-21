@@ -14,6 +14,14 @@ import {
 } from "../../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
+import {
+    CERTIFY,
+    CONFISCATE_SHARES,
+    CONFISCATE_RECEIPT,
+    DEPOSIT,
+    WITHDRAW
+} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../../../src/lib/LibCorporateAction.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserInvariantsHarness} from "./LibAuthoriserInvariantsHarness.sol";
 import {LibUsAuthoriserClone} from "../../../src/lib/LibUsAuthoriserClone.sol";
@@ -245,16 +253,16 @@ contract LibAuthoriserInvariantsTest is Test {
     {
         RoleGrant[] memory ideal = LibAuthoriserInvariants.idealEuGrants(holder, minter, certifier);
         assertBeginsWithAdminGrants(ideal, holder);
-        assertEq(ideal.length, LibAuthoriserInvariants.ADMIN_ROLE_COUNT + 6, "length");
-        string[5] memory minterRoles =
-            ["DEPOSIT", "WITHDRAW", "CERTIFY", "SCHEDULE_CORPORATE_ACTION", "CANCEL_CORPORATE_ACTION"];
+        bytes32[5] memory minterRoles =
+            [DEPOSIT, WITHDRAW, CERTIFY, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION];
+        assertEq(ideal.length, LibAuthoriserInvariants.ADMIN_ROLE_COUNT + minterRoles.length + 1, "length");
         for (uint256 i = 0; i < minterRoles.length; i++) {
             RoleGrant memory grant = ideal[LibAuthoriserInvariants.ADMIN_ROLE_COUNT + i];
-            assertEq(grant.role, keccak256(bytes(minterRoles[i])), "minter role");
+            assertEq(grant.role, minterRoles[i], "minter role");
             assertEq(grant.grantee, minter, "minter");
         }
         RoleGrant memory last = ideal[ideal.length - 1];
-        assertEq(last.role, keccak256("CERTIFY"), "certifier role");
+        assertEq(last.role, CERTIFY, "certifier role");
         assertEq(last.grantee, certifier, "certifier");
     }
 
@@ -339,10 +347,10 @@ contract LibAuthoriserInvariantsTest is Test {
     function mockMinterConfiscates(address clone) internal {
         address minter = LibAuthoriserInvariants.GRANTEE_EU_MINTER;
         vm.mockCall(
-            clone, abi.encodeCall(IAccessControl.hasRole, (keccak256("CONFISCATE_SHARES"), minter)), abi.encode(true)
+            clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_SHARES, minter)), abi.encode(true)
         );
         vm.mockCall(
-            clone, abi.encodeCall(IAccessControl.hasRole, (keccak256("CONFISCATE_RECEIPT"), minter)), abi.encode(true)
+            clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_RECEIPT, minter)), abi.encode(true)
         );
     }
 

@@ -7,6 +7,7 @@ import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {RoleGrant} from "./RoleGrant.sol";
+import {CONFISCATE_SHARES, CONFISCATE_RECEIPT} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
 
 /// @notice An expected `(role, grantee)` pair is not held on the authoriser.
 /// Surfaces the exact pair that breaks the role-grant invariant rather than
@@ -366,15 +367,22 @@ library LibAuthoriserInvariants {
         returns (RoleGrant[] memory)
     {
         RoleGrant[] memory grants = expectedEuGrants(adminHolder, minter, additionalCertifier);
-        RoleGrant[] memory ideal = new RoleGrant[](grants.length - 2);
+        uint256 idealCount = 0;
+        for (uint256 grantIndex = 0; grantIndex < grants.length; grantIndex++) {
+            if (!isConfiscate(grants[grantIndex].role)) idealCount++;
+        }
+        RoleGrant[] memory ideal = new RoleGrant[](idealCount);
         uint256 idealIndex = 0;
         for (uint256 grantIndex = 0; grantIndex < grants.length; grantIndex++) {
-            bytes32 role = grants[grantIndex].role;
-            if (role == keccak256("CONFISCATE_SHARES") || role == keccak256("CONFISCATE_RECEIPT")) continue;
+            if (isConfiscate(grants[grantIndex].role)) continue;
             ideal[idealIndex] = grants[grantIndex];
             idealIndex++;
         }
         return ideal;
+    }
+
+    function isConfiscate(bytes32 role) private pure returns (bool) {
+        return role == CONFISCATE_SHARES || role == CONFISCATE_RECEIPT;
     }
 
     /// @notice Assert the Base map (`expectedGrants()`) on the supplied
