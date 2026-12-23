@@ -16,6 +16,7 @@ import {
     ZerogNewToken,
     zerogNewTokens
 } from "./20261208-create-zerog-ant-zerostack.s.sol";
+import {ZEROG_AIO_SLOT} from "./20261223-create-zerog-aio.s.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../src/interface/IAuthorisable.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
@@ -83,22 +84,30 @@ contract CheckZerogEthereumDeployerParity is Script {
     }
 
     /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new
-    /// token's slot below `count` holds that token.
+    /// token's slot below `count` holds that token. On 0G, once tAIO's creation is recorded, the deployers stand one
+    /// token past `count`: tAIO, created on 0G alone right after tZSTK.
     /// @param network The `foundry.toml` rpc alias.
     /// @param chainId The chain id `network` must fork.
     /// @param count The expected token count.
     function assertChainAt(string memory network, uint256 chainId, uint256 count) internal {
         selectNetwork(network);
         if (block.chainid != chainId) revert ParityWrongChain(network, block.chainid);
+        uint256 created = count;
+        if (
+            block.chainid == LibSafeInvariants.ZEROG_CHAIN_ID && count == ZEROG_AIO_SLOT
+                && LibStoxMigrations.applied(LibStoxMigrations.CREATE_ZEROG_AIO) != 0
+        ) {
+            created = count + 1;
+        }
         assertNonce(
             network,
             LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1,
-            VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * count
+            VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * created
         );
         assertNonce(
             network,
             LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1,
-            WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE + count
+            WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE + created
         );
         ZerogNewToken[] memory tokens = zerogNewTokens();
         for (uint256 slot = ZEROG_NEW_TOKENS_FIRST_SLOT; slot < count; slot++) {
