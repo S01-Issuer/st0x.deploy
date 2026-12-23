@@ -25,6 +25,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {PermissiveAuthorizer} from "../src/concrete/PermissiveAuthorizer.sol";
 import {CheckZerogEthereumDeployerParityHarness} from "./CheckZerogEthereumDeployerParityHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
@@ -202,6 +203,20 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         landTheTokensOnZerog();
         createFor(address(0xBEEF), "Outside", "OUT");
         expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 69, 3 + 2 * 70);
+        sCheck.checkZerogCreated();
+    }
+
+    /// @notice tAIO's record over another token in tAIO's slot does not make that token tAIO, which the check refuses.
+    function testRefusesAnotherTokenInTheTaioSlotUnderTheRecord() external {
+        landTheTokensOnZerog();
+        createFor(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG, "Outside", "OUT");
+        LibTestRootLine.write(
+            vm,
+            LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG,
+            LibStoxMigrations.CREATE_ZEROG_AIO,
+            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
+        );
+        expectTokenMismatchOn(LibStoxDeployNetworks.ZEROG, 69);
         sCheck.checkZerogCreated();
     }
 
