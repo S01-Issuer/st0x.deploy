@@ -180,8 +180,14 @@ contract CreateZerogAio is StoxSafeBundleScript, IStoxScript {
         address[4] memory beacons = LibBeaconInvariants.prodBeaconsForChainId(block.chainid);
         address[4] memory impls = LibBeaconInvariants.prodExpectedImplementationsForChainId(block.chainid);
         bytes32[4] memory codehashes = LibBeaconInvariants.prodBeaconCodehashesForChainId(block.chainid);
-        for (uint256 i = 0; i <= LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX; i++) {
-            LibBeaconInvariants.assertBeaconInvariants(beacons[i], timelock(), impls[i], codehashes[i]);
+        for (
+            uint256 beaconIndex = 0;
+            beaconIndex <= LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX;
+            beaconIndex++
+        ) {
+            LibBeaconInvariants.assertBeaconInvariants(
+                beacons[beaconIndex], timelock(), impls[beaconIndex], codehashes[beaconIndex]
+            );
         }
     }
 
