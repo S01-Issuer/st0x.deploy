@@ -197,6 +197,14 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBeforeCreation();
     }
 
+    /// @notice A creation in tAIO's slot without tAIO's record moves 0G past tZSTK, which the check refuses.
+    function testRefusesAZerogCreationInTheTaioSlotWithoutTheRecord() external {
+        landTheTokensOnZerog();
+        createFor(address(0xBEEF), "Outside", "OUT");
+        expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 69, 3 + 2 * 70);
+        sCheck.checkZerogCreated();
+    }
+
     /// @notice After Ethereum also creates tANT and tZSTK, both chains stand at 69.
     function testInStepAfterBothCreate() external {
         landTheTokensOnZerog();
