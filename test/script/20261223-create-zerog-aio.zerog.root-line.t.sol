@@ -7,6 +7,7 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Initializable} from "@openzeppelin-contracts-upgradeable-5.7.0/proxy/utils/Initializable.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
@@ -516,6 +517,47 @@ contract CreateZerogAioZerogRootLineTest is ZerogRootLineScriptTest {
         createAsOutsider("Later");
         vm.expectRevert(abi.encodeWithSelector(ZerogNewTokensSlotsTaken.selector, uint256(71)));
         sScript.callAssertPostState();
+    }
+
+    /// @notice After the hand-off, the Safe schedules an owner call on tAIO's vault through the timelock: it cannot
+    /// execute inside the delay, executes after it, and moves the vault to the next owner.
+    function testTimelockCanTransferTheVaultOnward() external {
+        executeBundle();
+        address aioVault = vault();
+        address nextOwner = makeAddr("aio-next-owner");
+        TimelockController controller = TimelockController(payable(zerogTimelock()));
+        bytes memory data = abi.encodeCall(Ownable.transferOwnership, (nextOwner));
+        bytes32 salt = keccak256("aio-next-owner");
+        uint256 delay = controller.getMinDelay();
+        assertEq(delay, LibTimelockInvariants.TIMELOCK_MIN_DELAY, "timelock delay");
+        bytes32 operation = controller.hashOperation(aioVault, 0, data, bytes32(0), salt);
+        uint256 scheduledAt = block.timestamp;
+        LibSafeFork.simulateNPlus1(
+            vm,
+            zerogSafe(),
+            address(controller),
+            abi.encodeCall(TimelockController.schedule, (aioVault, 0, data, bytes32(0), salt, delay))
+        );
+        assertTrue(controller.isOperationPending(operation), "scheduled");
+        assertFalse(controller.isOperationReady(operation), "not ready inside the delay");
+
+        vm.warp(scheduledAt + delay - 1);
+        vm.prank(address(zerogSafe()));
+        vm.expectPartialRevert(TimelockController.TimelockUnexpectedOperationState.selector);
+        controller.execute(aioVault, 0, data, bytes32(0), salt);
+        assertEq(Ownable(aioVault).owner(), zerogTimelock(), "still the timelock's inside the delay");
+
+        vm.warp(scheduledAt + delay);
+        LibSafeFork.simulateNPlus1(
+            vm,
+            zerogSafe(),
+            address(controller),
+            abi.encodeCall(TimelockController.execute, (aioVault, 0, data, bytes32(0), salt))
+        );
+        assertTrue(controller.isOperationDone(operation), "executed");
+        assertEq(Ownable(aioVault).owner(), nextOwner, "next owner");
+        assertEq(address(IAuthorisable(aioVault).authorizer()), aioVault, "still its own authoriser");
+        assertEq(IERC20(aioVault).totalSupply(), 0, "still unminted");
     }
 
     function testArtifactNamesTheBundleForItsSigners() external {
