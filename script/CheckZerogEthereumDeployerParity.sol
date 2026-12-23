@@ -16,7 +16,7 @@ import {
     ZerogNewToken,
     zerogNewTokens
 } from "./20261208-create-zerog-ant-zerostack.s.sol";
-import {ZEROG_AIO_SLOT} from "./20261223-create-zerog-aio.s.sol";
+import {ZEROG_AIO_SLOT, zerogAioToken} from "./20261223-create-zerog-aio.s.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";
 import {IAuthorisable} from "../src/interface/IAuthorisable.sol";
 import {LibAuthoriserInvariants} from "../src/lib/LibAuthoriserInvariants.sol";
@@ -85,7 +85,8 @@ contract CheckZerogEthereumDeployerParity is Script {
 
     /// @notice Reverts unless `network` forks chain `chainId`, its deployers stand at `count` tokens, and each new
     /// token's slot below `count` holds that token. On 0G, once tAIO's creation is recorded, the deployers stand one
-    /// token past `count`: tAIO, created on 0G alone right after tZSTK.
+    /// token past `count`, and that slot holds a vault with tAIO's name and symbol: tAIO, created on 0G alone right
+    /// after tZSTK.
     /// @param network The `foundry.toml` rpc alias.
     /// @param chainId The chain id `network` must fork.
     /// @param count The expected token count.
@@ -109,6 +110,19 @@ contract CheckZerogEthereumDeployerParity is Script {
             LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_SET_DEPLOYER_0_1_1,
             WRAPPER_DEPLOYER_0_1_1_FIRST_NONCE + created
         );
+        if (created != count) {
+            address aioVault = vm.computeCreateAddress(
+                LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1,
+                VAULT_DEPLOYER_0_1_1_FIRST_NONCE + 2 * ZEROG_AIO_SLOT + 1
+            );
+            ZerogNewToken memory aio = zerogAioToken();
+            if (
+                keccak256(bytes(IERC20Metadata(aioVault).symbol())) != keccak256(bytes(aio.symbol))
+                    || keccak256(bytes(IERC20Metadata(aioVault).name())) != keccak256(bytes(aio.name))
+            ) {
+                revert ParityTokenMismatch(network, ZEROG_AIO_SLOT, aioVault);
+            }
+        }
         ZerogNewToken[] memory tokens = zerogNewTokens();
         for (uint256 slot = ZEROG_NEW_TOKENS_FIRST_SLOT; slot < count; slot++) {
             address vault = vm.computeCreateAddress(
@@ -119,7 +133,7 @@ contract CheckZerogEthereumDeployerParity is Script {
                 revert ParityTokenMismatch(network, slot, vault);
             }
         }
-        console2.log(network, "0.1.1 deployers at token count", count);
+        console2.log(network, "0.1.1 deployers at token count", created);
     }
 
     /// @notice Whether `vault` has `expected`'s name and symbol, the active chain's timelock or token-owner Safe owns
