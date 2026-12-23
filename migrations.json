@@ -365,27 +365,27 @@
       "chains": {
         "1": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         },
         "16661": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         },
         "4663": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         },
         "56": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         },
         "8453": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         },
         "999": {
           "executedAt": 0,
-          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+          "onto": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd"
         }
       },
       "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
@@ -630,6 +630,36 @@
       },
       "id": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990",
       "script": "script/20261208-create-zerog-ant-zerostack.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
+        }
+      },
+      "id": "0x3547d9e10e414b7e85de609e4cb90e6734d915193f8e8b4c5355410e6966c8cd",
+      "script": "script/20261223-create-zerog-aio.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",

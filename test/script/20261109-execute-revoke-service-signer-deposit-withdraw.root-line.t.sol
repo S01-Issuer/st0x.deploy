@@ -49,10 +49,7 @@ contract ExecuteRevokeServiceSignerDepositWithdrawRootLineTest is
 
     function landOnto() internal override {
         LibTestRootLine.write(
-            vm,
-            safeAddress(),
-            LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
+            vm, safeAddress(), LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER, LibStoxMigrations.CREATE_ZEROG_AIO
         );
     }
 

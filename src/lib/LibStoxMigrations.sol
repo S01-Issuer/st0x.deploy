@@ -187,6 +187,10 @@ library LibStoxMigrations {
     bytes32 internal constant CREATE_ZEROG_ANT_ZEROSTACK =
         keccak256("script/20261208-create-zerog-ant-zerostack.s.sol");
 
+    /// @notice `script/20261223-create-zerog-aio.s.sol`: on 0G, tAIO, its own authoriser, which refuses every
+    /// permission, so nothing can be minted until the timelock sets another; the record alone elsewhere.
+    bytes32 internal constant CREATE_ZEROG_AIO = keccak256("script/20261223-create-zerog-aio.s.sol");
+
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.
     /// @return The networks, in manifest order.

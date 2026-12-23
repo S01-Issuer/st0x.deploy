@@ -23,13 +23,14 @@ import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orch
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {createZerogAioDeclaration} from "../../script/20261223-create-zerog-aio.s.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibTimelockRoleRevoke} from "../../src/lib/LibTimelockRoleRevoke.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 
 /// @title ScheduleRevokeServiceSignerDepositWithdrawRootLineTest
-/// @notice The revoke schedule on Base, from the line at the 0G tANT and tZSTK
+/// @notice The revoke schedule on Base, from the line at the 0G tAIO
 /// creation's record.
 contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     RevokeServiceSignerDepositWithdrawFixture,
@@ -44,7 +45,7 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
     }
 
     function declaredOnto() internal pure override returns (bytes32) {
-        return LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK;
+        return LibStoxMigrations.CREATE_ZEROG_AIO;
     }
 
     function landBeforeOnto() internal override {
@@ -53,10 +54,11 @@ contract ScheduleRevokeServiceSignerDepositWithdrawRootLineTest is
         writeRecord(bindOrchestratorConfigDeclaration());
         writeRecord(bindAuthoriserInitialAdminDeclaration());
         writeRecord(fillZerogTokenSlotsDeclaration());
+        writeRecord(createZerogAntZerostackDeclaration());
     }
 
     function landOnto() internal override {
-        writeRecord(createZerogAntZerostackDeclaration());
+        writeRecord(createZerogAioDeclaration());
     }
 
     /// @dev Past the delay the post-state refuses the ready operation before the record.
