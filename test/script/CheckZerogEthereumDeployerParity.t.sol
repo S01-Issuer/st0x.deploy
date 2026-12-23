@@ -185,6 +185,18 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         sCheck.checkBeforeCreation();
     }
 
+    /// @notice tAIO, created on 0G alone after tANT and tZSTK, leaves Ethereum's next two creations theirs.
+    function testInStepAfterZerogAlsoCreatesTaio() external {
+        vm.selectFork(sZerogFork);
+        landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_AIO);
+        sCheck.checkZerogCreated();
+        createOnEthereum("Anthropic, PBC ST0x", "tANT");
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        sCheck.checkBothCreated();
+        expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 67, 3 + 2 * 70);
+        sCheck.checkBeforeCreation();
+    }
+
     /// @notice After Ethereum also creates tANT and tZSTK, both chains stand at 69.
     function testInStepAfterBothCreate() external {
         landTheTokensOnZerog();
