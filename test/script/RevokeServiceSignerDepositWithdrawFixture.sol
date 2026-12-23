@@ -22,6 +22,7 @@ import {bindOrchestratorConfigDeclaration} from "../../script/20261113-bind-orch
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {createZerogAioDeclaration} from "../../script/20261223-create-zerog-aio.s.sol";
 import {
     ScheduleRevokeServiceSignerDepositWithdrawHarness
 } from "./ScheduleRevokeServiceSignerDepositWithdrawHarness.sol";
@@ -112,14 +113,15 @@ abstract contract RevokeServiceSignerDepositWithdrawFixture is Test {
 
     /// @notice Lands the root line up to the revoke schedule's onto: the line
     /// to the orchestrator config bind's onto, then the records of the two
-    /// binds, the 0G token slot fill and the 0G tANT and tZSTK creation,
-    /// written by the Safe.
+    /// binds, the 0G token slot fill, the 0G tANT and tZSTK creation and
+    /// the 0G tAIO creation, written by the Safe.
     function advanceRootLineToRevokeSchedule() internal {
         advanceRootLineToOrchestratorConfigOnto();
         writeRecord(bindOrchestratorConfigDeclaration());
         writeRecord(bindAuthoriserInitialAdminDeclaration());
         writeRecord(fillZerogTokenSlotsDeclaration());
         writeRecord(createZerogAntZerostackDeclaration());
+        writeRecord(createZerogAioDeclaration());
         assertEq(LibStoxMigrations.head(), scheduleRevokeServiceSignerDeclaration().onto, "line at the revoke onto");
     }
 
