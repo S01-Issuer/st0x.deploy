@@ -46,7 +46,6 @@ export function receiptVaultBeacon(network: string): Address | null {
 }
 
 /**
-/**
  * Index a vault st0x built through a clone factory over the chain's
  * receipt-vault beacon, recording the factory. Every clone factory is shared by
  * every rain consumer and open to any caller, so a proxy over any other beacon,
