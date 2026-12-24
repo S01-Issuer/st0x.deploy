@@ -134,6 +134,22 @@ export function receiptVaultDeploymentLog(
   ]);
 }
 
+/** `Deployment(address,address,address)` from the unified deployer. */
+export function unifiedDeploymentLog(
+  deployer: Address,
+  sender: Address,
+  asset: Address,
+  wrapper: Address,
+  blockNumber: i32,
+  logIndex: i32,
+): ethereum.Event {
+  return mockLog(deployer, blockNumber, logIndex, [
+    new ethereum.EventParam("sender", ethereum.Value.fromAddress(sender)),
+    new ethereum.EventParam("asset", ethereum.Value.fromAddress(asset)),
+    new ethereum.EventParam("wrapper", ethereum.Value.fromAddress(wrapper)),
+  ]);
+}
+
 /** `Deployment(address,address,address)` from the orchestrator deployer. */
 export function orchestratorDeploymentLog(
   deployer: Address,

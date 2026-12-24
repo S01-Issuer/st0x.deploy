@@ -14,6 +14,7 @@ import {
   handleCloneFactoryV5NewBeaconProxy,
   handleCloneFactoryV6NewRegistryBeaconProxy,
 } from "../src/clonefactory";
+import { DEPLOY_KEY, EARLY_BASE_TOKEN_KEY } from "../src/lib/deploysender";
 import {
   newBeaconProxyLog,
   newRegistryBeaconProxyLog,
@@ -36,7 +37,7 @@ const DEPLOYER_0_1_1 = "0xd64246e6b25f745f005e6233e050c9b879e660dc";
 /** What the mocked 0.1.1 deployer getter answers. */
 const BEACON_0_1_1 = "0x0000000000000000000000000000000000000b11";
 const OTHER_BEACON = "0x0000000000000000000000000000000000000bad";
-const SENDER = "0x00000000000000000000000000000000000000ca";
+const OUTSIDE_SENDER = "0x00000000000000000000000000000000000000ca";
 
 function mockDeployerBeacon(beacon: string): void {
   createMockedFunction(
@@ -54,7 +55,8 @@ function mockDeployerReverts(): void {
   ).reverts();
 }
 
-function newProxy(
+function newProxyFrom(
+  sender: string,
   network: string,
   beacon: string,
   proxy: string,
@@ -66,7 +68,7 @@ function newProxy(
     changetype<NewRegistryBeaconProxy>(
       newRegistryBeaconProxyLog(
         Address.fromString(FACTORY),
-        Address.fromString(SENDER),
+        Address.fromString(sender),
         Address.fromString(beacon),
         Address.fromString(proxy),
         blockNumber,
@@ -76,7 +78,8 @@ function newProxy(
   );
 }
 
-function newProxyV5(
+function newProxyV5From(
+  sender: string,
   network: string,
   beacon: string,
   proxy: string,
@@ -88,7 +91,7 @@ function newProxyV5(
     changetype<NewBeaconProxy>(
       newBeaconProxyLog(
         Address.fromString(FACTORY_V5),
-        Address.fromString(SENDER),
+        Address.fromString(sender),
         Address.fromString(beacon),
         Address.fromString(proxy),
         blockNumber,
@@ -96,6 +99,26 @@ function newProxyV5(
       ),
     ),
   );
+}
+
+function newProxy(
+  network: string,
+  beacon: string,
+  proxy: string,
+  blockNumber: i32,
+  logIndex: i32,
+): void {
+  newProxyFrom(DEPLOY_KEY, network, beacon, proxy, blockNumber, logIndex);
+}
+
+function newProxyV5(
+  network: string,
+  beacon: string,
+  proxy: string,
+  blockNumber: i32,
+  logIndex: i32,
+): void {
+  newProxyV5From(DEPLOY_KEY, network, beacon, proxy, blockNumber, logIndex);
 }
 
 function assertSkipped(proxy: string): void {
@@ -125,6 +148,56 @@ describe("Clone factory vault discovery", () => {
   afterEach(() => {
     clearStore();
     dataSourceMock.resetValues();
+  });
+
+  test("skips a proxy an outside sender made over Base's beacon", () => {
+    newProxyFrom(
+      OUTSIDE_SENDER,
+      "base",
+      BASE_BEACON,
+      "0x00000000000000000000000000000000000006f1",
+      10,
+      0,
+    );
+    assertSkipped("0x00000000000000000000000000000000000006f1");
+  });
+
+  test("V5: skips a proxy an outside sender made over Base's beacon", () => {
+    newProxyV5From(
+      OUTSIDE_SENDER,
+      "base",
+      BASE_BEACON,
+      "0x00000000000000000000000000000000000006f2",
+      10,
+      0,
+    );
+    assertSkipped("0x00000000000000000000000000000000000006f2");
+  });
+
+  test("skips a proxy an outside sender made over the deployer's beacon on a 0.1.1 chain", () => {
+    mockDeployerBeacon(BEACON_0_1_1);
+    newProxyFrom(
+      OUTSIDE_SENDER,
+      "mainnet",
+      BEACON_0_1_1,
+      "0x00000000000000000000000000000000000006f3",
+      10,
+      0,
+    );
+    assertSkipped("0x00000000000000000000000000000000000006f3");
+  });
+
+  test("V5: skips a proxy an outside sender made over the deployer's beacon on a 0.1.1 chain", () => {
+    mockDeployerBeacon(BEACON_0_1_1);
+    newProxyV5From(
+      OUTSIDE_SENDER,
+      "mainnet",
+      BEACON_0_1_1,
+      "0x00000000000000000000000000000000000006f4",
+      10,
+      0,
+    );
+    assertSkipped("0x00000000000000000000000000000000000006f4");
   });
 
   test("skips a proxy over another beacon on base", () => {
@@ -342,5 +415,33 @@ describe("Clone factory vault discovery", () => {
     newProxy("base", BASE_BEACON, proxy, 40, 0);
     newProxy("base", BASE_BEACON, proxy, 41, 1);
     assertMatched(proxy, "40");
+  });
+
+  test("matches a proxy the early Base token key made over Base's beacon", () => {
+    newProxyFrom(
+      EARLY_BASE_TOKEN_KEY,
+      "base",
+      BASE_BEACON,
+      "0x00000000000000000000000000000000000007a1",
+      60,
+      0,
+    );
+    assertMatched("0x00000000000000000000000000000000000007a1", "60");
+  });
+
+  test("V5: matches a proxy the early Base token key made over Base's beacon", () => {
+    newProxyV5From(
+      EARLY_BASE_TOKEN_KEY,
+      "base",
+      BASE_BEACON,
+      "0x00000000000000000000000000000000000007a2",
+      61,
+      0,
+    );
+    assertMatchedBy(
+      FACTORY_V5,
+      "0x00000000000000000000000000000000000007a2",
+      "61",
+    );
   });
 });

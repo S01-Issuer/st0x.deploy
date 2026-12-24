@@ -16,6 +16,7 @@ import {
 } from "../generated/templates/VaultBeacon/UpgradeableBeacon";
 import { handleReceiptVaultDeployment } from "../src/receiptvaultdeployer";
 import { handleOrchestratorDeployment } from "../src/orchestratordeployer";
+import { DEPLOY_KEY, EARLY_BASE_TOKEN_KEY } from "../src/lib/deploysender";
 import {
   handleVaultBeaconOwnershipTransferred,
   handleVaultBeaconUpgraded,
@@ -49,7 +50,15 @@ const RECEIPT_BEACON = "0x0000000000000000000000000000000000000f02";
 const BEACON_OWNER = "0x00000000000000000000000000000000000000a1";
 const VAULT_IMPLEMENTATION = "0x0000000000000000000000000000000000000e01";
 const RECEIPT_IMPLEMENTATION = "0x0000000000000000000000000000000000000e02";
-const SENDER = "0x00000000000000000000000000000000000000ca";
+const OUTSIDE_SENDER = "0x00000000000000000000000000000000000000ca";
+const UNIFIED_DEPLOYER_BASE = "0x821a71a313bdddc94192cf0b5f6f5bc31ac75853";
+const UNIFIED_DEPLOYER_0_1_1 = "0x81d0ecd58346bf2d484e7774f55eabc1aa3f4bcc";
+const OUTSIDE_VAULT = "0x00000000000000000000000000000000000000dd";
+const UNIFIED_VAULT = "0x00000000000000000000000000000000000000de";
+const OTHER_UNIFIED_VAULT = "0x00000000000000000000000000000000000000df";
+const EARLY_KEY_VAULT = "0x00000000000000000000000000000000000000d0";
+const OUTSIDE_ORCHESTRATOR = "0x00000000000000000000000000000000000000c1";
+const EARLY_KEY_ORCHESTRATOR = "0x00000000000000000000000000000000000000c2";
 const OWNER = "0x00000000000000000000000000000000000000a2";
 const LOGGED_BEACON_OWNER = "0x00000000000000000000000000000000000000a3";
 const LOGGED_IMPLEMENTATION = "0x0000000000000000000000000000000000000e03";
@@ -146,12 +155,17 @@ function mockBothBeacons(): void {
   mockBeaconState(RECEIPT_BEACON, BEACON_OWNER, RECEIPT_IMPLEMENTATION);
 }
 
-function deployVault(vault: string, blockNumber: i32, logIndex: i32): void {
+function deployVaultFrom(
+  sender: string,
+  vault: string,
+  blockNumber: i32,
+  logIndex: i32,
+): void {
   handleReceiptVaultDeployment(
     changetype<Deployment>(
       receiptVaultDeploymentLog(
         Address.fromString(RECEIPT_VAULT_DEPLOYER),
-        Address.fromString(SENDER),
+        Address.fromString(sender),
         Address.fromString(vault),
         Address.fromString(RECEIPT),
         blockNumber,
@@ -161,8 +175,86 @@ function deployVault(vault: string, blockNumber: i32, logIndex: i32): void {
   );
 }
 
+function deployVault(vault: string, blockNumber: i32, logIndex: i32): void {
+  deployVaultFrom(DEPLOY_KEY, vault, blockNumber, logIndex);
+}
+
+function deployOrchestratorFrom(sender: string, orchestrator: string): void {
+  handleOrchestratorDeployment(
+    changetype<OrchestratorDeployment>(
+      orchestratorDeploymentLog(
+        Address.fromString(ORCHESTRATOR_DEPLOYER),
+        Address.fromString(sender),
+        Address.fromString(orchestrator),
+        Address.fromString(OWNER),
+        3000,
+        0,
+      ),
+    ),
+  );
+}
+
+function assertOnlyBothBeaconsIndexed(blockNumber: string): void {
+  assert.entityCount("Contract", 2);
+  assert.dataSourceCount("VaultBeacon", 2);
+  assert.dataSourceExists("VaultBeacon", VAULT_BEACON);
+  assert.dataSourceExists("VaultBeacon", RECEIPT_BEACON);
+  assert.fieldEquals("Contract", VAULT_BEACON, "kind", "BEACON");
+  assert.fieldEquals(
+    "Contract",
+    VAULT_BEACON,
+    "firstIndexedBlock",
+    blockNumber,
+  );
+  assert.fieldEquals("Contract", VAULT_BEACON, "owner", BEACON_OWNER);
+  assert.fieldEquals(
+    "Contract",
+    VAULT_BEACON,
+    "implementation",
+    VAULT_IMPLEMENTATION,
+  );
+  assert.fieldEquals("Contract", RECEIPT_BEACON, "kind", "BEACON");
+  assert.fieldEquals(
+    "Contract",
+    RECEIPT_BEACON,
+    "firstIndexedBlock",
+    blockNumber,
+  );
+  assert.fieldEquals("Contract", RECEIPT_BEACON, "owner", BEACON_OWNER);
+  assert.fieldEquals(
+    "Contract",
+    RECEIPT_BEACON,
+    "implementation",
+    RECEIPT_IMPLEMENTATION,
+  );
+}
+
 describe("Receipt vault discovery", () => {
   afterEach(clearStore);
+
+  test("an outside sender's deployment indexes both beacons and no vault", () => {
+    mockCamelCaseGetters();
+    mockBothBeacons();
+
+    deployVaultFrom(OUTSIDE_SENDER, OUTSIDE_VAULT, 900, 5);
+
+    assert.dataSourceCount("ReceiptVault", 0);
+    assert.notInStore("Contract", OUTSIDE_VAULT);
+    assertOnlyBothBeaconsIndexed("900");
+  });
+
+  test("a deployment the unified deployer sent indexes both beacons and no vault", () => {
+    mockCamelCaseGetters();
+    mockBothBeacons();
+
+    deployVaultFrom(UNIFIED_DEPLOYER_BASE, UNIFIED_VAULT, 900, 5);
+    deployVaultFrom(UNIFIED_DEPLOYER_0_1_1, OTHER_UNIFIED_VAULT, 950, 1);
+
+    assert.dataSourceCount("ReceiptVault", 0);
+    assert.notInStore("Contract", UNIFIED_VAULT);
+    assert.notInStore("Contract", OTHER_UNIFIED_VAULT);
+    assertOnlyBothBeaconsIndexed("900");
+  });
 
   test("a deployment creates the vault data source and both beacons", () => {
     mockCamelCaseGetters();
@@ -317,17 +409,36 @@ describe("Receipt vault discovery", () => {
     );
     assert.fieldEquals("Contract", VAULT_BEACON, "ownerFromLog", "false");
   });
+
+  test("the early Base token key's deployment indexes the vault", () => {
+    mockNoGetters();
+
+    deployVaultFrom(EARLY_BASE_TOKEN_KEY, EARLY_KEY_VAULT, 1000, 5);
+
+    assert.dataSourceCount("ReceiptVault", 3);
+    assert.dataSourceExists("ReceiptVault", EARLY_KEY_VAULT);
+    assert.entityCount("Contract", 1);
+    assert.fieldEquals("Contract", EARLY_KEY_VAULT, "kind", "RECEIPT_VAULT");
+  });
 });
 
 describe("Orchestrator discovery", () => {
   afterEach(clearStore);
+
+  test("an outside sender's deployment is not indexed", () => {
+    deployOrchestratorFrom(OUTSIDE_SENDER, OUTSIDE_ORCHESTRATOR);
+
+    assert.dataSourceCount("Orchestrator", 0);
+    assert.notInStore("Contract", OUTSIDE_ORCHESTRATOR);
+    assert.entityCount("Contract", 0);
+  });
 
   test("a deployment creates the data source and seeds no roles", () => {
     handleOrchestratorDeployment(
       changetype<OrchestratorDeployment>(
         orchestratorDeploymentLog(
           Address.fromString(ORCHESTRATOR_DEPLOYER),
-          Address.fromString(SENDER),
+          Address.fromString(DEPLOY_KEY),
           Address.fromString(ORCHESTRATOR),
           Address.fromString(OWNER),
           3000,
@@ -355,7 +466,7 @@ describe("Orchestrator discovery", () => {
       changetype<OrchestratorDeployment>(
         orchestratorDeploymentLog(
           Address.fromString(ORCHESTRATOR_DEPLOYER),
-          Address.fromString(SENDER),
+          Address.fromString(DEPLOY_KEY),
           Address.fromString(ORCHESTRATOR),
           Address.fromString(OWNER),
           3000,
@@ -367,7 +478,7 @@ describe("Orchestrator discovery", () => {
       changetype<OrchestratorDeployment>(
         orchestratorDeploymentLog(
           Address.fromString(ORCHESTRATOR_DEPLOYER),
-          Address.fromString(SENDER),
+          Address.fromString(DEPLOY_KEY),
           Address.fromString(ORCHESTRATOR),
           Address.fromString(OWNER),
           3000,
@@ -378,6 +489,20 @@ describe("Orchestrator discovery", () => {
 
     assert.dataSourceCount("Orchestrator", 1);
     assert.entityCount("Contract", 1);
+  });
+
+  test("the early Base token key's deployment is indexed", () => {
+    deployOrchestratorFrom(EARLY_BASE_TOKEN_KEY, EARLY_KEY_ORCHESTRATOR);
+
+    assert.dataSourceCount("Orchestrator", 2);
+    assert.dataSourceExists("Orchestrator", EARLY_KEY_ORCHESTRATOR);
+    assert.entityCount("Contract", 1);
+    assert.fieldEquals(
+      "Contract",
+      EARLY_KEY_ORCHESTRATOR,
+      "kind",
+      "ORCHESTRATOR",
+    );
   });
 });
 

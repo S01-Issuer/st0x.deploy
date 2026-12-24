@@ -46,7 +46,7 @@ contract BuildSubgraphNetworksTest is Test {
             if (nets[i].chainId == LibSafeInvariants.ZEROG_CHAIN_ID) expected = "0g";
             assertEq(build.graphNetwork(nets[i]), expected, nets[i].name);
         }
-        assertEq(vm.parseJsonKeys(committed(), ".0g").length, 16, "0g in the committed networks");
+        assertEq(vm.parseJsonKeys(committed(), ".0g").length, 17, "0g in the committed networks");
     }
 
     function testNetworksAreTheDeploymentNetworksByGraphId() external {
@@ -54,7 +54,7 @@ contract BuildSubgraphNetworksTest is Test {
         SupportedNetwork[] memory nets = networks();
         assertEq(vm.parseJsonKeys(json, ".").length, nets.length);
         for (uint256 i = 0; i < nets.length; i++) {
-            assertEq(vm.parseJsonKeys(json, string.concat(".", build.graphNetwork(nets[i]))).length, 16);
+            assertEq(vm.parseJsonKeys(json, string.concat(".", build.graphNetwork(nets[i]))).length, 17);
         }
     }
 
@@ -113,6 +113,20 @@ contract BuildSubgraphNetworksTest is Test {
             );
             assertEq(
                 at(json, others[i], "WrappedTokenVaultBeacon"), LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_BEACON_0_1_1
+            );
+        }
+    }
+
+    function testUnifiedDeployerIsV1OnBaseAndThe011DeployElsewhere() external {
+        string memory json = build.render(committed());
+        assertEq(at(json, "base", "UnifiedDeployer"), LibProdDeployV1.STOX_UNIFIED_DEPLOYER);
+        SupportedNetwork[] memory nets = networks();
+        for (uint256 i = 0; i < nets.length; i++) {
+            if (nets[i].chainId == LibSafeInvariants.BASE_CHAIN_ID) continue;
+            assertEq(
+                at(json, build.graphNetwork(nets[i]), "UnifiedDeployer"),
+                LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
+                nets[i].name
             );
         }
     }
