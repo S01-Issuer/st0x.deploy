@@ -7,6 +7,7 @@ import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {RoleGrant} from "./RoleGrant.sol";
+import {CONFISCATE_SHARES, CONFISCATE_RECEIPT} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
 
 /// @notice An expected `(role, grantee)` pair is not held on the authoriser.
 /// Surfaces the exact pair that breaks the role-grant invariant rather than
@@ -352,6 +353,36 @@ library LibAuthoriserInvariants {
         // the minter's alone.
         grants[14] = RoleGrant(keccak256("CERTIFY"), additionalCertifier);
         return grants;
+    }
+
+    /// @notice `expectedEuGrants` without `CONFISCATE_SHARES` and `CONFISCATE_RECEIPT`: the ideal EU map, where no
+    /// one holds either and their `_ADMIN` roles stay on the admin holder to appoint a confiscator.
+    /// @param adminHolder The holder of the seven `_ADMIN` roles.
+    /// @param minter The region's wallet.
+    /// @param additionalCertifier A second `CERTIFY` holder alongside the region's wallet.
+    /// @return The `(role, grantee)` pairs.
+    function idealEuGrants(address adminHolder, address minter, address additionalCertifier)
+        internal
+        pure
+        returns (RoleGrant[] memory)
+    {
+        RoleGrant[] memory grants = expectedEuGrants(adminHolder, minter, additionalCertifier);
+        uint256 idealCount = 0;
+        for (uint256 grantIndex = 0; grantIndex < grants.length; grantIndex++) {
+            if (!isConfiscate(grants[grantIndex].role)) idealCount++;
+        }
+        RoleGrant[] memory ideal = new RoleGrant[](idealCount);
+        uint256 idealIndex = 0;
+        for (uint256 grantIndex = 0; grantIndex < grants.length; grantIndex++) {
+            if (isConfiscate(grants[grantIndex].role)) continue;
+            ideal[idealIndex] = grants[grantIndex];
+            idealIndex++;
+        }
+        return ideal;
+    }
+
+    function isConfiscate(bytes32 role) private pure returns (bool) {
+        return role == CONFISCATE_SHARES || role == CONFISCATE_RECEIPT;
     }
 
     /// @notice Assert the Base map (`expectedGrants()`) on the supplied

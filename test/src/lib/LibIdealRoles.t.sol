@@ -13,6 +13,8 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {RoleGrant} from "../../../src/lib/RoleGrant.sol";
+import {CERTIFY, DEPOSIT, WITHDRAW} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../../../src/lib/LibCorporateAction.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 
 contract LibIdealRolesTest is Test {
@@ -50,8 +52,12 @@ contract LibIdealRolesTest is Test {
             assertEq(roles.target, LibAuthoriserInvariants.euAuthoriserForChainId(nets[c].chainId));
 
             pushEach(adminRoles(), timelock);
-            pushEach(operationalRoles(), minter);
-            push("CERTIFY", signer);
+            want.push(RoleGrant(DEPOSIT, minter));
+            want.push(RoleGrant(WITHDRAW, minter));
+            want.push(RoleGrant(CERTIFY, minter));
+            want.push(RoleGrant(SCHEDULE_CORPORATE_ACTION, minter));
+            want.push(RoleGrant(CANCEL_CORPORATE_ACTION, minter));
+            want.push(RoleGrant(CERTIFY, signer));
             assertWant(roles.expected);
         }
     }
@@ -158,18 +164,6 @@ contract LibIdealRolesTest is Test {
             "CONFISCATE_RECEIPT_ADMIN",
             "SCHEDULE_CORPORATE_ACTION_ADMIN",
             "CANCEL_CORPORATE_ACTION_ADMIN"
-        ];
-    }
-
-    function operationalRoles() internal pure returns (string[7] memory) {
-        return [
-            "DEPOSIT",
-            "WITHDRAW",
-            "CERTIFY",
-            "CONFISCATE_SHARES",
-            "CONFISCATE_RECEIPT",
-            "SCHEDULE_CORPORATE_ACTION",
-            "CANCEL_CORPORATE_ACTION"
         ];
     }
 

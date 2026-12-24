@@ -14,6 +14,14 @@ import {
 } from "../../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
+import {
+    CERTIFY,
+    CONFISCATE_SHARES,
+    CONFISCATE_RECEIPT,
+    DEPOSIT,
+    WITHDRAW
+} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../../../src/lib/LibCorporateAction.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 import {LibAuthoriserInvariantsHarness} from "./LibAuthoriserInvariantsHarness.sol";
 import {LibUsAuthoriserClone} from "../../../src/lib/LibUsAuthoriserClone.sol";
@@ -237,6 +245,26 @@ contract LibAuthoriserInvariantsTest is Test {
         assertBeginsWithAdminGrants(LibAuthoriserInvariants.expectedEuGrants(holder, minter, certifier), holder);
     }
 
+    /// @notice The ideal EU map is every `_ADMIN` on the holder, the minter's operational roles except both confiscate
+    /// roles, and the second certifier: no one holds `CONFISCATE_SHARES` or `CONFISCATE_RECEIPT`.
+    function testIdealEuGrantsAreTheEuMapWithoutConfiscators(address holder, address minter, address certifier)
+        external
+        pure
+    {
+        RoleGrant[] memory ideal = LibAuthoriserInvariants.idealEuGrants(holder, minter, certifier);
+        assertBeginsWithAdminGrants(ideal, holder);
+        bytes32[5] memory minterRoles = [DEPOSIT, WITHDRAW, CERTIFY, SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION];
+        assertEq(ideal.length, LibAuthoriserInvariants.ADMIN_ROLE_COUNT + minterRoles.length + 1, "length");
+        for (uint256 i = 0; i < minterRoles.length; i++) {
+            RoleGrant memory grant = ideal[LibAuthoriserInvariants.ADMIN_ROLE_COUNT + i];
+            assertEq(grant.role, minterRoles[i], "minter role");
+            assertEq(grant.grantee, minter, "minter");
+        }
+        RoleGrant memory last = ideal[ideal.length - 1];
+        assertEq(last.role, CERTIFY, "certifier role");
+        assertEq(last.grantee, certifier, "certifier");
+    }
+
     /// @notice `ORCHESTRATOR_GRANT_INDEX` starts the orchestrator's pairs, and
     /// they end the map.
     function testOrchestratorGrantIndexIsTheOrchestratorsPairs(address safe, address timelock) external pure {
@@ -314,6 +342,13 @@ contract LibAuthoriserInvariantsTest is Test {
         }
     }
 
+    /// @notice The minter holds both confiscate roles on `clone`, as live EU clones do; the ideal state lacks them.
+    function mockMinterConfiscates(address clone) internal {
+        address minter = LibAuthoriserInvariants.GRANTEE_EU_MINTER;
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_SHARES, minter)), abi.encode(true));
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (CONFISCATE_RECEIPT, minter)), abi.encode(true));
+    }
+
     function assertBaseEuGrants(LibAuthoriserInvariantsHarness harness) internal view {
         harness.callAssertExpectedEuGrants(
             LibAuthoriserInvariants.STOX_EU_AUTHORISER_CLONE,
@@ -324,6 +359,7 @@ contract LibAuthoriserInvariantsTest is Test {
 
     function testAssertExpectedEuGrantsRejectsMissingServiceSignerCertify() external {
         LibLocalProdState.authorisers(vm, LibSafeInvariants.BASE_CHAIN_ID);
+        mockMinterConfiscates(LibAuthoriserInvariants.STOX_EU_AUTHORISER_CLONE);
         address clone = LibAuthoriserInvariants.STOX_EU_AUTHORISER_CLONE;
         address signer = LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C;
         LibAuthoriserInvariantsHarness harness = new LibAuthoriserInvariantsHarness();
@@ -375,6 +411,7 @@ contract LibAuthoriserInvariantsTest is Test {
             uint256 snapshot = vm.snapshotState();
             vm.clearMockedCalls();
             LibLocalProdState.authorisers(vm, chainIds[i]);
+            mockMinterConfiscates(LibAuthoriserInvariants.euAuthoriserForChainId(chainIds[i]));
             LibAuthoriserInvariants.assertExpectedEuGrants(
                 LibAuthoriserInvariants.euAuthoriserForChainId(chainIds[i]),
                 LibTimelockInvariants.timelockForChainId(chainIds[i]),

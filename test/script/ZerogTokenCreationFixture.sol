@@ -52,8 +52,8 @@ import {BackfillMigrationRegistryV5Harness} from "./BackfillMigrationRegistryV5H
 /// the released 0.1.1 and 0.1.30 suites through the live Zoltu factory, the token-owner Safe from the live v1.4.1
 /// factory at its pinned address with the policy threshold and the pinned added owner, its timelock, the orchestrator
 /// claimed for it, the beacons repointed and handed to it as rainlang.eth would, the US and EU authoriser clones at
-/// their 0G pins with the role maps `LibIdealRoles` expects, less the US clone's orchestrator pairs, and the timelock as
-/// admin, and a `MigrationRegistry` whose root approves the Safe, with 0G's root line still empty.
+/// their 0G pins holding `expectedGrantsWithoutOrchestrator` and `expectedEuGrants` with the timelock
+/// as admin, and a `MigrationRegistry` whose root approves the Safe, with 0G's root line still empty.
 abstract contract ZerogTokenCreationFixture is Test {
     uint256 internal constant ZEROG_BLOCK = 50746000;
 
