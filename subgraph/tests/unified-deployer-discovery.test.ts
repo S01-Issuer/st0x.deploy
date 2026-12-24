@@ -109,7 +109,12 @@ describe("Unified deployer vault discovery", () => {
 
     assert.entityCount("Contract", 1);
     assert.fieldEquals("Contract", EARLY_KEY_ASSET, "kind", "RECEIPT_VAULT");
-    assert.fieldEquals("Contract", EARLY_KEY_ASSET, "firstIndexedBlock", "1100");
+    assert.fieldEquals(
+      "Contract",
+      EARLY_KEY_ASSET,
+      "firstIndexedBlock",
+      "1100",
+    );
     assert.dataSourceCount("ReceiptVault", 2);
     assert.dataSourceExists("ReceiptVault", EARLY_KEY_ASSET);
   });
