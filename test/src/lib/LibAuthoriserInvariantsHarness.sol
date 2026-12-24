@@ -9,6 +9,10 @@ import {LibAuthoriserInvariants} from "../../../src/lib/LibAuthoriserInvariants.
 /// reverts inline, and `expectRevert` only sees reverts from a lower call depth
 /// than the cheatcode itself.
 contract LibAuthoriserInvariantsHarness {
+    function callAssertEuConfiscationRevoked(uint256 chainId) external view {
+        LibAuthoriserInvariants.assertEuConfiscationRevoked(chainId);
+    }
+
     function callAssertAll() external view {
         LibAuthoriserInvariants.assertAll();
     }

@@ -5,6 +5,7 @@ pragma solidity ^0.8.25;
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
+import {LibTimelockRoleRevoke} from "./LibTimelockRoleRevoke.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {RoleGrant} from "./RoleGrant.sol";
 import {CONFISCATE_SHARES, CONFISCATE_RECEIPT} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
@@ -422,6 +423,21 @@ library LibAuthoriserInvariants {
     /// @param minter The region's wallet.
     function assertExpectedEuGrants(address authoriser, address adminHolder, address minter) internal view {
         assertHeld(authoriser, expectedEuGrants(adminHolder, minter, GRANTEE_SERVICE_3D0C));
+    }
+
+    /// @notice The EU minter holds neither confiscation role and every ideal EU grant remains present.
+    /// @param chainId The chain whose pinned EU clone is checked.
+    function assertEuConfiscationRevoked(uint256 chainId) internal view {
+        assertEuAuthoriserDeployed(chainId);
+        address authoriser = euAuthoriserForChainId(chainId);
+        bytes32[] memory roles = new bytes32[](2);
+        roles[0] = CONFISCATE_SHARES;
+        roles[1] = CONFISCATE_RECEIPT;
+        LibTimelockRoleRevoke.assertRevoked(authoriser, GRANTEE_EU_MINTER, roles);
+        assertHeld(
+            authoriser,
+            idealEuGrants(LibTimelockInvariants.timelockForChainId(chainId), GRANTEE_EU_MINTER, GRANTEE_SERVICE_3D0C)
+        );
     }
 
     /// @notice Full authoriser-side invariant bundle against the current

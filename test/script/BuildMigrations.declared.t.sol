@@ -216,29 +216,17 @@ contract BuildMigrationsDeclaredTest is Test {
         }
     }
 
-    /// @notice The service-signer revoke stays last on the line until it
-    /// executes, as it waits for the dividend bot: no migration is declared
-    /// onto its execution, so a new migration is inserted before the first
-    /// unrecorded migration of the revoke pair, under the CLAUDE.md insert
-    /// rule. `executedAt` stays 0 after the record lands, so this test does
-    /// not expire: once that rule forbids an insert before the revoke's
-    /// execution, the PR that declares the next migration onto it deletes this
-    /// test.
-    function testNothingFollowsTheServiceSignerRevoke() external view {
+    function testEveryChainAppendsEuConfiscationRevocation() external view {
         (string memory json, uint256 rows) = manifest();
+        uint256 schedule = rowOf(json, rows, LibStoxMigrations.SCHEDULE_REVOKE_EU_MINTER_CONFISCATION);
+        uint256 execution = rowOf(json, rows, LibStoxMigrations.EXECUTE_REVOKE_EU_MINTER_CONFISCATION);
         SupportedNetwork[] memory nets = networks();
-        for (uint256 i = 0; i < rows; i++) {
-            for (uint256 n = 0; n < nets.length; n++) {
-                assertNotEq(
-                    ontoOf(json, i, nets[n].chainId),
-                    LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER,
-                    string.concat(
-                        chain(i, nets[n].chainId),
-                        ": insert a new migration before the first unrecorded migration of the service-signer revoke;",
-                        " once the insert rule forbids that, declare onto the revoke and delete this test"
-                    )
-                );
-            }
+        for (uint256 n = 0; n < nets.length; n++) {
+            uint256 chainId = nets[n].chainId;
+            assertEq(ontoOf(json, schedule, chainId), LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+            assertEq(ontoOf(json, execution, chainId), LibStoxMigrations.SCHEDULE_REVOKE_EU_MINTER_CONFISCATION);
+            assertEq(executedAtOf(json, schedule, chainId), 0);
+            assertEq(executedAtOf(json, execution, chainId), 0);
         }
     }
 }

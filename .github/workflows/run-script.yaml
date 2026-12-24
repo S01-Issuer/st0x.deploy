@@ -39,6 +39,8 @@ on:
           - 20261130-bind-authoriser-initial-admin
           - 20261207-fill-zerog-token-slots
           - 20261208-create-zerog-ant-zerostack
+          - 20261224-schedule-revoke-eu-minter-confiscation
+          - 20261224-execute-revoke-eu-minter-confiscation
       network:
         description: 'Network to author against (default: base)'
         required: true
@@ -71,8 +73,7 @@ on:
           # JSON path argument this dispatcher can't supply and runs off-chain
           # on the signer's machine, not in CI.
           - 'run()'
-          # The 0G orchestrator roles cancel recovery:
-          # `20261123-schedule-zerog-orchestrator-roles` on `zerog` only.
+          # Cancel recovery for 0G orchestrator roles on `zerog` and EU minter confiscation on every deploy network.
           - 'reschedule()'
 # Manually dispatches an operational script from `script/` and uploads any
 # JSON it writes to `out/` as a build artifact.
