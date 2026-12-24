@@ -6,11 +6,17 @@ import {
 import { UpgradeableBeacon } from "../generated/ReceiptVaultDeployer/UpgradeableBeacon";
 import { ReceiptVault, VaultBeacon } from "../generated/templates";
 import { ContractKind, createDiscoveredContract } from "./lib/contract";
+import { isStoxDeploySender } from "./lib/deploysender";
 
 /**
  * Index everything one `Deployment` from the beacon-set deployer brings into
  * view. The deployer is the discovery root because listing the vaults by
  * address is not viable — 54 production tokens a chain and growing.
+ *
+ * The vault is indexed only when st0x called the deployer itself. One made
+ * through the unified deployer names that deployer as `sender` here, and is
+ * found from the unified deployer's own event. The beacons are the deployer's,
+ * so they are indexed whoever sent.
  *
  * The vault needs no read. Its `OwnershipTransferred(0 -> initialAdmin)` fires
  * inside `initialize`, earlier in this very transaction, and graph-node
@@ -28,6 +34,7 @@ import { ContractKind, createDiscoveredContract } from "./lib/contract";
  */
 export function handleReceiptVaultDeployment(event: Deployment): void {
   if (
+    isStoxDeploySender(event.params.sender) &&
     createDiscoveredContract(
       event.params.offchainAssetReceiptVault,
       ContractKind.RECEIPT_VAULT,

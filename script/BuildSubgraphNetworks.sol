@@ -27,7 +27,7 @@ import {LibTimelockInvariants} from "../src/lib/LibTimelockInvariants.sol";
 contract BuildSubgraphNetworks is Script {
     string internal constant PATH = "subgraph/networks.json";
 
-    string[16] internal NAMES = [
+    string[17] internal NAMES = [
         "Authorizer",
         "CloneFactoryV5",
         "CloneFactoryV6",
@@ -43,6 +43,7 @@ contract BuildSubgraphNetworks is Script {
         "OrchestratorDeployer",
         "ReceiptVaultDeployer",
         "TokenOwnerSafe",
+        "UnifiedDeployer",
         "WrappedTokenVaultBeacon"
     ];
 
@@ -57,7 +58,7 @@ contract BuildSubgraphNetworks is Script {
         return network.name;
     }
 
-    function addresses(uint256 chainId) public pure returns (address[16] memory) {
+    function addresses(uint256 chainId) public pure returns (address[17] memory) {
         address[4] memory beacons = LibBeaconInvariants.prodPinnedBeaconsForChainId(chainId);
         address receiptVaultDeployer = LibBeaconInvariants.prodBeaconSetDeployerForChainId(chainId);
         return [
@@ -78,6 +79,9 @@ contract BuildSubgraphNetworks is Script {
                 ? LibProdDeployV1.OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER
                 : receiptVaultDeployer,
             LibSafeInvariants.safeForChainId(chainId),
+            receiptVaultDeployer == address(0)
+                ? LibProdDeployV1.STOX_UNIFIED_DEPLOYER
+                : LibProdDeployV4.STOX_UNIFIED_DEPLOYER_0_1_1,
             beacons[2]
         ];
     }
@@ -88,7 +92,7 @@ contract BuildSubgraphNetworks is Script {
         string memory root;
         for (uint256 i = 0; i < networks.length; i++) {
             string memory network = graphNetwork(networks[i]);
-            address[16] memory pins = addresses(networks[i].chainId);
+            address[17] memory pins = addresses(networks[i].chainId);
             string memory sources;
             for (uint256 j = 0; j < NAMES.length; j++) {
                 string memory key = string.concat(network, ".", NAMES[j]);

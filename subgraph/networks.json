@@ -60,6 +60,10 @@
       "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
       "startBlock": 50760244
     },
+    "UnifiedDeployer": {
+      "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
+      "startBlock": 0
+    },
     "WrappedTokenVaultBeacon": {
       "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
       "startBlock": 0
@@ -125,6 +129,10 @@
     "TokenOwnerSafe": {
       "address": "0xe70d821f3462a074e63b42d0AaC6523faAe1d611",
       "startBlock": 32935263
+    },
+    "UnifiedDeployer": {
+      "address": "0x821a71a313bdDDc94192CF0b5F6f5bC31Ac75853",
+      "startBlock": 41197252
     },
     "WrappedTokenVaultBeacon": {
       "address": "0x4c2d2d3Bf1232bf0d3FB7123007A9B8444637bC8",
@@ -192,6 +200,10 @@
       "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
       "startBlock": 121116498
     },
+    "UnifiedDeployer": {
+      "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
+      "startBlock": 121139651
+    },
     "WrappedTokenVaultBeacon": {
       "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
       "startBlock": 121136429
@@ -257,6 +269,10 @@
     "TokenOwnerSafe": {
       "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
       "startBlock": 41251257
+    },
+    "UnifiedDeployer": {
+      "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
+      "startBlock": 41324902
     },
     "WrappedTokenVaultBeacon": {
       "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
@@ -324,6 +340,10 @@
       "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
       "startBlock": 25546317
     },
+    "UnifiedDeployer": {
+      "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
+      "startBlock": 25546009
+    },
     "WrappedTokenVaultBeacon": {
       "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
       "startBlock": 25545935
@@ -389,6 +409,10 @@
     "TokenOwnerSafe": {
       "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
       "startBlock": 59607621
+    },
+    "UnifiedDeployer": {
+      "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
+      "startBlock": 59713819
     },
     "WrappedTokenVaultBeacon": {
       "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",

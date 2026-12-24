@@ -15,11 +15,11 @@ enum ContractKind {
   AUTHORIZER
   "The chain's `TimelockController` — the `AccessControl` that holds `PROPOSER_ROLE` / `EXECUTOR_ROLE` / `CANCELLER_ROLE`."
   GOVERNANCE_TIMELOCK
-  "An `ST0xOrchestrator` beacon proxy — `AccessControl`, discovered from its deployer."
+  "An `ST0xOrchestrator` beacon proxy st0x deployed — `AccessControl`, discovered from its deployer."
   ORCHESTRATOR
   "An `UpgradeableBeacon` — `Ownable`, and the only kind that emits `Upgraded`."
   BEACON
-  "An `OffchainAssetReceiptVault` beacon proxy — `Ownable`, discovered from a beacon-set deployer or from the clone factory's `NewBeaconProxy` over the chain's receipt-vault beacon."
+  "An `OffchainAssetReceiptVault` beacon proxy st0x deployed — `Ownable`, discovered from a beacon-set deployer, the unified deployer, or a clone factory's event over the chain's receipt-vault beacon."
   RECEIPT_VAULT
   "The chain's token-owner `Safe` 1.4.1 proxy — its owners and threshold govern every privileged surface the timelock does not."
   TOKEN_OWNER_SAFE

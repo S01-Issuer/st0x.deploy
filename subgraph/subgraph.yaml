@@ -220,6 +220,26 @@ dataSources:
           handler: handleOrchestratorDeployment
       file: ./src/orchestratordeployer.ts
   - kind: ethereum/contract
+    name: UnifiedDeployer
+    network: robinhood
+    source:
+      abi: StoxUnifiedDeployer
+      address: "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc"
+      startBlock: 59713819
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+      abis:
+        - name: StoxUnifiedDeployer
+          file: ./abis/StoxUnifiedDeployer.json
+      eventHandlers:
+        - event: Deployment(address,address,address)
+          handler: handleUnifiedDeployment
+      file: ./src/unifieddeployer.ts
+  - kind: ethereum/contract
     name: ConfigRegistry
     network: robinhood
     source:

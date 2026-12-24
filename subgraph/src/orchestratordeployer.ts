@@ -1,12 +1,12 @@
 import { Deployment } from "../generated/OrchestratorDeployer/ST0xOrchestratorBeaconSetDeployer";
 import { Orchestrator } from "../generated/templates";
 import { ContractKind, createDiscoveredContract } from "./lib/contract";
+import { isStoxDeploySender } from "./lib/deploysender";
 
 /**
- * Index an orchestrator the moment its deployer announces it. `deploy` is
- * permissionless, so this picks up lookalikes alongside the production
- * orchestrator; telling them apart by `DEFAULT_ADMIN_ROLE` holder is exactly
- * what indexing them is for.
+ * Index an orchestrator st0x deployed, the moment its deployer announces it.
+ * `deploy` is permissionless, so any other sender's orchestrator is a
+ * lookalike and is left out.
  *
  * Nothing is seeded from the event's `owner` param. The orchestrator's
  * `RoleGranted(DEFAULT_ADMIN_ROLE, owner)` is emitted from `initialize` in this
@@ -16,6 +16,9 @@ import { ContractKind, createDiscoveredContract } from "./lib/contract";
  * row for a log that was already indexed.
  */
 export function handleOrchestratorDeployment(event: Deployment): void {
+  if (!isStoxDeploySender(event.params.sender)) {
+    return;
+  }
   if (
     createDiscoveredContract(
       event.params.orchestrator,

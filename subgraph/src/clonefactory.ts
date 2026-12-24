@@ -5,6 +5,7 @@ import { OffchainAssetReceiptVaultBeaconSetDeployer } from "../generated/CloneFa
 import { Contract } from "../generated/schema";
 import { ReceiptVault } from "../generated/templates";
 import { ContractKind, createDiscoveredContract } from "./lib/contract";
+import { isStoxDeploySender } from "./lib/deploysender";
 
 /** st0x `LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1`: Base's receipt-vault beacon. */
 export const BASE_RECEIPT_VAULT_BEACON =
@@ -46,9 +47,10 @@ export function receiptVaultBeacon(network: string): Address | null {
 
 /**
 /**
- * Index a vault a clone factory built over the chain's receipt-vault beacon,
- * recording the factory. Every clone factory is shared by every rain consumer,
- * so a proxy over any other beacon is not st0x's and is skipped.
+ * Index a vault st0x built through a clone factory over the chain's
+ * receipt-vault beacon, recording the factory. Every clone factory is shared by
+ * every rain consumer and open to any caller, so a proxy over any other beacon,
+ * or from any other sender, is not st0x's and is skipped.
  *
  * As for a deployer-built vault, the proxy's `OwnershipTransferred` fires inside
  * `initialize` earlier in this transaction and is replayed into the new
@@ -56,10 +58,14 @@ export function receiptVaultBeacon(network: string): Address | null {
  */
 function discoverFactoryVault(
   factory: Address,
+  sender: Address,
   beacon: Address,
   proxy: Address,
   block: BigInt,
 ): void {
+  if (!isStoxDeploySender(sender)) {
+    return;
+  }
   let expected = receiptVaultBeacon(dataSource.network());
   if (expected === null) {
     return;
@@ -89,6 +95,7 @@ export function handleCloneFactoryV5NewBeaconProxy(
 ): void {
   discoverFactoryVault(
     event.address,
+    event.params.sender,
     event.params.beacon,
     event.params.proxy,
     event.block.number,
@@ -104,6 +111,7 @@ export function handleCloneFactoryV6NewRegistryBeaconProxy(
 ): void {
   discoverFactoryVault(
     event.address,
+    event.params.sender,
     event.params.beacon,
     event.params.proxy,
     event.block.number,
