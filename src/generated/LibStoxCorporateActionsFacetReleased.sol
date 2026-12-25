@@ -72,6 +72,14 @@ import {
     DEPENDENCY_HASHES as StoxCorporateActionsFacet_0_1_36_DEPENDENCY_HASHES
 } from "./0_1_36/StoxCorporateActionsFacet.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxCorporateActionsFacet_0_1_37_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxCorporateActionsFacet_0_1_37_BYTECODE_HASH,
+    CREATION_CODE as StoxCorporateActionsFacet_0_1_37_CREATION_CODE,
+    RUNTIME_CODE as StoxCorporateActionsFacet_0_1_37_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxCorporateActionsFacet_0_1_37_DEPENDENCY_HASHES
+} from "./0_1_37/StoxCorporateActionsFacet.sol";
+
 /// @title LibStoxCorporateActionsFacetReleased
 /// @notice Every frozen release of `StoxCorporateActionsFacet`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -93,7 +101,7 @@ library LibStoxCorporateActionsFacetReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](7);
+        DeploySuite[] memory suites = new DeploySuite[](8);
         suites[0] = DeploySuite({
             suite: "stox-corporate-actions-facet@0_1_1",
             creationCode: LazyBytes(creationCode, 0),
@@ -178,6 +186,18 @@ library LibStoxCorporateActionsFacetReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[7] = DeploySuite({
+            suite: "stox-corporate-actions-facet@0_1_37",
+            creationCode: LazyBytes(creationCode, 7),
+            storedDeployedAddress: StoxCorporateActionsFacet_0_1_37_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxCorporateActionsFacet_0_1_37_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 7),
+            artifactPath: "src/concrete/StoxCorporateActionsFacet.sol:StoxCorporateActionsFacet",
+            dependencies: LazyDependencies(dependencies, 7),
+            mechanismData: LazyBytes(mechanismData, 7),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -189,6 +209,7 @@ library LibStoxCorporateActionsFacetReleased {
         if (i == 4) return StoxCorporateActionsFacet_0_1_34_CREATION_CODE;
         if (i == 5) return StoxCorporateActionsFacet_0_1_35_CREATION_CODE;
         if (i == 6) return StoxCorporateActionsFacet_0_1_36_CREATION_CODE;
+        if (i == 7) return StoxCorporateActionsFacet_0_1_37_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -200,6 +221,7 @@ library LibStoxCorporateActionsFacetReleased {
         if (i == 4) return StoxCorporateActionsFacet_0_1_34_RUNTIME_CODE;
         if (i == 5) return StoxCorporateActionsFacet_0_1_35_RUNTIME_CODE;
         if (i == 6) return StoxCorporateActionsFacet_0_1_36_RUNTIME_CODE;
+        if (i == 7) return StoxCorporateActionsFacet_0_1_37_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -211,6 +233,7 @@ library LibStoxCorporateActionsFacetReleased {
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxCorporateActionsFacet_0_1_34_DEPENDENCY_HASHES);
         if (i == 5) return LibRainDeploy.decodedDependencyHashes(StoxCorporateActionsFacet_0_1_35_DEPENDENCY_HASHES);
         if (i == 6) return LibRainDeploy.decodedDependencyHashes(StoxCorporateActionsFacet_0_1_36_DEPENDENCY_HASHES);
+        if (i == 7) return LibRainDeploy.decodedDependencyHashes(StoxCorporateActionsFacet_0_1_37_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -222,6 +245,7 @@ library LibStoxCorporateActionsFacetReleased {
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 7) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
