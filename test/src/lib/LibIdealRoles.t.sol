@@ -13,7 +13,7 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {RoleGrant} from "../../../src/lib/RoleGrant.sol";
-import {CERTIFY, DEPOSIT, WITHDRAW} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {CERTIFY, DEPOSIT, WITHDRAW} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
 import {SCHEDULE_CORPORATE_ACTION, CANCEL_CORPORATE_ACTION} from "../../../src/lib/LibCorporateAction.sol";
 import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 

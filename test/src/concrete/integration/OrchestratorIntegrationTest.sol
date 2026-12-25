@@ -14,9 +14,9 @@ import {
     DEPOSIT,
     WITHDRAW,
     CERTIFY
-} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.42/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.44/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
 import {EvaluableV4} from "rainlang-0.2.43/src/interface/IInterpreterCallerV5.sol";
 
 import {ST0xOrchestrator} from "../../../../src/concrete/ST0xOrchestrator.sol";

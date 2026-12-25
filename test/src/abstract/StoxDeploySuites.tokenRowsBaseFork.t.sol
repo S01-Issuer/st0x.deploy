@@ -10,12 +10,12 @@ import {LibConfigRegistryRegister} from "rain-deploy-0.1.62/src/lib/LibConfigReg
 import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {ICloneableFactoryV7} from "rain-factory-0.2.40/src/interface/ICloneableFactoryV7.sol";
 import {RegistryBeaconProxyParams} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
     OffchainAssetReceiptVaultRbacV1,
     OFFCHAIN_ASSET_RECEIPT_VAULT_RBAC_V1_VALUE_TYPE
-} from "rain-vats-0.2.42/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
+} from "rain-vats-0.2.44/src/lib/LibOffchainAssetReceiptVaultRbac.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
