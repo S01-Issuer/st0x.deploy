@@ -40,13 +40,11 @@ function revokeServiceSignerRoles() pure returns (bytes32[] memory) {
     return roles;
 }
 
-/// @notice This script's declaration: the Safe's record, after the 0G tANT and tZSTK creation.
+/// @notice This script's declaration: the Safe's record, after the 0G tAIO creation.
 /// @return The declaration.
 function scheduleRevokeServiceSignerDeclaration() pure returns (ScriptDeclaration memory) {
     return ScriptDeclaration({
-        id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER,
-        onto: LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
-        history: false
+        id: LibStoxMigrations.SCHEDULE_REVOKE_SERVICE_SIGNER, onto: LibStoxMigrations.CREATE_ZEROG_AIO, history: false
     });
 }
 

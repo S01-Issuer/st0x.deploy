@@ -157,7 +157,7 @@ contract BuildMigrationsDeclaredTest is Test {
     /// every chain, the 0G orchestrator roles' schedule follows it, the tQSEP
     /// record follows that, then the 0G orchestrator roles' execution, then the
     /// beacon initial owner bind. The service-signer revoke's schedule follows
-    /// the 0G tANT and tZSTK creation, and its execution follows the schedule.
+    /// the 0G tAIO creation, and its execution follows the schedule.
     function testEveryChainRecordsTheTokenCreationRightAfterTheBackfill() external view {
         (string memory json, uint256 rows) = manifest();
         uint256 creation = rowOf(json, rows, LibStoxMigrations.CREATE_ZEROG_TOKENS);
@@ -191,7 +191,7 @@ contract BuildMigrationsDeclaredTest is Test {
             );
             assertEq(
                 ontoOf(json, revokeSchedule, chainId),
-                LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK,
+                LibStoxMigrations.CREATE_ZEROG_AIO,
                 chain(revokeSchedule, chainId)
             );
             assertEq(executedAtOf(json, revokeSchedule, chainId), 0, chain(revokeSchedule, chainId));

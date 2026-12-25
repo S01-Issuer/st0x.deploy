@@ -25,6 +25,7 @@ import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-ex
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {createZerogAioDeclaration} from "../../script/20261223-create-zerog-aio.s.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
@@ -41,14 +42,14 @@ import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title ZerogRootLineTest
 /// @notice 0G's root line past the token creation: the fixture's line is the declared one, and the whole line walks
-/// through the orchestrator roles, the binds, the token slot fill, tANT and tZSTK and every other migration as the
+/// through the orchestrator roles, the binds, the token slot fill, tANT, tZSTK, tAIO and every other migration as the
 /// record alone, changing nothing the roles batch, the binds, the fill and the new tokens do not.
 contract ZerogRootLineTest is ZerogRootLineFixture {
     function setUp() public {
         forkZerogAtTheTokenRecord();
     }
 
-    function declarations() internal pure returns (ScriptDeclaration[12] memory) {
+    function declarations() internal pure returns (ScriptDeclaration[13] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
@@ -60,6 +61,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
             bindAuthoriserInitialAdminDeclaration(),
             fillZerogTokenSlotsDeclaration(),
             createZerogAntZerostackDeclaration(),
+            createZerogAioDeclaration(),
             scheduleRevokeServiceSignerDeclaration(),
             executeRevokeServiceSignerDeclaration()
         ];
@@ -72,7 +74,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         string memory chain = string.concat(".chains.", vm.toString(LibSafeInvariants.ZEROG_CHAIN_ID), ".onto");
         uint256 rows = 0;
         while (vm.keyExistsJson(json, string.concat(".migrations[", vm.toString(rows), "]"))) rows++;
-        bytes32[12] memory line = zerogLine();
+        bytes32[13] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i <= line.length; i++) {
             bytes32 next = bytes32(0);
@@ -93,8 +95,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     function testZerogLineIsTheDeclaredLine() external pure {
-        bytes32[12] memory line = zerogLine();
-        ScriptDeclaration[12] memory declared = declarations();
+        bytes32[13] memory line = zerogLine();
+        ScriptDeclaration[13] memory declared = declarations();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             assertEq(declared[i].id, line[i], "id");
@@ -106,7 +108,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
 
     /// The orchestrator roles land as the signers and a stranger land them, each bind, the token slot fill and the new
     /// tokens as the Safe lands them, every other later migration as the record alone, one Safe transaction each, and
-    /// nothing else changes beyond the four created tokens, which their post-states check: the authoriser grants and
+    /// nothing else changes beyond the five created tokens, which their post-states check: the authoriser grants and
     /// the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the vault
     /// owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's
     /// timelock, and the orchestrator beacon name to 0G's live orchestrator beacon.
@@ -120,7 +122,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         }
         landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
 
-        bytes32[12] memory line = zerogLine();
+        bytes32[13] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");

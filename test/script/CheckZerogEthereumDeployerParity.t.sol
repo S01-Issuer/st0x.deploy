@@ -18,6 +18,7 @@ import {
     ParityTokenMismatch,
     ParityWrongChain
 } from "../../script/CheckZerogEthereumDeployerParity.sol";
+import {zerogAioToken} from "../../script/20261223-create-zerog-aio.s.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {IStoxUnifiedDeployerV1} from "../../src/interface/IStoxUnifiedDeployerV1.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
@@ -25,6 +26,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
+import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
 import {PermissiveAuthorizer} from "../src/concrete/PermissiveAuthorizer.sol";
 import {CheckZerogEthereumDeployerParityHarness} from "./CheckZerogEthereumDeployerParityHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
@@ -183,6 +185,69 @@ contract CheckZerogEthereumDeployerParityTest is ZerogRootLineFixture {
         landTheTokensOnZerog();
         expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 67, 3 + 2 * 69);
         sCheck.checkBeforeCreation();
+    }
+
+    /// @notice tAIO, created on 0G alone after tANT and tZSTK, leaves Ethereum's next two creations theirs.
+    function testInStepAfterZerogAlsoCreatesTaio() external {
+        vm.selectFork(sZerogFork);
+        landZerogLineThrough(LibStoxMigrations.CREATE_ZEROG_AIO);
+        sCheck.checkZerogCreated();
+        createOnEthereum("Anthropic, PBC ST0x", "tANT");
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        sCheck.checkBothCreated();
+        expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 67, 3 + 2 * 70);
+        sCheck.checkBeforeCreation();
+    }
+
+    /// @notice A creation in tAIO's slot without tAIO's record moves 0G past tZSTK, which the check refuses.
+    function testRefusesAZerogCreationInTheTaioSlotWithoutTheRecord() external {
+        landTheTokensOnZerog();
+        createFor(address(0xBEEF), "Outside", "OUT");
+        expectNonce(LibStoxDeployNetworks.ZEROG, VAULT_DEPLOYER, 3 + 2 * 69, 3 + 2 * 70);
+        sCheck.checkZerogCreated();
+    }
+
+    /// @notice After 0G lands tANT and tZSTK, creates `name` and `symbol` in tAIO's slot, writes tAIO's record over
+    /// it, and expects the check to refuse the slot.
+    function expectTaioSlotRefused(string memory name, string memory symbol) internal {
+        landTheTokensOnZerog();
+        createFor(LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG, name, symbol);
+        LibTestRootLine.write(
+            vm,
+            LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ZEROG,
+            LibStoxMigrations.CREATE_ZEROG_AIO,
+            LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK
+        );
+        expectTokenMismatchOn(LibStoxDeployNetworks.ZEROG, 69);
+        sCheck.checkZerogCreated();
+    }
+
+    /// @notice tAIO's record over another token in tAIO's slot does not make that token tAIO, which the check refuses.
+    function testRefusesAnotherTokenInTheTaioSlotUnderTheRecord() external {
+        expectTaioSlotRefused("Outside", "OUT");
+    }
+
+    function testRefusesTaiosNameWithAnotherSymbolInTheTaioSlot() external {
+        expectTaioSlotRefused(zerogAioToken().name, "OUT");
+    }
+
+    function testRefusesTaiosSymbolWithAnotherNameInTheTaioSlot() external {
+        expectTaioSlotRefused("Outside", zerogAioToken().symbol);
+    }
+
+    /// @notice tAIO's record on Ethereum does not move Ethereum's count: it still stands at 69 after tANT and tZSTK.
+    function testInStepWithTheTaioRecordOnEthereum() external {
+        landTheTokensOnZerog();
+        vm.selectFork(sEthereumFork);
+        LibTestRootLine.write(
+            vm,
+            LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_ETHEREUM,
+            LibStoxMigrations.CREATE_ZEROG_AIO,
+            LibStoxMigrations.head()
+        );
+        createOnEthereum("Anthropic, PBC ST0x", "tANT");
+        createOnEthereum("ZeroStack Corp. ST0x", "tZSTK");
+        sCheck.checkBothCreated();
     }
 
     /// @notice After Ethereum also creates tANT and tZSTK, both chains stand at 69.

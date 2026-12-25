@@ -39,6 +39,7 @@ on:
           - 20261130-bind-authoriser-initial-admin
           - 20261207-fill-zerog-token-slots
           - 20261208-create-zerog-ant-zerostack
+          - 20261223-create-zerog-aio
       network:
         description: 'Network to author against (default: base)'
         required: true
