@@ -187,6 +187,14 @@ library LibStoxMigrations {
     bytes32 internal constant CREATE_ZEROG_ANT_ZEROSTACK =
         keccak256("script/20261208-create-zerog-ant-zerostack.s.sol");
 
+    /// @notice `script/20261224-schedule-revoke-eu-minter-confiscation.s.sol`.
+    bytes32 internal constant SCHEDULE_REVOKE_EU_MINTER_CONFISCATION =
+        keccak256("script/20261224-schedule-revoke-eu-minter-confiscation.s.sol");
+
+    /// @notice `script/20261224-execute-revoke-eu-minter-confiscation.s.sol`.
+    bytes32 internal constant EXECUTE_REVOKE_EU_MINTER_CONFISCATION =
+        keccak256("script/20261224-execute-revoke-eu-minter-confiscation.s.sol");
+
     /// @notice Every chain with a root line: each deployment network, 0G
     /// included. Every line holds every migration.
     /// @return The networks, in manifest order.

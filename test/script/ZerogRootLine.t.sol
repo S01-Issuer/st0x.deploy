@@ -25,6 +25,12 @@ import {executeZerogOrchestratorRolesDeclaration} from "../../script/20261123-ex
 import {bindAuthoriserInitialAdminDeclaration} from "../../script/20261130-bind-authoriser-initial-admin.s.sol";
 import {fillZerogTokenSlotsDeclaration} from "../../script/20261207-fill-zerog-token-slots.s.sol";
 import {createZerogAntZerostackDeclaration} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
+import {
+    scheduleRevokeEuMinterConfiscationDeclaration
+} from "../../script/20261224-schedule-revoke-eu-minter-confiscation.s.sol";
+import {
+    executeRevokeEuMinterConfiscationDeclaration
+} from "../../script/20261224-execute-revoke-eu-minter-confiscation.s.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol";
 import {LibBeaconInvariants} from "../../src/lib/LibBeaconInvariants.sol";
@@ -41,14 +47,14 @@ import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 
 /// @title ZerogRootLineTest
 /// @notice 0G's root line past the token creation: the fixture's line is the declared one, and the whole line walks
-/// through the orchestrator roles, the binds, the token slot fill, tANT and tZSTK and every other migration as the
-/// record alone, changing nothing the roles batch, the binds, the fill and the new tokens do not.
+/// through the orchestrator roles, the binds, the token slot fill, tANT and tZSTK, and the EU minter confiscation
+/// revocation. Every other migration is record-only.
 contract ZerogRootLineTest is ZerogRootLineFixture {
     function setUp() public {
         forkZerogAtTheTokenRecord();
     }
 
-    function declarations() internal pure returns (ScriptDeclaration[12] memory) {
+    function declarations() internal pure returns (ScriptDeclaration[14] memory) {
         return [
             scheduleZerogOrchestratorRolesDeclaration(),
             qsepSetFleetAuthoriserDeclaration(),
@@ -61,7 +67,9 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
             fillZerogTokenSlotsDeclaration(),
             createZerogAntZerostackDeclaration(),
             scheduleRevokeServiceSignerDeclaration(),
-            executeRevokeServiceSignerDeclaration()
+            executeRevokeServiceSignerDeclaration(),
+            scheduleRevokeEuMinterConfiscationDeclaration(),
+            executeRevokeEuMinterConfiscationDeclaration()
         ];
     }
 
@@ -72,7 +80,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         string memory chain = string.concat(".chains.", vm.toString(LibSafeInvariants.ZEROG_CHAIN_ID), ".onto");
         uint256 rows = 0;
         while (vm.keyExistsJson(json, string.concat(".migrations[", vm.toString(rows), "]"))) rows++;
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i <= line.length; i++) {
             bytes32 next = bytes32(0);
@@ -93,8 +101,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     function testZerogLineIsTheDeclaredLine() external pure {
-        bytes32[12] memory line = zerogLine();
-        ScriptDeclaration[12] memory declared = declarations();
+        bytes32[14] memory line = zerogLine();
+        ScriptDeclaration[14] memory declared = declarations();
         bytes32 onto = LibStoxMigrations.CREATE_ZEROG_TOKENS;
         for (uint256 i = 0; i < line.length; i++) {
             assertEq(declared[i].id, line[i], "id");
@@ -105,7 +113,8 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
     }
 
     /// The orchestrator roles land as the signers and a stranger land them, each bind, the token slot fill and the new
-    /// tokens as the Safe lands them, every other later migration as the record alone, one Safe transaction each, and
+    /// tokens as the Safe lands them, the confiscation revocation through the timelock, every other later migration
+    /// as the record alone, one Safe transaction each, and
     /// nothing else changes beyond the four created tokens, which their post-states check: the authoriser grants and
     /// the orchestrator roles as the batch leaves them, the beacons on the implementations they served, the vault
     /// owners, the beacon initial owner, the orchestrator initial admin and the authoriser initial admin bound to 0G's
@@ -118,18 +127,21 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         for (uint256 i = 0; i < beacons.length; i++) {
             implementations[i] = IBeacon(beacons[i]).implementation();
         }
-        landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER);
+        landZerogLineThrough(LibStoxMigrations.EXECUTE_REVOKE_EU_MINTER_CONFISCATION);
 
-        bytes32[12] memory line = zerogLine();
+        bytes32[14] memory line = zerogLine();
         uint256 recordedAt = block.timestamp;
         for (uint256 i = line.length; i > 0; i--) {
             assertEq(LibStoxMigrations.applied(line[i - 1]), recordedAt, "recorded");
             // An executed batch is recorded after the delay its schedule waited out.
-            if (line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES) {
+            if (
+                line[i - 1] == LibStoxMigrations.EXECUTE_ZEROG_ORCHESTRATOR_ROLES
+                    || line[i - 1] == LibStoxMigrations.EXECUTE_REVOKE_EU_MINTER_CONFISCATION
+            ) {
                 recordedAt -= LibTimelockInvariants.TIMELOCK_MIN_DELAY;
             }
         }
-        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_REVOKE_SERVICE_SIGNER, "line at its end");
+        assertEq(LibStoxMigrations.head(), LibStoxMigrations.EXECUTE_REVOKE_EU_MINTER_CONFISCATION, "line at its end");
         assertEq(safe.nonce(), nonce + line.length, "one Safe transaction per 0G arm");
 
         for (uint256 i = 0; i < beacons.length; i++) {
@@ -141,11 +153,7 @@ contract ZerogRootLineTest is ZerogRootLineFixture {
         LibTimelockRoleRevoke.assertRevoked(
             us, LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C, revokeServiceSignerRoles()
         );
-        LibAuthoriserInvariants.assertExpectedEuGrants(
-            LibAuthoriserInvariants.euAuthoriserForChainId(block.chainid),
-            zerogTimelock(),
-            LibAuthoriserInvariants.GRANTEE_EU_MINTER
-        );
+        LibAuthoriserInvariants.assertEuConfiscationRevoked(block.chainid);
         LibBeaconInvariants.assertProdBeaconsOwnedBy(block.chainid, zerogTimelock());
         LibTokenInvariants.assertUniformOwnership(LibTokenInvariants.productionTokensZerog(), zerogTimelock());
         assertEq(LibStoxConfig.authoriserInitialAdmin(), zerogTimelock(), "authoriser initial admin is 0G's timelock");

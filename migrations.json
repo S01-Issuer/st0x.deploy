@@ -630,6 +630,66 @@
       },
       "id": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990",
       "script": "script/20261208-create-zerog-ant-zerostack.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c"
+        }
+      },
+      "id": "0xbed075df5618f1211a9a17ce8b20a8f9879726238bc2469ca93e60b9417ba726",
+      "script": "script/20261224-execute-revoke-eu-minter-confiscation.s.sol"
+    },
+    {
+      "chains": {
+        "1": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        },
+        "16661": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        },
+        "4663": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        },
+        "56": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        },
+        "8453": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        },
+        "999": {
+          "executedAt": 0,
+          "onto": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df"
+        }
+      },
+      "id": "0xcf05fb64e62fb89437fa514ba5063c6ac1bed06360b03fc1ad3c63957b8f3b6c",
+      "script": "script/20261224-schedule-revoke-eu-minter-confiscation.s.sol"
     }
   ],
   "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",

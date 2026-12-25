@@ -10,10 +10,12 @@ import {
     AuthoriserNotReady,
     UnsupportedChainForAuthoriser,
     ExpectedGrantMissing,
+    EuAuthoriserNotReady,
     AuthoriserImplCodehashMismatch
 } from "../../../src/lib/LibAuthoriserInvariants.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
+import {AccountStillHoldsRole} from "../../../src/lib/LibTimelockRoleRevoke.sol";
 import {
     CERTIFY,
     CONFISCATE_SHARES,
@@ -46,6 +48,55 @@ import {
 /// maps, and each `LibAuthoriserInvariants` assertion tripped by a mocked or
 /// etched drift.
 contract LibAuthoriserInvariantsTest is Test {
+    function testEuConfiscationRevokedRejectsWrongCode() external {
+        uint256 chainId = LibSafeInvariants.BASE_CHAIN_ID;
+        LibLocalProdState.authorisers(vm, chainId);
+        address clone = LibAuthoriserInvariants.euAuthoriserForChainId(chainId);
+        vm.etch(clone, hex"00");
+        LibAuthoriserInvariantsHarness harness = new LibAuthoriserInvariantsHarness();
+        vm.expectRevert(abi.encodeWithSelector(EuAuthoriserNotReady.selector, clone));
+        harness.callAssertEuConfiscationRevoked(chainId);
+    }
+
+    function testEuConfiscationRevokedOnEveryChain() external {
+        uint256[] memory chainIds = LibLocalProdState.chainIds();
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            uint256 snapshot = vm.snapshotState();
+            vm.clearMockedCalls();
+            LibLocalProdState.authorisers(vm, chainIds[i]);
+            LibAuthoriserInvariants.assertEuConfiscationRevoked(chainIds[i]);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    function testEuConfiscationRevokedRejectsEitherRetainedGrant(bool receipt) external {
+        uint256 chainId = LibSafeInvariants.BASE_CHAIN_ID;
+        LibLocalProdState.authorisers(vm, chainId);
+        address clone = LibAuthoriserInvariants.euAuthoriserForChainId(chainId);
+        address minter = LibAuthoriserInvariants.GRANTEE_EU_MINTER;
+        bytes32 role = receipt ? CONFISCATE_RECEIPT : CONFISCATE_SHARES;
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (role, minter)), abi.encode(true));
+        LibAuthoriserInvariantsHarness harness = new LibAuthoriserInvariantsHarness();
+        vm.expectRevert(abi.encodeWithSelector(AccountStillHoldsRole.selector, minter, role));
+        harness.callAssertEuConfiscationRevoked(chainId);
+    }
+
+    function testEuConfiscationRevokedRequiresEveryRemainingGrant(uint256 grantIndex) external {
+        uint256 chainId = LibSafeInvariants.BASE_CHAIN_ID;
+        LibLocalProdState.authorisers(vm, chainId);
+        address clone = LibAuthoriserInvariants.euAuthoriserForChainId(chainId);
+        RoleGrant[] memory expected = LibAuthoriserInvariants.idealEuGrants(
+            LibTimelockInvariants.timelockForChainId(chainId),
+            LibAuthoriserInvariants.GRANTEE_EU_MINTER,
+            LibAuthoriserInvariants.GRANTEE_SERVICE_3D0C
+        );
+        RoleGrant memory missing = expected[bound(grantIndex, 0, expected.length - 1)];
+        vm.mockCall(clone, abi.encodeCall(IAccessControl.hasRole, (missing.role, missing.grantee)), abi.encode(false));
+        LibAuthoriserInvariantsHarness harness = new LibAuthoriserInvariantsHarness();
+        vm.expectRevert(abi.encodeWithSelector(ExpectedGrantMissing.selector, clone, missing.role, missing.grantee));
+        harness.callAssertEuConfiscationRevoked(chainId);
+    }
+
     /// @notice The four factory-derived clone pins are the first CREATE from
     /// the canonical CloneFactory (nonce 1) on each chain, re-derived here so a
     /// mistyped literal fails fork-free. Base's clone came from a factory with
