@@ -7,7 +7,7 @@ import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "./LibTimelockInvariants.sol";
 import {LibProdDeployV4} from "../generated/LibProdDeployV4.sol";
 import {RoleGrant} from "./RoleGrant.sol";
-import {CONFISCATE_SHARES, CONFISCATE_RECEIPT} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
+import {CONFISCATE_SHARES, CONFISCATE_RECEIPT} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
 
 /// @notice An expected `(role, grantee)` pair is not held on the authoriser.
 /// Surfaces the exact pair that breaks the role-grant invariant rather than

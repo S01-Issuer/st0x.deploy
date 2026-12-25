@@ -7,8 +7,8 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 import {SafeBundleScript} from "rain-deploy-0.1.62/src/abstract/SafeBundleScript.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
 
 import {StoxSafeBundleScript} from "../src/abstract/StoxSafeBundleScript.sol";
 import {LibProdDeployV4} from "../src/generated/LibProdDeployV4.sol";

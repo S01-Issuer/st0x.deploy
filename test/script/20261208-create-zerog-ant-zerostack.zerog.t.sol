@@ -11,10 +11,10 @@ import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJ
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.42/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.42/src/interface/IReceiptV3.sol";
+} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.44/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.44/src/interface/IReceiptV3.sol";
 
 import {ZerogNewToken} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";

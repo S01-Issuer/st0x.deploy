@@ -43,6 +43,15 @@ import {
     MECHANISM_DATA as StoxTokenTmsftWrapper_0_1_36_MECHANISM_DATA
 } from "./0_1_36/StoxTokenTmsftWrapper.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxTokenTmsftWrapper_0_1_37_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxTokenTmsftWrapper_0_1_37_BYTECODE_HASH,
+    CREATION_CODE as StoxTokenTmsftWrapper_0_1_37_CREATION_CODE,
+    RUNTIME_CODE as StoxTokenTmsftWrapper_0_1_37_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxTokenTmsftWrapper_0_1_37_DEPENDENCY_HASHES,
+    MECHANISM_DATA as StoxTokenTmsftWrapper_0_1_37_MECHANISM_DATA
+} from "./0_1_37/StoxTokenTmsftWrapper.sol";
+
 /// @title LibStoxTokenTmsftWrapperReleased
 /// @notice Every frozen release of `StoxTokenTmsftWrapper`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -64,7 +73,7 @@ library LibStoxTokenTmsftWrapperReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](3);
+        DeploySuite[] memory suites = new DeploySuite[](4);
         suites[0] = DeploySuite({
             suite: "stox-token-tmsft-wrapper@0_1_34",
             creationCode: LazyBytes(creationCode, 0),
@@ -101,6 +110,18 @@ library LibStoxTokenTmsftWrapperReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[3] = DeploySuite({
+            suite: "stox-token-tmsft-wrapper@0_1_37",
+            creationCode: LazyBytes(creationCode, 3),
+            storedDeployedAddress: StoxTokenTmsftWrapper_0_1_37_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxTokenTmsftWrapper_0_1_37_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 3),
+            artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
+            dependencies: LazyDependencies(dependencies, 3),
+            mechanismData: LazyBytes(mechanismData, 3),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -108,6 +129,7 @@ library LibStoxTokenTmsftWrapperReleased {
         if (i == 0) return StoxTokenTmsftWrapper_0_1_34_CREATION_CODE;
         if (i == 1) return StoxTokenTmsftWrapper_0_1_35_CREATION_CODE;
         if (i == 2) return StoxTokenTmsftWrapper_0_1_36_CREATION_CODE;
+        if (i == 3) return StoxTokenTmsftWrapper_0_1_37_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -115,6 +137,7 @@ library LibStoxTokenTmsftWrapperReleased {
         if (i == 0) return StoxTokenTmsftWrapper_0_1_34_RUNTIME_CODE;
         if (i == 1) return StoxTokenTmsftWrapper_0_1_35_RUNTIME_CODE;
         if (i == 2) return StoxTokenTmsftWrapper_0_1_36_RUNTIME_CODE;
+        if (i == 3) return StoxTokenTmsftWrapper_0_1_37_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -122,6 +145,7 @@ library LibStoxTokenTmsftWrapperReleased {
         if (i == 0) return LibRainDeploy.decodedDependencyHashes(StoxTokenTmsftWrapper_0_1_34_DEPENDENCY_HASHES);
         if (i == 1) return LibRainDeploy.decodedDependencyHashes(StoxTokenTmsftWrapper_0_1_35_DEPENDENCY_HASHES);
         if (i == 2) return LibRainDeploy.decodedDependencyHashes(StoxTokenTmsftWrapper_0_1_36_DEPENDENCY_HASHES);
+        if (i == 3) return LibRainDeploy.decodedDependencyHashes(StoxTokenTmsftWrapper_0_1_37_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -129,6 +153,7 @@ library LibStoxTokenTmsftWrapperReleased {
         if (i == 0) return StoxTokenTmsftWrapper_0_1_34_MECHANISM_DATA;
         if (i == 1) return StoxTokenTmsftWrapper_0_1_35_MECHANISM_DATA;
         if (i == 2) return StoxTokenTmsftWrapper_0_1_36_MECHANISM_DATA;
+        if (i == 3) return StoxTokenTmsftWrapper_0_1_37_MECHANISM_DATA;
         revert LazyKeyOutOfRange(i);
     }
 

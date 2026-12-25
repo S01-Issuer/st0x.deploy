@@ -13,9 +13,9 @@ import {
     DEPOSIT,
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.42/src/abstract/ReceiptVault.sol";
-import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.44/src/abstract/ReceiptVault.sol";
+import {IAuthorizeV1, Unauthorized} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
 
 import {
     createZerogTokensDeclaration,

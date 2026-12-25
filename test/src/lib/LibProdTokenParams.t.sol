@@ -27,7 +27,7 @@ import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
 } from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
@@ -156,9 +156,9 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[2].networks, networks, "vault networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_34, "vault address");
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_37, "vault address");
         assertEq(
-            deps[2].dependency.codeHash, keccak256(LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_34), "vault code"
+            deps[2].dependency.codeHash, keccak256(LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_37), "vault code"
         );
         LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
@@ -187,10 +187,10 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
         assertEq(deps[2].networks, networks, "wrapper networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_34, "wrapper address");
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_37, "wrapper address");
         assertEq(
             deps[2].dependency.codeHash,
-            keccak256(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_34),
+            keccak256(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_37),
             "wrapper code"
         );
         LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);

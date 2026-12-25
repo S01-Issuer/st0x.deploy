@@ -50,7 +50,7 @@ contract LibProdOrchestratorParamsTest is Test {
             assertEq(entries[i].codeHash, LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[slot], "codehash");
             assertEq(entries[i].proxyRuntimeCode, proxy, "proxy runtime code");
             assertEq(entries[i].proxyCodeHash, keccak256(proxy), "proxy codehash");
-            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_36, "implementation");
+            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_37, "implementation");
         }
     }
 
@@ -92,10 +92,10 @@ contract LibProdOrchestratorParamsTest is Test {
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
         assertEq(deps[2].networks, networks, "orchestrator networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_36, "orchestrator address");
+        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_37, "orchestrator address");
         assertEq(
             deps[2].dependency.codeHash,
-            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_36),
+            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_37),
             "orchestrator code"
         );
         LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
