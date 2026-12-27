@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 
 import {LibBeaconInvariants} from "../../../src/lib/LibBeaconInvariants.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
@@ -37,24 +37,32 @@ contract LibStoxBeaconPerNetworkTest is Test {
         }
     }
 
-    function testFuzzDependenciesAreTheInvariantThenTheUpgradeImplementationEverywhereThenEachNetworksBeaconPlacement(
+    function testFuzzDependenciesAreTheInvariantEverywhereThenEachNetworksBeaconPlacement(
         DeployDependency[] memory invariant,
         uint256 slot
     ) external pure {
         slot = bound(slot, 0, 3);
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
         NetworkDependency[] memory deps = LibStoxBeaconPerNetwork.dependencies(invariant, slot);
-        assertEq(deps.length, invariant.length + 1 + names.length, "dependencies");
+        assertEq(deps.length, invariant.length + names.length, "dependencies");
         for (uint256 i = 0; i < invariant.length; i++) {
             assertEq(deps[i].networks, names, "invariant networks");
             assertEq(deps[i].dependency.deployedAddress, invariant[i].deployedAddress, "invariant address");
             assertEq(deps[i].dependency.codeHash, invariant[i].codeHash, "invariant code");
         }
-        NetworkDependency memory upgrade = deps[invariant.length];
-        assertEq(upgrade.networks, names, "upgrade networks");
-        assertEq(upgrade.dependency.deployedAddress, LibLiveBeaconUpgrade.implementations()[slot], "upgrade address");
-        assertEq(upgrade.dependency.codeHash, LibLiveBeaconUpgrade.codeHashes()[slot], "upgrade code");
-        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, invariant.length + 1, slot);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, invariant.length, slot);
+    }
+
+    /// What a beacon serves is chain state its owner changes, so it is never a dependency.
+    function testDependenciesNeverNameTheImplementationTheBeaconServes() external pure {
+        for (uint256 slot = 0; slot < 4; slot++) {
+            NetworkDependency[] memory deps = LibStoxBeaconPerNetwork.dependencies(new DeployDependency[](0), slot);
+            for (uint256 i = 0; i < deps.length; i++) {
+                assertTrue(
+                    deps[i].dependency.deployedAddress != LibLiveBeaconUpgrade.implementations()[slot], "implementation"
+                );
+            }
+        }
     }
 
     function testFuzzOnNetworkRequiresTheDependencyOnThatNetworkOnly(

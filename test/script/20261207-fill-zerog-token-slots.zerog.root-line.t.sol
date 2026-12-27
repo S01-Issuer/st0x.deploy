@@ -11,17 +11,17 @@ import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum
 import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
 import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 import {ITimelockControllerState, LibTimelockController} from "rain-deploy-0.1.62/src/lib/LibTimelockController.sol";
-import {ICloneableV2} from "rain-factory-0.2.40/src/interface/ICloneableV2.sol";
+import {ICloneableV2} from "rain-factory-0.2.41/src/interface/ICloneableV2.sol";
 import {
     OffchainAssetReceiptVault,
     OffchainAssetReceiptVaultConfigV2
-} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
-import {ReceiptVaultConfigV2} from "rain-vats-0.2.44/src/abstract/ReceiptVault.sol";
+} from "rain-vats-0.2.45/src/abstract/OffchainAssetReceiptVault.sol";
+import {ReceiptVaultConfigV2} from "rain-vats-0.2.45/src/abstract/ReceiptVault.sol";
 import {
     IOffchainAssetReceiptVaultBeaconSetDeployerV1
-} from "rain-vats-0.2.44/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.44/src/interface/IReceiptV3.sol";
-import {IReceiptVaultV3} from "rain-vats-0.2.44/src/interface/IReceiptVaultV3.sol";
+} from "rain-vats-0.2.45/src/interface/deprecated/IOffchainAssetReceiptVaultBeaconSetDeployerV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.45/src/interface/IReceiptV3.sol";
+import {IReceiptVaultV3} from "rain-vats-0.2.45/src/interface/IReceiptVaultV3.sol";
 
 import {
     ZerogSlotPlaceholder,

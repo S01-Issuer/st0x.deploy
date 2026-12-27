@@ -8,11 +8,11 @@ import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconOnNetwork,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.29/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.30/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
@@ -87,7 +87,8 @@ library LibProdTokenParams {
         return LibBeaconInvariants.prodBeaconsForChainId(block.chainid)[LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX];
     }
 
-    /// @notice The V8 factory and the registry on every network, and the receipt-vault implementation the live beacons are upgraded to.
+    /// @notice The V8 factory and the registry on every network, then on each network what places its live
+    /// receipt-vault beacon.
     function tokenDependencies() internal pure returns (NetworkDependency[] memory) {
         return
             LibStoxBeaconPerNetwork.dependencies(factoryAndRegistry(), LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
@@ -114,8 +115,8 @@ library LibProdTokenParams {
             )[LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX];
     }
 
-    /// @notice The V8 factory and the registry on every network, the wrapped-token-vault implementation the live
-    /// beacons are upgraded to, and on each chain `token` with that chain's token proxy runtime code.
+    /// @notice The V8 factory and the registry on every network, on each network what places its live
+    /// wrapped-token-vault beacon, and on each chain `token` with that chain's token proxy runtime code.
     function wrapperDependencies(address token) internal pure returns (NetworkDependency[] memory) {
         NetworkDependency[] memory shared = LibStoxBeaconPerNetwork.dependencies(
             factoryAndRegistry(), LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX

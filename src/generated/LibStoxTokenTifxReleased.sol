@@ -14,7 +14,7 @@ import {
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.41/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxTokenTifx_0_1_34_DEPLOYED_ADDRESS,

@@ -4,8 +4,8 @@ pragma solidity =0.8.25;
 
 import {DeploySuite} from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration, LocalDeployContext} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
-import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.41/src/lib/LibRainDeployCloneMechanism.sol";
+import {RegistryBeaconProxyDeploy} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {Build} from "../../script/Build.sol";
 import {TokenConfig} from "../../src/lib/LibProdTokenConfig.sol";
 
