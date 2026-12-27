@@ -167,9 +167,7 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
     }
 
-    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachNetworksWrapperBeaconPlacementAndItsToken(
-        address token
-    )
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachNetworksWrapperBeaconPlacementAndItsToken(address token)
         external
         pure
     {
