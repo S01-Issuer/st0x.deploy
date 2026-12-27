@@ -81,23 +81,19 @@ contract LibProdOrchestratorParamsTest is Test {
         assertEq(params.beaconPerNetwork[0].proxyRuntimeCode, instance.code, "params proxy runtime code");
     }
 
-    function testOrchestratorDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeOrchestratorEverywhere() external pure {
+    function testOrchestratorDependenciesAreTheV8FactoryAndRegistryEverywhereThenEachNetworksBeaconPlacement()
+        external
+        pure
+    {
         NetworkDependency[] memory deps = LibProdOrchestratorParams.orchestratorDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        assertEq(deps.length, 3 + networks.length, "dependencies");
+        assertEq(deps.length, 2 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].dependency.codeHash, keccak256(CLONE_FACTORY_V8_RUNTIME_CODE), "factory code");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
-        assertEq(deps[2].networks, networks, "orchestrator networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_37, "orchestrator address");
-        assertEq(
-            deps[2].dependency.codeHash,
-            keccak256(LibProdDeployV4.ST0X_ORCHESTRATOR_RUNTIME_CODE_0_1_37),
-            "orchestrator code"
-        );
-        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 2, LibBeaconInvariants.ORCHESTRATOR_BEACON_INDEX);
     }
 }

@@ -32,7 +32,8 @@ library LibProdOrchestratorParams {
         });
     }
 
-    /// @notice The V8 factory and the registry on every network, and the orchestrator implementation the live beacons are upgraded to.
+    /// @notice The V8 factory and the registry on every network, then on each network what places its live
+    /// orchestrator beacon.
     function orchestratorDependencies() internal pure returns (NetworkDependency[] memory) {
         DeployDependency[] memory invariant = new DeployDependency[](2);
         invariant[0] =
