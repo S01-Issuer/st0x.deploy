@@ -72,6 +72,14 @@ import {
     DEPENDENCY_HASHES as ST0xOrchestrator_0_1_37_DEPENDENCY_HASHES
 } from "./0_1_37/ST0xOrchestrator.sol";
 
+import {
+    DEPLOYED_ADDRESS as ST0xOrchestrator_0_1_38_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ST0xOrchestrator_0_1_38_BYTECODE_HASH,
+    CREATION_CODE as ST0xOrchestrator_0_1_38_CREATION_CODE,
+    RUNTIME_CODE as ST0xOrchestrator_0_1_38_RUNTIME_CODE,
+    DEPENDENCY_HASHES as ST0xOrchestrator_0_1_38_DEPENDENCY_HASHES
+} from "./0_1_38/ST0xOrchestrator.sol";
+
 /// @title LibST0xOrchestratorReleased
 /// @notice Every frozen release of `ST0xOrchestrator`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -93,7 +101,7 @@ library LibST0xOrchestratorReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](7);
+        DeploySuite[] memory suites = new DeploySuite[](8);
         suites[0] = DeploySuite({
             suite: "stox-orchestrator@0_1_30",
             creationCode: LazyBytes(creationCode, 0),
@@ -178,6 +186,18 @@ library LibST0xOrchestratorReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[7] = DeploySuite({
+            suite: "stox-orchestrator@0_1_38",
+            creationCode: LazyBytes(creationCode, 7),
+            storedDeployedAddress: ST0xOrchestrator_0_1_38_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ST0xOrchestrator_0_1_38_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 7),
+            artifactPath: "src/concrete/ST0xOrchestrator.sol:ST0xOrchestrator",
+            dependencies: LazyDependencies(dependencies, 7),
+            mechanismData: LazyBytes(mechanismData, 7),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -189,6 +209,7 @@ library LibST0xOrchestratorReleased {
         if (i == 4) return ST0xOrchestrator_0_1_35_CREATION_CODE;
         if (i == 5) return ST0xOrchestrator_0_1_36_CREATION_CODE;
         if (i == 6) return ST0xOrchestrator_0_1_37_CREATION_CODE;
+        if (i == 7) return ST0xOrchestrator_0_1_38_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -200,6 +221,7 @@ library LibST0xOrchestratorReleased {
         if (i == 4) return ST0xOrchestrator_0_1_35_RUNTIME_CODE;
         if (i == 5) return ST0xOrchestrator_0_1_36_RUNTIME_CODE;
         if (i == 6) return ST0xOrchestrator_0_1_37_RUNTIME_CODE;
+        if (i == 7) return ST0xOrchestrator_0_1_38_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -211,6 +233,7 @@ library LibST0xOrchestratorReleased {
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(ST0xOrchestrator_0_1_35_DEPENDENCY_HASHES);
         if (i == 5) return LibRainDeploy.decodedDependencyHashes(ST0xOrchestrator_0_1_36_DEPENDENCY_HASHES);
         if (i == 6) return LibRainDeploy.decodedDependencyHashes(ST0xOrchestrator_0_1_37_DEPENDENCY_HASHES);
+        if (i == 7) return LibRainDeploy.decodedDependencyHashes(ST0xOrchestrator_0_1_38_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -222,6 +245,7 @@ library LibST0xOrchestratorReleased {
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 7) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
