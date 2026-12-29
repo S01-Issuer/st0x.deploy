@@ -18,7 +18,7 @@ import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibTimelockInvariants} from "../../src/lib/LibTimelockInvariants.sol";
 import {LibTokenInvariants} from "../../src/lib/LibTokenInvariants.sol";
-import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../lib/LibTestSafeOwnerRoster.sol";
 import {LibTestZerogTokenCreation} from "../lib/LibTestZerogTokenCreation.sol";
 import {CreateZerogTokensHarness} from "./CreateZerogTokensHarness.sol";
 import {ExecuteZerogOrchestratorRolesHarness} from "./ExecuteZerogOrchestratorRolesHarness.sol";
@@ -34,13 +34,13 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
     uint256 internal constant ZEROG_TOKEN_RECORD_BLOCK = LibTestZerogTokenCreation.LAST_BUNDLE_BLOCK;
 
     /// @notice A Safe owner.
-    address internal constant OWNER_A = 0xAB92b327c97A6E7461cBd76E2a789E5e106FF87e;
+    address internal constant OWNER_A = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_5;
 
     /// @notice A Safe owner.
-    address internal constant OWNER_B = 0x5CCd3cE683b66ff271DDB8915fF528b8fcFa23c2;
+    address internal constant OWNER_B = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_TDM;
 
     /// @notice A Safe owner.
-    address internal constant OWNER_C = 0xceC2cb8B8EE4000FFA3F8a7f8E0Fa0A3E3DAb72d;
+    address internal constant OWNER_C = LibSafeInvariants.STOX_TOKEN_OWNER_SAFE_OWNER_1;
 
     /// @notice The rebased units the service mints and burns in the proof.
     uint256 internal constant MINT_AMOUNT = 1e18;
@@ -57,20 +57,20 @@ abstract contract ZerogOrchestratorRolesFixture is Test {
         return IST0xOrchestratorV1(LibOrchestratorInvariants.ST0X_ORCHESTRATOR_INSTANCE);
     }
 
-    /// @notice Live 0G with the line at the token creation and the Safe's pinned added owner.
+    /// @notice Live 0G with the line at the token creation and the Safe's pinned roster.
     function forkZerogAtTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_TOKENS, "line at the token creation");
         assertEq(zerogSafe().nonce(), 6, "Safe at nonce 6");
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
     }
 
     /// @notice Live 0G one block before the token creation's last bundle, with the line at the backfill and the Safe's
-    /// pinned added owner.
+    /// pinned roster.
     function forkZerogBeforeTheTokenRecord() internal {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_TOKEN_RECORD_BLOCK - 1);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.BACKFILL_MIGRATION_REGISTRY_V5, "line at the backfill");
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
     }
 
     /// @notice The token creation's last bundle, as Safe nonce 5 executed it: the last rows, then the record.

@@ -11,12 +11,12 @@ import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJ
 import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
-import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../lib/LibTestSafeOwnerRoster.sol";
 import {ProposePendingBundlesHarness} from "./ProposePendingBundlesHarness.sol";
 
 /// @title ProposePendingBundlesZerogTest
 /// @notice On 0G at a pinned block, before the nine migrations after the 0G orchestrator roles schedule, with the
-/// Safe's pinned added owners, the combiner authors them from the repo's scripts in line order and combines them into
+/// Safe's pinned roster, the combiner authors them from the repo's scripts in line order and combines them into
 /// one transaction at nonce 8 that reproduces a known `safeTxHash`. With that transaction in the queue file, only what
 /// the line declares after them is pending.
 contract ProposePendingBundlesZerogTest is Test {
@@ -45,7 +45,7 @@ contract ProposePendingBundlesZerogTest is Test {
 
     function setUp() public {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_BLOCK);
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
     }
 
     function zerogSafe() internal pure returns (Safe) {
@@ -170,7 +170,7 @@ contract ProposePendingBundlesZerogTest is Test {
     /// roles schedule's `bundle()` on the state the block before left is the MultiSend executed at nonce 6.
     function testTheEstimateCoversAnExecutedTransaction() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, EXECUTED_BLOCK - 1);
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
         assertEq(zerogSafe().nonce(), 6, "before it executed");
         SafeTx[] memory bundle = SafeBundleScript(
                 vm.deployCode("20261123-schedule-zerog-orchestrator-roles.s.sol:ScheduleZerogOrchestratorRoles")
