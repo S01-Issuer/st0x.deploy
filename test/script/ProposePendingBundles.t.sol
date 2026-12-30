@@ -805,6 +805,34 @@ contract ProposePendingBundlesTest is Test {
         script.verify(dir("edited"));
     }
 
+    /// `verify` accepts the estimates `run()` wrote and higher ones, and refuses one below what it measures for that
+    /// transaction.
+    function testVerifyRefusesAnUnderstatedGasEstimate() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("understated");
+        uint256[] memory gas = vm.parseJsonUintArray(written, ".partGas");
+        string memory first = vm.toString(gas[0]);
+        string memory second = vm.toString(gas[1]);
+        uint256 before = vm.snapshotState();
+        script.verify(dir("understated"));
+        vm.revertToState(before);
+        editSummary("understated", ".partGas", pair(vm.toString(gas[0] + 1), vm.toString(gas[1] + 1)));
+        script.verify(dir("understated"));
+        vm.revertToState(before);
+
+        SummaryEdit[] memory edits = new SummaryEdit[](2);
+        edits[0] = edit(
+            ".partGas",
+            pair(vm.toString(gas[0] - 1), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "gas")
+        );
+        edits[1] = edit(
+            ".partGas",
+            pair(first, vm.toString(gas[1] - 1)),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "gas")
+        );
+        assertEditsRefused(script, "understated", written, edits, false);
+    }
+
     /// `checkProposal` refuses a summary with any one field of a proposal edited, or for another chain or Safe, or
     /// authored on a queue with another transaction at the same nonce.
     function testCheckProposalRefusesAnEditedPart() external {
