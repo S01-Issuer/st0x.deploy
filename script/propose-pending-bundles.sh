@@ -9,10 +9,10 @@
 # only: it is not a confirmation.
 #
 # Input: <dir>, under `out/`, holds one Safe Transaction Builder JSON per
-# transaction, `part-<k>.json` from 0, whose `meta.name`, a required string, is
-# the proposal's note, and `summary.json`, with these fields, the part* lists
-# holding one entry per transaction. It may hold others, which nothing here
-# reads.
+# transaction, `part-<k>.json` from 0, whose `meta.name`, a required
+# non-empty string, not only whitespace, is the proposal's note, and
+# `summary.json`, with these fields, the part* lists holding one entry per
+# transaction. It may hold others, which nothing here reads.
 #   chainId, safe      the chain and its pinned token-owner Safe
 #   liveNonce, liveHead  the Safe's nonce and the root line's head at authoring
 #   queueNonces, queueSafeTxHashes  the Safe's queue at authoring
@@ -810,8 +810,8 @@ fi
 
 # The names are read again as notes only after an approver has granted access.
 for ((k = 0; k < parts; k++)); do
-  if ! jq -e '.meta.name | strings' "${dir}/part-${k}.json" >/dev/null; then
-    echo "The meta.name of part-${k}.json is missing or not a string: nothing proposed." >&2
+  if ! jq -e '.meta.name | strings | test("\\S")' "${dir}/part-${k}.json" >/dev/null; then
+    echo "The meta.name of part-${k}.json is missing, not a string or blank: nothing proposed." >&2
     exit 1
   fi
 done
