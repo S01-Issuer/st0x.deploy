@@ -9,9 +9,10 @@
 # only: it is not a confirmation.
 #
 # Input: <dir>, under `out/`, holds one Safe Transaction Builder JSON per
-# transaction, `part-<k>.json` from 0, whose `meta.name` is the proposal's note,
-# and `summary.json`, with these fields, the part* lists holding one entry per
-# transaction. It may hold others, which nothing here reads.
+# transaction, `part-<k>.json` from 0, whose `meta.name`, a required string, is
+# the proposal's note, and `summary.json`, with these fields, the part* lists
+# holding one entry per transaction. It may hold others, which nothing here
+# reads.
 #   chainId, safe      the chain and its pinned token-owner Safe
 #   liveNonce, liveHead  the Safe's nonce and the root line's head at authoring
 #   queueNonces, queueSafeTxHashes  the Safe's queue at authoring
@@ -22,9 +23,10 @@
 #   partGas            each transaction's gas estimate, as
 #                      `LibPendingBundles.txGasEstimate` makes it; one below
 #                      what the transaction's calldata alone costs is refused
-#   stoppedAt          the script authoring stopped at, "" when it did not stop
-#   stopReason         that script's revert data; required when stoppedAt is
-#                      not ""
+#   stoppedAt          the script authoring stopped at, "" when it did not stop;
+#                      no control characters
+#   stopReason         optional: that script's revert data, shown when the stop
+#                      is refused
 #   migrationParts     optional: each migration's transaction, for a short note
 #   commit             optional: the commit it was authored at
 # The author's script, AUTHOR_SCRIPT, has a `verify(string)` that takes <dir>
@@ -757,12 +759,16 @@ summary="${dir}/summary.json"
 
 chain_id=$(jq -r .chainId "${summary}")
 safe=$(jq -r .safe "${summary}")
-# Fails on a summary whose partNonces is not an array, rather than reading it
-# as nothing to propose.
-parts=$(jq -e '.partNonces | arrays | length' "${summary}")
+# A malformed list must not read as nothing to propose.
+if ! parts=$(jq -e '.partNonces | arrays | length' "${summary}"); then
+  echo "The summary's partNonces is missing or not an array: nothing proposed." >&2
+  exit 1
+fi
 # A missing stop must not read as none: the transactions could be a part only.
-if ! stopped=$(jq -er '.stoppedAt | strings' "${summary}"); then
-  echo "The summary's stoppedAt is missing or not a string (\"\" when authoring did not stop): nothing proposed." >&2
+# Nor must a newline, which the command substitution would strip.
+if ! stopped=$(jq -er '.stoppedAt | strings | select(test("[[:cntrl:]]") | not)' "${summary}"); then
+  echo "The summary's stoppedAt is missing, not a string or holds a control character (\"\" when authoring did not" \
+    "stop): nothing proposed." >&2
   exit 1
 fi
 if [[ "${parts}" == "0" ]]; then
@@ -799,6 +805,14 @@ if [[ -n "${with_value}" ]]; then
   echo "The transaction(s) at nonce ${with_value} send value, which is not proposed: nothing proposed." >&2
   exit 1
 fi
+
+# The names are read again as notes only after an approver has granted access.
+for ((k = 0; k < parts; k++)); do
+  if ! jq -e '.meta.name | strings' "${dir}/part-${k}.json" >/dev/null; then
+    echo "The meta.name of part-${k}.json is missing or not a string: nothing proposed." >&2
+    exit 1
+  fi
+done
 
 verified_digest=$(digest "${dir}")
 if [[ "${mode}" == "verified" && "${verified_digest}" != "${expected_digest}" ]]; then

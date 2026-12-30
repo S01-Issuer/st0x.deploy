@@ -266,6 +266,16 @@ contract WorkflowChoicesTest is Test {
         assertFalse(vm.contains(text, "sha256sum"), "no hashing in the workflow");
     }
 
+    /// The gate reads where authoring stopped as the scripts do, so that none of them takes a summary that does not say
+    /// for one that did not stop.
+    function testProposePendingGateReadsTheStopAsTheScripts() external view {
+        string memory read = "=$(jq -er '.stoppedAt | strings | select(test(\"[[:cntrl:]]\") | not)' ";
+        assertTrue(vm.contains(job("gate"), string.concat("if ! STOPPED", read)), "the gate");
+        string memory script = string.concat("if ! stopped", read);
+        assertTrue(vm.contains(vm.readFile("script/propose-pending-bundles.sh"), script), "the proposing script");
+        assertTrue(vm.contains(vm.readFile("script/pending-bundles-summary.sh"), script), "the summary script");
+    }
+
     /// The pending-bundles workflow's job `name`: the text after its header up to the next job.
     function job(string memory name) internal view returns (string memory) {
         string memory text = vm.readFile(PROPOSE_PENDING);

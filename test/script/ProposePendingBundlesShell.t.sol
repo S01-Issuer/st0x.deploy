@@ -425,10 +425,11 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(postedNote("other-author", 1), padded("Declared", 200), "cut to the limit");
     }
 
-    /// A summary whose `stoppedAt` is missing, misspelled or not a string may hold only a part of the transactions, so
-    /// it is refused before any check or key, also when it holds none.
+    /// A summary whose `stoppedAt` is missing, misspelled, not a string or only a newline may hold only a part of the
+    /// transactions, so it is refused before any check or key, also when it holds none, and is not summarized.
     function testASummaryWithoutAStoppedAtIsRefused() external {
-        string[4] memory fields = ['"other":""', '"stopedAt":"script/a"', '"stoppedAt":null', '"stoppedAt":false'];
+        string[5] memory fields =
+            ['"other":""', '"stopedAt":"script/a"', '"stoppedAt":null', '"stoppedAt":0', '"stoppedAt":"\\n"'];
         for (uint256 i = 0; i < 2 * fields.length; i++) {
             string memory field = fields[i / 2];
             prepare("no-stop", i % 2 == 0);
@@ -436,11 +437,54 @@ contract ProposePendingBundlesShellTest is Test {
             vm.writeFile(path, vm.replace(vm.readFile(path), '"stoppedAt":""', field));
             Vm.FfiResult memory result = propose("no-stop");
             assertEq(result.exitCode, 1, field);
-            assertTrue(
-                vm.contains(string(result.stderr), "stoppedAt is missing or not a string"), string(result.stderr)
-            );
+            assertStopRefused(result);
             assertFalse(vm.exists(string.concat(stub("no-stop"), "/argv.log")), "no check and no key");
             assertFalse(posted("no-stop", 0), "nothing proposed");
+
+            result = summarize("no-stop", "zerog", dir("no-stop"));
+            assertEq(result.exitCode, 1, string.concat("summary: ", field));
+            assertStopRefused(result);
+            result = stopLine("no-stop");
+            assertEq(result.exitCode, 1, string.concat("stop line: ", field));
+            assertStopRefused(result);
+        }
+    }
+
+    /// The script's own message, and no `jq` error.
+    function assertStopRefused(Vm.FfiResult memory result) internal pure {
+        assertTrue(vm.contains(string(result.stderr), "stoppedAt is missing, not a string"), string(result.stderr));
+        assertFalse(vm.contains(string(result.stderr), "jq: error"), string(result.stderr));
+    }
+
+    /// A stop without a `stopReason` is still refused, naming the script.
+    function testAStopWithoutAReasonIsRefused() external {
+        prepareStopped("no-reason", true, "script/20990103-c.s.sol", "");
+        string memory path = string.concat(dir("no-reason"), "/summary.json");
+        vm.writeFile(path, vm.replace(vm.readFile(path), ',"stopReason":"0x"', ""));
+        assertFalse(vm.contains(vm.readFile(path), "stopReason"), "no stop reason");
+        Vm.FfiResult memory result = propose("no-reason");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(
+            vm.contains(string(result.stderr), "Stopped at `script/20990103-c.s.sol`: no revert data"),
+            string(result.stderr)
+        );
+        assertFalse(posted("no-reason", 0), "nothing proposed");
+    }
+
+    /// A part file without a string `meta.name`, also a later one, is refused before any check, key or grant.
+    function testAPartWithoutANameIsRefused() external {
+        string[3] memory parts = ['{"transactions":[]}', '{"meta":{"name":null}}', '{"meta":{"name":0}}'];
+        for (uint256 i = 0; i < parts.length; i++) {
+            prepare("no-name", true);
+            vm.writeFile(string.concat(dir("no-name"), "/part-1.json"), parts[i]);
+            Vm.FfiResult memory result = propose("no-name");
+            assertEq(result.exitCode, 1, parts[i]);
+            assertTrue(
+                vm.contains(string(result.stderr), "meta.name of part-1.json is missing or not a string"),
+                string(result.stderr)
+            );
+            assertFalse(vm.exists(string.concat(stub("no-name"), "/argv.log")), "no check and no key");
+            assertFalse(posted("no-name", 0), "nothing proposed");
         }
     }
 
@@ -1070,7 +1114,8 @@ contract ProposePendingBundlesShellTest is Test {
         string memory path = string.concat(dir("malformed"), "/summary.json");
         vm.writeFile(path, vm.replace(vm.readFile(path), '"partNonces":[9,10],', ""));
         Vm.FfiResult memory result = propose("malformed");
-        assertTrue(result.exitCode != 0, "proposing fails");
+        assertEq(result.exitCode, 1, "proposing fails");
+        assertTrue(vm.contains(string(result.stderr), "partNonces is missing or not an array"), string(result.stderr));
         assertFalse(vm.contains(string(result.stdout), "nothing to propose"), string(result.stdout));
         assertTrue(summarize("malformed", "zerog", dir("malformed")).exitCode != 0, "the summary fails");
 
@@ -2337,8 +2382,8 @@ contract ProposePendingBundlesShellTest is Test {
     /// End to end through the real `SafeProposer`'s KMS conversions: the hash KMS is asked to sign is the hash the Safe
     /// itself computes for exactly the fields posted, and the posted signature recovers the proposer from it. The
     /// summary's hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal`
-    /// holds them to; `checkProposal` itself stays a stand-in, as it reads the Safe's policy and the migration
-    /// registry's head on a live chain.
+    /// holds them to; `checkProposal` itself stays a stand-in, as it reads the migration registry's head on a live
+    /// chain.
     function testTheHashSignedIsTheSafesHashOfThePostedFields() external {
         vm.chainId(16661);
         vm.etch(SAFE, address(new Safe()).code);
