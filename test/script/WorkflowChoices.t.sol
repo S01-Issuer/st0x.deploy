@@ -267,10 +267,13 @@ contract WorkflowChoicesTest is Test {
     }
 
     /// The gate reads where authoring stopped as the scripts do, so that none of them takes a summary that does not say
-    /// for one that did not stop.
+    /// for one that did not stop. The gate fails on such a summary.
     function testProposePendingGateReadsTheStopAsTheScripts() external view {
         string memory read = "=$(jq -er '.stoppedAt | strings | select(test(\"[[:cntrl:]]\") | not)' ";
-        assertTrue(vm.contains(job("gate"), string.concat("if ! STOPPED", read)), "the gate");
+        string[] memory gate = vm.split(job("gate"), string.concat("if ! STOPPED", read));
+        assertEq(gate.length, 2, "the gate");
+        string memory refusal = vm.split(gate[1], "\n            fi\n")[0];
+        assertTrue(vm.contains(string.concat(refusal, "\n"), "\n              exit 1\n"), "the gate's refusal");
         string memory script = string.concat("if ! stopped", read);
         assertTrue(vm.contains(vm.readFile("script/propose-pending-bundles.sh"), script), "the proposing script");
         assertTrue(vm.contains(vm.readFile("script/pending-bundles-summary.sh"), script), "the summary script");

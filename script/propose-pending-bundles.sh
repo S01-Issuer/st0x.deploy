@@ -22,7 +22,7 @@
 #                      part file's calls as one Safe transaction, value 0
 #   partGas            each transaction's gas estimate, as
 #                      `LibPendingBundles.txGasEstimate` makes it; one below
-#                      what the transaction's calldata alone costs is refused
+#                      what its `partData` alone costs is refused
 #   stoppedAt          the script authoring stopped at, "" when it did not stop;
 #                      no control characters
 #   stopReason         optional: that script's revert data, shown when the stop

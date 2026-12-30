@@ -210,7 +210,8 @@ jobs:
       # when `allow_partial_at` is `<network>:<script>` for that chain and the
       # script it stopped at; any other is
       # left out with an error, as a failed author leg is, and fails the run
-      # once the list is written, so the other chains still go on.
+      # once the list is written, so the other chains still go on. A malformed
+      # summary stops the gate before that, for all chains.
       - name: Networks with a transaction to propose
         id: networks
         env:

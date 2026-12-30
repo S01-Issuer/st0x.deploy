@@ -156,7 +156,7 @@ contract SafeProposerTest is Test {
         script.checkProposal(string.concat(ROOT, "data"));
     }
 
-    /// An estimate below what the transaction's calldata alone costs is refused, zero included.
+    /// An estimate below what the transaction's `partData` alone costs is refused, zero included.
     function testRefusesAnEstimateThatWasNotMeasured() external {
         Safe chainSafe = prepareChain(LibSafeInvariants.ZEROG_CHAIN_ID);
         uint256 least = 21_000 + 40 * LibSafeTx.bundleTx(calls(chainSafe, 4)).data.length;
