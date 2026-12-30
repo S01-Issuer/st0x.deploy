@@ -7,9 +7,9 @@ import {IERC4626} from "@openzeppelin-contracts-5.7.0/interfaces/IERC4626.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "rain-deploy-0.1.62/src/lib/LibSafeTxBuilderJson.sol";
-import {OffchainAssetReceiptVault} from "rain-vats-0.2.42/src/abstract/OffchainAssetReceiptVault.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.42/src/interface/IAuthorizeV1.sol";
-import {IReceiptV3} from "rain-vats-0.2.42/src/interface/IReceiptV3.sol";
+import {OffchainAssetReceiptVault} from "rain-vats-0.2.44/src/abstract/OffchainAssetReceiptVault.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
+import {IReceiptV3} from "rain-vats-0.2.44/src/interface/IReceiptV3.sol";
 
 import {ZerogNewToken} from "../../script/20261208-create-zerog-ant-zerostack.s.sol";
 import {zerogAioToken} from "../../script/20261223-create-zerog-aio.s.sol";
@@ -19,7 +19,7 @@ import {LibAuthoriserInvariants} from "../../src/lib/LibAuthoriserInvariants.sol
 import {LibStoxDeployNetworks} from "../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {TokenInstance} from "../../src/lib/LibTokenInvariants.sol";
-import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../lib/LibTestSafeOwnerRoster.sol";
 import {CreateZerogAioHarness} from "./CreateZerogAioHarness.sol";
 import {ZerogRootLineFixture} from "./ZerogRootLineFixture.sol";
 import {ZerogUnmintableTokenFixture} from "./ZerogUnmintableTokenFixture.sol";
@@ -48,7 +48,7 @@ contract CreateZerogAioZerogTest is ZerogRootLineFixture, ZerogUnmintableTokenFi
 
     function testCreatesTaioOnLiveZerogUnmintable() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_LIVE_BLOCK);
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "live line at tANT and tZSTK");
         landAndCheck("zerog-live");
     }
