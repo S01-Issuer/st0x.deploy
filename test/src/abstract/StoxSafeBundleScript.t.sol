@@ -196,7 +196,8 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     }
 
     /// On a local Safe: the default queue file is the path at `SAFE_QUEUE`, empty while it is unset or empty, and
-    /// `setUp` replays the file it names; `SafeProposer` reads its queue there too. The only test that sets `SAFE_QUEUE`, because `vm.setEnv` is process-wide.
+    /// `setUp` replays the file it names; `SafeProposer` reads its queue there too. The only test that sets `SAFE_QUEUE`,
+    /// because `vm.setEnv` is process-wide.
     function testSetUpReplaysTheQueueAtSafeQueue() external {
         assertFalse(vm.envExists("SAFE_QUEUE"), "SAFE_QUEUE unset before the test");
         vm.chainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
