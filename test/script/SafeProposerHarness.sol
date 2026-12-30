@@ -16,4 +16,9 @@ contract SafeProposerHarness is SafeProposer {
     function queueFile() internal view override returns (string memory) {
         return sQueueFile;
     }
+
+    /// @return The queue file of the default hook.
+    function defaultQueueFile() external view returns (string memory) {
+        return super.queueFile();
+    }
 }
