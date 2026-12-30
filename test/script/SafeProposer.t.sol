@@ -19,19 +19,7 @@ import {LibSafeInvariants} from "../../src/lib/LibSafeInvariants.sol";
 import {LibStoxMigrations} from "../../src/lib/LibStoxMigrations.sol";
 import {LibLocalProdState} from "../lib/LibLocalProdState.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
-
-/// @notice `SafeProposer` over a given queue file.
-contract SafeProposerHarness is SafeProposer {
-    string internal sQueueFile;
-
-    constructor(string memory queue) {
-        sQueueFile = queue;
-    }
-
-    function queueFile() internal view override returns (string memory) {
-        return sQueueFile;
-    }
-}
+import {SafeProposerHarness} from "./SafeProposerHarness.sol";
 
 /// @title SafeProposerTest
 /// @notice `SafeProposer` takes an input that no script of this repo authored, holding only the fields the header of
