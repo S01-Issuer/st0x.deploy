@@ -17,14 +17,4 @@ library LibLiveBeaconUpgrade {
             V4.ST0X_ORCHESTRATOR_0_1_42
         ];
     }
-
-    /// @return The four implementations' code hashes, index-aligned with `implementations`.
-    function codeHashes() internal pure returns (bytes32[4] memory) {
-        return [
-            V4.STOX_RECEIPT_CODEHASH_0_1_42,
-            V4.STOX_RECEIPT_VAULT_CODEHASH_0_1_42,
-            V4.STOX_WRAPPED_TOKEN_VAULT_CODEHASH_0_1_42,
-            V4.ST0X_ORCHESTRATOR_CODEHASH_0_1_42
-        ];
-    }
 }

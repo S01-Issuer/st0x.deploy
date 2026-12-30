@@ -7,6 +7,7 @@ import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibL
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
+import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {NoTokenTableForChain} from "../../../src/lib/LibTokenInvariants.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
@@ -110,6 +111,46 @@ contract LibLiveVaultUnderlyingTest is Test {
     function testConfigOfFallsBackToUnlisted() external pure {
         TokenConfig memory unlisted = LibLiveVaultUnderlying.unlistedConfigs()[0];
         assertEq(LibLiveVaultUnderlying.configOf(unlisted.underlying, new TokenConfig[](0)).isin, unlisted.isin);
+    }
+
+    /// Every override resolves to a config with a ticker, a name and an ISIN, 0G's pending tokens included.
+    function testEveryOverrideHasAConfig() external pure {
+        (, LiveVaultUnderlying[] memory overrides) = LibLiveVaultUnderlying.split();
+        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
+        for (uint256 i = 0; i < overrides.length; i++) {
+            TokenConfig memory config = LibLiveVaultUnderlying.configOf(overrides[i].underlying, canonical);
+            assertEq(config.underlying, overrides[i].underlying, "underlying");
+            assertGt(bytes(config.ticker).length, 0, overrides[i].underlying);
+            assertGt(bytes(config.underlyingName).length, 0, overrides[i].underlying);
+            assertEq(bytes(config.isin).length, 12, overrides[i].underlying);
+        }
+    }
+
+    /// The vaults cover the chains the beacons are upgraded on, no more and no fewer.
+    function testChainIdsAreTheUpgradedChains() external pure {
+        uint256[6] memory ids = LibLiveVaultUnderlying.chainIds();
+        uint256[] memory upgraded = LibStoxBeaconPerNetwork.chainIds();
+        assertEq(upgraded.length, ids.length, "chain count");
+        for (uint256 i = 0; i < upgraded.length; i++) {
+            bool listed = false;
+            for (uint256 j = 0; j < ids.length; j++) {
+                if (ids[j] == upgraded[i]) listed = true;
+            }
+            assertTrue(listed, vm.toString(upgraded[i]));
+        }
+    }
+
+    /// No vault is listed twice on one chain, so the fork tests' per-chain counts cannot hide an omission.
+    function testLiveVaultsAreUniquePerChain() external pure {
+        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
+        for (uint256 i = 0; i < vaults.length; i++) {
+            for (uint256 j = i + 1; j < vaults.length; j++) {
+                assertFalse(
+                    vaults[i].chainId == vaults[j].chainId && vaults[i].receiptVault == vaults[j].receiptVault,
+                    vaults[i].underlying
+                );
+            }
+        }
     }
 
     function isOverride(LiveVaultUnderlying[] memory overrides, LiveVaultUnderlying memory vault)

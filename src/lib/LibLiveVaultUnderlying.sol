@@ -384,16 +384,25 @@ library LibLiveVaultUnderlying {
     }
 
     /// @notice The config of `underlying` in `canonical`, else in
-    /// `unlistedConfigs`.
+    /// `unlistedConfigs` or `LibProdTokenConfig.zerogPendingTokenConfigs()`.
     /// @param underlying The ticker join key.
     /// @param canonical `LibProdTokenConfig.canonicalTokenConfigs()`.
-    /// @return The config. Reverts `UnknownUnderlying` when neither has one.
+    /// @return The config. Reverts `UnknownUnderlying` when none has one.
     function configOf(string memory underlying, TokenConfig[] memory canonical)
         internal
         pure
         returns (TokenConfig memory)
     {
-        return LibProdTokenConfig.rowIn(underlying, canonical, unlistedConfigs());
+        TokenConfig[] memory unlisted = unlistedConfigs();
+        TokenConfig[] memory zerogPending = LibProdTokenConfig.zerogPendingTokenConfigs();
+        TokenConfig[] memory fallbacks = new TokenConfig[](unlisted.length + zerogPending.length);
+        for (uint256 i = 0; i < unlisted.length; i++) {
+            fallbacks[i] = unlisted[i];
+        }
+        for (uint256 i = 0; i < zerogPending.length; i++) {
+            fallbacks[unlisted.length + i] = zerogPending[i];
+        }
+        return LibProdTokenConfig.rowIn(underlying, canonical, fallbacks);
     }
 
     /// @notice `split` over `liveVaults`.
