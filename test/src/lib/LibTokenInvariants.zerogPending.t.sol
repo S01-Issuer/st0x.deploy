@@ -14,7 +14,7 @@ import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConf
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
 import {LibStoxMigrations} from "../../../src/lib/LibStoxMigrations.sol";
 import {LibTokenInvariants, TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
-import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../../lib/LibTestSafeOwnerRoster.sol";
 import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
 import {ZerogUnmintableTokenFixture} from "../../script/ZerogUnmintableTokenFixture.sol";
 
@@ -84,7 +84,7 @@ contract LibTokenInvariantsZerogPendingTest is ZerogUnmintableTokenFixture {
     function testEachPendingRowIsALiveUnmintableZerogToken() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_ANT_ZEROSTACK_BLOCK);
         assertEq(LibStoxMigrations.head(), LibStoxMigrations.CREATE_ZEROG_ANT_ZEROSTACK, "line at the creation");
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
         new CreateZerogAntZerostackHarness("pending-fork").callAssertPostState();
 
         TokenInstance[] memory tokens = LibTokenInvariants.productionTokensZerogPending();

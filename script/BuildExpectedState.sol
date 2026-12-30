@@ -99,6 +99,8 @@ contract BuildExpectedState is Script {
         return hashes;
     }
 
+    /// `owners` is a set, written in Base's `getOwners()` order on every chain: the factory-derived Safes list the same
+    /// owners in another order, and `LibSafeInvariants.assertTokenOwnerSafePolicy` compares them as a set.
     function safeJson(uint256 chainId, string memory key) internal returns (string memory) {
         string memory at = string.concat(key, ".safe");
         vm.serializeAddress(at, "address", LibSafeInvariants.safeForChainId(chainId));

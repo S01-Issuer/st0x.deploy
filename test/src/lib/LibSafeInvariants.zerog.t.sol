@@ -12,11 +12,12 @@ import {LibSafeTx, SafeTx} from "rain-deploy-0.1.62/src/lib/LibSafeTx.sol";
 
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibStoxDeployNetworks} from "../../../src/lib/LibStoxDeployNetworks.sol";
-import {LibTestSafeOwnerAddition} from "../../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../../lib/LibTestSafeOwnerRoster.sol";
 
 /// @title LibSafeInvariantsZerogTest
 /// @notice The live 0G Safe at its pin, read at its creation block, with
-/// the seventh owner's addition queued and either side of the eighth's.
+/// the seventh owner's addition queued and either side of the retired owners'
+/// removal.
 contract LibSafeInvariantsZerogTest is Test {
     /// @notice The block of the 0G Safe's creation, tx
     /// 0x985b5995fb274742918b064dfc18795aa95a692cca6998368752d502c6ac1a1e.
@@ -35,9 +36,9 @@ contract LibSafeInvariantsZerogTest is Test {
     bytes32 internal constant ZEROG_OWNER_ADDITION_SAFE_TX_HASH =
         0x2b0d8e7ed0d9ac0c7a38b9502bd6e6f0ac63268cb04dcf16fea473c02ccbe5d7;
 
-    /// @notice The block of the eighth owner's addition on 0G, Safe nonce 9,
-    /// tx 0x535572d6328db5bf56f4a279f395878d99533a866d5a19841b65e12d53a812da.
-    uint256 internal constant ZEROG_EIGHTH_OWNER_ADDITION_BLOCK = 53204487;
+    /// @notice The block of the three retired owners' removal on 0G, tx
+    /// 0x46f5af138ecc821505f50be02155af197f4eb0c89996acf660267b6fbed6017d.
+    uint256 internal constant ZEROG_OWNER_REMOVAL_BLOCK = 54196797;
 
     /// @dev External so a test can expect the policy assertion to revert.
     function assertPolicy(Safe safe) external view {
@@ -47,7 +48,7 @@ contract LibSafeInvariantsZerogTest is Test {
     /// @notice The 0G pin holds the creation the pin derives: a locked-down
     /// v1.4.1 Safe on the L2 singleton with the compatibility fallback
     /// handler, Ethereum's six owners in its creation order, no transaction
-    /// yet, and the creation threshold of 1. The policy wants eight owners
+    /// yet, and the creation threshold of 1. The policy wants five owners
     /// at 3, so every 0G pre-flight refuses this Safe, first on its owners.
     function testZerogSafeIsTheDerivedCreation() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_SAFE_CREATION_BLOCK);
@@ -60,22 +61,22 @@ contract LibSafeInvariantsZerogTest is Test {
         assertEq(safe.nonce(), 0, "no transaction yet");
 
         vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(6))
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(5), uint256(6))
         );
         this.assertPolicy(safe);
     }
 
     /// @notice The live 0G Safe is refused before the queued owner addition
     /// and passes the policy once it is replayed, as `run-script` replays the
-    /// queue, and the eighth owner is added: the queued transaction is the
-    /// seventh pinned owner added at threshold 3.
+    /// queue, and the rest of the pinned roster is applied: the queued
+    /// transaction is the seventh pinned owner added at threshold 3.
     function testZerogSafeMeetsThePolicyOnceTheQueuedOwnerAdditionRuns() external {
         vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_OWNER_ADDITION_QUEUED_BLOCK);
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)));
         assertEq(safe.nonce(), ZEROG_OWNER_ADDITION_NONCE, "queued at the live nonce");
 
         vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(6))
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(5), uint256(6))
         );
         this.assertPolicy(safe);
 
@@ -94,28 +95,28 @@ contract LibSafeInvariantsZerogTest is Test {
             "the queued transaction"
         );
         LibSafeFork.execute(vm, safe, addition);
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
 
         LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
-        LibSafe.assertOwnersInOrder(safe, LibTestSafeOwnerAddition.creationOwnersAfterTheAddition());
+        LibSafe.assertOwnersInOrder(safe, LibTestSafeOwnerRoster.pinnedOwnersInCreationOrder());
     }
 
-    /// @notice After the eighth owner's addition the live 0G Safe meets the
-    /// policy: the eight pinned owners at threshold 3, the added owner first.
-    function testZerogSafeMeetsThePolicyAfterTheEighthOwnerAddition() external {
-        vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_EIGHTH_OWNER_ADDITION_BLOCK);
-        Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)));
-        assertEq(safe.getOwners()[0], LibSafeInvariants.expectedOwners()[0], "added owner first");
-        LibSafeInvariants.assertTokenOwnerSafePolicy(safe);
+    /// @notice After the removal the live 0G Safe meets the policy: the five
+    /// pinned owners at threshold 3.
+    function testZerogSafeMeetsThePolicyAfterTheOwnerRemoval() external {
+        vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_OWNER_REMOVAL_BLOCK);
+        LibSafeInvariants.assertTokenOwnerSafePolicy(
+            Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)))
+        );
     }
 
-    /// @notice One block before, with seven owners only, the policy refuses
+    /// @notice One block before, with the eight owners, the policy refuses
     /// the 0G Safe on its owner count.
-    function testZerogSafeIsRefusedBeforeTheEighthOwnerAddition() external {
-        vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_EIGHTH_OWNER_ADDITION_BLOCK - 1);
+    function testZerogSafeIsRefusedBeforeTheOwnerRemoval() external {
+        vm.createSelectFork(LibStoxDeployNetworks.ZEROG, ZEROG_OWNER_REMOVAL_BLOCK - 1);
         Safe safe = Safe(payable(LibSafeInvariants.safeForChainId(LibSafeInvariants.ZEROG_CHAIN_ID)));
         vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(8), uint256(7))
+            abi.encodeWithSelector(LibSafe.SafeOwnerCountMismatch.selector, address(safe), uint256(5), uint256(8))
         );
         this.assertPolicy(safe);
     }

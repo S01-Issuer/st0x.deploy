@@ -25,7 +25,7 @@ import {QsepSetFleetAuthoriserHarness} from "./QsepSetFleetAuthoriserHarness.sol
 import {RevokeServiceSignerDepositWithdrawFixture} from "./RevokeServiceSignerDepositWithdrawFixture.sol";
 import {LibTestPreBackfillFork} from "../lib/LibTestPreBackfillFork.sol";
 import {LibTestRootLine} from "../lib/LibTestRootLine.sol";
-import {LibTestSafeOwnerAddition} from "../lib/LibTestSafeOwnerAddition.sol";
+import {LibTestSafeOwnerRoster} from "../lib/LibTestSafeOwnerRoster.sol";
 import {LibTestTamperedArtifact} from "../lib/LibTestTamperedArtifact.sol";
 import {IAuthorisable} from "../../src/interface/IAuthorisable.sol";
 import {IOwnable} from "../../src/interface/IOwnable.sol";
@@ -80,10 +80,10 @@ contract QsepSetFleetAuthoriserTest is RevokeServiceSignerDepositWithdrawFixture
 
     QsepSetFleetAuthoriserHarness internal script;
 
-    /// Base at `PRE_SWAP_BLOCK`, with the root line still at genesis and the Safe's pinned added owner.
+    /// Base at `PRE_SWAP_BLOCK`, with the root line still at genesis and the Safe's pinned roster.
     function forkPreSwapBeforeOnto(string memory stem) internal {
         vm.createSelectFork(LibRainDeploy.BASE, PRE_SWAP_BLOCK);
-        LibTestSafeOwnerAddition.addPinnedOwner(vm);
+        LibTestSafeOwnerRoster.applyPinnedRoster(vm);
         script = new QsepSetFleetAuthoriserHarness(stem);
         assertEq(IAuthorisable(VAULT).authorizer(), V3, "pre-swap");
         bytes32[3] memory roles = retiredRoles();
