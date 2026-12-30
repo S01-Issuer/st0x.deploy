@@ -8,6 +8,7 @@ import {LibTestUnderlyingSnapshotRows} from "../../lib/LibTestUnderlyingSnapshot
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../../../src/lib/LibProdTokenParams.sol";
+import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibLiveVaultUnderlying.sol";
 import {
     LibUnderlyingSnapshotCode,
     UNDERLYING_SNAPSHOT_ROOT
@@ -23,6 +24,22 @@ contract LibUnderlyingSnapshotTest is Test {
             tokens[i] = LibProdTokenParams.tokenAddress(configs[i]);
         }
         return (tokens, configs);
+    }
+
+    /// The rows `Build` generates: every production token, then every live vault address once.
+    function productionRows() internal pure returns (UnderlyingSnapshotRow[] memory rows) {
+        (address[] memory tokens, TokenConfig[] memory configs) = productionTokens();
+        (LiveVaultUnderlying[] memory live,) = LibLiveVaultUnderlying.split();
+        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
+        rows = new UnderlyingSnapshotRow[](tokens.length + live.length);
+        for (uint256 i = 0; i < tokens.length; i++) {
+            rows[i] = UnderlyingSnapshotRow(tokens[i], configs[i].ticker, configs[i].underlyingName, configs[i].isin);
+        }
+        for (uint256 i = 0; i < live.length; i++) {
+            TokenConfig memory config = LibProdTokenConfig.configOf(live[i].underlying, canonical);
+            rows[tokens.length + i] =
+                UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
+        }
     }
 
     function deploy(uint256 asOf, UnderlyingSnapshotRow[] memory rows) internal returns (address, uint256) {
@@ -46,15 +63,10 @@ contract LibUnderlyingSnapshotTest is Test {
     }
 
     /// The generated root and shards are what the builder makes from the
-    /// production table today.
+    /// production table and the live vaults today.
     function testGeneratedSnapshotMatchesTheProductionTable() external pure {
-        (address[] memory tokens, TokenConfig[] memory configs) = productionTokens();
-        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](tokens.length);
-        for (uint256 i = 0; i < tokens.length; i++) {
-            rows[i] = UnderlyingSnapshotRow(tokens[i], configs[i].ticker, configs[i].underlyingName, configs[i].isin);
-        }
         (bytes memory rootCode, bytes[] memory shardCodes) =
-            LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, rows);
+            LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, productionRows());
         assertEq(rootCode, LibUnderlyingSnapshotCode.ROOT_CREATION_CODE, "root");
         bytes[] memory generated = LibUnderlyingSnapshotCode.shardCreationCodes();
         assertEq(shardCodes.length, generated.length, "shard count");
@@ -66,9 +78,9 @@ contract LibUnderlyingSnapshotTest is Test {
 
     function testNonMemberIsNotFound(address token) external {
         LibTestDeploy.deployUnderlyingSnapshot(vm);
-        (address[] memory tokens,) = productionTokens();
-        for (uint256 i = 0; i < tokens.length; i++) {
-            vm.assume(token != tokens[i]);
+        UnderlyingSnapshotRow[] memory rows = productionRows();
+        for (uint256 i = 0; i < rows.length; i++) {
+            vm.assume(token != rows[i].token);
         }
         LibUnderlyingSnapshot.Lookup memory row = LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, token);
         assertEq(row.asOf, UNDERLYING_SNAPSHOT_AS_OF, "asOf");

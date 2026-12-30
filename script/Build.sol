@@ -44,6 +44,7 @@ import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../src/lib/LibLiveVaultUnderlying.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -274,7 +275,9 @@ contract Build is Script, StoxDeploySuites {
 
     function genUnderlyingSnapshot() internal {
         TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
-        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](configs.length);
+        (LiveVaultUnderlying[] memory live,) = LibLiveVaultUnderlying.split();
+        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
+        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](configs.length + live.length);
         for (uint256 i = 0; i < configs.length; i++) {
             rows[i] = UnderlyingSnapshotRow(
                 LibProdTokenParams.tokenAddress(configs[i]),
@@ -282,6 +285,11 @@ contract Build is Script, StoxDeploySuites {
                 configs[i].underlyingName,
                 configs[i].isin
             );
+        }
+        for (uint256 i = 0; i < live.length; i++) {
+            TokenConfig memory config = LibProdTokenConfig.configOf(live[i].underlying, canonical);
+            rows[configs.length + i] =
+                UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
         }
         (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, rows);
         string memory path = GEN_UNDERLYING_SNAPSHOT_PATH;

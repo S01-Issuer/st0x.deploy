@@ -18,20 +18,25 @@ contract LibUnderlyingSnapshotCodeTest is Test {
         return value;
     }
 
-    /// Expected values are an independent hash-and-displace build over the same 59 rows.
+    /// Expected values are an independent hash-and-displace build over the same 224 rows: the 59
+    /// production tokens, then the 165 live vault addresses.
     function testProductionShardIndexMatchesAnIndependentBuild() external pure {
         bytes[] memory codes = LibUnderlyingSnapshotCode.shardCreationCodes();
         assertEq(codes.length, 1, "shard count");
         bytes memory data = Bytes.slice(codes[0], PREFIX_BYTES_LENGTH);
-        assertEq(readUint(data, 4, 2), 59, "row count");
-        assertEq(readUint(data, 6, 2), 15, "bucket count");
-        assertEq(readUint(data, 8, 2), 71, "slot count");
-        assertEq(Bytes.slice(data, 10, 25), hex"0012030e1009052b0003831a100a4a", "displacements");
+        assertEq(readUint(data, 4, 2), 224, "row count");
+        assertEq(readUint(data, 6, 2), 56, "bucket count");
+        assertEq(readUint(data, 8, 2), 269, "slot count");
+        assertEq(
+            Bytes.slice(data, 10, 66),
+            hex"221602060000170c0009060f0704040601000a001e2a1e04030902180009000000011c000d08020400040551002f060e0f3d43002d000a08",
+            "displacements"
+        );
 
-        assertEq(uint256(uint160(MSTR)) % 15, 6, "MSTR bucket");
-        assertEq(uint8(data[10 + 6]), 5, "MSTR displacement");
-        assertEq(uint256(keccak256(abi.encodePacked(MSTR, bytes1(0x05)))) % 71, 21, "MSTR slot");
-        uint256 row = readUint(data, 10 + 15 + 2 * 21, 2);
+        assertEq(uint256(uint160(MSTR)) % 56, 8, "MSTR bucket");
+        assertEq(uint8(data[10 + 8]), 0, "MSTR displacement");
+        assertEq(uint256(keccak256(abi.encodePacked(MSTR, bytes1(0x00)))) % 269, 8, "MSTR slot");
+        uint256 row = readUint(data, 10 + 56 + 2 * 8, 2);
         assertEq(readUint(data, row, 20), uint160(MSTR), "MSTR row");
         assertEq(Bytes.slice(data, row + 21, row + 21 + readUint(data, row + 20, 1)), bytes("MSTR"), "MSTR ticker");
     }
