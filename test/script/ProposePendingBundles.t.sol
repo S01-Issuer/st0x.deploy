@@ -836,15 +836,14 @@ contract ProposePendingBundlesTest is Test {
         assertEditsRefused(script, "understated", written, edits, false);
     }
 
-    /// A queued transaction leaves an account the proposal calls warm for `run()`'s estimate. Once it has executed on
-    /// chain, `verify` measures that account cold, so higher, and accepts the summary all the same, but still holds its
-    /// own measurement to the budget.
-    function testVerifyAcceptsTheEstimateOnceTheQueueExecuted() external {
+    /// A harness over one migration that calls `sColdBurner`, above a queued transaction that calls it first, so that
+    /// the migration's estimate is lower after the queue than without it.
+    function queuedBurner(string memory name) internal returns (ProposePendingBundlesHarness script) {
         string[] memory names = new string[](1);
         names[0] = three()[0];
         uint256[] memory slots = new uint256[](1);
         slots[0] = 1;
-        ProposePendingBundlesHarness script = harness("queue-executed", names, slots, type(uint256).max);
+        script = harness(name, names, slots, type(uint256).max);
         sMocks[0].setBurner(sColdBurner);
         SafeTx[] memory queued = new SafeTx[](1);
         queued[0] = SafeTx({
@@ -853,8 +852,34 @@ contract ProposePendingBundlesTest is Test {
             data: abi.encodeCall(GasBurner.burn, (0)),
             operation: Enum.Operation.Call
         });
-        string memory queue = string.concat(dir("queue-executed"), "-queue.json");
-        writeQueue(queue, queued, sSafe.nonce());
+        writeQueue(string.concat(dir(name), "-queue.json"), queued, sSafe.nonce());
+    }
+
+    /// Above a transaction still queued, `verify` holds the estimate to what it measures after that queue: it accepts
+    /// the one `run()` wrote and refuses one below it.
+    function testVerifyRefusesAnUnderstatedGasEstimateAboveAQueue() external {
+        ProposePendingBundlesHarness script = queuedBurner("understated-queued");
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        string memory written = summary("understated-queued");
+        assertEq(vm.parseJsonUint(written, ".liveNonce"), sSafe.nonce(), "authored at the live nonce");
+        assertEq(vm.parseJsonUint(written, ".firstNonce"), sSafe.nonce() + 1, "authored above the queue");
+        uint256[] memory gas = vm.parseJsonUintArray(written, ".partGas");
+        assertEq(gas.length, 1, "one transaction");
+        script.verify(dir("understated-queued"));
+        vm.revertToState(before);
+
+        editSummary("understated-queued", ".partGas", string.concat("[", vm.toString(gas[0] - 1), "]"));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "gas"));
+        script.verify(dir("understated-queued"));
+    }
+
+    /// A queued transaction leaves an account the proposal calls warm for `run()`'s estimate. Once it has executed on
+    /// chain, `verify` measures that account cold, so higher, and accepts the summary all the same, but still holds its
+    /// own measurement to the budget.
+    function testVerifyAcceptsTheEstimateOnceTheQueueExecuted() external {
+        ProposePendingBundlesHarness script = queuedBurner("queue-executed");
         uint256 before = vm.snapshotState();
         script.run();
         uint256 gas = vm.parseJsonUintArray(summary("queue-executed"), ".partGas")[0];
@@ -867,7 +892,7 @@ contract ProposePendingBundlesTest is Test {
         LibSafeFork.execute(vm, sSafe, SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call}));
         script.markWrittenEarlier();
         vm.stopAndReturnStateDiff();
-        writeQueue(queue, new SafeTx[](0), 0);
+        writeQueue(string.concat(dir("queue-executed"), "-queue.json"), new SafeTx[](0), 0);
         uint256 executed = vm.snapshotState();
         script.verify(dir("queue-executed"));
         vm.revertToState(executed);
