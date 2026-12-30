@@ -50,7 +50,7 @@ contract LibProdOrchestratorParamsTest is Test {
             assertEq(entries[i].codeHash, LibBeaconInvariants.prodBeaconCodehashesForChainId(ids[i])[slot], "codehash");
             assertEq(entries[i].proxyRuntimeCode, proxy, "proxy runtime code");
             assertEq(entries[i].proxyCodeHash, keccak256(proxy), "proxy codehash");
-            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_37, "implementation");
+            assertEq(entries[i].implementation, LibProdDeployV4.ST0X_ORCHESTRATOR_0_1_42, "implementation");
         }
     }
 
