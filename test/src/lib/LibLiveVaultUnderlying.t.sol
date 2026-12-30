@@ -9,7 +9,7 @@ import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol"
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
-/// The generated snapshot plus the overrides name every live vault on every chain after its own underlying.
+/// The generated snapshot and the overrides name every vault behind the upgraded beacon after its own underlying.
 contract LibLiveVaultUnderlyingTest is Test {
     function setUp() external {
         LibTestDeploy.deployUnderlyingSnapshot(vm);
@@ -26,27 +26,32 @@ contract LibLiveVaultUnderlyingTest is Test {
         return false;
     }
 
-    function matches(LibUnderlyingSnapshot.Lookup memory row, TokenConfig memory config) internal pure returns (bool) {
-        return keccak256(bytes(row.ticker)) == keccak256(bytes(config.ticker))
-            && keccak256(bytes(row.name)) == keccak256(bytes(config.underlyingName))
-            && keccak256(bytes(row.isin)) == keccak256(bytes(config.isin));
+    function configOf(string memory underlying) internal pure returns (TokenConfig memory) {
+        TokenConfig[] memory pending = LibProdTokenConfig.zerogPendingTokenConfigs();
+        for (uint256 i = 0; i < pending.length; i++) {
+            if (keccak256(bytes(pending[i].underlying)) == keccak256(bytes(underlying))) return pending[i];
+        }
+        return LibProdTokenConfig.configOf(underlying);
     }
 
-    /// A vault without an override reads its own ticker, name and ISIN from the snapshot. A vault with one has a
-    /// row holding another underlying, so the override is what names it.
+    /// A row a vault finds holds that vault's own ticker, name and ISIN, so no vault, a third party's included,
+    /// reads another token's row. A renamed vault without a row has an override, which no later snapshot can
+    /// outrank while its address has no row.
     function testEveryLiveVaultIsNamedAfterItsUnderlying() external view {
         LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
         (, LiveVaultUnderlying[] memory overrides) = LibLiveVaultUnderlying.split();
-        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
         for (uint256 i = 0; i < vaults.length; i++) {
-            TokenConfig memory config = LibProdTokenConfig.configOf(vaults[i].underlying, canonical);
             LibUnderlyingSnapshot.Lookup memory row =
                 LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, vaults[i].receiptVault);
-            assertTrue(row.found, vaults[i].underlying);
-            if (isOverride(overrides, vaults[i])) {
-                assertFalse(matches(row, config), vaults[i].underlying);
-            } else {
-                assertTrue(matches(row, config), vaults[i].underlying);
+            if (row.found) {
+                assertGt(bytes(vaults[i].underlying).length, 0, "unnamed vault has a row");
+                TokenConfig memory config = configOf(vaults[i].underlying);
+                assertEq(row.ticker, config.ticker, vaults[i].underlying);
+                assertEq(row.name, config.underlyingName, vaults[i].underlying);
+                assertEq(row.isin, config.isin, vaults[i].underlying);
+                assertFalse(isOverride(overrides, vaults[i]), vaults[i].underlying);
+            } else if (vaults[i].renamed) {
+                assertTrue(isOverride(overrides, vaults[i]), vaults[i].underlying);
             }
         }
     }
