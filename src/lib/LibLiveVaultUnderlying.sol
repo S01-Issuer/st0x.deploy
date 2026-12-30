@@ -312,6 +312,7 @@ library LibLiveVaultUnderlying {
     function chainBit(uint256 chainId) internal pure returns (uint256) {
         uint256[6] memory ids = chainIds();
         for (uint256 i = 0; i < ids.length; i++) {
+            // forge-lint: disable-next-line(incorrect-shift)
             if (ids[i] == chainId) return 1 << i;
         }
         revert NoTokenTableForChain(chainId);
