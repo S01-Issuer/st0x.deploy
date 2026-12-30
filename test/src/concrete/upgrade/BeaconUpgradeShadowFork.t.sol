@@ -28,10 +28,10 @@ uint256 constant NAMING_PRE_ROLLOUT_BLOCK_BASE = 52662900;
 /// @notice Applies the current corporate-actions facet, receipt vault and
 /// wrapped token vault implementations to the live Base NVDA pair on a fork
 /// pinned before the beacon upgrade. `testRecommendedRolloutOrder` runs the
-/// beacon upgrade's order (facet deployed, wrapper upgrade, vault upgrade),
-/// then `setUnderlying`, and checks metadata and supply after every step. The
-/// other tests cover single steps, the vault-first order, and a vault
-/// upgraded before its facet exists.
+/// beacon upgrade's order (facet deployed, wrapper upgrade, vault upgrade) and
+/// checks metadata and supply after every step. The other tests cover single
+/// steps, `setUnderlying`, the vault-first order, and a vault upgraded before
+/// its facet exists.
 ///
 /// @dev Implementations are planted at their deterministic candidate addresses
 /// with `deployCodeTo`, so constructors (the facet's `_SELF`) run in place, and
@@ -122,20 +122,16 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertEq(sWrapperNameBefore, "Wrapped NVIDIA Corporation ST0x");
     }
 
-    /// The beacon upgrade's order, wrapper then vault, then `setUnderlying`.
-    /// No visible metadata moves until `setUnderlying`, which renames both
-    /// tokens together.
+    /// The beacon upgrade's order, wrapper then vault. Nothing visible moves
+    /// at the wrapper upgrade. The vault upgrade renames both tokens together,
+    /// from the vault's underlying snapshot row.
     function testRecommendedRolloutOrder() external {
         upgradeWrapper();
         assertMetadataUnchanged();
         assertSupplyIntact();
 
         upgradeVault();
-        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "");
-        assertMetadataUnchanged();
-        assertSupplyIntact();
-
-        setNvda();
+        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "NVDA");
         assertEq(VAULT.symbol(), "tNVDA");
         assertEq(VAULT.name(), "NVIDIA Corporation (ST0x)");
         assertEq(WRAPPER.symbol(), "NVDAs");

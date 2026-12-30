@@ -294,15 +294,15 @@ library LibLiveVaultUnderlying {
         }
         LiveVaultUnderlying[] memory unlisted = unlistedVaults();
         vaults = new LiveVaultUnderlying[](total + unlisted.length);
-        uint256 k = 0;
+        uint256 cursor = 0;
         for (uint256 i = 0; i < tables.length; i++) {
             for (uint256 j = 0; j < tables[i].length; j++) {
-                vaults[k++] =
+                vaults[cursor++] =
                     LiveVaultUnderlying(tableChains[i], tables[i][j].receiptVault, tables[i][j].underlying, true);
             }
         }
         for (uint256 i = 0; i < unlisted.length; i++) {
-            vaults[k++] = unlisted[i];
+            vaults[cursor++] = unlisted[i];
         }
     }
 
@@ -396,12 +396,23 @@ library LibLiveVaultUnderlying {
         return LibProdTokenConfig.rowIn(underlying, canonical, unlistedConfigs());
     }
 
-    /// @notice The snapshot rows, one per address, and the renamed vaults whose
-    /// address has no row.
+    /// @notice `split` over `liveVaults`.
     /// @return rows A vault holding each row's underlying, in `liveVaults` order.
     /// @return overrides The vaults the owner names with `setUnderlying`.
     function split() internal pure returns (LiveVaultUnderlying[] memory rows, LiveVaultUnderlying[] memory overrides) {
-        LiveVaultUnderlying[] memory vaults = liveVaults();
+        return split(liveVaults());
+    }
+
+    /// @notice The snapshot rows, one per address, and the renamed vaults whose
+    /// address has no row.
+    /// @param vaults Every vault behind the upgraded beacon.
+    /// @return rows A vault holding each row's underlying, in `vaults` order.
+    /// @return overrides The vaults the owner names with `setUnderlying`.
+    function split(LiveVaultUnderlying[] memory vaults)
+        internal
+        pure
+        returns (LiveVaultUnderlying[] memory rows, LiveVaultUnderlying[] memory overrides)
+    {
         LiveVaultUnderlying[] memory rowBuffer = new LiveVaultUnderlying[](vaults.length);
         LiveVaultUnderlying[] memory overrideBuffer = new LiveVaultUnderlying[](vaults.length);
         uint256 rowCount = 0;

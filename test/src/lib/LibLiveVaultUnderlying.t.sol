@@ -7,13 +7,96 @@ import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibL
 import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
+import {NoTokenTableForChain} from "../../../src/lib/LibTokenInvariants.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
 /// The generated snapshot and the overrides name every vault behind the upgraded beacon after its own underlying.
 contract LibLiveVaultUnderlyingTest is Test {
+    address constant A = address(0xA);
+    address constant B = address(0xB);
+
     function setUp() external {
         LibTestDeploy.deployUnderlyingSnapshot(vm);
+    }
+
+    function liveVault(uint256 chainId, address receiptVault, string memory underlying)
+        internal
+        pure
+        returns (LiveVaultUnderlying memory)
+    {
+        return LiveVaultUnderlying(chainId, receiptVault, underlying, true);
+    }
+
+    function pair(LiveVaultUnderlying memory first, LiveVaultUnderlying memory second)
+        internal
+        pure
+        returns (LiveVaultUnderlying[] memory vaults)
+    {
+        vaults = new LiveVaultUnderlying[](2);
+        vaults[0] = first;
+        vaults[1] = second;
+    }
+
+    /// An address only Base lists, with one underlying, gets a row.
+    function testBaseOnlyAddressHasARow() external pure {
+        LiveVaultUnderlying[] memory vaults = pair(
+            liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR"), liveVault(LibSafeInvariants.BASE_CHAIN_ID, B, "TSLA")
+        );
+        assertTrue(LibLiveVaultUnderlying.hasRow(vaults, vaults[0]));
+    }
+
+    /// An address another chain also lists gets no row, even with the same
+    /// underlying, since the snapshot is read by address on every chain.
+    function testAddressAlsoOnAnotherChainHasNoRow() external pure {
+        LiveVaultUnderlying[] memory vaults = pair(
+            liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR"),
+            liveVault(LibSafeInvariants.ETHEREUM_CHAIN_ID, A, "MSTR")
+        );
+        assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[0]));
+        assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[1]));
+    }
+
+    /// Two vaults at one Base address with different underlyings get no row.
+    function testMismatchedUnderlyingHasNoRow() external pure {
+        LiveVaultUnderlying[] memory vaults = pair(
+            liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR"), liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "TSLA")
+        );
+        assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[0]));
+        assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[1]));
+    }
+
+    /// A vault that tracks no share line gets no row.
+    function testUnnamedVaultHasNoRow() external pure {
+        LiveVaultUnderlying[] memory vaults = pair(
+            liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, ""), liveVault(LibSafeInvariants.BASE_CHAIN_ID, B, "TSLA")
+        );
+        assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[0]));
+    }
+
+    /// A Base address listed twice gives one row, and a renamed vault without a
+    /// row becomes an override.
+    function testSplitGivesOneRowPerAddress() external pure {
+        LiveVaultUnderlying[] memory vaults = new LiveVaultUnderlying[](3);
+        vaults[0] = liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR");
+        vaults[1] = liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR");
+        vaults[2] = liveVault(LibSafeInvariants.BSC_CHAIN_ID, B, "TSLA");
+        (LiveVaultUnderlying[] memory rows, LiveVaultUnderlying[] memory overrides) =
+            LibLiveVaultUnderlying.split(vaults);
+        assertEq(rows.length, 1, "rows");
+        assertEq(rows[0].receiptVault, A, "row");
+        assertEq(overrides.length, 1, "overrides");
+        assertEq(overrides[0].receiptVault, B, "override");
+    }
+
+    function chainBitOf(uint256 chainId) external pure returns (uint256) {
+        return LibLiveVaultUnderlying.chainBit(chainId);
+    }
+
+    /// A chain without a token table has no bit.
+    function testChainBitRevertsForAnUnknownChain() external {
+        vm.expectRevert(abi.encodeWithSelector(NoTokenTableForChain.selector, 42161));
+        this.chainBitOf(42161);
     }
 
     function isOverride(LiveVaultUnderlying[] memory overrides, LiveVaultUnderlying memory vault)

@@ -44,7 +44,6 @@ import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
 import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
-import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../src/lib/LibLiveVaultUnderlying.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
 import {StoxReceipt} from "../src/concrete/StoxReceipt.sol";
 import {StoxReceiptVault} from "../src/concrete/StoxReceiptVault.sol";
@@ -76,7 +75,7 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.62/src/interface/IConfigRegistr
 import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
-import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
+import {LibUnderlyingSnapshotBuilder} from "./LibUnderlyingSnapshotBuilder.sol";
 import {LibGenParseMeta} from "rainlang-0.2.43/src/lib/codegen/LibGenParseMeta.sol";
 
 contract Build is Script, StoxDeploySuites {
@@ -274,24 +273,8 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genUnderlyingSnapshot() internal {
-        TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
-        (LiveVaultUnderlying[] memory live,) = LibLiveVaultUnderlying.split();
-        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
-        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](configs.length + live.length);
-        for (uint256 i = 0; i < configs.length; i++) {
-            rows[i] = UnderlyingSnapshotRow(
-                LibProdTokenParams.tokenAddress(configs[i]),
-                configs[i].ticker,
-                configs[i].underlyingName,
-                configs[i].isin
-            );
-        }
-        for (uint256 i = 0; i < live.length; i++) {
-            TokenConfig memory config = LibLiveVaultUnderlying.configOf(live[i].underlying, canonical);
-            rows[configs.length + i] =
-                UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
-        }
-        (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, rows);
+        (bytes memory root, bytes[] memory shards) =
+            LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, LibUnderlyingSnapshotBuilder.productionRows());
         string memory path = GEN_UNDERLYING_SNAPSHOT_PATH;
         writeGeneratedHeader(path);
         vm.writeLine(path, "");

@@ -75,22 +75,27 @@ contract LibLiveVaultUnderlyingForkTest is Test {
         checkEveryDeployedVaultIsListed(LibRainDeploy.ZEROG, 54254482, LibSafeInvariants.ZEROG_CHAIN_ID);
     }
 
-    /// Base's own deployer made every Base vault in `liveVaults`, and every vault it made that the Safe or the
-    /// timelock owns is listed.
+    function ownedBySafeOrTimelock(address receiptVault) internal view returns (bool) {
+        address owner = IOwner(receiptVault).owner();
+        return
+            owner == LibSafeInvariants.STOX_TOKEN_OWNER_SAFE || owner == LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK;
+    }
+
+    /// The Base vaults in `liveVaults` are exactly the vaults Base's own deployer made that the Safe or the timelock
+    /// owns.
     function testEveryBaseVaultTheSafeOrTimelockOwnsIsListed() external {
         vm.createSelectFork(LibRainDeploy.BASE, 77271600);
         address deployer = LibProdDeployV1.OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER;
         uint256 listed = checkListedVaults(LibSafeInvariants.BASE_CHAIN_ID, deployer);
+        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
+        for (uint256 i = 0; i < vaults.length; i++) {
+            if (vaults[i].chainId != LibSafeInvariants.BASE_CHAIN_ID) continue;
+            assertTrue(ownedBySafeOrTimelock(vaults[i].receiptVault), vaults[i].underlying);
+        }
         uint256 owned = 0;
         uint256 nonce = vm.getNonce(deployer);
         for (uint256 n = 4; n < nonce; n += 2) {
-            address owner = IOwner(vm.computeCreateAddress(deployer, n)).owner();
-            if (
-                owner == LibSafeInvariants.STOX_TOKEN_OWNER_SAFE
-                    || owner == LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK
-            ) {
-                owned++;
-            }
+            if (ownedBySafeOrTimelock(vm.computeCreateAddress(deployer, n))) owned++;
         }
         assertEq(listed, owned, "every Base vault the Safe or the timelock owns is listed");
     }

@@ -11,6 +11,9 @@ import {
     UNDERLYING_SNAPSHOT_SHARD_MAGIC,
     UNDERLYING_SNAPSHOT_SHARD_HEADER_LENGTH
 } from "../src/lib/LibUnderlyingSnapshot.sol";
+import {LibProdTokenConfig, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
+import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../src/lib/LibLiveVaultUnderlying.sol";
 
 uint256 constant EIP170_MAX_RUNTIME = 24576;
 
@@ -28,6 +31,29 @@ struct UnderlyingSnapshotRow {
 }
 
 library LibUnderlyingSnapshotBuilder {
+    /// @notice The rows `Build` generates the snapshot from: every production
+    /// token, then every live vault address that gets a row.
+    /// @return rows The rows.
+    function productionRows() internal pure returns (UnderlyingSnapshotRow[] memory rows) {
+        TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
+        (LiveVaultUnderlying[] memory live,) = LibLiveVaultUnderlying.split();
+        TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
+        rows = new UnderlyingSnapshotRow[](configs.length + live.length);
+        for (uint256 i = 0; i < configs.length; i++) {
+            rows[i] = UnderlyingSnapshotRow(
+                LibProdTokenParams.tokenAddress(configs[i]),
+                configs[i].ticker,
+                configs[i].underlyingName,
+                configs[i].isin
+            );
+        }
+        for (uint256 i = 0; i < live.length; i++) {
+            TokenConfig memory config = LibLiveVaultUnderlying.configOf(live[i].underlying, canonical);
+            rows[configs.length + i] =
+                UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
+        }
+    }
+
     function shardData(UnderlyingSnapshotRow[] memory rows, uint256 k) internal pure returns (bool, bytes memory) {
         // Equal tokens share every slot, so no displacement or slot count separates them.
         if (hasDuplicate(rows)) {

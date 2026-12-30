@@ -213,9 +213,10 @@ contract V3UpgradeShadowForkTest is Test {
         );
     }
 
-    /// @notice A live vault initialized before init data V1 has no asset id.
-    function testLiveVaultAssetIdIsEmpty() external view {
-        assertEq(IStoxAssetIdV1(LIVE_RECEIPT_VAULT).assetId(), "");
+    /// @notice A live Base vault initialized before init data V1 reads its
+    /// asset id from its underlying snapshot row.
+    function testLiveVaultAssetIdIsItsSnapshotIsin() external view {
+        assertEq(IStoxAssetIdV1(LIVE_RECEIPT_VAULT).assetId(), "US5949724083");
     }
 
     /// @notice The wrapped token vault wiring survives the upgrade: it still
