@@ -185,7 +185,7 @@ contract ProposePendingBundlesShellTest is Test {
         );
     }
 
-    /// The KMS key version is `key`: its public key as KMS returns it, and as the combiner takes it.
+    /// The KMS key version is `key`: its public key as KMS returns it, and as `SafeProposer` takes it.
     function writeKms(string memory name, Vm.Wallet memory key) internal {
         bytes memory publicKey =
             abi.encodePacked(LibProposerSignature.SPKI_PREFIX, bytes32(key.publicKeyX), bytes32(key.publicKeyY));
@@ -204,7 +204,7 @@ contract ProposePendingBundlesShellTest is Test {
     }
 
     /// KMS signs `hash` with `key`: the DER it returns, with `s` in the upper half of the group order when `high`, and
-    /// the `r || s || v` the combiner makes of it.
+    /// the `r || s || v` `SafeProposer` makes of it.
     function writeKmsSignature(string memory name, Vm.Wallet memory key, bytes32 hash, bool high) internal {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, hash);
         bytes memory signature = der(r, high ? bytes32(LibProposerSignature.N - uint256(s)) : s);
@@ -236,7 +236,7 @@ contract ProposePendingBundlesShellTest is Test {
     /// The scripts' environment, with the stand-ins, the proposer's settings and Google
     /// credentials as the workflow's sign-in leaves them, which no process but gcloud and curl may get.
     function env(string memory name) internal view returns (string[] memory command) {
-        command = new string[](30);
+        command = new string[](31);
         command[0] = "env";
         command[1] = "CURL=test/fixture/pending-bundles/curl.sh";
         command[2] = "CAST=test/fixture/pending-bundles/cast.sh";
@@ -269,6 +269,8 @@ contract ProposePendingBundlesShellTest is Test {
         command[28] = "GOOGLE_GHA_CREDS_PATH=gha-creds-test.json";
         // The workflow's copy of the read-only key, which no process the scripts start may get.
         command[29] = string.concat("SAFE_API_READ_KEY=", READ_KEY);
+        // Empty: the default.
+        command[30] = "AUTHOR_SCRIPT=";
         if (bytes(sOverride).length > 0) {
             for (uint256 i = 1; i < command.length; i++) {
                 if (keccak256(bytes(vm.split(command[i], "=")[0])) == keccak256(bytes(sOverride))) {
@@ -379,6 +381,139 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(vm.parseJsonString(vm.readFile(path), ".originUrl"), "https://github.test/runs/1", "originUrl");
     }
 
+    /// Transactions another script authored, whose summary holds only the fields the input requires, are verified by
+    /// that script and proposed. A name too long for a note is cut to its start, with the run's link when there is
+    /// one, or to 200 characters when its start is too long as well.
+    function testTransactionsAnotherScriptAuthoredAreProposed() external {
+        prepare("other-author", true);
+        string memory path = string.concat(dir("other-author"), "/summary.json");
+        string memory summary = vm.replace(
+            vm.readFile(path),
+            string.concat(
+                ',"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol"],"migrationParts":[0,1],',
+                '"migrationCalls":[3,2],"txGasBudget":15099494,"stoppedAt":"","stopReason":"0x"'
+            ),
+            ',"stoppedAt":""'
+        );
+        summary = vm.replace(summary, '"partGas":[1,2]', '"partGas":[412345,187654]');
+        summary = vm.replace(
+            summary,
+            '"liveNonce":8,',
+            string.concat('"liveNonce":8,"liveHead":"', vm.toString(keccak256("live head")), '",')
+        );
+        assertFalse(vm.contains(summary, "migration"), "no migrations");
+        assertFalse(vm.contains(summary, "stopReason"), "no stop reason");
+        assertTrue(vm.contains(summary, '"partGas":[412345,187654]'), "gas over the calldata's cost");
+        assertTrue(vm.contains(summary, '"liveHead"'), "a live head");
+        vm.writeFile(path, summary);
+        writePart("other-author", 0, padded("Declared state: ", 201), "first");
+        writePart("other-author", 1, padded("Declared", 201), "second");
+        sOriginUrl = "https://github.test/runs/1";
+        sOverride = "AUTHOR_SCRIPT";
+        sOverrideValue = "script/Another.sol";
+        Vm.FfiResult memory result = propose("other-author");
+        sOverride = "";
+        sOriginUrl = "";
+        assertEq(result.exitCode, 0, string(result.stderr));
+        string memory argv = vm.readFile(string.concat(stub("other-author"), "/argv.log"));
+        assertTrue(vm.contains(argv, "script/Another.sol --sig verify(string)"), "its author verifies it");
+        assertTrue(vm.contains(argv, "script/SafeProposer.sol --sig checkProposal(string)"), "the proposer checks it");
+        assertFalse(vm.contains(argv, "ProposePendingBundles.sol"), "nothing runs the pending migrations' script");
+        assertEq(
+            postedNote("other-author", 0), "Declared state, listed at https://github.test/runs/1", "its start, the run"
+        );
+        assertEq(postedNote("other-author", 1), padded("Declared", 200), "cut to the limit");
+    }
+
+    /// A summary whose `stoppedAt` is missing, misspelled, not a string or only a newline may hold only a part of the
+    /// transactions, so it is refused before any check or key, also when it holds none, and is not summarized.
+    function testASummaryWithoutAStoppedAtIsRefused() external {
+        string[5] memory fields =
+            ['"other":""', '"stopedAt":"script/a"', '"stoppedAt":null', '"stoppedAt":0', '"stoppedAt":"\\n"'];
+        for (uint256 i = 0; i < 2 * fields.length; i++) {
+            string memory field = fields[i / 2];
+            prepare("no-stop", i % 2 == 0);
+            string memory path = string.concat(dir("no-stop"), "/summary.json");
+            vm.writeFile(path, vm.replace(vm.readFile(path), '"stoppedAt":""', field));
+            Vm.FfiResult memory result = propose("no-stop");
+            assertEq(result.exitCode, 1, field);
+            assertStopRefused(result);
+            assertFalse(vm.exists(string.concat(stub("no-stop"), "/argv.log")), "no check and no key");
+            assertFalse(posted("no-stop", 0), "nothing proposed");
+
+            result = summarize("no-stop", "zerog", dir("no-stop"));
+            assertEq(result.exitCode, 1, string.concat("summary: ", field));
+            assertStopRefused(result);
+            result = stopLine("no-stop");
+            assertEq(result.exitCode, 1, string.concat("stop line: ", field));
+            assertStopRefused(result);
+        }
+    }
+
+    /// The script's own message, and no `jq` error.
+    function assertStopRefused(Vm.FfiResult memory result) internal pure {
+        assertTrue(vm.contains(string(result.stderr), "stoppedAt is missing, not a string"), string(result.stderr));
+        assertFalse(vm.contains(string(result.stderr), "jq: error"), string(result.stderr));
+    }
+
+    /// A stop without a `stopReason` is still refused, naming the script.
+    function testAStopWithoutAReasonIsRefused() external {
+        prepareStopped("no-reason", true, "script/20990103-c.s.sol", "");
+        string memory path = string.concat(dir("no-reason"), "/summary.json");
+        vm.writeFile(path, vm.replace(vm.readFile(path), ',"stopReason":"0x"', ""));
+        assertFalse(vm.contains(vm.readFile(path), "stopReason"), "no stop reason");
+        Vm.FfiResult memory result = propose("no-reason");
+        assertEq(result.exitCode, 1, "refused");
+        assertTrue(
+            vm.contains(string(result.stderr), "Stopped at `script/20990103-c.s.sol`: no revert data"),
+            string(result.stderr)
+        );
+        assertFalse(posted("no-reason", 0), "nothing proposed");
+    }
+
+    /// A part file whose `meta.name` is missing, not a string or blank, also a later one, is refused before any check,
+    /// key or grant.
+    function testAPartWithoutANameIsRefused() external {
+        string[5] memory parts = [
+            '{"transactions":[]}',
+            '{"meta":{"name":null}}',
+            '{"meta":{"name":0}}',
+            '{"meta":{"name":""}}',
+            '{"meta":{"name":" \\n"}}'
+        ];
+        for (uint256 i = 0; i < parts.length; i++) {
+            prepare("no-name", true);
+            vm.writeFile(string.concat(dir("no-name"), "/part-1.json"), parts[i]);
+            Vm.FfiResult memory result = propose("no-name");
+            assertEq(result.exitCode, 1, parts[i]);
+            assertTrue(
+                vm.contains(string(result.stderr), "meta.name of part-1.json is missing, not a string or blank"),
+                string(result.stderr)
+            );
+            assertFalse(vm.exists(string.concat(stub("no-name"), "/argv.log")), "no check and no key");
+            assertFalse(posted("no-name", 0), "nothing proposed");
+        }
+    }
+
+    /// An `AUTHOR_SCRIPT` that is not a script of `script/` is refused before forge runs: forge would take an option
+    /// for itself and exit 0 without verifying.
+    function testAnAuthorScriptOutsideScriptIsRefused() external {
+        string[5] memory values = [
+            "--help", "src/Another.sol", "script/../src/Another.sol", "script/Another.sol --help", "script/another.sh"
+        ];
+        for (uint256 i = 0; i < values.length; i++) {
+            prepare("author-script", true);
+            sOverride = "AUTHOR_SCRIPT";
+            sOverrideValue = values[i];
+            Vm.FfiResult memory result = propose("author-script");
+            sOverride = "";
+            assertEq(result.exitCode, 1, values[i]);
+            assertTrue(vm.contains(string(result.stderr), "AUTHOR_SCRIPT is not script/"), string(result.stderr));
+            assertFalse(vm.exists(string.concat(stub("author-script"), "/argv.log")), "forge did not run");
+            assertFalse(posted("author-script", 0), "nothing proposed");
+        }
+    }
+
     /// `prefix` followed by `x` up to `length` characters.
     function padded(string memory prefix, uint256 length) internal pure returns (string memory) {
         bytes memory result = bytes(prefix);
@@ -480,6 +615,8 @@ contract ProposePendingBundlesShellTest is Test {
         string memory argv = vm.readFile(string.concat(stub("checks"), "/argv.log"));
         string[] memory afterVerify = vm.split(argv, "verify(string)");
         assertEq(afterVerify.length, 2, "verify once");
+        assertTrue(vm.contains(argv, "script/ProposePendingBundles.sol --sig verify(string)"), "the default author's");
+        assertTrue(vm.contains(argv, "script/SafeProposer.sol --sig checkProposal(string)"), "the proposer's own");
         string[] memory afterCheck = vm.split(afterVerify[1], "checkProposal(string)");
         assertEq(afterCheck.length, 2, "checkProposal once, after verify");
         assertFalse(vm.contains(afterVerify[0], "gcloud "), "nothing from Google before verify");
@@ -984,7 +1121,8 @@ contract ProposePendingBundlesShellTest is Test {
         string memory path = string.concat(dir("malformed"), "/summary.json");
         vm.writeFile(path, vm.replace(vm.readFile(path), '"partNonces":[9,10],', ""));
         Vm.FfiResult memory result = propose("malformed");
-        assertTrue(result.exitCode != 0, "proposing fails");
+        assertEq(result.exitCode, 1, "proposing fails");
+        assertTrue(vm.contains(string(result.stderr), "partNonces is missing or not an array"), string(result.stderr));
         assertFalse(vm.contains(string(result.stdout), "nothing to propose"), string(result.stdout));
         assertTrue(summarize("malformed", "zerog", dir("malformed")).exitCode != 0, "the summary fails");
 
@@ -1355,7 +1493,7 @@ contract ProposePendingBundlesShellTest is Test {
         sExpectedProposer = vm.toString(sProposer.addr);
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "UnexpectedProposer"), string(result.stderr));
-        assertTrue(vm.contains(string(result.stderr), "The combiner refused the KMS public key"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "SafeProposer refused the KMS public key"), string(result.stderr));
         assertNothingGranted("other-key", false);
 
         prepare("other-key", true);
@@ -1493,7 +1631,7 @@ contract ProposePendingBundlesShellTest is Test {
         }
     }
 
-    /// A KMS signature the combiner does not recover to the proposer stops the run before the first POST: every
+    /// A KMS signature `SafeProposer` does not recover to the proposer stops the run before the first POST: every
     /// transaction is signed and recovered first.
     function testASignatureThatDoesNotRecoverProposesNothing() external {
         prepare("unrecovered", true);
@@ -1502,7 +1640,7 @@ contract ProposePendingBundlesShellTest is Test {
         Vm.FfiResult memory result = propose("unrecovered");
         assertEq(result.exitCode, 1, "refused");
         assertTrue(vm.contains(string(result.stderr), "ProposerNotRecovered"), string(result.stderr));
-        assertTrue(vm.contains(string(result.stderr), "The combiner refused the KMS signature"), string(result.stderr));
+        assertTrue(vm.contains(string(result.stderr), "SafeProposer refused the KMS signature"), string(result.stderr));
         assertFalse(
             vm.contains(vm.readFile(string.concat(stub("unrecovered"), "/requests.log")), "POST https://queue.test/"),
             "no POST"
@@ -1510,9 +1648,9 @@ contract ProposePendingBundlesShellTest is Test {
         assertFalse(posted("unrecovered", 0), "nothing proposed");
     }
 
-    /// With the real combiner turning what KMS returns into signatures, a low-s and a high-s DER signature both
+    /// With the real `SafeProposer` turning what KMS returns into signatures, a low-s and a high-s DER signature both
     /// become `r || s || v` that recover the proposer from the hash.
-    function testTheCombinerTurnsKmsSignaturesIntoSafeSignatures() external {
+    function testSafeProposerTurnsKmsSignaturesIntoSafeSignatures() external {
         prepare("real", true);
         vm.writeFile(string.concat(stub("real"), "/real-forge"), "");
         Vm.FfiResult memory result = propose("real");
@@ -2248,11 +2386,11 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(revoked, 1, "--withdraw-grant revokes it too");
     }
 
-    /// End to end through the real combiner's KMS conversions: the hash KMS is asked to sign is the hash the Safe itself
-    /// computes for exactly the fields posted, and the posted signature recovers the proposer from it. The summary's
-    /// hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal` holds them
-    /// to; `checkProposal` itself stays a stand-in, as it reads the Safe's policy and the migration registry's head on a
-    /// live chain.
+    /// End to end through the real `SafeProposer`'s KMS conversions: the hash KMS is asked to sign is the hash the Safe
+    /// itself computes for exactly the fields posted, and the posted signature recovers the proposer from it. The
+    /// summary's hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal`
+    /// holds them to; `checkProposal` itself stays a stand-in, as it reads the migration registry's head on a live
+    /// chain.
     function testTheHashSignedIsTheSafesHashOfThePostedFields() external {
         vm.chainId(16661);
         vm.etch(SAFE, address(new Safe()).code);

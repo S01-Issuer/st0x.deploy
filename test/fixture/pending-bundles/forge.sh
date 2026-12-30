@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: LicenseRef-DCL-1.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 
-# Stands in for `forge script script/ProposePendingBundles.sol` in tests, and
-# logs its arguments to STUB_DIR/argv.log. Every signature fails when the Google
-# credentials, SAFE_API_KEY or SAFE_API_READ_KEY are in its environment.
+# Stands in for `forge script`, of an author's script and of
+# `script/SafeProposer.sol`, in tests, and logs its arguments to
+# STUB_DIR/argv.log. Every signature fails when the Google credentials,
+# SAFE_API_KEY or SAFE_API_READ_KEY are in its environment.
 #
 # `verify(string)` and `checkProposal(string)` fail unless SAFE_QUEUE names a
 # file, and otherwise exit with the status in STUB_DIR/forge-<name>-status, 0
@@ -17,7 +18,7 @@
 #
 # `proposerAddress(bytes,address)` and `proposerSignature(bytes32,bytes,address)`
 # run the real forge when STUB_DIR/real-forge exists. Otherwise they answer as
-# the combiner does for the test key, in forge's `== Return ==` output:
+# `SafeProposer` does for the test key, in forge's `== Return ==` output:
 # `proposerAddress` returns STUB_DIR/kms-address when given the public key in
 # STUB_DIR/public-key.hex and that address, and `proposerSignature` returns
 # STUB_DIR/sig-<hash hex> when given the DER in STUB_DIR/kms-sig-<hash hex>.der

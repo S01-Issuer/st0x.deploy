@@ -35,6 +35,7 @@ import {LibLocalProdState} from "../../lib/LibLocalProdState.sol";
 import {LibTestSafeOwnerRoster} from "../../lib/LibTestSafeOwnerRoster.sol";
 import {CreateZerogAntZerostackHarness} from "../../script/CreateZerogAntZerostackHarness.sol";
 import {FillZerogTokenSlotsHarness} from "../../script/FillZerogTokenSlotsHarness.sol";
+import {SafeProposerHarness} from "../../script/SafeProposerHarness.sol";
 import {ScheduleZerogOrchestratorRolesHarness} from "../../script/ScheduleZerogOrchestratorRolesHarness.sol";
 import {ZerogRootLineFixture} from "../../script/ZerogRootLineFixture.sol";
 
@@ -195,12 +196,14 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
     }
 
     /// On a local Safe: the default queue file is the path at `SAFE_QUEUE`, empty while it is unset or empty, and
-    /// `setUp` replays the file it names. The only test that sets `SAFE_QUEUE`, because `vm.setEnv` is process-wide.
+    /// `setUp` replays the file it names; `SafeProposer` reads its queue there too. The only test that sets `SAFE_QUEUE`,
+    /// because `vm.setEnv` is process-wide.
     function testSetUpReplaysTheQueueAtSafeQueue() external {
         assertFalse(vm.envExists("SAFE_QUEUE"), "SAFE_QUEUE unset before the test");
         vm.chainId(LibSafeInvariants.ETHEREUM_CHAIN_ID);
         Safe safe = LibLocalProdState.safe(vm, LibSafeInvariants.ETHEREUM_CHAIN_ID, LibSafeInvariants.expectedOwners());
         StoxSafeBundleScriptHarness script = new StoxSafeBundleScriptHarness();
+        SafeProposerHarness proposer = new SafeProposerHarness("");
         uint256 live = safe.nonce();
         vm.deal(address(safe), TRANSFER_VALUE);
 
@@ -218,9 +221,11 @@ contract StoxSafeBundleScriptTest is ZerogRootLineFixture {
         string memory path = writeQueue("local-env-one-tx", queueFile(entries));
         vm.setEnv("SAFE_QUEUE", path);
         string memory read = script.defaultQueueFile();
+        string memory proposerRead = proposer.defaultQueueFile();
         script.setUp();
         vm.setEnv("SAFE_QUEUE", "");
         assertEq(read, path, "set: path");
+        assertEq(proposerRead, path, "set: proposer's path");
         assertEq(safe.nonce(), live + 1, "set: nonce");
         assertEq(recipient().balance, TRANSFER_VALUE, "set: transferred");
     }

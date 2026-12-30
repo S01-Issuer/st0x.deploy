@@ -73,12 +73,16 @@ decode() {
   fi
 }
 
-# `stop_line <summary>` prints where authoring stopped and why, or nothing.
+# `stop_line <summary>` prints where authoring stopped and why, or nothing, and
+# refuses a summary that does not say whether it stopped.
 stop_line() {
   local stopped
-  stopped=$(jq -r .stoppedAt "$1")
+  if ! stopped=$(jq -er '.stoppedAt | strings | select(test("[[:cntrl:]]") | not)' "$1"); then
+    echo "The summary's stoppedAt is missing, not a string or holds a control character." >&2
+    exit 1
+  fi
   if [[ -n "${stopped}" ]]; then
-    echo "Stopped at \`${stopped}\`: $(decode "${stopped}" "$(jq -r .stopReason "$1")")"
+    echo "Stopped at \`${stopped}\`: $(decode "${stopped}" "$(jq -r '.stopReason // empty' "$1")")"
   fi
 }
 

@@ -18,16 +18,18 @@ import {
     BundleOverGasBudget,
     CombinedNonceMismatch,
     CompetingProposal,
+    EmptyBundle,
+    QueueBelowProposalsMissing,
+    ProposePendingBundles
+} from "../../script/ProposePendingBundles.sol";
+import {
     LiveHeadMoved,
     LiveNonceMoved,
-    EmptyBundle,
     ProposalMismatch,
-    QueueBelowProposalsMissing,
-    ProposePendingBundles,
     QueueChanged,
     SummaryChainMismatch,
     SummarySafeMismatch
-} from "../../script/ProposePendingBundles.sol";
+} from "../../script/SafeProposer.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {HeadNotDeclared, LibPendingBundles, Touched} from "../../src/lib/LibPendingBundles.sol";
 import {LibProposerSignature, ProposerNotRecovered, UnexpectedProposer} from "../../src/lib/LibProposerSignature.sol";
@@ -69,6 +71,8 @@ contract ProposePendingBundlesTest is Test {
 
     Safe internal sSafe;
     MockMigrationScript[] internal sMocks;
+    /// Deployed in `setUp`, a transaction of its own, so that a test first touches it cold.
+    GasBurner internal sColdBurner;
 
     function setUp() public {
         vm.chainId(CHAIN_ID);
@@ -76,6 +80,7 @@ contract ProposePendingBundlesTest is Test {
         vm.etch(LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY, LibSafe.SAFE_V1_4_1_MULTI_SEND_CALL_ONLY_RUNTIME_CODE);
         LibTestRootLine.etchRegistry(vm);
         LibTestRootLine.approve(vm, address(sSafe));
+        sColdBurner = new GasBurner();
     }
 
     function id(string memory name) internal pure returns (bytes32) {
@@ -801,6 +806,102 @@ contract ProposePendingBundlesTest is Test {
             abi.encodeWithSelector(BundleOverGasBudget.selector, "script/20990101-a.s.sol", firstGas, firstGas - 1)
         );
         script.verify(dir("edited"));
+    }
+
+    /// `verify` accepts the estimates `run()` wrote and higher ones, and refuses one below what it measures for that
+    /// transaction.
+    function testVerifyRefusesAnUnderstatedGasEstimate() external {
+        (ProposePendingBundlesHarness script, string memory written) = twoParts("understated");
+        uint256[] memory gas = vm.parseJsonUintArray(written, ".partGas");
+        string memory first = vm.toString(gas[0]);
+        string memory second = vm.toString(gas[1]);
+        uint256 before = vm.snapshotState();
+        script.verify(dir("understated"));
+        vm.revertToState(before);
+        editSummary("understated", ".partGas", pair(vm.toString(gas[0] + 1), vm.toString(gas[1] + 1)));
+        script.verify(dir("understated"));
+        vm.revertToState(before);
+
+        SummaryEdit[] memory edits = new SummaryEdit[](2);
+        edits[0] = edit(
+            ".partGas",
+            pair(vm.toString(gas[0] - 1), second),
+            abi.encodeWithSelector(ProposalMismatch.selector, 0, "gas")
+        );
+        edits[1] = edit(
+            ".partGas",
+            pair(first, vm.toString(gas[1] - 1)),
+            abi.encodeWithSelector(ProposalMismatch.selector, 1, "gas")
+        );
+        assertEditsRefused(script, "understated", written, edits, false);
+    }
+
+    /// A harness over one migration that calls `sColdBurner`, above a queued transaction that calls it first, so that
+    /// the migration's estimate is lower after the queue than without it.
+    function queuedBurner(string memory name) internal returns (ProposePendingBundlesHarness script) {
+        string[] memory names = new string[](1);
+        names[0] = three()[0];
+        uint256[] memory slots = new uint256[](1);
+        slots[0] = 1;
+        script = harness(name, names, slots, type(uint256).max);
+        sMocks[0].setBurner(sColdBurner);
+        SafeTx[] memory queued = new SafeTx[](1);
+        queued[0] = SafeTx({
+            to: address(sColdBurner),
+            value: 0,
+            data: abi.encodeCall(GasBurner.burn, (0)),
+            operation: Enum.Operation.Call
+        });
+        writeQueue(string.concat(dir(name), "-queue.json"), queued, sSafe.nonce());
+    }
+
+    /// Above a transaction still queued, `verify` holds the estimate to what it measures after that queue: it accepts
+    /// the one `run()` wrote and refuses one below it.
+    function testVerifyRefusesAnUnderstatedGasEstimateAboveAQueue() external {
+        ProposePendingBundlesHarness script = queuedBurner("understated-queued");
+        uint256 before = vm.snapshotState();
+        script.run();
+        vm.revertToState(before);
+        string memory written = summary("understated-queued");
+        assertEq(vm.parseJsonUint(written, ".liveNonce"), sSafe.nonce(), "authored at the live nonce");
+        assertEq(vm.parseJsonUint(written, ".firstNonce"), sSafe.nonce() + 1, "authored above the queue");
+        uint256[] memory gas = vm.parseJsonUintArray(written, ".partGas");
+        assertEq(gas.length, 1, "one transaction");
+        script.verify(dir("understated-queued"));
+        vm.revertToState(before);
+
+        editSummary("understated-queued", ".partGas", string.concat("[", vm.toString(gas[0] - 1), "]"));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "gas"));
+        script.verify(dir("understated-queued"));
+    }
+
+    /// A queued transaction leaves an account the proposal calls warm for `run()`'s estimate. Once it has executed on
+    /// chain, `verify` measures that account cold, so higher, and accepts the summary all the same, but still holds its
+    /// own measurement to the budget.
+    function testVerifyAcceptsTheEstimateOnceTheQueueExecuted() external {
+        ProposePendingBundlesHarness script = queuedBurner("queue-executed");
+        uint256 before = vm.snapshotState();
+        script.run();
+        uint256 gas = vm.parseJsonUintArray(summary("queue-executed"), ".partGas")[0];
+        vm.revertToState(before);
+
+        // On chain the queued transaction, which changes only the nonce, executes on its own and leaves the burner
+        // cold. Executed in this test's transaction it would leave it warm, so a call to the Safe takes the nonce
+        // instead, and the nonce's slot is charged as the clean slot it is on chain.
+        vm.startStateDiffRecording();
+        LibSafeFork.execute(vm, sSafe, SafeTx({to: address(sSafe), value: 0, data: "", operation: Enum.Operation.Call}));
+        script.markWrittenEarlier();
+        vm.stopAndReturnStateDiff();
+        writeQueue(string.concat(dir("queue-executed"), "-queue.json"), new SafeTx[](0), 0);
+        uint256 executed = vm.snapshotState();
+        script.verify(dir("queue-executed"));
+        vm.revertToState(executed);
+
+        script.setBudget(gas);
+        vm.expectRevert(
+            abi.encodeWithSelector(BundleOverGasBudget.selector, "script/20990101-a.s.sol", gas + 2_500, gas)
+        );
+        script.verify(dir("queue-executed"));
     }
 
     /// `checkProposal` refuses a summary with any one field of a proposal edited, or for another chain or Safe, or

@@ -210,7 +210,8 @@ jobs:
       # when `allow_partial_at` is `<network>:<script>` for that chain and the
       # script it stopped at; any other is
       # left out with an error, as a failed author leg is, and fails the run
-      # once the list is written, so the other chains still go on.
+      # once the list is written, so the other chains still go on. A malformed
+      # summary stops the gate before that, for all chains.
       - name: Networks with a transaction to propose
         id: networks
         env:
@@ -225,7 +226,10 @@ jobs:
             NETWORK=$(basename "$(dirname "$(dirname "${SUMMARY}")")")
             NETWORK=${NETWORK#pending-bundles-}
             PARTS=$(jq -e '.partNonces | arrays | length' "${SUMMARY}")
-            STOPPED=$(jq -r '.stoppedAt' "${SUMMARY}")
+            if ! STOPPED=$(jq -er '.stoppedAt | strings | select(test("[[:cntrl:]]") | not)' "${SUMMARY}"); then
+              echo "::error title=${NETWORK}: not proposed::The summary's stoppedAt is missing, not a string or holds a control character."
+              exit 1
+            fi
             if [[ "${PARTS}" == "0" ]]; then
               continue
             fi
@@ -441,7 +445,7 @@ jobs:
       # may request an OIDC token, so these steps get those too.
       - name: Install Soldeer dependencies
         run: nix develop --command forge soldeer install
-      # `checkProposal` and the KMS conversions read the combiner's build
+      # `checkProposal` and the KMS conversions read `SafeProposer`'s build
       # artifacts.
       - name: Build the scripts
         run: nix develop --command forge build script
