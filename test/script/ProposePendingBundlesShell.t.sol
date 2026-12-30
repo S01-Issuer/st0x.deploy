@@ -471,16 +471,23 @@ contract ProposePendingBundlesShellTest is Test {
         assertFalse(posted("no-reason", 0), "nothing proposed");
     }
 
-    /// A part file without a string `meta.name`, also a later one, is refused before any check, key or grant.
+    /// A part file whose `meta.name` is missing, not a string or blank, also a later one, is refused before any check,
+    /// key or grant.
     function testAPartWithoutANameIsRefused() external {
-        string[3] memory parts = ['{"transactions":[]}', '{"meta":{"name":null}}', '{"meta":{"name":0}}'];
+        string[5] memory parts = [
+            '{"transactions":[]}',
+            '{"meta":{"name":null}}',
+            '{"meta":{"name":0}}',
+            '{"meta":{"name":""}}',
+            '{"meta":{"name":" \\n"}}'
+        ];
         for (uint256 i = 0; i < parts.length; i++) {
             prepare("no-name", true);
             vm.writeFile(string.concat(dir("no-name"), "/part-1.json"), parts[i]);
             Vm.FfiResult memory result = propose("no-name");
             assertEq(result.exitCode, 1, parts[i]);
             assertTrue(
-                vm.contains(string(result.stderr), "meta.name of part-1.json is missing or not a string"),
+                vm.contains(string(result.stderr), "meta.name of part-1.json is missing, not a string or blank"),
                 string(result.stderr)
             );
             assertFalse(vm.exists(string.concat(stub("no-name"), "/argv.log")), "no check and no key");
