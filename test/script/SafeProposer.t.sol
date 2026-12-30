@@ -74,7 +74,8 @@ contract SafeProposerTest is Test {
         vm.serializeUint(name, "queueNonces", new uint256[](0));
         vm.serializeBytes32(name, "queueSafeTxHashes", new bytes32[](0));
         serializeParts(name, chainSafe, LibSafeTx.bundleTx(txs), gas.length);
-        vm.writeJson(vm.serializeUint(name, "partGas", gas), string.concat(dir, "/summary.json"));
+        vm.serializeUint(name, "partGas", gas);
+        vm.writeJson(vm.serializeString(name, "stoppedAt", ""), string.concat(dir, "/summary.json"));
 
         string memory queue = string.concat(ROOT, name, "-queue.json");
         vm.writeFile(queue, '{"nonce":[],"safeTxHash":[],"to":[],"value":[],"data":[],"operation":[]}');

@@ -4,8 +4,8 @@
 
 # Stands in for `forge script`, of an author's script and of
 # `script/SafeProposer.sol`, in tests, and logs its arguments to
-# STUB_DIR/argv.log. Every signature fails when the Google
-# credentials, SAFE_API_KEY or SAFE_API_READ_KEY are in its environment.
+# STUB_DIR/argv.log. Every signature fails when the Google credentials,
+# SAFE_API_KEY or SAFE_API_READ_KEY are in its environment.
 #
 # `verify(string)` and `checkProposal(string)` fail unless SAFE_QUEUE names a
 # file, and otherwise exit with the status in STUB_DIR/forge-<name>-status, 0

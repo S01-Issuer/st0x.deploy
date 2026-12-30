@@ -381,23 +381,30 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(vm.parseJsonString(vm.readFile(path), ".originUrl"), "https://github.test/runs/1", "originUrl");
     }
 
-    /// Transactions another script authored, whose summary holds no migrations and no stop, are verified by that
-    /// script and proposed. A name too long for a note is cut to its start, with the run's link when there is one, or
-    /// to 200 characters when its start is too long as well.
+    /// Transactions another script authored, whose summary holds only the fields the input requires, are verified by
+    /// that script and proposed. A name too long for a note is cut to its start, with the run's link when there is
+    /// one, or to 200 characters when its start is too long as well.
     function testTransactionsAnotherScriptAuthoredAreProposed() external {
         prepare("other-author", true);
         string memory path = string.concat(dir("other-author"), "/summary.json");
-        string memory written = vm.readFile(path);
         string memory summary = vm.replace(
-            written,
+            vm.readFile(path),
             string.concat(
                 ',"migrations":["script/20990101-a.s.sol","script/20990102-b.s.sol"],"migrationParts":[0,1],',
                 '"migrationCalls":[3,2],"txGasBudget":15099494,"stoppedAt":"","stopReason":"0x"'
             ),
-            ""
+            ',"stoppedAt":""'
+        );
+        summary = vm.replace(summary, '"partGas":[1,2]', '"partGas":[412345,187654]');
+        summary = vm.replace(
+            summary,
+            '"liveNonce":8,',
+            string.concat('"liveNonce":8,"liveHead":"', vm.toString(keccak256("live head")), '",')
         );
         assertFalse(vm.contains(summary, "migration"), "no migrations");
-        assertFalse(vm.contains(summary, "stop"), "no stop");
+        assertFalse(vm.contains(summary, "stopReason"), "no stop reason");
+        assertTrue(vm.contains(summary, '"partGas":[412345,187654]'), "gas over the calldata's cost");
+        assertTrue(vm.contains(summary, '"liveHead"'), "a live head");
         vm.writeFile(path, summary);
         writePart("other-author", 0, padded("Declared state: ", 201), "first");
         writePart("other-author", 1, padded("Declared", 201), "second");
@@ -416,6 +423,44 @@ contract ProposePendingBundlesShellTest is Test {
             postedNote("other-author", 0), "Declared state, listed at https://github.test/runs/1", "its start, the run"
         );
         assertEq(postedNote("other-author", 1), padded("Declared", 200), "cut to the limit");
+    }
+
+    /// A summary whose `stoppedAt` is missing, misspelled or not a string may hold only a part of the transactions, so
+    /// it is refused before any check or key, also when it holds none.
+    function testASummaryWithoutAStoppedAtIsRefused() external {
+        string[4] memory fields = ['"other":""', '"stopedAt":"script/a"', '"stoppedAt":null', '"stoppedAt":false'];
+        for (uint256 i = 0; i < 2 * fields.length; i++) {
+            string memory field = fields[i / 2];
+            prepare("no-stop", i % 2 == 0);
+            string memory path = string.concat(dir("no-stop"), "/summary.json");
+            vm.writeFile(path, vm.replace(vm.readFile(path), '"stoppedAt":""', field));
+            Vm.FfiResult memory result = propose("no-stop");
+            assertEq(result.exitCode, 1, field);
+            assertTrue(
+                vm.contains(string(result.stderr), "stoppedAt is missing or not a string"), string(result.stderr)
+            );
+            assertFalse(vm.exists(string.concat(stub("no-stop"), "/argv.log")), "no check and no key");
+            assertFalse(posted("no-stop", 0), "nothing proposed");
+        }
+    }
+
+    /// An `AUTHOR_SCRIPT` that is not a script of `script/` is refused before forge runs: forge would take an option
+    /// for itself and exit 0 without verifying.
+    function testAnAuthorScriptOutsideScriptIsRefused() external {
+        string[5] memory values = [
+            "--help", "src/Another.sol", "script/../src/Another.sol", "script/Another.sol --help", "script/another.sh"
+        ];
+        for (uint256 i = 0; i < values.length; i++) {
+            prepare("author-script", true);
+            sOverride = "AUTHOR_SCRIPT";
+            sOverrideValue = values[i];
+            Vm.FfiResult memory result = propose("author-script");
+            sOverride = "";
+            assertEq(result.exitCode, 1, values[i]);
+            assertTrue(vm.contains(string(result.stderr), "AUTHOR_SCRIPT is not script/"), string(result.stderr));
+            assertFalse(vm.exists(string.concat(stub("author-script"), "/argv.log")), "forge did not run");
+            assertFalse(posted("author-script", 0), "nothing proposed");
+        }
     }
 
     /// `prefix` followed by `x` up to `length` characters.
@@ -2289,11 +2334,11 @@ contract ProposePendingBundlesShellTest is Test {
         assertEq(revoked, 1, "--withdraw-grant revokes it too");
     }
 
-    /// End to end through the real `SafeProposer`'s KMS conversions: the hash KMS is asked to sign is the hash the Safe itself
-    /// computes for exactly the fields posted, and the posted signature recovers the proposer from it. The summary's
-    /// hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal` holds them
-    /// to; `checkProposal` itself stays a stand-in, as it reads the Safe's policy and the migration registry's head on a
-    /// live chain.
+    /// End to end through the real `SafeProposer`'s KMS conversions: the hash KMS is asked to sign is the hash the Safe
+    /// itself computes for exactly the fields posted, and the posted signature recovers the proposer from it. The
+    /// summary's hashes are the Safe's own for its fields, through `LibSafeTx.safeTxHash`, the hash `checkProposal`
+    /// holds them to; `checkProposal` itself stays a stand-in, as it reads the Safe's policy and the migration
+    /// registry's head on a live chain.
     function testTheHashSignedIsTheSafesHashOfThePostedFields() external {
         vm.chainId(16661);
         vm.etch(SAFE, address(new Safe()).code);

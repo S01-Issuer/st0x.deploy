@@ -20,9 +20,11 @@
 #   partTo, partValue, partData, partOperation  each transaction's fields: its
 #                      part file's calls as one Safe transaction, value 0
 #   partGas            each transaction's gas estimate, as
-#                      `LibPendingBundles.txGasEstimate` makes it
-#   stoppedAt, stopReason  optional: the script authoring stopped at, "" for
-#                      none, and its revert data
+#                      `LibPendingBundles.txGasEstimate` makes it; one below
+#                      what the transaction's calldata alone costs is refused
+#   stoppedAt          the script authoring stopped at, "" when it did not stop
+#   stopReason         that script's revert data; required when stoppedAt is
+#                      not ""
 #   migrationParts     optional: each migration's transaction, for a short note
 #   commit             optional: the commit it was authored at
 # The author's script, AUTHOR_SCRIPT, has a `verify(string)` that takes <dir>
@@ -139,8 +141,9 @@
 # SAFE_PROPOSER_ADDRESS (the address of that key) and SAFE_API_KEY_SECRET
 # (projects/<p>/secrets/<s>, of which the latest version is read), with gcloud
 # signed in as the identity the entitlement names. Optional: AUTHOR_SCRIPT (the
-# script that authored <dir>, default script/ProposePendingBundles.sol),
-# SAFE_PROPOSER_GRANT_SECONDS (1800 to 3600, default 1800), SAFE_API_KEY,
+# script that authored <dir>, as script/<name>.sol, default
+# script/ProposePendingBundles.sol), SAFE_PROPOSER_GRANT_SECONDS (1800 to 3600,
+# default 1800), SAFE_API_KEY,
 # SAFE_API_URL (default https://api.safe.global/queue), CURL, CAST, FORGE,
 # GCLOUD and RAINIX_STATIC (default curl, cast, forge, gcloud and
 # rainix-static), PROPOSAL_ORIGIN_URL (the run, stored with each proposal and
@@ -742,6 +745,11 @@ if [[ "${mode}" == "verified" && ! "${expected_digest}" =~ ^[0-9a-f]{64}$ ]]; th
   echo "--verified needs --expect-digest with the sha256 --verify-only printed for <dir>: nothing proposed." >&2
   exit 1
 fi
+# Forge exits 0 on an option such as `--help`, which would pass for a `verify`.
+if [[ ! "${author_script}" =~ ^script/[A-Za-z0-9_.-]+\.sol$ ]]; then
+  echo "AUTHOR_SCRIPT is not script/<name>.sol: ${author_script}. Nothing proposed." >&2
+  exit 1
+fi
 rpc=$1
 # Absolute, as the forge runs below start from the repo root.
 dir=$(cd "$2" && pwd)
@@ -752,7 +760,11 @@ safe=$(jq -r .safe "${summary}")
 # Fails on a summary whose partNonces is not an array, rather than reading it
 # as nothing to propose.
 parts=$(jq -e '.partNonces | arrays | length' "${summary}")
-stopped=$(jq -r '.stoppedAt // ""' "${summary}")
+# A missing stop must not read as none: the transactions could be a part only.
+if ! stopped=$(jq -er '.stoppedAt | strings' "${summary}"); then
+  echo "The summary's stoppedAt is missing or not a string (\"\" when authoring did not stop): nothing proposed." >&2
+  exit 1
+fi
 if [[ "${parts}" == "0" ]]; then
   if [[ -n "${stopped}" ]]; then
     echo "Stopped at ${stopped}, the first pending script, on chain ${chain_id}: nothing to propose."
