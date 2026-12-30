@@ -152,7 +152,8 @@ contract SafeProposer is Script {
 
     /// @notice Reverts unless the summary's proposal `k` carries at most `txDataLimit()` bytes of data and its gas
     /// estimate is at most `txGasBudget()`. The estimate is the author's, whose `verify(string)` must refuse one below
-    /// what it measures itself; one below what the proposal's `partData` alone costs is refused here.
+    /// what it measures itself while the Safe's nonce is `liveNonce`; one below what the proposal's `partData` alone
+    /// costs is refused here.
     function checkLimits(string memory summary, uint256 k) internal view {
         uint256 length = vm.parseJsonBytesArray(summary, ".partData")[k].length;
         if (length > txDataLimit()) revert ProposalOverDataLimit(k, length, txDataLimit());

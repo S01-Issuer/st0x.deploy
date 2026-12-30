@@ -31,10 +31,11 @@
 #   commit             optional: the commit it was authored at
 # The author's script, AUTHOR_SCRIPT, has a `verify(string)` that takes <dir>
 # with the queue at SAFE_QUEUE, and refuses unless it derives and executes the
-# same transactions again, each within the limits below. It must refuse a partGas
-# below the gas estimate it measures itself. `checkProposal(string)`
-# of `script/SafeProposer.sol` holds every input, whoever authored it, to the
-# live chain and to `LibPendingBundles.txGasBudget` (by partGas) and
+# same transactions again, each within the limits below. While the Safe's nonce
+# is liveNonce, it must refuse a partGas below the gas estimate it measures
+# itself. `checkProposal(string)` of `script/SafeProposer.sol` holds every
+# input, whoever authored it, to the live chain and to
+# `LibPendingBundles.txGasBudget` (by partGas) and
 # `LibPendingBundles.TX_DATA_LIMIT` (by partData), before a grant is asked for.
 #
 # Usage: script/propose-pending-bundles.sh
