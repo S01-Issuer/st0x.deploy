@@ -186,7 +186,8 @@ contract ProposePendingBundles is SafeProposer {
             if (parts[k].nonce != partNonces[k]) revert ProposalMismatch(k, "nonce");
             if (parts[k].safeTxHash != partHashes[k]) revert ProposalMismatch(k, "safeTxHash");
             // Not an exact match: a live chain that moved can make the same transaction cheaper, and `checkProposal`
-            // holds a higher estimate to the budget.
+            // holds a higher estimate to the budget. One that moved without the Safe's nonce can also make it dearer,
+            // which is refused until it is authored again.
             if (compareGas && vm.parseJsonUintArray(summary, ".partGas")[k] < parts[k].gas) {
                 revert ProposalMismatch(k, "gas");
             }
