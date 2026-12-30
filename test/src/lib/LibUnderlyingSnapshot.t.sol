@@ -36,7 +36,7 @@ contract LibUnderlyingSnapshotTest is Test {
             rows[i] = UnderlyingSnapshotRow(tokens[i], configs[i].ticker, configs[i].underlyingName, configs[i].isin);
         }
         for (uint256 i = 0; i < live.length; i++) {
-            TokenConfig memory config = LibProdTokenConfig.configOf(live[i].underlying, canonical);
+            TokenConfig memory config = LibLiveVaultUnderlying.configOf(live[i].underlying, canonical);
             rows[tokens.length + i] =
                 UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
         }

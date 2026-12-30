@@ -7,28 +7,52 @@ import {IERC20Metadata} from "@openzeppelin-contracts-5.7.0/token/ERC20/extensio
 import {LibRainDeploy} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibLiveVaultUnderlying.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
+import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
 
-/// Every vault the shared vault deployer created is in `liveVaults`, under the underlying its symbol names.
+interface IOwner {
+    function owner() external view returns (address);
+}
+
+/// Every vault a vault deployer created is in `liveVaults` under the underlying its symbol names, Base's
+/// apart from those someone other than the Safe or the timelock owns, and `liveVaults` lists nothing else.
 contract LibLiveVaultUnderlyingForkTest is Test {
-    function checkEveryDeployedVaultIsListed(string memory network, uint256 blockNumber, uint256 chainId) internal {
-        vm.createSelectFork(network, blockNumber);
+    /// A deployer creates its two beacons, then a receipt and a vault per token, so its vaults are at the even
+    /// nonces from 4.
+    function isDeployedVault(address deployer, address vault) internal view returns (bool) {
+        uint256 nonce = vm.getNonce(deployer);
+        for (uint256 n = 4; n < nonce; n += 2) {
+            if (vm.computeCreateAddress(deployer, n) == vault) return true;
+        }
+        return false;
+    }
+
+    /// tSPLG tracks SPYM, the same fund renamed.
+    function checkSymbol(LiveVaultUnderlying memory vault) internal view {
+        string memory symbol = IERC20Metadata(vault.receiptVault).symbol();
+        if (keccak256(bytes(symbol)) == keccak256("tSPLG")) {
+            assertEq(vault.underlying, "SPYM", symbol);
+        } else {
+            assertEq(symbol, string.concat("t", vault.underlying), vault.underlying);
+        }
+    }
+
+    function checkListedVaults(uint256 chainId, address deployer) internal view returns (uint256 listed) {
         LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
-        uint256 listed = 0;
         for (uint256 i = 0; i < vaults.length; i++) {
             if (vaults[i].chainId != chainId) continue;
             listed++;
-            if (bytes(vaults[i].underlying).length > 0) {
-                assertEq(
-                    IERC20Metadata(vaults[i].receiptVault).symbol(),
-                    string.concat("t", vaults[i].underlying),
-                    vaults[i].underlying
-                );
-            }
+            assertTrue(isDeployedVault(deployer, vaults[i].receiptVault), vaults[i].underlying);
+            if (bytes(vaults[i].underlying).length > 0) checkSymbol(vaults[i]);
         }
-        // Two beacons, then a receipt and a vault per token.
-        uint256 deployerNonce = vm.getNonce(LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1);
-        assertEq(listed, (deployerNonce - 3) / 2, "every deployed vault is listed");
+    }
+
+    function checkEveryDeployedVaultIsListed(string memory network, uint256 blockNumber, uint256 chainId) internal {
+        vm.createSelectFork(network, blockNumber);
+        address deployer = LibProdDeployV4.STOX_OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER_0_1_1;
+        uint256 listed = checkListedVaults(chainId, deployer);
+        assertEq(listed, (vm.getNonce(deployer) - 3) / 2, "every deployed vault is listed");
     }
 
     function testEveryEthereumVaultIsListed() external {
@@ -49,5 +73,25 @@ contract LibLiveVaultUnderlyingForkTest is Test {
 
     function testEveryZerogVaultIsListed() external {
         checkEveryDeployedVaultIsListed(LibRainDeploy.ZEROG, 54254482, LibSafeInvariants.ZEROG_CHAIN_ID);
+    }
+
+    /// Base's own deployer made every Base vault in `liveVaults`, and every vault it made that the Safe or the
+    /// timelock owns is listed.
+    function testEveryBaseVaultTheSafeOrTimelockOwnsIsListed() external {
+        vm.createSelectFork(LibRainDeploy.BASE, 77271600);
+        address deployer = LibProdDeployV1.OFFCHAIN_ASSET_RECEIPT_VAULT_BEACON_SET_DEPLOYER;
+        uint256 listed = checkListedVaults(LibSafeInvariants.BASE_CHAIN_ID, deployer);
+        uint256 owned = 0;
+        uint256 nonce = vm.getNonce(deployer);
+        for (uint256 n = 4; n < nonce; n += 2) {
+            address owner = IOwner(vm.computeCreateAddress(deployer, n)).owner();
+            if (
+                owner == LibSafeInvariants.STOX_TOKEN_OWNER_SAFE
+                    || owner == LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK
+            ) {
+                owned++;
+            }
+        }
+        assertEq(listed, owned, "every Base vault the Safe or the timelock owns is listed");
     }
 }
