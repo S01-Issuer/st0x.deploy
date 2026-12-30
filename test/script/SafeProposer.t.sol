@@ -43,17 +43,22 @@ contract SafeProposerTest is Test {
         txs[1] = SafeTx({to: address(chainSafe), value: 0, data: hex"1234", operation: Enum.Operation.Call});
     }
 
-    /// Writes an input of one transaction per entry of `gas`, each `calls(chainSafe, length)`, on an empty queue.
-    function write(string memory name, Safe chainSafe, uint256 length, uint256[] memory gas)
+    /// Writes an input on an empty queue whose transaction `k` is `calls(chainSafe, lengths[k])` with the estimate
+    /// `gas[k]`.
+    function write(string memory name, Safe chainSafe, uint256[] memory lengths, uint256[] memory gas)
         internal
         returns (SafeProposer script)
     {
         string memory dir = string.concat(ROOT, name);
         vm.createDir(dir, true);
-        SafeTx[] memory txs = calls(chainSafe, length);
-        string memory part = LibSafeTxBuilderJson.toJson(vm, address(chainSafe), block.chainid, "Another author", txs);
-        for (uint256 k = 0; k < gas.length; k++) {
-            vm.writeFile(string.concat(dir, "/part-", vm.toString(k), ".json"), part);
+        SafeTx[] memory outers = new SafeTx[](lengths.length);
+        for (uint256 k = 0; k < lengths.length; k++) {
+            SafeTx[] memory txs = calls(chainSafe, lengths[k]);
+            outers[k] = LibSafeTx.bundleTx(txs);
+            vm.writeFile(
+                string.concat(dir, "/part-", vm.toString(k), ".json"),
+                LibSafeTxBuilderJson.toJson(vm, address(chainSafe), block.chainid, "Another author", txs)
+            );
         }
         vm.serializeUint(name, "chainId", block.chainid);
         vm.serializeAddress(name, "safe", address(chainSafe));
@@ -61,7 +66,7 @@ contract SafeProposerTest is Test {
         vm.serializeBytes32(name, "liveHead", LibStoxMigrations.head());
         vm.serializeUint(name, "queueNonces", new uint256[](0));
         vm.serializeBytes32(name, "queueSafeTxHashes", new bytes32[](0));
-        serializeParts(name, chainSafe, LibSafeTx.bundleTx(txs), gas.length);
+        serializeParts(name, chainSafe, outers);
         vm.serializeUint(name, "partGas", gas);
         vm.writeJson(vm.serializeString(name, "stoppedAt", ""), string.concat(dir, "/summary.json"));
 
@@ -70,8 +75,9 @@ contract SafeProposerTest is Test {
         script = new SafeProposerHarness(queue);
     }
 
-    /// The summary's fields of `outer` proposed `count` times, from the Safe's nonce on.
-    function serializeParts(string memory key, Safe chainSafe, SafeTx memory outer, uint256 count) internal {
+    /// The summary's fields of `outers`, proposed from the Safe's nonce on.
+    function serializeParts(string memory key, Safe chainSafe, SafeTx[] memory outers) internal {
+        uint256 count = outers.length;
         uint256[] memory nonces = new uint256[](count);
         bytes32[] memory hashes = new bytes32[](count);
         address[] memory to = new address[](count);
@@ -79,10 +85,10 @@ contract SafeProposerTest is Test {
         uint256[] memory operation = new uint256[](count);
         for (uint256 k = 0; k < count; k++) {
             nonces[k] = chainSafe.nonce() + k;
-            hashes[k] = LibSafeTx.safeTxHash(chainSafe, outer, nonces[k]);
-            to[k] = outer.to;
-            data[k] = outer.data;
-            operation[k] = uint256(outer.operation);
+            hashes[k] = LibSafeTx.safeTxHash(chainSafe, outers[k], nonces[k]);
+            to[k] = outers[k].to;
+            data[k] = outers[k].data;
+            operation[k] = uint256(outers[k].operation);
         }
         vm.serializeUint(key, "partNonces", nonces);
         vm.serializeBytes32(key, "partSafeTxHashes", hashes);
@@ -110,13 +116,18 @@ contract SafeProposerTest is Test {
         }
     }
 
+    /// The least estimate accepted for `calls(chainSafe, length)`: what its data alone costs.
+    function floorFor(Safe chainSafe, uint256 length) internal view returns (uint256) {
+        return 21_000 + 40 * LibSafeTx.bundleTx(calls(chainSafe, length)).data.length;
+    }
+
     /// On `chainId`, estimates at `budget` are accepted, and one over it, on the second transaction, refused.
     function assertGasBudget(string memory name, uint256 chainId, uint256 budget) internal {
         Safe chainSafe = prepareChain(chainId);
         string memory dir = string.concat(ROOT, name);
-        write(name, chainSafe, 4, two(budget, budget)).checkProposal(dir);
+        write(name, chainSafe, two(4, 36), two(budget, budget)).checkProposal(dir);
 
-        SafeProposer script = write(name, chainSafe, 4, two(budget, budget + 1));
+        SafeProposer script = write(name, chainSafe, two(4, 36), two(budget, budget + 1));
         vm.expectRevert(abi.encodeWithSelector(ProposalOverGasBudget.selector, 1, budget + 1, budget));
         script.checkProposal(dir);
     }
@@ -135,9 +146,9 @@ contract SafeProposerTest is Test {
     function testRefusesDataOverTheLimit() external {
         Safe chainSafe = prepareChain(LibSafeInvariants.ZEROG_CHAIN_ID);
         uint256 length = lengthFor(chainSafe, 65_536);
-        write("data", chainSafe, length, one(15_000_000)).checkProposal(string.concat(ROOT, "data"));
+        write("data", chainSafe, one(length), one(15_000_000)).checkProposal(string.concat(ROOT, "data"));
 
-        SafeProposer script = write("data", chainSafe, length + 32, one(15_000_000));
+        SafeProposer script = write("data", chainSafe, one(length + 32), one(15_000_000));
         uint256 over = LibSafeTx.bundleTx(calls(chainSafe, length + 32)).data.length;
         assertGt(over, 65_536, "over the limit");
         vm.expectRevert(abi.encodeWithSelector(ProposalOverDataLimit.selector, 0, over, 65_536));
@@ -147,14 +158,34 @@ contract SafeProposerTest is Test {
     /// An estimate below what the transaction's `partData` alone costs is refused, zero included.
     function testRefusesAnEstimateThatWasNotMeasured() external {
         Safe chainSafe = prepareChain(LibSafeInvariants.ZEROG_CHAIN_ID);
-        uint256 least = 21_000 + 40 * LibSafeTx.bundleTx(calls(chainSafe, 4)).data.length;
-        write("unmeasured", chainSafe, 4, one(least)).checkProposal(string.concat(ROOT, "unmeasured"));
+        uint256 least = floorFor(chainSafe, 4);
+        write("unmeasured", chainSafe, one(4), one(least)).checkProposal(string.concat(ROOT, "unmeasured"));
 
         uint256[2] memory estimates = [least - 1, 0];
         for (uint256 i = 0; i < estimates.length; i++) {
-            SafeProposer script = write("unmeasured", chainSafe, 4, one(estimates[i]));
+            SafeProposer script = write("unmeasured", chainSafe, one(4), one(estimates[i]));
             vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 0, "gas"));
             script.checkProposal(string.concat(ROOT, "unmeasured"));
         }
+    }
+
+    /// Each transaction is held to the limits by its own data: a small first one lets neither an oversized nor an
+    /// unmeasured second one through, and a large first one does not raise what a small second one needs.
+    function testEachTransactionIsHeldToItsOwnData() external {
+        Safe chainSafe = prepareChain(LibSafeInvariants.ZEROG_CHAIN_ID);
+        string memory dir = string.concat(ROOT, "own-data");
+        uint256 length = lengthFor(chainSafe, 65_536) + 32;
+        uint256 over = LibSafeTx.bundleTx(calls(chainSafe, length)).data.length;
+        SafeProposer script = write("own-data", chainSafe, two(4, length), two(15_000_000, 15_000_000));
+        vm.expectRevert(abi.encodeWithSelector(ProposalOverDataLimit.selector, 1, over, 65_536));
+        script.checkProposal(dir);
+
+        uint256 small = floorFor(chainSafe, 4);
+        uint256 large = floorFor(chainSafe, 4_000);
+        script = write("own-data", chainSafe, two(4, 4_000), two(small, large - 1));
+        vm.expectRevert(abi.encodeWithSelector(ProposalMismatch.selector, 1, "gas"));
+        script.checkProposal(dir);
+
+        write("own-data", chainSafe, two(4_000, 4), two(large, small)).checkProposal(dir);
     }
 }
