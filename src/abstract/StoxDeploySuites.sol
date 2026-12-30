@@ -9,7 +9,7 @@ import {
 } from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "rain-deploy-0.1.62/src/lib/LibRainDeployZoltuMechanism.sol";
-import {LibRainDeployCloneMechanism} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
+import {LibRainDeployCloneMechanism} from "rain-factory-0.2.41/src/lib/LibRainDeployCloneMechanism.sol";
 import {LibStoxExternalDeployments} from "../lib/LibStoxExternalDeployments.sol";
 import {LibStoxDeployNetworks} from "../lib/LibStoxDeployNetworks.sol";
 import {LibReleasedSuites} from "../generated/LibReleasedSuites.sol";

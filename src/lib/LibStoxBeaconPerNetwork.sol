@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {RegistryBeaconOnNetwork} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconOnNetwork} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {LibBeaconInvariants} from "./LibBeaconInvariants.sol";
 import {LibStoxDeployNetworks} from "./LibStoxDeployNetworks.sol";
@@ -22,7 +22,7 @@ library LibStoxBeaconPerNetwork {
     }
 
     /// @notice One entry per chain in `chainIds()`: that chain's live beacon at `slot`, its code hash, the
-    /// implementation the upgrade points it at and the registry beacon proxy over it.
+    /// implementation the build and a local deploy have it serve (the upgrade's) and the registry beacon proxy over it.
     /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
     /// @return The entries.
     function live(uint256 slot) internal pure returns (RegistryBeaconOnNetwork[] memory) {
@@ -43,8 +43,7 @@ library LibStoxBeaconPerNetwork {
         return entries;
     }
 
-    /// @notice `invariant`, then the upgrade implementation at `slot`, on every deployment network, then on each
-    /// network what places its live beacon at `slot`.
+    /// @notice `invariant` on every deployment network, then on each network what places its live beacon at `slot`.
     /// @param invariant Dependencies identical on every network.
     /// @param slot A `LibBeaconInvariants.*_BEACON_INDEX`.
     /// @return The dependencies.
@@ -53,16 +52,8 @@ library LibStoxBeaconPerNetwork {
         pure
         returns (NetworkDependency[] memory)
     {
-        DeployDependency[] memory all = new DeployDependency[](invariant.length + 1);
-        for (uint256 i = 0; i < invariant.length; i++) {
-            all[i] = invariant[i];
-        }
-        all[invariant.length] = DeployDependency({
-            deployedAddress: LibLiveBeaconUpgrade.implementations()[slot],
-            codeHash: LibLiveBeaconUpgrade.codeHashes()[slot]
-        });
         string[] memory names = LibStoxDeployNetworks.deploymentNetworks();
-        NetworkDependency[] memory shared = LibRainDeploy.onNetworks(all, names);
+        NetworkDependency[] memory shared = LibRainDeploy.onNetworks(invariant, names);
         uint256[] memory ids = chainIds();
         NetworkDependency[] memory out = new NetworkDependency[](shared.length + names.length);
         for (uint256 i = 0; i < shared.length; i++) {

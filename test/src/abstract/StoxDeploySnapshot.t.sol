@@ -13,12 +13,12 @@ import {
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibRainDeployDeclaration} from "rain-deploy-0.1.62/src/lib/LibRainDeployDeclaration.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.41/src/lib/LibRainDeployCloneMechanism.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.40/src/interface/ICloneableV2.sol";
+} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {ICloneableV2, ICLONEABLE_V2_SUCCESS} from "rain-factory-0.2.41/src/interface/ICloneableV2.sol";
 
 import {StoxDeploySuites} from "../../../src/abstract/StoxDeploySuites.sol";
 import {LibStoxConfig} from "../../../src/lib/LibStoxConfig.sol";

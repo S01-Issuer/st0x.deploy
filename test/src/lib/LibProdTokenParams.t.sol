@@ -22,12 +22,12 @@ import {
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     RUNTIME_CODE as CLONE_FACTORY_V8_RUNTIME_CODE
-} from "rain-factory-deploy-0.2.29/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.30/src/generated/0_2_5/CloneFactory.sol";
 import {
     LibRainDeployRegistryBeaconProxy,
     RegistryBeaconProxyParams
-} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
-import {IAuthorizeV1} from "rain-vats-0.2.44/src/interface/IAuthorizeV1.sol";
+} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {IAuthorizeV1} from "rain-vats-0.2.45/src/interface/IAuthorizeV1.sol";
 
 import {StoxReceiptVault} from "../../../src/concrete/StoxReceiptVault.sol";
 import {StoxCorporateActionsFacet} from "../../../src/concrete/StoxCorporateActionsFacet.sol";
@@ -147,20 +147,15 @@ contract LibProdTokenParamsTest is Test {
         }
     }
 
-    function testDependenciesAreTheV8FactoryAndRegistryAndTheUpgradeVaultImplementationEverywhere() external pure {
+    function testDependenciesAreTheV8FactoryAndRegistryEverywhereThenEachNetworksVaultBeaconPlacement() external pure {
         NetworkDependency[] memory deps = LibProdTokenParams.tokenDependencies();
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
-        assertEq(deps.length, 3 + networks.length, "dependencies");
+        assertEq(deps.length, 2 + networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
-        assertEq(deps[2].networks, networks, "vault networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_RECEIPT_VAULT_0_1_37, "vault address");
-        assertEq(
-            deps[2].dependency.codeHash, keccak256(LibProdDeployV4.STOX_RECEIPT_VAULT_RUNTIME_CODE_0_1_37), "vault code"
-        );
-        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 2, LibBeaconInvariants.RECEIPT_VAULT_BEACON_INDEX);
     }
 
     function testFactoryAndRegistryAreTheV8FactoryThenTheRegistryWithTheirRuntimeCode() external pure {
@@ -172,30 +167,23 @@ contract LibProdTokenParamsTest is Test {
         assertEq(deps[1].codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
     }
 
-    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryTheUpgradeWrapperImplementationAndItsToken(address token)
+    function testFuzzWrapperDependenciesAreTheV8FactoryAndRegistryEachNetworksWrapperBeaconPlacementAndItsToken(address token)
         external
         pure
     {
         NetworkDependency[] memory deps = LibProdTokenParams.wrapperDependencies(token);
         string[] memory networks = LibStoxDeployNetworks.deploymentNetworks();
         uint256[] memory ids = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
-        assertEq(deps.length, 3 + 2 * networks.length, "dependencies");
+        assertEq(deps.length, 2 + 2 * networks.length, "dependencies");
         assertEq(deps[0].networks, networks, "factory networks");
         assertEq(deps[0].dependency.deployedAddress, CLONE_FACTORY_V8_ADDRESS, "factory address");
         assertEq(deps[0].dependency.codeHash, keccak256(CLONE_FACTORY_V8_RUNTIME_CODE), "factory code");
         assertEq(deps[1].networks, networks, "registry networks");
         assertEq(deps[1].dependency.deployedAddress, CONFIG_REGISTRY_ADDRESS, "registry address");
         assertEq(deps[1].dependency.codeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE), "registry code");
-        assertEq(deps[2].networks, networks, "wrapper networks");
-        assertEq(deps[2].dependency.deployedAddress, LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_0_1_37, "wrapper address");
-        assertEq(
-            deps[2].dependency.codeHash,
-            keccak256(LibProdDeployV4.STOX_WRAPPED_TOKEN_VAULT_RUNTIME_CODE_0_1_37),
-            "wrapper code"
-        );
-        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 3, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
+        LibTestBeaconPlacement.assertBeaconPlacements(vm, deps, 2, LibBeaconInvariants.WRAPPED_TOKEN_VAULT_BEACON_INDEX);
         for (uint256 i = 0; i < networks.length; i++) {
-            NetworkDependency memory tokenDep = deps[3 + networks.length + i];
+            NetworkDependency memory tokenDep = deps[2 + networks.length + i];
             assertEq(tokenDep.networks.length, 1, networks[i]);
             assertEq(tokenDep.networks[0], networks[i], networks[i]);
             assertEq(tokenDep.dependency.deployedAddress, token, networks[i]);

@@ -3,11 +3,11 @@
 pragma solidity ^0.8.25;
 
 import {DeployDependency, NetworkDependency} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
-import {RegistryBeaconProxyParams} from "rain-factory-0.2.40/src/lib/LibRainDeployRegistryBeaconProxy.sol";
+import {RegistryBeaconProxyParams} from "rain-factory-0.2.41/src/lib/LibRainDeployRegistryBeaconProxy.sol";
 import {
     DEPLOYED_ADDRESS as CLONE_FACTORY_V8_ADDRESS,
     BYTECODE_HASH as CLONE_FACTORY_V8_CODEHASH
-} from "rain-factory-deploy-0.2.29/src/generated/0_2_5/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.30/src/generated/0_2_5/CloneFactory.sol";
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDRESS,
     BYTECODE_HASH as CONFIG_REGISTRY_CODEHASH
@@ -32,7 +32,8 @@ library LibProdOrchestratorParams {
         });
     }
 
-    /// @notice The V8 factory and the registry on every network, and the orchestrator implementation the live beacons are upgraded to.
+    /// @notice The V8 factory and the registry on every network, then on each network what places its live
+    /// orchestrator beacon.
     function orchestratorDependencies() internal pure returns (NetworkDependency[] memory) {
         DeployDependency[] memory invariant = new DeployDependency[](2);
         invariant[0] =

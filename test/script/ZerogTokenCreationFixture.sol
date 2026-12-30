@@ -19,14 +19,14 @@ import {LibLazyBytes} from "rain-deploy-0.1.62/src/lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "rain-deploy-0.1.62/src/lib/LibRainDeploy.sol";
 import {LibSafe} from "rain-deploy-0.1.62/src/lib/LibSafe.sol";
 import {LibSafeFork} from "rain-deploy-0.1.62/src/lib/LibSafeFork.sol";
-import {ICloneableFactoryV4} from "rain-factory-0.2.40/src/interface/deprecated/ICloneableFactoryV4.sol";
+import {ICloneableFactoryV4} from "rain-factory-0.2.41/src/interface/deprecated/ICloneableFactoryV4.sol";
 import {
     CREATION_CODE as CLONE_FACTORY_0_1_15_CREATION_CODE,
     DEPLOYED_ADDRESS as CLONE_FACTORY_0_1_15
-} from "rain-factory-deploy-0.2.29/src/generated/0_1_15/CloneFactory.sol";
+} from "rain-factory-deploy-0.2.30/src/generated/0_1_15/CloneFactory.sol";
 import {
     OffchainAssetReceiptVaultAuthorizerV1Config
-} from "rain-vats-0.2.44/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
+} from "rain-vats-0.2.45/src/concrete/authorize/OffchainAssetReceiptVaultAuthorizerV1.sol";
 
 import {LibProdDeployV4} from "../../src/generated/LibProdDeployV4.sol";
 import {

@@ -64,6 +64,14 @@ import {
     DEPENDENCY_HASHES as StoxReceiptBeacon_0_1_37_DEPENDENCY_HASHES
 } from "./0_1_37/StoxReceiptBeacon.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxReceiptBeacon_0_1_38_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxReceiptBeacon_0_1_38_BYTECODE_HASH,
+    CREATION_CODE as StoxReceiptBeacon_0_1_38_CREATION_CODE,
+    RUNTIME_CODE as StoxReceiptBeacon_0_1_38_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxReceiptBeacon_0_1_38_DEPENDENCY_HASHES
+} from "./0_1_38/StoxReceiptBeacon.sol";
+
 /// @title LibStoxReceiptBeaconReleased
 /// @notice Every frozen release of `StoxReceiptBeacon`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -85,7 +93,7 @@ library LibStoxReceiptBeaconReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](6);
+        DeploySuite[] memory suites = new DeploySuite[](7);
         suites[0] = DeploySuite({
             suite: "stox-receipt-beacon@0_1_31",
             creationCode: LazyBytes(creationCode, 0),
@@ -158,6 +166,18 @@ library LibStoxReceiptBeaconReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[6] = DeploySuite({
+            suite: "stox-receipt-beacon@0_1_38",
+            creationCode: LazyBytes(creationCode, 6),
+            storedDeployedAddress: StoxReceiptBeacon_0_1_38_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxReceiptBeacon_0_1_38_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 6),
+            artifactPath: "src/concrete/StoxReceiptBeacon.sol:StoxReceiptBeacon",
+            dependencies: LazyDependencies(dependencies, 6),
+            mechanismData: LazyBytes(mechanismData, 6),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -168,6 +188,7 @@ library LibStoxReceiptBeaconReleased {
         if (i == 3) return StoxReceiptBeacon_0_1_35_CREATION_CODE;
         if (i == 4) return StoxReceiptBeacon_0_1_36_CREATION_CODE;
         if (i == 5) return StoxReceiptBeacon_0_1_37_CREATION_CODE;
+        if (i == 6) return StoxReceiptBeacon_0_1_38_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -178,6 +199,7 @@ library LibStoxReceiptBeaconReleased {
         if (i == 3) return StoxReceiptBeacon_0_1_35_RUNTIME_CODE;
         if (i == 4) return StoxReceiptBeacon_0_1_36_RUNTIME_CODE;
         if (i == 5) return StoxReceiptBeacon_0_1_37_RUNTIME_CODE;
+        if (i == 6) return StoxReceiptBeacon_0_1_38_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -188,6 +210,7 @@ library LibStoxReceiptBeaconReleased {
         if (i == 3) return LibRainDeploy.decodedDependencyHashes(StoxReceiptBeacon_0_1_35_DEPENDENCY_HASHES);
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxReceiptBeacon_0_1_36_DEPENDENCY_HASHES);
         if (i == 5) return LibRainDeploy.decodedDependencyHashes(StoxReceiptBeacon_0_1_37_DEPENDENCY_HASHES);
+        if (i == 6) return LibRainDeploy.decodedDependencyHashes(StoxReceiptBeacon_0_1_38_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -198,6 +221,7 @@ library LibStoxReceiptBeaconReleased {
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

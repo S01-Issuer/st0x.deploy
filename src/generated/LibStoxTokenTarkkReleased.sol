@@ -14,7 +14,7 @@ import {
     LibRainDeploy,
     NetworkDependency
 } from "rain-deploy-0.1.62/src/abstract/RainDeploySuitesBase.sol";
-import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.40/src/lib/LibRainDeployCloneMechanism.sol";
+import {REGISTRY_BEACON_PROXY_MECHANISM} from "rain-factory-0.2.41/src/lib/LibRainDeployCloneMechanism.sol";
 
 import {
     DEPLOYED_ADDRESS as StoxTokenTarkk_0_1_34_DEPLOYED_ADDRESS,
@@ -52,6 +52,15 @@ import {
     MECHANISM_DATA as StoxTokenTarkk_0_1_37_MECHANISM_DATA
 } from "./0_1_37/StoxTokenTarkk.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxTokenTarkk_0_1_38_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxTokenTarkk_0_1_38_BYTECODE_HASH,
+    CREATION_CODE as StoxTokenTarkk_0_1_38_CREATION_CODE,
+    RUNTIME_CODE as StoxTokenTarkk_0_1_38_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxTokenTarkk_0_1_38_DEPENDENCY_HASHES,
+    MECHANISM_DATA as StoxTokenTarkk_0_1_38_MECHANISM_DATA
+} from "./0_1_38/StoxTokenTarkk.sol";
+
 /// @title LibStoxTokenTarkkReleased
 /// @notice Every frozen release of `StoxTokenTarkk`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -73,7 +82,7 @@ library LibStoxTokenTarkkReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](5);
         suites[0] = DeploySuite({
             suite: "stox-token-tarkk@0_1_34",
             creationCode: LazyBytes(creationCode, 0),
@@ -122,6 +131,18 @@ library LibStoxTokenTarkkReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[4] = DeploySuite({
+            suite: "stox-token-tarkk@0_1_38",
+            creationCode: LazyBytes(creationCode, 4),
+            storedDeployedAddress: StoxTokenTarkk_0_1_38_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxTokenTarkk_0_1_38_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 4),
+            artifactPath: "rain-factory/RegistryBeaconProxy.sol:RegistryBeaconProxy",
+            dependencies: LazyDependencies(dependencies, 4),
+            mechanismData: LazyBytes(mechanismData, 4),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -130,6 +151,7 @@ library LibStoxTokenTarkkReleased {
         if (i == 1) return StoxTokenTarkk_0_1_35_CREATION_CODE;
         if (i == 2) return StoxTokenTarkk_0_1_36_CREATION_CODE;
         if (i == 3) return StoxTokenTarkk_0_1_37_CREATION_CODE;
+        if (i == 4) return StoxTokenTarkk_0_1_38_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -138,6 +160,7 @@ library LibStoxTokenTarkkReleased {
         if (i == 1) return StoxTokenTarkk_0_1_35_RUNTIME_CODE;
         if (i == 2) return StoxTokenTarkk_0_1_36_RUNTIME_CODE;
         if (i == 3) return StoxTokenTarkk_0_1_37_RUNTIME_CODE;
+        if (i == 4) return StoxTokenTarkk_0_1_38_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -146,6 +169,7 @@ library LibStoxTokenTarkkReleased {
         if (i == 1) return LibRainDeploy.decodedDependencyHashes(StoxTokenTarkk_0_1_35_DEPENDENCY_HASHES);
         if (i == 2) return LibRainDeploy.decodedDependencyHashes(StoxTokenTarkk_0_1_36_DEPENDENCY_HASHES);
         if (i == 3) return LibRainDeploy.decodedDependencyHashes(StoxTokenTarkk_0_1_37_DEPENDENCY_HASHES);
+        if (i == 4) return LibRainDeploy.decodedDependencyHashes(StoxTokenTarkk_0_1_38_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -154,6 +178,7 @@ library LibStoxTokenTarkkReleased {
         if (i == 1) return StoxTokenTarkk_0_1_35_MECHANISM_DATA;
         if (i == 2) return StoxTokenTarkk_0_1_36_MECHANISM_DATA;
         if (i == 3) return StoxTokenTarkk_0_1_37_MECHANISM_DATA;
+        if (i == 4) return StoxTokenTarkk_0_1_38_MECHANISM_DATA;
         revert LazyKeyOutOfRange(i);
     }
 
