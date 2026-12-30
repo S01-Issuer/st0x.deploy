@@ -48,8 +48,7 @@ contract LibUnderlyingSnapshotTest is Test {
     /// The generated root and shards are what the builder makes from the
     /// production table and the live vaults today.
     function testGeneratedSnapshotMatchesTheProductionTable() external pure {
-        (bytes memory rootCode, bytes[] memory shardCodes) =
-            LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, LibUnderlyingSnapshotBuilder.productionRows());
+        (bytes memory rootCode, bytes[] memory shardCodes) = LibUnderlyingSnapshotBuilder.productionSnapshot();
         assertEq(rootCode, LibUnderlyingSnapshotCode.ROOT_CREATION_CODE, "root");
         bytes[] memory generated = LibUnderlyingSnapshotCode.shardCreationCodes();
         assertEq(shardCodes.length, generated.length, "shard count");

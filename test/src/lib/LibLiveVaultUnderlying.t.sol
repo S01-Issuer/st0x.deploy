@@ -99,6 +99,19 @@ contract LibLiveVaultUnderlyingTest is Test {
         this.chainBitOf(42161);
     }
 
+    /// A canonical config outranks an unlisted one for the same underlying.
+    function testConfigOfPrefersCanonical() external pure {
+        TokenConfig[] memory canonical = new TokenConfig[](1);
+        canonical[0] = LibLiveVaultUnderlying.unlistedConfigs()[0];
+        canonical[0].isin = "US0000000001";
+        assertEq(LibLiveVaultUnderlying.configOf(canonical[0].underlying, canonical).isin, "US0000000001");
+    }
+
+    function testConfigOfFallsBackToUnlisted() external pure {
+        TokenConfig memory unlisted = LibLiveVaultUnderlying.unlistedConfigs()[0];
+        assertEq(LibLiveVaultUnderlying.configOf(unlisted.underlying, new TokenConfig[](0)).isin, unlisted.isin);
+    }
+
     function isOverride(LiveVaultUnderlying[] memory overrides, LiveVaultUnderlying memory vault)
         internal
         pure

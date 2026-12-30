@@ -11,7 +11,7 @@ import {
     UNDERLYING_SNAPSHOT_SHARD_MAGIC,
     UNDERLYING_SNAPSHOT_SHARD_HEADER_LENGTH
 } from "../src/lib/LibUnderlyingSnapshot.sol";
-import {LibProdTokenConfig, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
 import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../src/lib/LibLiveVaultUnderlying.sol";
 
@@ -52,6 +52,14 @@ library LibUnderlyingSnapshotBuilder {
             rows[configs.length + i] =
                 UnderlyingSnapshotRow(live[i].receiptVault, config.ticker, config.underlyingName, config.isin);
         }
+    }
+
+    /// @notice The snapshot `Build` generates: `productionRows` as of
+    /// `UNDERLYING_SNAPSHOT_AS_OF`.
+    /// @return root The root creation code.
+    /// @return shards The shard creation codes.
+    function productionSnapshot() internal pure returns (bytes memory root, bytes[] memory shards) {
+        return build(UNDERLYING_SNAPSHOT_AS_OF, productionRows());
     }
 
     function shardData(UnderlyingSnapshotRow[] memory rows, uint256 k) internal pure returns (bool, bytes memory) {

@@ -41,7 +41,7 @@ import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotC
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
-import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenConfig, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
@@ -273,8 +273,7 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genUnderlyingSnapshot() internal {
-        (bytes memory root, bytes[] memory shards) =
-            LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, LibUnderlyingSnapshotBuilder.productionRows());
+        (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.productionSnapshot();
         string memory path = GEN_UNDERLYING_SNAPSHOT_PATH;
         writeGeneratedHeader(path);
         vm.writeLine(path, "");
