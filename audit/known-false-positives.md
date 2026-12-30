@@ -96,8 +96,9 @@ to 18), so it is never 9 and the two conditions agree on every input.
   `vm.stopAndReturnStateDiff()`: it is equivalent on the forge the dev shell
   pins, which goes on recording after `stopAndReturnStateDiff`. The restart
   stays for a forge that stops there.
-- `txGasBudget()` passes the largest `uint256` for `block.gaslimit`: no test can
-  tell. A test's `block.gaslimit` is the profile's `gas_limit`, the largest
-  `uint64` that `script/Build.sol` needs, and no cheatcode or inline
-  `forge-config` lowers it. `testTheBudgetFollowsTheBlockGasLimit` pins how
+- `txGasBudget()`, in `script/SafeProposer.sol`, passes the largest `uint256`
+  for `block.gaslimit`: no test can tell. A test's `block.gaslimit` is the
+  profile's `gas_limit`, the largest `uint64` that `script/Build.sol` needs, and
+  no cheatcode or inline `forge-config` lowers it.
+  `testTheBudgetFollowsTheBlockGasLimit` pins how
   `LibPendingBundles.txGasBudget` uses the block gas limit.

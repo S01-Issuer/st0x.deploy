@@ -18,16 +18,18 @@ import {
     BundleOverGasBudget,
     CombinedNonceMismatch,
     CompetingProposal,
+    EmptyBundle,
+    QueueBelowProposalsMissing,
+    ProposePendingBundles
+} from "../../script/ProposePendingBundles.sol";
+import {
     LiveHeadMoved,
     LiveNonceMoved,
-    EmptyBundle,
     ProposalMismatch,
-    QueueBelowProposalsMissing,
-    ProposePendingBundles,
     QueueChanged,
     SummaryChainMismatch,
     SummarySafeMismatch
-} from "../../script/ProposePendingBundles.sol";
+} from "../../script/SafeProposer.sol";
 import {ScriptDeclaration} from "../../src/interface/IStoxScript.sol";
 import {HeadNotDeclared, LibPendingBundles, Touched} from "../../src/lib/LibPendingBundles.sol";
 import {LibProposerSignature, ProposerNotRecovered, UnexpectedProposer} from "../../src/lib/LibProposerSignature.sol";

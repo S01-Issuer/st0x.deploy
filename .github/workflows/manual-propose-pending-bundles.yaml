@@ -441,7 +441,7 @@ jobs:
       # may request an OIDC token, so these steps get those too.
       - name: Install Soldeer dependencies
         run: nix develop --command forge soldeer install
-      # `checkProposal` and the KMS conversions read the combiner's build
+      # `checkProposal` and the KMS conversions read `SafeProposer`'s build
       # artifacts.
       - name: Build the scripts
         run: nix develop --command forge build script

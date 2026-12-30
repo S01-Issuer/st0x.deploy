@@ -2,11 +2,35 @@
 # SPDX-License-Identifier: LicenseRef-DCL-1.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 
-# Proposes to the Safe Queue Service the transactions that
-# `script/ProposePendingBundles.sol` wrote to <dir>, in nonce order, signed by
-# the proposer key, a Cloud KMS key version whose address must be registered as
-# a delegate (a "proposer" in the Safe web app) of one of the Safe's owners. A
-# delegate's signature proposes only: it is not a confirmation.
+# Proposes to the Safe Queue Service the Safe transactions in <dir>, whoever
+# authored them, in nonce order, signed by the proposer key, a Cloud KMS key
+# version whose address must be registered as a delegate (a "proposer" in the
+# Safe web app) of one of the Safe's owners. A delegate's signature proposes
+# only: it is not a confirmation.
+#
+# Input: <dir>, under `out/`, holds one Safe Transaction Builder JSON per
+# transaction, `part-<k>.json` from 0, whose `meta.name` is the proposal's note,
+# and `summary.json`, with these fields, the part* lists holding one entry per
+# transaction. It may hold others, which nothing here reads.
+#   chainId, safe      the chain and its pinned token-owner Safe
+#   liveNonce, liveHead  the Safe's nonce and the root line's head at authoring
+#   queueNonces, queueSafeTxHashes  the Safe's queue at authoring
+#   partNonces         consecutive, from the first nonce after that queue
+#   partSafeTxHashes   the Safe's hash of each transaction at its nonce
+#   partTo, partValue, partData, partOperation  each transaction's fields: its
+#                      part file's calls as one Safe transaction, value 0
+#   partGas            each transaction's gas estimate, as
+#                      `LibPendingBundles.txGasEstimate` makes it
+#   stoppedAt, stopReason  optional: the script authoring stopped at, "" for
+#                      none, and its revert data
+#   migrationParts     optional: each migration's transaction, for a short note
+#   commit             optional: the commit it was authored at
+# The author's script, AUTHOR_SCRIPT, has a `verify(string)` that takes <dir>
+# with the queue at SAFE_QUEUE, and refuses unless it derives and executes the
+# same transactions again, each within the limits below. `checkProposal(string)`
+# of `script/SafeProposer.sol` holds every input, whoever authored it, to the
+# live chain and to `LibPendingBundles.txGasBudget` (by partGas) and
+# `LibPendingBundles.TX_DATA_LIMIT` (by partData), before a grant is asked for.
 #
 # Usage: script/propose-pending-bundles.sh
 #          [--allow-partial-at <rpc-url-or-alias>:<script>]
@@ -54,7 +78,7 @@
 # MultiSend sends none itself; a transaction of one call is that call, and may.
 #
 # It reads the Safe's nonce and queue and refuses if either differs from what
-# the summary was authored on, then runs the combiner's `verify(string)`, which
+# the summary was authored on, then runs the author's `verify(string)`, which
 # re-authors and re-executes every proposal against the live chain and that
 # queue. `verify` takes minutes, so it then reads the nonce and queue again,
 # refuses again on any difference, and runs `checkProposal(string)` on that
@@ -65,7 +89,7 @@
 # Once the grant is active it reads the Safe API key from Secret Manager, checks
 # the proposer is a delegate, refuses unless <dir>'s files still have the
 # digest `checkProposal` checked, has KMS sign every transaction and turns each DER
-# signature into `r || s || v` with the combiner's
+# signature into `r || s || v` with `SafeProposer`'s
 # `proposerSignature(bytes32,bytes,address)`, which refuses one that does not
 # recover the proposer; then it checks the files' digest again and reads the
 # nonce and queue once more right before the first POST, refusing on any
@@ -98,10 +122,11 @@
 # `unknown`.
 #
 # Each proposal's note, which the Safe web app shows with the transaction, is
-# its Transaction Builder name, listing its migrations and the positions of
-# their calls. The service takes a note of at most 200 characters; past that the
-# note gives the migration count and PROPOSAL_ORIGIN_URL, or the count alone,
-# and the record marks the proposal `notesShortened`.
+# its Transaction Builder name. The service takes a note of at most 200
+# characters; past that the note gives the name up to its first ": ", with the
+# migration count when the summary has migrationParts, and PROPOSAL_ORIGIN_URL,
+# or goes without the URL, cut to 200 characters, when that does not fit, and
+# the record marks the proposal `notesShortened`.
 #
 # The queue is read with `rainix-static safe-queue`, the reader the author job
 # runs, at the revision the workflow pins (RAINIX_SHA). The reads before the
@@ -113,7 +138,8 @@
 # SAFE_PROPOSER_PAM_ENTITLEMENT (projects/<p>/locations/<l>/entitlements/<e>),
 # SAFE_PROPOSER_ADDRESS (the address of that key) and SAFE_API_KEY_SECRET
 # (projects/<p>/secrets/<s>, of which the latest version is read), with gcloud
-# signed in as the identity the entitlement names. Optional:
+# signed in as the identity the entitlement names. Optional: AUTHOR_SCRIPT (the
+# script that authored <dir>, default script/ProposePendingBundles.sol),
 # SAFE_PROPOSER_GRANT_SECONDS (1800 to 3600, default 1800), SAFE_API_KEY,
 # SAFE_API_URL (default https://api.safe.global/queue), CURL, CAST, FORGE,
 # GCLOUD and RAINIX_STATIC (default curl, cast, forge, gcloud and
@@ -169,6 +195,8 @@ cast_cmd=${CAST:-cast}
 forge_cmd=${FORGE:-forge}
 gcloud_cmd=${GCLOUD:-gcloud}
 rainix_static=${RAINIX_STATIC:-rainix-static}
+author_script=${AUTHOR_SCRIPT:-script/ProposePendingBundles.sol}
+proposer_script=script/SafeProposer.sol
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 # A run by hand ends the grant it asked for when it ends, whatever the
@@ -228,13 +256,13 @@ gcloud_run() {
   )
 }
 
-# `returned <sig> [arg...]` prints what the combiner's <sig> returns. Its
+# `returned <sig> [arg...]` prints what `SafeProposer`'s <sig> returns. Its
 # output is printed only on failure.
 returned() {
   local out value
   if ! out=$(
     cd "${here}/.." || exit 1
-    "${forge_cmd}" script script/ProposePendingBundles.sol --sig "$@" 2>&1
+    "${forge_cmd}" script "${proposer_script}" --sig "$@" 2>&1
   ); then
     echo "${out}" >&2
     echo "$1 refused: nothing proposed." >&2
@@ -620,7 +648,7 @@ check_proposer() {
   google_token
   kms_public_key
   if ! proposer=$(returned 'proposerAddress(bytes,address)' "0x${public_key}" "${SAFE_PROPOSER_ADDRESS}"); then
-    echo "The combiner refused the KMS public key for SAFE_PROPOSER_ADDRESS (forge's error is above): nothing" \
+    echo "SafeProposer refused the KMS public key for SAFE_PROPOSER_ADDRESS (forge's error is above): nothing" \
       "requested or proposed." >&2
     exit 1
   fi
@@ -724,7 +752,7 @@ safe=$(jq -r .safe "${summary}")
 # Fails on a summary whose partNonces is not an array, rather than reading it
 # as nothing to propose.
 parts=$(jq -e '.partNonces | arrays | length' "${summary}")
-stopped=$(jq -r .stoppedAt "${summary}")
+stopped=$(jq -r '.stoppedAt // ""' "${summary}")
 if [[ "${parts}" == "0" ]]; then
   if [[ -n "${stopped}" ]]; then
     echo "Stopped at ${stopped}, the first pending script, on chain ${chain_id}: nothing to propose."
@@ -804,12 +832,12 @@ read_live_queue() {
   fi
 }
 
-# `combiner <sig> <queue>` runs the combiner's <sig> on <dir> with the queue in
-# <queue>, without the Google credentials or any Safe API key.
-combiner() {
-  if ! (cd "${here}/.." && SAFE_QUEUE="$2" "${forge_cmd}" script \
-    script/ProposePendingBundles.sol --sig "$1" "${dir}" --rpc-url "${rpc}" --no-storage-caching); then
-    echo "$1 refused the transactions in ${dir}: nothing proposed." >&2
+# `check <script> <sig> <queue>` runs <script>'s <sig> on <dir> with the queue
+# in <queue>, without the Google credentials or any Safe API key.
+check() {
+  if ! (cd "${here}/.." && SAFE_QUEUE="$3" "${forge_cmd}" script \
+    "$1" --sig "$2" "${dir}" --rpc-url "${rpc}" --no-storage-caching); then
+    echo "$2 refused the transactions in ${dir}: nothing proposed." >&2
     exit 1
   fi
 }
@@ -824,10 +852,10 @@ fi
 # Until the grant, the queue is read with the read-only key, if any.
 queue_key=${read_key}
 
-# The combiner reads the queue only under `out/`, as the summary's directory is.
+# forge reads the queue only under `out/`, as the summary's directory is.
 if [[ "${mode}" != "verified" ]]; then
   read_live_queue "${dir}/safe-queue-verify.json"
-  combiner 'verify(string)' "${dir}/safe-queue-verify.json"
+  check "${author_script}" 'verify(string)' "${dir}/safe-queue-verify.json"
   if [[ "$(digest "${dir}")" != "${verified_digest}" ]]; then
     echo "The summary or a part file in ${dir} changed while verify ran: nothing proposed." >&2
     exit 1
@@ -839,7 +867,7 @@ if [[ "${mode}" == "verify-only" ]]; then
   exit 0
 fi
 read_live_queue "${dir}/safe-queue-live.json"
-combiner 'checkProposal(string)' "${dir}/safe-queue-live.json"
+check "${proposer_script}" 'checkProposal(string)' "${dir}/safe-queue-live.json"
 
 if [[ -n "${check_only}" ]]; then
   echo "Checked the transactions in ${dir} on the live chain; propose them under one grant with --grant."
@@ -945,20 +973,22 @@ for ((k = 0; k < parts; k++)); do
   hash=$(field partSafeTxHashes "${k}")
   kms_sign "${hash}"
   if ! signature=$(returned 'proposerSignature(bytes32,bytes,address)' "${hash}" "0x${der}" "${proposer}"); then
-    echo "The combiner refused the KMS signature of ${hash} for the proposer ${proposer} (forge's error is above):" \
+    echo "SafeProposer refused the KMS signature of ${hash} for the proposer ${proposer} (forge's error is above):" \
       "nothing proposed." >&2
     exit 1
   fi
   signatures+=("${signature}")
   # The note is the transaction's name in the part file `verify` checked, or,
   # past the service's 200 characters, the first shorter form that fits: the
-  # name up to its first ": ", then the migration count.
+  # name up to its first ": ", then the migration count, if known.
   name=$(jq -er '.meta.name | strings' "${dir}/part-${k}.json")
   notes=$(jq -rn --arg name "${name}" \
-    --argjson count "$(jq --argjson k "${k}" '[.migrationParts[] | select(. == $k)] | length' "${checked}")" \
+    --argjson count "$(jq --argjson k "${k}" '.migrationParts | arrays // null
+      | if . == null then null else map(select(. == $k)) | length end' "${checked}")" \
     --arg url "${PROPOSAL_ORIGIN_URL:-}" '
-    "\($name | split(": ")[0]): \($count) migration\(if $count == 1 then "" else "s" end)" as $short
-    | [$name, (if $url == "" then empty else "\($short), listed at \($url)" end), $short]
+    ($name | split(": ")[0])
+      + (if $count == null then "" else ": \($count) migration\(if $count == 1 then "" else "s" end)" end) as $short
+    | [$name, (if $url == "" then empty else "\($short), listed at \($url)" end), $short, $short[:200]]
     | map(select(length <= 200)) | first')
   if [[ "${notes}" == "${name}" ]]; then
     shortened+=(false)

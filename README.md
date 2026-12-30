@@ -174,6 +174,15 @@ Access Manager grant naming every chain and `safeTxHash` of the run, an approver
 approves it in the Google Cloud console, and only then does the job read the
 Safe API key from Secret Manager, have KMS sign and post the proposals.
 
+The proposing half, `script/propose-pending-bundles.sh` with
+`script/SafeProposer.sol`, does not depend on who authored the transactions. Its
+input is a directory of Transaction Builder JSON files with a `summary.json`,
+whose fields the shell script's header lists, and `AUTHOR_SCRIPT` names the
+script whose `verify(string)` re-derives it (by default
+`script/ProposePendingBundles.sol`). Before it asks for a grant it refuses any
+transaction whose data is over the data limit, or whose gas estimate in the
+summary is over the chain's gas budget (`src/lib/LibPendingBundles.sol`).
+
 One-time setup, before the first run with `propose` checked:
 
 - the Google Cloud side (key, Secret Manager secret, workload identity pool and
