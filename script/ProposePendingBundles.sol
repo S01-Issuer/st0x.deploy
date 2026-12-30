@@ -158,9 +158,9 @@ contract ProposePendingBundles is SafeProposer {
     }
 
     /// @notice Re-derives the transactions in `dir` from the scripts at this commit, the live chain and the Safe's
-    /// queue below the first of them, and reverts on any difference; then logs each transaction's nonce and
-    /// `safeTxHash`, the hash a signer's device shows. The queue is read from the file at `SAFE_QUEUE`; queued
-    /// transactions at the proposals' nonces must be the proposals.
+    /// queue below the first of them, and reverts on any difference, or on a gas estimate below its own; then logs
+    /// each transaction's nonce and `safeTxHash`, the hash a signer's device shows. The queue is read from the file at
+    /// `SAFE_QUEUE`; queued transactions at the proposals' nonces must be the proposals.
     /// @param dir The directory `run()` wrote.
     function verify(string calldata dir) external {
         vm.startStateDiffRecording();
@@ -181,6 +181,9 @@ contract ProposePendingBundles is SafeProposer {
         for (uint256 k = 0; k < parts.length; k++) {
             if (parts[k].nonce != partNonces[k]) revert ProposalMismatch(k, "nonce");
             if (parts[k].safeTxHash != partHashes[k]) revert ProposalMismatch(k, "safeTxHash");
+            // Not an exact match: a live chain that moved can make the same transaction cheaper, and `checkProposal`
+            // holds a higher estimate to the budget.
+            if (vm.parseJsonUintArray(summary, ".partGas")[k] < parts[k].gas) revert ProposalMismatch(k, "gas");
             string memory json = vm.readFile(partPath(dir, k));
             LibSafeTxBuilderJson.requireMatches(vm, json, address(chainSafe), parts[k].inner);
             if (
