@@ -27,7 +27,7 @@ contract LibLiveVaultUnderlyingTest is Test {
         pure
         returns (LiveVaultUnderlying memory)
     {
-        return LiveVaultUnderlying(chainId, receiptVault, underlying, true);
+        return LiveVaultUnderlying(chainId, receiptVault, underlying);
     }
 
     function pair(LiveVaultUnderlying memory first, LiveVaultUnderlying memory second)
@@ -76,8 +76,8 @@ contract LibLiveVaultUnderlyingTest is Test {
         assertFalse(LibLiveVaultUnderlying.hasRow(vaults, vaults[0]));
     }
 
-    /// A Base address listed twice gives one row, and a renamed vault without a
-    /// row becomes an override.
+    /// A Base address listed twice gives one row, and a vault with an underlying
+    /// and no row becomes an override.
     function testSplitGivesOneRowPerAddress() external pure {
         LiveVaultUnderlying[] memory vaults = new LiveVaultUnderlying[](3);
         vaults[0] = liveVault(LibSafeInvariants.BASE_CHAIN_ID, A, "MSTR");
@@ -178,7 +178,7 @@ contract LibLiveVaultUnderlyingTest is Test {
     }
 
     /// Only Base's own vaults have a row, holding their own ticker, name and ISIN, so no vault on any chain,
-    /// a third party's included, reads another token's row. Every renamed vault elsewhere has an override,
+    /// a third party's included, reads another token's row. Every vault with an underlying elsewhere has an override,
     /// which no later snapshot can outrank while its address has no row, and nothing else has one.
     function testEveryLiveVaultIsNamedAfterItsUnderlying() external view {
         LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
@@ -189,14 +189,15 @@ contract LibLiveVaultUnderlyingTest is Test {
             LibUnderlyingSnapshot.Lookup memory row =
                 LibUnderlyingSnapshot.lookup(UNDERLYING_SNAPSHOT_ROOT, vaults[i].receiptVault);
             bool onBase = vaults[i].chainId == LibSafeInvariants.BASE_CHAIN_ID;
-            assertEq(row.found, onBase && vaults[i].renamed, vaults[i].underlying);
+            bool named = bytes(vaults[i].underlying).length > 0;
+            assertEq(row.found, onBase && named, vaults[i].underlying);
             if (row.found) {
                 TokenConfig memory config = LibLiveVaultUnderlying.configOf(vaults[i].underlying, canonical);
                 assertEq(row.ticker, config.ticker, vaults[i].underlying);
                 assertEq(row.name, config.underlyingName, vaults[i].underlying);
                 assertEq(row.isin, config.isin, vaults[i].underlying);
             }
-            bool overridden = !onBase && vaults[i].renamed;
+            bool overridden = !onBase && named;
             assertEq(isOverride(overrides, vaults[i]), overridden, vaults[i].underlying);
             if (overridden) expectedOverrides++;
         }

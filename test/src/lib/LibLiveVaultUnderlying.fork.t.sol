@@ -10,10 +10,7 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibTimelockInvariants} from "../../../src/lib/LibTimelockInvariants.sol";
 import {LibProdDeployV1} from "../../../src/lib/LibProdDeployV1.sol";
 import {LibProdDeployV4} from "../../../src/generated/LibProdDeployV4.sol";
-
-interface IOwner {
-    function owner() external view returns (address);
-}
+import {IOwnable} from "../../../src/interface/IOwnable.sol";
 
 /// Every vault a vault deployer created is in `liveVaults` under the underlying its symbol names, Base's
 /// apart from those someone other than the Safe or the timelock owns, and `liveVaults` lists nothing else.
@@ -76,7 +73,7 @@ contract LibLiveVaultUnderlyingForkTest is Test {
     }
 
     function ownedBySafeOrTimelock(address receiptVault) internal view returns (bool) {
-        address owner = IOwner(receiptVault).owner();
+        address owner = IOwnable(receiptVault).owner();
         return
             owner == LibSafeInvariants.STOX_TOKEN_OWNER_SAFE || owner == LibTimelockInvariants.STOX_GOVERNANCE_TIMELOCK;
     }
