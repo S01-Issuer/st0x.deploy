@@ -93,11 +93,6 @@ contract BeaconUpgradeShadowForkTest is Test {
         upgrade(LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1, LibProdDeployCurrent.STOX_RECEIPT_VAULT);
     }
 
-    function setNvda() internal {
-        vm.prank(OwnableUpgradeable(address(VAULT)).owner());
-        IStoxUnderlyingV2(address(VAULT)).setUnderlying("NVDA", "NVIDIA Corporation", "US67066G1040");
-    }
-
     function assertSupplyIntact() internal view {
         assertEq(VAULT.totalSupply(), sVaultSupplyBefore, "vault supply moved");
         assertEq(WRAPPER.totalSupply(), sWrapperSupplyBefore, "wrapper supply moved");
@@ -140,12 +135,11 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertSupplyIntact();
     }
 
-    /// Not the recommended order: with the vault upgraded and the underlying
-    /// set before the wrapper upgrade, the live wrapper shows an interim
+    /// Not the recommended order: the vault upgrade alone names the vault from
+    /// its snapshot row, so the live wrapper shows an interim
     /// "Wrapped <name> (ST0x)" until its own upgrade lands.
     function testVaultFirstOrderShowsInterimWrapperName() external {
         upgradeVault();
-        setNvda();
         assertEq(WRAPPER.symbol(), "wtNVDA");
         assertEq(WRAPPER.name(), "Wrapped NVIDIA Corporation (ST0x)");
 

@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 S01 Issuer GmbH
 pragma solidity ^0.8.25;
 
-import {LibTokenInvariants, NoTokenTableForChain, TokenInstance} from "./LibTokenInvariants.sol";
+import {LibTokenInvariants, TokenInstance} from "./LibTokenInvariants.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
 import {LibProdTokenConfig, TokenConfig} from "./LibProdTokenConfig.sol";
-import {AssetId, AssetIdKind, Region} from "../interface/IStoxTokenConfigV1.sol";
 
 /// @notice A receipt vault behind the upgraded vault beacon on one chain.
 /// @param chainId The chain id.
@@ -28,7 +27,7 @@ struct LiveVaultUnderlying {
 /// vault with an underlying at any other address is named by an override, which a later
 /// snapshot cannot outrank because its address has no row.
 library LibLiveVaultUnderlying {
-    /// @notice The chains in listing order, index-aligned with the chain bits.
+    /// @notice The chains in listing order.
     /// @return The chain ids.
     function chainIds() internal pure returns (uint256[6] memory) {
         return [
@@ -230,18 +229,6 @@ library LibLiveVaultUnderlying {
         }
     }
 
-    /// @notice The bit of `chainId` in `chainIds` order.
-    /// @param chainId The chain id.
-    /// @return The bit.
-    function chainBit(uint256 chainId) internal pure returns (uint256) {
-        uint256[6] memory ids = chainIds();
-        for (uint256 i = 0; i < ids.length; i++) {
-            // forge-lint: disable-next-line(incorrect-shift)
-            if (ids[i] == chainId) return 1 << i;
-        }
-        revert NoTokenTableForChain(chainId);
-    }
-
     /// @notice Whether the snapshot can hold a row for `vault`'s address: every
     /// vault there holds `vault`'s underlying, and the address is on Base alone,
     /// where only Base's own deployer creates vaults.
@@ -255,60 +242,19 @@ library LibLiveVaultUnderlying {
     {
         if (bytes(vault.underlying).length == 0) return false;
         bytes32 underlying = keccak256(bytes(vault.underlying));
-        uint256 chains = 0;
+        bool listed = false;
         for (uint256 i = 0; i < vaults.length; i++) {
             if (vaults[i].receiptVault != vault.receiptVault) continue;
+            if (vaults[i].chainId != LibSafeInvariants.BASE_CHAIN_ID) return false;
             if (keccak256(bytes(vaults[i].underlying)) != underlying) return false;
-            chains |= chainBit(vaults[i].chainId);
+            listed = true;
         }
-        return chains == chainBit(LibSafeInvariants.BASE_CHAIN_ID);
-    }
-
-    /// @notice The configs of the underlyings no production table has: the
-    /// share lines of Base vaults that were never deployed to other chains.
-    /// @return configs The configs.
-    function unlistedConfigs() internal pure returns (TokenConfig[] memory configs) {
-        configs = new TokenConfig[](3);
-        configs[0] = TokenConfig({
-            underlying: "QSEP",
-            ticker: "QSEP",
-            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US74736R1068"}),
-            listingTicker: "QSEP",
-            listingName: "QS Energy Inc",
-            name: "QS Energy Inc ST0x",
-            symbol: "tQSEP",
-            region: Region.US,
-            underlyingName: "QS Energy Inc",
-            isin: "US74736R1068"
-        });
-        configs[1] = TokenConfig({
-            underlying: "META",
-            ticker: "META",
-            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US30303M1027"}),
-            listingTicker: "META",
-            listingName: "Meta Platforms, Inc.",
-            name: "Meta Platforms, Inc. ST0x",
-            symbol: "tMETA",
-            region: Region.US,
-            underlyingName: "Meta Platforms, Inc.",
-            isin: "US30303M1027"
-        });
-        configs[2] = TokenConfig({
-            underlying: "GM",
-            ticker: "GM",
-            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US37045V1008"}),
-            listingTicker: "GM",
-            listingName: "General Motors Company",
-            name: "General Motors Company ST0x",
-            symbol: "tGM",
-            region: Region.US,
-            underlyingName: "General Motors Company",
-            isin: "US37045V1008"
-        });
+        return listed;
     }
 
     /// @notice The config of `underlying` in `canonical`, else in
-    /// `unlistedConfigs` or `LibProdTokenConfig.zerogPendingTokenConfigs()`.
+    /// `LibProdTokenConfig.baseOnlyTokenConfigs()` or
+    /// `LibProdTokenConfig.zerogPendingTokenConfigs()`.
     /// @param underlying The ticker join key.
     /// @param canonical `LibProdTokenConfig.canonicalTokenConfigs()`.
     /// @return The config. Reverts `UnknownUnderlying` when none has one.
@@ -317,7 +263,7 @@ library LibLiveVaultUnderlying {
         pure
         returns (TokenConfig memory)
     {
-        TokenConfig[] memory unlisted = unlistedConfigs();
+        TokenConfig[] memory unlisted = LibProdTokenConfig.baseOnlyTokenConfigs();
         TokenConfig[] memory zerogPending = LibProdTokenConfig.zerogPendingTokenConfigs();
         TokenConfig[] memory fallbacks = new TokenConfig[](unlisted.length + zerogPending.length);
         for (uint256 i = 0; i < unlisted.length; i++) {

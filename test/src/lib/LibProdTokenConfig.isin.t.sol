@@ -197,6 +197,21 @@ contract LibProdTokenConfigIsinTest is Test {
         }
     }
 
+    /// The Base-only rows' ISINs, each built on the common stock CUSIP:
+    /// - QSEP: CUSIP 74736R106, QS Energy, Inc. (CIK 1103795), from https://stockanalysis.com/stocks/qsep/company.
+    /// - META: CUSIP 30303M102, Meta Platforms, Inc. Class A common stock (CIK 1326801).
+    /// - GM: CUSIP 37045V100, which https://investor.gm.com/stock-information gives the common stock.
+    function testBaseOnlyRowsCarryTheIsinOfTheirCusip() external pure {
+        TokenConfig[] memory rows = LibProdTokenConfig.baseOnlyTokenConfigs();
+        string[3] memory cusips = ["74736R106", "30303M102", "37045V100"];
+        assertEq(rows.length, cusips.length, "count");
+        for (uint256 i = 0; i < rows.length; i++) {
+            assertTrue(LibTestCusip.cusipCheckDigitHolds(bytes(cusips[i])), cusips[i]);
+            assertEq(rows[i].assetId.id, LibTestCusip.isinOf(cusips[i]), rows[i].underlying);
+            assertEq(rows[i].isin, rows[i].assetId.id, rows[i].underlying);
+        }
+    }
+
     function assertRowsHaveIsins(UnderlyingIsin[] memory isins) internal pure {
         for (uint256 i = 0; i < isins.length; i++) {
             TokenConfig memory config = LibProdTokenConfig.configOf(isins[i].underlying);

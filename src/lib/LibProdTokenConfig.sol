@@ -999,6 +999,49 @@ library LibProdTokenConfig {
         });
     }
 
+    /// @notice The rows of the live Base vaults whose share lines no chain table has: vaults that were never deployed
+    /// to other chains. Not canonical, so no chain table carries them.
+    /// @return configs tQSEP, tMETA, then tGM.
+    function baseOnlyTokenConfigs() internal pure returns (TokenConfig[] memory configs) {
+        configs = new TokenConfig[](3);
+        configs[0] = TokenConfig({
+            underlying: "QSEP",
+            ticker: "QSEP",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US74736R1068"}),
+            listingTicker: "QSEP",
+            listingName: "QS Energy Inc",
+            name: "QS Energy Inc ST0x",
+            symbol: "tQSEP",
+            region: Region.US,
+            underlyingName: "QS Energy Inc",
+            isin: "US74736R1068"
+        });
+        configs[1] = TokenConfig({
+            underlying: "META",
+            ticker: "META",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US30303M1027"}),
+            listingTicker: "META",
+            listingName: "Meta Platforms, Inc.",
+            name: "Meta Platforms, Inc. ST0x",
+            symbol: "tMETA",
+            region: Region.US,
+            underlyingName: "Meta Platforms, Inc.",
+            isin: "US30303M1027"
+        });
+        configs[2] = TokenConfig({
+            underlying: "GM",
+            ticker: "GM",
+            assetId: AssetId({kind: AssetIdKind.ISIN, id: "US37045V1008"}),
+            listingTicker: "GM",
+            listingName: "General Motors Company",
+            name: "General Motors Company ST0x",
+            symbol: "tGM",
+            region: Region.US,
+            underlyingName: "General Motors Company",
+            isin: "US37045V1008"
+        });
+    }
+
     /// @notice The canonical token rows, in `canonicalTokenOrder`.
     /// @return configs The rows.
     function canonicalTokenConfigs() internal pure returns (TokenConfig[] memory configs) {

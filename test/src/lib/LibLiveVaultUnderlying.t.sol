@@ -9,7 +9,6 @@ import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
 import {LibSecurity} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
-import {NoTokenTableForChain} from "../../../src/lib/LibTokenInvariants.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
@@ -91,26 +90,16 @@ contract LibLiveVaultUnderlyingTest is Test {
         assertEq(overrides[0].receiptVault, B, "override");
     }
 
-    function chainBitOf(uint256 chainId) external pure returns (uint256) {
-        return LibLiveVaultUnderlying.chainBit(chainId);
-    }
-
-    /// A chain without a token table has no bit.
-    function testChainBitRevertsForAnUnknownChain() external {
-        vm.expectRevert(abi.encodeWithSelector(NoTokenTableForChain.selector, 42161));
-        this.chainBitOf(42161);
-    }
-
     /// A canonical config outranks an unlisted one for the same underlying.
     function testConfigOfPrefersCanonical() external pure {
         TokenConfig[] memory canonical = new TokenConfig[](1);
-        canonical[0] = LibLiveVaultUnderlying.unlistedConfigs()[0];
+        canonical[0] = LibProdTokenConfig.baseOnlyTokenConfigs()[0];
         canonical[0].isin = "US0000000001";
         assertEq(LibLiveVaultUnderlying.configOf(canonical[0].underlying, canonical).isin, "US0000000001");
     }
 
     function testConfigOfFallsBackToUnlisted() external pure {
-        TokenConfig memory unlisted = LibLiveVaultUnderlying.unlistedConfigs()[0];
+        TokenConfig memory unlisted = LibProdTokenConfig.baseOnlyTokenConfigs()[0];
         assertEq(LibLiveVaultUnderlying.configOf(unlisted.underlying, new TokenConfig[](0)).isin, unlisted.isin);
     }
 
@@ -151,6 +140,23 @@ contract LibLiveVaultUnderlyingTest is Test {
             }
             assertTrue(listed, vm.toString(upgraded[i]));
         }
+    }
+
+    /// Only Ethereum's two third party SALT notes and 0G's two slot placeholders track no share line, so every
+    /// other vault off Base gets an override.
+    function testOnlyTheSaltNotesAndPlaceholdersHaveNoUnderlying() external pure {
+        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
+        uint256 unnamed = 0;
+        for (uint256 i = 0; i < vaults.length; i++) {
+            if (bytes(vaults[i].underlying).length > 0) continue;
+            unnamed++;
+            bool knownAddress = vaults[i].receiptVault == 0xaAb11f0141C2AA6B9A3845EFdB1a6D16DC40924a
+                || vaults[i].receiptVault == 0x516d6c697C40E24De9D17811e642a07a6D70Cf07;
+            bool knownChain = vaults[i].chainId == LibSafeInvariants.ETHEREUM_CHAIN_ID
+                || vaults[i].chainId == LibSafeInvariants.ZEROG_CHAIN_ID;
+            assertTrue(knownAddress && knownChain, vm.toString(vaults[i].receiptVault));
+        }
+        assertEq(unnamed, 4, "unnamed vaults");
     }
 
     /// No vault is listed twice on one chain, so the fork tests' per-chain counts cannot hide an omission.
