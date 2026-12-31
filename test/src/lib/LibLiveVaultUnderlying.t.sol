@@ -4,9 +4,10 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibLiveVaultUnderlying.sol";
-import {LibProdTokenConfig, TokenConfig} from "../../../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenConfig, TokenConfig, UnknownUnderlying} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
+import {LibSecurity} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {NoTokenTableForChain} from "../../../src/lib/LibTokenInvariants.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
@@ -113,16 +114,28 @@ contract LibLiveVaultUnderlyingTest is Test {
         assertEq(LibLiveVaultUnderlying.configOf(unlisted.underlying, new TokenConfig[](0)).isin, unlisted.isin);
     }
 
-    /// Every override resolves to a config with a ticker, a name and an ISIN, 0G's pending tokens included.
+    function configOfEmptyCanonical(string memory underlying) external pure returns (TokenConfig memory) {
+        return LibLiveVaultUnderlying.configOf(underlying, new TokenConfig[](0));
+    }
+
+    /// An underlying no list has, the empty one included, has no config.
+    function testConfigOfRevertsForAnUnknownUnderlying() external {
+        vm.expectRevert(abi.encodeWithSelector(UnknownUnderlying.selector, ""));
+        this.configOfEmptyCanonical("");
+        vm.expectRevert(abi.encodeWithSelector(UnknownUnderlying.selector, "NOPE"));
+        this.configOfEmptyCanonical("NOPE");
+    }
+
+    /// Every override resolves to a config `setUnderlying` accepts, 0G's pending tokens included.
     function testEveryOverrideHasAConfig() external pure {
         (, LiveVaultUnderlying[] memory overrides) = LibLiveVaultUnderlying.split();
         TokenConfig[] memory canonical = LibProdTokenConfig.canonicalTokenConfigs();
         for (uint256 i = 0; i < overrides.length; i++) {
             TokenConfig memory config = LibLiveVaultUnderlying.configOf(overrides[i].underlying, canonical);
             assertEq(config.underlying, overrides[i].underlying, "underlying");
-            assertGt(bytes(config.ticker).length, 0, overrides[i].underlying);
-            assertGt(bytes(config.underlyingName).length, 0, overrides[i].underlying);
-            assertEq(bytes(config.isin).length, 12, overrides[i].underlying);
+            assertTrue(LibSecurity.tickerWellFormed(bytes(config.ticker)), overrides[i].underlying);
+            assertTrue(LibSecurity.nameWellFormed(bytes(config.underlyingName)), overrides[i].underlying);
+            assertTrue(LibSecurity.isinWellFormed(config.isin), overrides[i].underlying);
         }
     }
 
