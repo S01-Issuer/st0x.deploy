@@ -18,20 +18,25 @@ contract LibUnderlyingSnapshotCodeTest is Test {
         return value;
     }
 
-    /// Expected values are an independent hash-and-displace build over the same 59 rows.
+    /// Expected values are an independent hash-and-displace build over the same 147 rows: the 59
+    /// production tokens, then the 88 Base vaults the Safe or the timelock owns.
     function testProductionShardIndexMatchesAnIndependentBuild() external pure {
         bytes[] memory codes = LibUnderlyingSnapshotCode.shardCreationCodes();
         assertEq(codes.length, 1, "shard count");
         bytes memory data = Bytes.slice(codes[0], PREFIX_BYTES_LENGTH);
-        assertEq(readUint(data, 4, 2), 59, "row count");
-        assertEq(readUint(data, 6, 2), 15, "bucket count");
-        assertEq(readUint(data, 8, 2), 71, "slot count");
-        assertEq(Bytes.slice(data, 10, 25), hex"0012030e1009052b0003831a100a4a", "displacements");
+        assertEq(readUint(data, 4, 2), 147, "row count");
+        assertEq(readUint(data, 6, 2), 37, "bucket count");
+        assertEq(readUint(data, 8, 2), 177, "slot count");
+        assertEq(
+            Bytes.slice(data, 10, 47),
+            hex"180000002206040403010a0e06000a021c12020109002a520014011917270507080b070406",
+            "displacements"
+        );
 
-        assertEq(uint256(uint160(MSTR)) % 15, 6, "MSTR bucket");
-        assertEq(uint8(data[10 + 6]), 5, "MSTR displacement");
-        assertEq(uint256(keccak256(abi.encodePacked(MSTR, bytes1(0x05)))) % 71, 21, "MSTR slot");
-        uint256 row = readUint(data, 10 + 15 + 2 * 21, 2);
+        assertEq(uint256(uint160(MSTR)) % 37, 26, "MSTR bucket");
+        assertEq(uint8(data[10 + 26]), 0x01, "MSTR displacement");
+        assertEq(uint256(keccak256(abi.encodePacked(MSTR, bytes1(0x01)))) % 177, 0, "MSTR slot");
+        uint256 row = readUint(data, 10 + 37, 2);
         assertEq(readUint(data, row, 20), uint160(MSTR), "MSTR row");
         assertEq(Bytes.slice(data, row + 21, row + 21 + readUint(data, row + 20, 1)), bytes("MSTR"), "MSTR ticker");
     }

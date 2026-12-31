@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibProdTokenConfig, TokenConfig, Region, UnknownUnderlying} from "../../../src/lib/LibProdTokenConfig.sol";
+import {AssetIdKind} from "../../../src/interface/IStoxTokenConfigV1.sol";
 import {LibTokenInvariants, TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
 
 /// @title LibProdTokenConfigTest
@@ -39,6 +40,21 @@ contract LibProdTokenConfigTest is Test {
                     string.concat("duplicate config underlying: ", configs[i].underlying)
                 );
             }
+        }
+    }
+
+    /// The Base-only rows follow the production naming: symbol "t" + underlying, name "<underlyingName> ST0x",
+    /// listing ticker and name equal to the underlying's, US region, ISIN asset id.
+    function testBaseOnlyRowsFollowTheProductionNaming() external pure {
+        TokenConfig[] memory rows = LibProdTokenConfig.baseOnlyTokenConfigs();
+        for (uint256 i = 0; i < rows.length; i++) {
+            assertEq(rows[i].ticker, rows[i].underlying, rows[i].underlying);
+            assertEq(rows[i].symbol, string.concat("t", rows[i].underlying), rows[i].underlying);
+            assertEq(rows[i].name, string.concat(rows[i].underlyingName, " ST0x"), rows[i].underlying);
+            assertEq(rows[i].listingTicker, rows[i].ticker, rows[i].underlying);
+            assertEq(rows[i].listingName, rows[i].underlyingName, rows[i].underlying);
+            assertEq(uint8(rows[i].region), uint8(Region.US), rows[i].underlying);
+            assertEq(uint8(rows[i].assetId.kind), uint8(AssetIdKind.ISIN), rows[i].underlying);
         }
     }
 

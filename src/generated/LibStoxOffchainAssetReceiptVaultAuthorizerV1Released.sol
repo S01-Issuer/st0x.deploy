@@ -80,6 +80,38 @@ import {
     DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_38_DEPENDENCY_HASHES
 } from "./0_1_38/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
 
+import {
+    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_BYTECODE_HASH,
+    CREATION_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_CREATION_CODE,
+    RUNTIME_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_DEPENDENCY_HASHES
+} from "./0_1_39/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+
+import {
+    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_BYTECODE_HASH,
+    CREATION_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_CREATION_CODE,
+    RUNTIME_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_DEPENDENCY_HASHES
+} from "./0_1_40/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+
+import {
+    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_BYTECODE_HASH,
+    CREATION_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_CREATION_CODE,
+    RUNTIME_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_DEPENDENCY_HASHES
+} from "./0_1_41/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+
+import {
+    DEPLOYED_ADDRESS as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_BYTECODE_HASH,
+    CREATION_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_CREATION_CODE,
+    RUNTIME_CODE as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_RUNTIME_CODE,
+    DEPENDENCY_HASHES as StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_DEPENDENCY_HASHES
+} from "./0_1_42/StoxOffchainAssetReceiptVaultAuthorizerV1.sol";
+
 /// @title LibStoxOffchainAssetReceiptVaultAuthorizerV1Released
 /// @notice Every frozen release of `StoxOffchainAssetReceiptVaultAuthorizerV1`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -101,7 +133,7 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](8);
+        DeploySuite[] memory suites = new DeploySuite[](12);
         suites[0] = DeploySuite({
             suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_1",
             creationCode: LazyBytes(creationCode, 0),
@@ -198,6 +230,54 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[8] = DeploySuite({
+            suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_39",
+            creationCode: LazyBytes(creationCode, 8),
+            storedDeployedAddress: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 8),
+            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
+            dependencies: LazyDependencies(dependencies, 8),
+            mechanismData: LazyBytes(mechanismData, 8),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[9] = DeploySuite({
+            suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_40",
+            creationCode: LazyBytes(creationCode, 9),
+            storedDeployedAddress: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 9),
+            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
+            dependencies: LazyDependencies(dependencies, 9),
+            mechanismData: LazyBytes(mechanismData, 9),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[10] = DeploySuite({
+            suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_41",
+            creationCode: LazyBytes(creationCode, 10),
+            storedDeployedAddress: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 10),
+            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
+            dependencies: LazyDependencies(dependencies, 10),
+            mechanismData: LazyBytes(mechanismData, 10),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[11] = DeploySuite({
+            suite: "stox-offchain-asset-receipt-vault-authorizer@0_1_42",
+            creationCode: LazyBytes(creationCode, 11),
+            storedDeployedAddress: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_DEPLOYED_ADDRESS,
+            storedBytecodeHash: StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 11),
+            artifactPath: "src/concrete/authorize/StoxOffchainAssetReceiptVaultAuthorizerV1.sol:StoxOffchainAssetReceiptVaultAuthorizerV1",
+            dependencies: LazyDependencies(dependencies, 11),
+            mechanismData: LazyBytes(mechanismData, 11),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -210,6 +290,10 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
         if (i == 5) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_36_CREATION_CODE;
         if (i == 6) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_37_CREATION_CODE;
         if (i == 7) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_38_CREATION_CODE;
+        if (i == 8) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_CREATION_CODE;
+        if (i == 9) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_CREATION_CODE;
+        if (i == 10) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_CREATION_CODE;
+        if (i == 11) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -222,6 +306,10 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
         if (i == 5) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_36_RUNTIME_CODE;
         if (i == 6) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_37_RUNTIME_CODE;
         if (i == 7) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_38_RUNTIME_CODE;
+        if (i == 8) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_RUNTIME_CODE;
+        if (i == 9) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_RUNTIME_CODE;
+        if (i == 10) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_RUNTIME_CODE;
+        if (i == 11) return StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -265,6 +353,30 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
                     StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_38_DEPENDENCY_HASHES
                 );
         }
+        if (i == 8) {
+            return
+                LibRainDeploy.decodedDependencyHashes(
+                    StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_39_DEPENDENCY_HASHES
+                );
+        }
+        if (i == 9) {
+            return
+                LibRainDeploy.decodedDependencyHashes(
+                    StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_40_DEPENDENCY_HASHES
+                );
+        }
+        if (i == 10) {
+            return
+                LibRainDeploy.decodedDependencyHashes(
+                    StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_41_DEPENDENCY_HASHES
+                );
+        }
+        if (i == 11) {
+            return
+                LibRainDeploy.decodedDependencyHashes(
+                    StoxOffchainAssetReceiptVaultAuthorizerV1_0_1_42_DEPENDENCY_HASHES
+                );
+        }
         revert LazyKeyOutOfRange(i);
     }
 
@@ -277,6 +389,10 @@ library LibStoxOffchainAssetReceiptVaultAuthorizerV1Released {
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 7) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 8) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 9) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 10) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 11) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

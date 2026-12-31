@@ -28,10 +28,10 @@ uint256 constant NAMING_PRE_ROLLOUT_BLOCK_BASE = 52662900;
 /// @notice Applies the current corporate-actions facet, receipt vault and
 /// wrapped token vault implementations to the live Base NVDA pair on a fork
 /// pinned before the beacon upgrade. `testRecommendedRolloutOrder` runs the
-/// beacon upgrade's order (facet deployed, wrapper upgrade, vault upgrade),
-/// then `setUnderlying`, and checks metadata and supply after every step. The
-/// other tests cover single steps, the vault-first order, and a vault
-/// upgraded before its facet exists.
+/// beacon upgrade's order (facet deployed, wrapper upgrade, vault upgrade) and
+/// checks metadata and supply after every step. The other tests cover single
+/// steps, `setUnderlying`, the vault-first order, and a vault upgraded before
+/// its facet exists.
 ///
 /// @dev Implementations are planted at their deterministic candidate addresses
 /// with `deployCodeTo`, so constructors (the facet's `_SELF`) run in place, and
@@ -93,11 +93,6 @@ contract BeaconUpgradeShadowForkTest is Test {
         upgrade(LibProdDeployV1.STOX_RECEIPT_VAULT_BEACON_V1, LibProdDeployCurrent.STOX_RECEIPT_VAULT);
     }
 
-    function setNvda() internal {
-        vm.prank(OwnableUpgradeable(address(VAULT)).owner());
-        IStoxUnderlyingV2(address(VAULT)).setUnderlying("NVDA", "NVIDIA Corporation", "US67066G1040");
-    }
-
     function assertSupplyIntact() internal view {
         assertEq(VAULT.totalSupply(), sVaultSupplyBefore, "vault supply moved");
         assertEq(WRAPPER.totalSupply(), sWrapperSupplyBefore, "wrapper supply moved");
@@ -122,20 +117,16 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertEq(sWrapperNameBefore, "Wrapped NVIDIA Corporation ST0x");
     }
 
-    /// The beacon upgrade's order, wrapper then vault, then `setUnderlying`.
-    /// No visible metadata moves until `setUnderlying`, which renames both
-    /// tokens together.
+    /// The beacon upgrade's order, wrapper then vault. Nothing visible moves
+    /// at the wrapper upgrade. The vault upgrade renames both tokens together,
+    /// from the vault's underlying snapshot row.
     function testRecommendedRolloutOrder() external {
         upgradeWrapper();
         assertMetadataUnchanged();
         assertSupplyIntact();
 
         upgradeVault();
-        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "");
-        assertMetadataUnchanged();
-        assertSupplyIntact();
-
-        setNvda();
+        assertEq(IStoxUnderlyingV2(address(VAULT)).underlyingTicker(), "NVDA");
         assertEq(VAULT.symbol(), "tNVDA");
         assertEq(VAULT.name(), "NVIDIA Corporation (ST0x)");
         assertEq(WRAPPER.symbol(), "NVDAs");
@@ -144,12 +135,11 @@ contract BeaconUpgradeShadowForkTest is Test {
         assertSupplyIntact();
     }
 
-    /// Not the recommended order: with the vault upgraded and the underlying
-    /// set before the wrapper upgrade, the live wrapper shows an interim
+    /// Not the recommended order: the vault upgrade alone names the vault from
+    /// its snapshot row, so the live wrapper shows an interim
     /// "Wrapped <name> (ST0x)" until its own upgrade lands.
     function testVaultFirstOrderShowsInterimWrapperName() external {
         upgradeVault();
-        setNvda();
         assertEq(WRAPPER.symbol(), "wtNVDA");
         assertEq(WRAPPER.name(), "Wrapped NVIDIA Corporation (ST0x)");
 

@@ -41,7 +41,7 @@ import {LibUnderlyingSnapshotCode} from "../src/generated/LibUnderlyingSnapshotC
 import {StoxDeploySuites} from "../src/abstract/StoxDeploySuites.sol";
 import {LibProdDeployCurrent} from "../src/generated/LibProdDeployCurrent.sol";
 import {LibReleasedSuites} from "../src/generated/LibReleasedSuites.sol";
-import {LibProdTokenConfig, TokenConfig, UNDERLYING_SNAPSHOT_AS_OF} from "../src/lib/LibProdTokenConfig.sol";
+import {LibProdTokenConfig, TokenConfig} from "../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../src/lib/LibSafeInvariants.sol";
 import {LibProdTokenParams} from "../src/lib/LibProdTokenParams.sol";
 import {LibProdDeployV4 as V4} from "../src/generated/LibProdDeployV4.sol";
@@ -75,7 +75,7 @@ import {IConfigRegistryV5} from "rain-deploy-0.1.62/src/interface/IConfigRegistr
 import {LibRegistryAuthority} from "rain-deploy-0.1.62/src/lib/LibRegistryAuthority.sol";
 import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
-import {LibUnderlyingSnapshotBuilder, UnderlyingSnapshotRow} from "./LibUnderlyingSnapshotBuilder.sol";
+import {LibUnderlyingSnapshotBuilder} from "./LibUnderlyingSnapshotBuilder.sol";
 import {LibGenParseMeta} from "rainlang-0.2.43/src/lib/codegen/LibGenParseMeta.sol";
 
 contract Build is Script, StoxDeploySuites {
@@ -273,17 +273,7 @@ contract Build is Script, StoxDeploySuites {
     }
 
     function genUnderlyingSnapshot() internal {
-        TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
-        UnderlyingSnapshotRow[] memory rows = new UnderlyingSnapshotRow[](configs.length);
-        for (uint256 i = 0; i < configs.length; i++) {
-            rows[i] = UnderlyingSnapshotRow(
-                LibProdTokenParams.tokenAddress(configs[i]),
-                configs[i].ticker,
-                configs[i].underlyingName,
-                configs[i].isin
-            );
-        }
-        (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.build(UNDERLYING_SNAPSHOT_AS_OF, rows);
+        (bytes memory root, bytes[] memory shards) = LibUnderlyingSnapshotBuilder.productionSnapshot();
         string memory path = GEN_UNDERLYING_SNAPSHOT_PATH;
         writeGeneratedHeader(path);
         vm.writeLine(path, "");

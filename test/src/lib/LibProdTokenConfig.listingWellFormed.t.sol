@@ -47,6 +47,10 @@ contract LibProdTokenConfigListingWellFormedTest is Test {
         assertListingAndUnderlyingWellFormed(LibProdTokenConfig.zerogPendingTokenConfigs());
     }
 
+    function testEveryBaseOnlyRowHasAWellFormedListingAndUnderlying() external pure {
+        assertListingAndUnderlyingWellFormed(LibProdTokenConfig.baseOnlyTokenConfigs());
+    }
+
     function testEveryRowOnEveryChainHasAWellFormedListing() external pure {
         TokenConfig[] memory configs = LibProdTokenConfig.productionTokenConfigs();
         for (uint256 rowIndex = 0; rowIndex < configs.length; rowIndex++) {

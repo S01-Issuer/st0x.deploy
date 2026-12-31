@@ -56,6 +56,38 @@ import {
     DEPENDENCY_HASHES as UnderlyingSnapshotRoot_0_1_38_DEPENDENCY_HASHES
 } from "./0_1_38/UnderlyingSnapshotRoot.sol";
 
+import {
+    DEPLOYED_ADDRESS as UnderlyingSnapshotRoot_0_1_39_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as UnderlyingSnapshotRoot_0_1_39_BYTECODE_HASH,
+    CREATION_CODE as UnderlyingSnapshotRoot_0_1_39_CREATION_CODE,
+    RUNTIME_CODE as UnderlyingSnapshotRoot_0_1_39_RUNTIME_CODE,
+    DEPENDENCY_HASHES as UnderlyingSnapshotRoot_0_1_39_DEPENDENCY_HASHES
+} from "./0_1_39/UnderlyingSnapshotRoot.sol";
+
+import {
+    DEPLOYED_ADDRESS as UnderlyingSnapshotRoot_0_1_40_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as UnderlyingSnapshotRoot_0_1_40_BYTECODE_HASH,
+    CREATION_CODE as UnderlyingSnapshotRoot_0_1_40_CREATION_CODE,
+    RUNTIME_CODE as UnderlyingSnapshotRoot_0_1_40_RUNTIME_CODE,
+    DEPENDENCY_HASHES as UnderlyingSnapshotRoot_0_1_40_DEPENDENCY_HASHES
+} from "./0_1_40/UnderlyingSnapshotRoot.sol";
+
+import {
+    DEPLOYED_ADDRESS as UnderlyingSnapshotRoot_0_1_41_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as UnderlyingSnapshotRoot_0_1_41_BYTECODE_HASH,
+    CREATION_CODE as UnderlyingSnapshotRoot_0_1_41_CREATION_CODE,
+    RUNTIME_CODE as UnderlyingSnapshotRoot_0_1_41_RUNTIME_CODE,
+    DEPENDENCY_HASHES as UnderlyingSnapshotRoot_0_1_41_DEPENDENCY_HASHES
+} from "./0_1_41/UnderlyingSnapshotRoot.sol";
+
+import {
+    DEPLOYED_ADDRESS as UnderlyingSnapshotRoot_0_1_42_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as UnderlyingSnapshotRoot_0_1_42_BYTECODE_HASH,
+    CREATION_CODE as UnderlyingSnapshotRoot_0_1_42_CREATION_CODE,
+    RUNTIME_CODE as UnderlyingSnapshotRoot_0_1_42_RUNTIME_CODE,
+    DEPENDENCY_HASHES as UnderlyingSnapshotRoot_0_1_42_DEPENDENCY_HASHES
+} from "./0_1_42/UnderlyingSnapshotRoot.sol";
+
 /// @title LibUnderlyingSnapshotRootReleased
 /// @notice Every frozen release of `UnderlyingSnapshotRoot`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -77,7 +109,7 @@ library LibUnderlyingSnapshotRootReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](5);
+        DeploySuite[] memory suites = new DeploySuite[](9);
         suites[0] = DeploySuite({
             suite: "stox-underlying-snapshot-root@0_1_34",
             creationCode: LazyBytes(creationCode, 0),
@@ -138,6 +170,54 @@ library LibUnderlyingSnapshotRootReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[5] = DeploySuite({
+            suite: "stox-underlying-snapshot-root@0_1_39",
+            creationCode: LazyBytes(creationCode, 5),
+            storedDeployedAddress: UnderlyingSnapshotRoot_0_1_39_DEPLOYED_ADDRESS,
+            storedBytecodeHash: UnderlyingSnapshotRoot_0_1_39_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 5),
+            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot",
+            dependencies: LazyDependencies(dependencies, 5),
+            mechanismData: LazyBytes(mechanismData, 5),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[6] = DeploySuite({
+            suite: "stox-underlying-snapshot-root@0_1_40",
+            creationCode: LazyBytes(creationCode, 6),
+            storedDeployedAddress: UnderlyingSnapshotRoot_0_1_40_DEPLOYED_ADDRESS,
+            storedBytecodeHash: UnderlyingSnapshotRoot_0_1_40_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 6),
+            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot",
+            dependencies: LazyDependencies(dependencies, 6),
+            mechanismData: LazyBytes(mechanismData, 6),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[7] = DeploySuite({
+            suite: "stox-underlying-snapshot-root@0_1_41",
+            creationCode: LazyBytes(creationCode, 7),
+            storedDeployedAddress: UnderlyingSnapshotRoot_0_1_41_DEPLOYED_ADDRESS,
+            storedBytecodeHash: UnderlyingSnapshotRoot_0_1_41_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 7),
+            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot",
+            dependencies: LazyDependencies(dependencies, 7),
+            mechanismData: LazyBytes(mechanismData, 7),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[8] = DeploySuite({
+            suite: "stox-underlying-snapshot-root@0_1_42",
+            creationCode: LazyBytes(creationCode, 8),
+            storedDeployedAddress: UnderlyingSnapshotRoot_0_1_42_DEPLOYED_ADDRESS,
+            storedBytecodeHash: UnderlyingSnapshotRoot_0_1_42_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 8),
+            artifactPath: "src/generated/LibUnderlyingSnapshotCode.sol:UnderlyingSnapshotRoot",
+            dependencies: LazyDependencies(dependencies, 8),
+            mechanismData: LazyBytes(mechanismData, 8),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -147,6 +227,10 @@ library LibUnderlyingSnapshotRootReleased {
         if (i == 2) return UnderlyingSnapshotRoot_0_1_36_CREATION_CODE;
         if (i == 3) return UnderlyingSnapshotRoot_0_1_37_CREATION_CODE;
         if (i == 4) return UnderlyingSnapshotRoot_0_1_38_CREATION_CODE;
+        if (i == 5) return UnderlyingSnapshotRoot_0_1_39_CREATION_CODE;
+        if (i == 6) return UnderlyingSnapshotRoot_0_1_40_CREATION_CODE;
+        if (i == 7) return UnderlyingSnapshotRoot_0_1_41_CREATION_CODE;
+        if (i == 8) return UnderlyingSnapshotRoot_0_1_42_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -156,6 +240,10 @@ library LibUnderlyingSnapshotRootReleased {
         if (i == 2) return UnderlyingSnapshotRoot_0_1_36_RUNTIME_CODE;
         if (i == 3) return UnderlyingSnapshotRoot_0_1_37_RUNTIME_CODE;
         if (i == 4) return UnderlyingSnapshotRoot_0_1_38_RUNTIME_CODE;
+        if (i == 5) return UnderlyingSnapshotRoot_0_1_39_RUNTIME_CODE;
+        if (i == 6) return UnderlyingSnapshotRoot_0_1_40_RUNTIME_CODE;
+        if (i == 7) return UnderlyingSnapshotRoot_0_1_41_RUNTIME_CODE;
+        if (i == 8) return UnderlyingSnapshotRoot_0_1_42_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -165,6 +253,10 @@ library LibUnderlyingSnapshotRootReleased {
         if (i == 2) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_36_DEPENDENCY_HASHES);
         if (i == 3) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_37_DEPENDENCY_HASHES);
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_38_DEPENDENCY_HASHES);
+        if (i == 5) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_39_DEPENDENCY_HASHES);
+        if (i == 6) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_40_DEPENDENCY_HASHES);
+        if (i == 7) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_41_DEPENDENCY_HASHES);
+        if (i == 8) return LibRainDeploy.decodedDependencyHashes(UnderlyingSnapshotRoot_0_1_42_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -174,6 +266,10 @@ library LibUnderlyingSnapshotRootReleased {
         if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 7) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 8) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 

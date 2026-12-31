@@ -72,6 +72,38 @@ import {
     DEPENDENCY_HASHES as St0xAttestSubParser_0_1_38_DEPENDENCY_HASHES
 } from "./0_1_38/St0xAttestSubParser.sol";
 
+import {
+    DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_39_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as St0xAttestSubParser_0_1_39_BYTECODE_HASH,
+    CREATION_CODE as St0xAttestSubParser_0_1_39_CREATION_CODE,
+    RUNTIME_CODE as St0xAttestSubParser_0_1_39_RUNTIME_CODE,
+    DEPENDENCY_HASHES as St0xAttestSubParser_0_1_39_DEPENDENCY_HASHES
+} from "./0_1_39/St0xAttestSubParser.sol";
+
+import {
+    DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_40_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as St0xAttestSubParser_0_1_40_BYTECODE_HASH,
+    CREATION_CODE as St0xAttestSubParser_0_1_40_CREATION_CODE,
+    RUNTIME_CODE as St0xAttestSubParser_0_1_40_RUNTIME_CODE,
+    DEPENDENCY_HASHES as St0xAttestSubParser_0_1_40_DEPENDENCY_HASHES
+} from "./0_1_40/St0xAttestSubParser.sol";
+
+import {
+    DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_41_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as St0xAttestSubParser_0_1_41_BYTECODE_HASH,
+    CREATION_CODE as St0xAttestSubParser_0_1_41_CREATION_CODE,
+    RUNTIME_CODE as St0xAttestSubParser_0_1_41_RUNTIME_CODE,
+    DEPENDENCY_HASHES as St0xAttestSubParser_0_1_41_DEPENDENCY_HASHES
+} from "./0_1_41/St0xAttestSubParser.sol";
+
+import {
+    DEPLOYED_ADDRESS as St0xAttestSubParser_0_1_42_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as St0xAttestSubParser_0_1_42_BYTECODE_HASH,
+    CREATION_CODE as St0xAttestSubParser_0_1_42_CREATION_CODE,
+    RUNTIME_CODE as St0xAttestSubParser_0_1_42_RUNTIME_CODE,
+    DEPENDENCY_HASHES as St0xAttestSubParser_0_1_42_DEPENDENCY_HASHES
+} from "./0_1_42/St0xAttestSubParser.sol";
+
 /// @title LibSt0xAttestSubParserReleased
 /// @notice Every frozen release of `St0xAttestSubParser`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -93,7 +125,7 @@ library LibSt0xAttestSubParserReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](7);
+        DeploySuite[] memory suites = new DeploySuite[](11);
         suites[0] = DeploySuite({
             suite: "stox-attest-sub-parser@0_1_31",
             creationCode: LazyBytes(creationCode, 0),
@@ -178,6 +210,54 @@ library LibSt0xAttestSubParserReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[7] = DeploySuite({
+            suite: "stox-attest-sub-parser@0_1_39",
+            creationCode: LazyBytes(creationCode, 7),
+            storedDeployedAddress: St0xAttestSubParser_0_1_39_DEPLOYED_ADDRESS,
+            storedBytecodeHash: St0xAttestSubParser_0_1_39_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 7),
+            artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
+            dependencies: LazyDependencies(dependencies, 7),
+            mechanismData: LazyBytes(mechanismData, 7),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[8] = DeploySuite({
+            suite: "stox-attest-sub-parser@0_1_40",
+            creationCode: LazyBytes(creationCode, 8),
+            storedDeployedAddress: St0xAttestSubParser_0_1_40_DEPLOYED_ADDRESS,
+            storedBytecodeHash: St0xAttestSubParser_0_1_40_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 8),
+            artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
+            dependencies: LazyDependencies(dependencies, 8),
+            mechanismData: LazyBytes(mechanismData, 8),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[9] = DeploySuite({
+            suite: "stox-attest-sub-parser@0_1_41",
+            creationCode: LazyBytes(creationCode, 9),
+            storedDeployedAddress: St0xAttestSubParser_0_1_41_DEPLOYED_ADDRESS,
+            storedBytecodeHash: St0xAttestSubParser_0_1_41_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 9),
+            artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
+            dependencies: LazyDependencies(dependencies, 9),
+            mechanismData: LazyBytes(mechanismData, 9),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
+        suites[10] = DeploySuite({
+            suite: "stox-attest-sub-parser@0_1_42",
+            creationCode: LazyBytes(creationCode, 10),
+            storedDeployedAddress: St0xAttestSubParser_0_1_42_DEPLOYED_ADDRESS,
+            storedBytecodeHash: St0xAttestSubParser_0_1_42_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 10),
+            artifactPath: "src/concrete/St0xAttestSubParser.sol:St0xAttestSubParser",
+            dependencies: LazyDependencies(dependencies, 10),
+            mechanismData: LazyBytes(mechanismData, 10),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -189,6 +269,10 @@ library LibSt0xAttestSubParserReleased {
         if (i == 4) return St0xAttestSubParser_0_1_36_CREATION_CODE;
         if (i == 5) return St0xAttestSubParser_0_1_37_CREATION_CODE;
         if (i == 6) return St0xAttestSubParser_0_1_38_CREATION_CODE;
+        if (i == 7) return St0xAttestSubParser_0_1_39_CREATION_CODE;
+        if (i == 8) return St0xAttestSubParser_0_1_40_CREATION_CODE;
+        if (i == 9) return St0xAttestSubParser_0_1_41_CREATION_CODE;
+        if (i == 10) return St0xAttestSubParser_0_1_42_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -200,6 +284,10 @@ library LibSt0xAttestSubParserReleased {
         if (i == 4) return St0xAttestSubParser_0_1_36_RUNTIME_CODE;
         if (i == 5) return St0xAttestSubParser_0_1_37_RUNTIME_CODE;
         if (i == 6) return St0xAttestSubParser_0_1_38_RUNTIME_CODE;
+        if (i == 7) return St0xAttestSubParser_0_1_39_RUNTIME_CODE;
+        if (i == 8) return St0xAttestSubParser_0_1_40_RUNTIME_CODE;
+        if (i == 9) return St0xAttestSubParser_0_1_41_RUNTIME_CODE;
+        if (i == 10) return St0xAttestSubParser_0_1_42_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -211,6 +299,10 @@ library LibSt0xAttestSubParserReleased {
         if (i == 4) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_36_DEPENDENCY_HASHES);
         if (i == 5) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_37_DEPENDENCY_HASHES);
         if (i == 6) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_38_DEPENDENCY_HASHES);
+        if (i == 7) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_39_DEPENDENCY_HASHES);
+        if (i == 8) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_40_DEPENDENCY_HASHES);
+        if (i == 9) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_41_DEPENDENCY_HASHES);
+        if (i == 10) return LibRainDeploy.decodedDependencyHashes(St0xAttestSubParser_0_1_42_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -222,6 +314,10 @@ library LibSt0xAttestSubParserReleased {
         if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 5) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 6) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 7) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 8) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 9) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 10) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
