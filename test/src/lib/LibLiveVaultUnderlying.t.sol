@@ -8,7 +8,6 @@ import {LibProdTokenConfig, TokenConfig, UnknownUnderlying} from "../../../src/l
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
 import {LibSecurity} from "../../../src/lib/LibSecurity.sol";
-import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
 import {UNDERLYING_SNAPSHOT_ROOT} from "../../../src/generated/LibUnderlyingSnapshotCode.sol";
 import {LibTestDeploy} from "../../lib/LibTestDeploy.sol";
 
@@ -125,20 +124,6 @@ contract LibLiveVaultUnderlyingTest is Test {
             assertTrue(LibSecurity.tickerWellFormed(bytes(config.ticker)), overrides[i].underlying);
             assertTrue(LibSecurity.nameWellFormed(bytes(config.underlyingName)), overrides[i].underlying);
             assertTrue(LibSecurity.isinWellFormed(config.isin), overrides[i].underlying);
-        }
-    }
-
-    /// The vaults cover the chains the beacons are upgraded on, no more and no fewer.
-    function testChainIdsAreTheUpgradedChains() external pure {
-        uint256[6] memory ids = LibLiveVaultUnderlying.chainIds();
-        uint256[] memory upgraded = LibStoxBeaconPerNetwork.chainIds();
-        assertEq(upgraded.length, ids.length, "chain count");
-        for (uint256 i = 0; i < upgraded.length; i++) {
-            bool listed = false;
-            for (uint256 j = 0; j < ids.length; j++) {
-                if (ids[j] == upgraded[i]) listed = true;
-            }
-            assertTrue(listed, vm.toString(upgraded[i]));
         }
     }
 

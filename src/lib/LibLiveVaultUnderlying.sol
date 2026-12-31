@@ -4,6 +4,7 @@ pragma solidity ^0.8.25;
 
 import {LibTokenInvariants, TokenInstance} from "./LibTokenInvariants.sol";
 import {LibSafeInvariants} from "./LibSafeInvariants.sol";
+import {LibStoxBeaconPerNetwork} from "./LibStoxBeaconPerNetwork.sol";
 import {LibProdTokenConfig, TokenConfig} from "./LibProdTokenConfig.sol";
 
 /// @notice A receipt vault behind the upgraded vault beacon on one chain.
@@ -27,19 +28,6 @@ struct LiveVaultUnderlying {
 /// vault with an underlying at any other address is named by an override, which a later
 /// snapshot cannot outrank because its address has no row.
 library LibLiveVaultUnderlying {
-    /// @notice The chains in listing order.
-    /// @return The chain ids.
-    function chainIds() internal pure returns (uint256[6] memory) {
-        return [
-            LibSafeInvariants.BASE_CHAIN_ID,
-            LibSafeInvariants.ETHEREUM_CHAIN_ID,
-            LibSafeInvariants.HYPEREVM_CHAIN_ID,
-            LibSafeInvariants.ZEROG_CHAIN_ID,
-            LibSafeInvariants.ROBINHOOD_CHAIN_ID,
-            LibSafeInvariants.BSC_CHAIN_ID
-        ];
-    }
-
     /// @notice The vaults behind the upgraded beacon that no token table lists:
     /// Ethereum's two third party SALT notes and 0G's two slot placeholders,
     /// which track no share line; BSC's first 41 vaults, owned by the Safe; and
@@ -199,19 +187,20 @@ library LibLiveVaultUnderlying {
     }
 
     /// @notice Every receipt vault behind the upgraded beacon: the token tables
-    /// in `chainIds` order, 0G's pending tokens, then `unlistedVaults`.
+    /// in `LibStoxBeaconPerNetwork.chainIds()` order, 0G's pending tokens, then
+    /// `unlistedVaults`.
     /// @return vaults The vaults.
     function liveVaults() internal pure returns (LiveVaultUnderlying[] memory vaults) {
-        uint256[6] memory ids = chainIds();
-        TokenInstance[][7] memory tables;
-        uint256[7] memory tableChains;
+        uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
+        TokenInstance[][] memory tables = new TokenInstance[][](ids.length + 1);
+        uint256[] memory tableChains = new uint256[](ids.length + 1);
         uint256 total = 0;
         for (uint256 i = 0; i < ids.length; i++) {
             tables[i] = LibTokenInvariants.productionTokensForChainId(ids[i]);
             tableChains[i] = ids[i];
         }
-        tables[6] = LibTokenInvariants.productionTokensZerogPending();
-        tableChains[6] = LibSafeInvariants.ZEROG_CHAIN_ID;
+        tables[ids.length] = LibTokenInvariants.productionTokensZerogPending();
+        tableChains[ids.length] = LibSafeInvariants.ZEROG_CHAIN_ID;
         for (uint256 i = 0; i < tables.length; i++) {
             total += tables[i].length;
         }
