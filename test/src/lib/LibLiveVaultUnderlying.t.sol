@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibLiveVaultUnderlying, LiveVaultUnderlying} from "../../../src/lib/LibLiveVaultUnderlying.sol";
 import {LibProdTokenConfig, TokenConfig, UnknownUnderlying} from "../../../src/lib/LibProdTokenConfig.sol";
 import {LibSafeInvariants} from "../../../src/lib/LibSafeInvariants.sol";
+import {LibTokenInvariants, TokenInstance} from "../../../src/lib/LibTokenInvariants.sol";
 import {LibUnderlyingSnapshot} from "../../../src/lib/LibUnderlyingSnapshot.sol";
 import {LibSecurity} from "../../../src/lib/LibSecurity.sol";
 import {LibStoxBeaconPerNetwork} from "../../../src/lib/LibStoxBeaconPerNetwork.sol";
@@ -128,9 +129,9 @@ contract LibLiveVaultUnderlyingTest is Test {
         }
     }
 
-    /// Every live vault is on a chain the beacons are upgraded on.
-    function testEveryLiveVaultIsOnAnUpgradedChain() external pure {
-        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
+    /// Every unlisted vault is on a chain the beacons are upgraded on.
+    function testEveryUnlistedVaultIsOnAnUpgradedChain() external pure {
+        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.unlistedVaults();
         uint256[] memory ids = LibStoxBeaconPerNetwork.chainIds();
         for (uint256 i = 0; i < vaults.length; i++) {
             bool known = false;
@@ -138,6 +139,24 @@ contract LibLiveVaultUnderlyingTest is Test {
                 if (vaults[i].chainId == ids[j]) known = true;
             }
             assertTrue(known, vm.toString(vaults[i].receiptVault));
+        }
+    }
+
+    /// Each of 0G's pending tokens is a live vault on 0G, with its own underlying. The shared deployer gives its
+    /// address to another token on other chains, so the match is on 0G alone.
+    function testEveryZerogPendingTokenIsALiveVaultOnZerog() external pure {
+        TokenInstance[] memory pending = LibTokenInvariants.productionTokensZerogPending();
+        LiveVaultUnderlying[] memory vaults = LibLiveVaultUnderlying.liveVaults();
+        assertGt(pending.length, 0, "pending");
+        for (uint256 i = 0; i < pending.length; i++) {
+            uint256 found = 0;
+            for (uint256 j = 0; j < vaults.length; j++) {
+                if (vaults[j].chainId != LibSafeInvariants.ZEROG_CHAIN_ID) continue;
+                if (vaults[j].receiptVault != pending[i].receiptVault) continue;
+                assertEq(vaults[j].underlying, pending[i].underlying, pending[i].underlying);
+                found++;
+            }
+            assertEq(found, 1, pending[i].underlying);
         }
     }
 
